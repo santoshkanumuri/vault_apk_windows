@@ -35,7 +35,7 @@ var NuvoriSignIns = (() => {
   const MARKS = {
     google: {"title": "Google", "hex": "4285F4", "path": "M12.48 10.92v3.28h7.84c-.24 1.84-.853 3.187-1.787 4.133-1.147 1.147-2.933 2.4-6.053 2.4-4.827 0-8.6-3.893-8.6-8.72s3.773-8.72 8.6-8.72c2.6 0 4.507 1.027 5.907 2.347l2.307-2.307C18.747 1.44 16.133 0 12.48 0 5.867 0 .307 5.387.307 12s5.56 12 12.173 12c3.573 0 6.267-1.173 8.373-3.36 2.16-2.16 2.84-5.213 2.84-7.667 0-.76-.053-1.467-.173-2.053H12.48z"},
     apple: {"title": "Apple", "hex": "000000", "path": "M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"},
-    microsoft: {"title": "Microsoft", "hex": "737373", "letter": "M"},
+    microsoft: {"title": "Microsoft", "hex": "FFFFFF", "squares": ["F25022", "7FBA00", "00A4EF", "FFB900"]},
     github: {"title": "GitHub", "hex": "181717", "path": "M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"},
     facebook: {"title": "Facebook", "hex": "0866FF", "path": "M9.101 23.691v-7.98H6.627v-3.667h2.474v-1.58c0-4.085 1.848-5.978 5.858-5.978.401 0 .955.042 1.468.103a8.68 8.68 0 0 1 1.141.195v3.325a8.623 8.623 0 0 0-.653-.036 26.805 26.805 0 0 0-.733-.009c-.707 0-1.259.096-1.675.309a1.686 1.686 0 0 0-.679.622c-.258.42-.374.995-.374 1.752v1.297h3.919l-.386 2.103-.287 1.564h-3.246v8.245C19.396 23.238 24 18.179 24 12.044c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.628 3.874 10.35 9.101 11.647Z"},
     "x": {"title": "X", "hex": "000000", "path": "M14.234 10.162 22.977 0h-2.072l-7.591 8.824L7.251 0H.258l9.168 13.343L.258 24H2.33l8.016-9.318L16.749 24h6.993zm-2.837 3.299-.929-1.329L3.076 1.56h3.182l5.965 8.532.929 1.329 7.754 11.09h-3.182z"},
@@ -771,8 +771,40 @@ var NuvoriSignIns = (() => {
     return 0.2126 * channel(0) + 0.7152 * channel(2) + 0.0722 * channel(4);
   };
 
-  /** A small tile with the provider's mark (or its letter) in its brand color. `size` in CSS pixels. */
-  function markNode(doc, providerId, size = 20) {
+  // The "signed in with" badge: Lucide's log-in arrow (ISC), white on Nuvori green.
+  const SIGN_IN_BADGE = ["M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4", "m10 17 5-5-5-5", "M15 12H3"];
+  const BADGE_GREEN = "#2E7034";
+
+  /**
+   * A small tile with the provider's mark (or its letter) in its brand color. `size` in CSS pixels.
+   * `badge`: a round sign-in arrow on its lower right corner, so the tile reads "you signed in with
+   * this provider" without words. Its ring takes the surface color (`--bg`, else white).
+   */
+  function markNode(doc, providerId, size = 20, { badge = false } = {}) {
+    const tile = markTile(doc, providerId, size);
+    if (!badge) return tile;
+    const side = Math.max(10, Math.round(size * 0.5));
+    const dot = doc.createElement("span");
+    dot.className = "signin-badge";
+    Object.assign(dot.style, { position: "absolute", right: `${-Math.round(side / 3)}px`, bottom: `${-Math.round(side / 3)}px`,
+      width: `${side}px`, height: `${side}px`, borderRadius: "50%", background: BADGE_GREEN, display: "grid", placeItems: "center",
+      boxShadow: "0 0 0 2px var(--bg, #FFFFFF)" });
+    const svg = doc.createElementNS("http://www.w3.org/2000/svg", "svg");
+    for (const [key, value] of Object.entries({ viewBox: "0 0 24 24", width: String(Math.round(side * 0.7)), height: String(Math.round(side * 0.7)),
+      fill: "none", stroke: "#FFFFFF", "stroke-width": "3", "stroke-linecap": "round", "stroke-linejoin": "round" })) svg.setAttribute(key, value);
+    for (const d of SIGN_IN_BADGE) {
+      const path = doc.createElementNS("http://www.w3.org/2000/svg", "path");
+      path.setAttribute("d", d);
+      svg.append(path);
+    }
+    dot.append(svg);
+    tile.style.position = "relative";
+    tile.style.overflow = "visible";
+    tile.append(dot);
+    return tile;
+  }
+
+  function markTile(doc, providerId, size) {
     const mark = MARKS[providerId];
     const tile = doc.createElement("span");
     tile.setAttribute("aria-hidden", "true");
@@ -781,9 +813,25 @@ var NuvoriSignIns = (() => {
     const ink = luminance(hex) < 0.4 ? "#FFFFFF" : "#111111";
     Object.assign(tile.style, { display: "inline-grid", placeItems: "center", flex: "none", width: `${size}px`, height: `${size}px`,
       borderRadius: `${Math.round(size / 4)}px`, background: `#${hex}`, color: ink, font: `700 ${Math.round(size * 0.5)}px/1 system-ui, sans-serif`,
-      // Near-black marks (Apple, GitHub, X) need an edge on a dark surface, as in the Windows app.
-      boxShadow: luminance(hex) < 0.02 ? "inset 0 0 0 1px rgb(127 127 127 / .45)" : "none" });
-    if (mark?.path) {
+      // Near-black marks (Apple, GitHub, X) need an edge on a dark surface, and white ones (Microsoft) on a light
+      // surface, as in the Windows app.
+      boxShadow: luminance(hex) < 0.02 || luminance(hex) > 0.85 ? "inset 0 0 0 1px rgb(127 127 127 / .45)" : "none" });
+    if (mark?.squares) {
+      const svg = doc.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.setAttribute("viewBox", "0 0 24 24");
+      svg.setAttribute("width", String(Math.round(size * 0.62)));
+      svg.setAttribute("height", String(Math.round(size * 0.62)));
+      mark.squares.forEach((color, index) => {
+        const square = doc.createElementNS("http://www.w3.org/2000/svg", "rect");
+        square.setAttribute("x", index % 2 ? "12.5" : ".5");
+        square.setAttribute("y", index < 2 ? ".5" : "12.5");
+        square.setAttribute("width", "11");
+        square.setAttribute("height", "11");
+        square.setAttribute("fill", `#${color}`);
+        svg.append(square);
+      });
+      tile.append(svg);
+    } else if (mark?.path) {
       const svg = doc.createElementNS("http://www.w3.org/2000/svg", "svg");
       svg.setAttribute("viewBox", "0 0 24 24");
       svg.setAttribute("width", String(Math.round(size * 0.62)));

@@ -174,7 +174,7 @@ test("capture takes matching new passwords, rejects mismatches, and skips a PIN 
   const confirm = input("password", { autocomplete: "new-password" }, "different");
   assert.equal(F.pickCaptureFields([user, current, fresh, confirm]), null);
   confirm.value = "new-password";
-  assert.deepEqual({ ...F.pickCaptureFields([user, current, fresh, confirm]) }, { username: "synthetic-user", password: "new-password" });
+  assert.deepEqual({ ...F.pickCaptureFields([user, current, fresh, confirm]) }, { username: "synthetic-user", password: "new-password", kind: "change" });
   assert.equal(F.pickCaptureFields([input("password", { inputmode: "numeric" }, "1234")]), null);
   const hiddenUser = input("hidden", { autocomplete: "username" }, "first-step-user");
   assert.equal(F.pickCaptureFields([hiddenUser, input("password", {}, "secret")]).username, "first-step-user");
@@ -196,17 +196,50 @@ test("the dropdown sits under the field, flips above near the bottom, and stays 
   assert.equal(F.boxIsUsable({ left: 10, right: 12, width: 2, height: 30 }, viewport), false);
 });
 
-test("password-only capture: sign-in forms only, never a PIN, change or sign-up form", () => {
+test("password-only capture: sign-in, change and sign-up forms with an empty account, never a PIN", () => {
   const lone = input("password", {}, "secret");
   assert.equal(F.pickCaptureFields([lone]), null, "off unless the host supports it");
-  assert.deepEqual({ ...F.pickCaptureFields([lone], () => true, { allowPasswordOnly: true }) }, { username: "", password: "secret" });
+  assert.deepEqual({ ...F.pickCaptureFields([lone], () => true, { allowPasswordOnly: true }) }, { username: "", password: "secret", kind: "login" });
   assert.equal(F.pickCaptureFields([input("password", { inputmode: "numeric" }, "1234")], () => true, { allowPasswordOnly: true }), null);
+  // A password change in a site's settings: the new password, and "change" so the background can name the account.
   const change = [input("password", { name: "current_password" }, "old"), input("password", { name: "new_password" }, "n"), input("password", { name: "confirm_password" }, "n")];
-  assert.equal(F.pickCaptureFields(change, () => true, { allowPasswordOnly: true }), null);
+  assert.deepEqual({ ...F.pickCaptureFields(change, () => true, { allowPasswordOnly: true }) }, { username: "", password: "n", kind: "change" });
+  assert.equal(F.pickCaptureFields(change), null, "still off unless the host supports it");
+  const mismatch = [input("password", { name: "current_password" }, "old"), input("password", { name: "new_password" }, "n"), input("password", { name: "confirm_password" }, "x")];
+  assert.equal(F.pickCaptureFields(mismatch, () => true, { allowPasswordOnly: true }), null, "a confirmation that differs is never saved");
   const signup = [input("password", { name: "password" }, "n"), input("password", { name: "password_confirmation" }, "n")];
-  assert.equal(F.pickCaptureFields(signup, () => true, { allowPasswordOnly: true }), null);
+  assert.deepEqual({ ...F.pickCaptureFields(signup, () => true, { allowPasswordOnly: true }) }, { username: "", password: "n", kind: "register" });
   const named = [input("email", {}, "u@example.com"), input("password", {}, "secret")];
   assert.equal(F.pickCaptureFields(named, () => true, { allowPasswordOnly: true }).username, "u@example.com", "an account field still wins");
+});
+
+test("a password field turned into text by a show-password button is still the password", () => {
+  const user = input("email", {}, "u@example.com");
+  const shown = input("text", { name: "pwd_field" }, "secret");
+  assert.equal(F.pickCaptureFields([user, shown]), null, "without the hint the text box is not a password");
+  const secret = (field) => field === shown;
+  assert.deepEqual({ ...F.pickCaptureFields([user, shown], () => true, { secret }) }, { username: "u@example.com", password: "secret", kind: "login" });
+  // A shown new password still pairs with its confirmation.
+  const fresh = input("text", { autocomplete: "new-password" }, "n");
+  const confirm = input("password", { autocomplete: "new-password" }, "n");
+  assert.deepEqual({ ...F.pickCaptureFields([user, fresh, confirm], () => true, { secret: (field) => field === fresh }) },
+    { username: "u@example.com", password: "n", kind: "register" });
+  assert.equal(F.roleOf(shown), null, "roleOf alone is unchanged");
+  assert.equal(F.pickUsernameStep([user, shown], () => true, { secret }), "", "a form with a shown password is not an identifier step");
+});
+
+test("button intent: real submits and sign-in words send; show-password toggles and links away never do", () => {
+  const sends = [{ tag: "BUTTON", type: "submit" }, { tag: "BUTTON", type: "" }, { tag: "INPUT", type: "submit" }, { tag: "INPUT", type: "image" },
+    { tag: "BUTTON", type: "button", text: "Sign in" }, { tag: "BUTTON", type: "button", text: "Log In" }, { tag: "DIV", text: "Continue" },
+    { tag: "BUTTON", type: "button", text: "Create account" }, { tag: "BUTTON", type: "button", text: "Change password" },
+    { tag: "BUTTON", type: "button", label: "Next" }, { tag: "SPAN", text: "Sign up" }];
+  for (const button of sends) assert.equal(F.buttonIntent(button), "submit", JSON.stringify(button));
+  const toggles = [{ tag: "BUTTON", type: "button", label: "Show password" }, { tag: "BUTTON", type: "button", text: "Hide" },
+    { tag: "BUTTON", type: "button", pressed: "false" }, { tag: "DIV", label: "Toggle password visibility" },
+    { tag: "BUTTON", type: "button", text: "Forgot password?" }, { tag: "BUTTON", type: "button", text: "Cancel" }];
+  for (const button of toggles) assert.equal(F.buttonIntent(button), "toggle", JSON.stringify(button));
+  assert.equal(F.buttonIntent({ tag: "BUTTON", type: "button", text: "" }), null, "an icon with no words is unknown");
+  assert.equal(F.buttonIntent({ tag: "BUTTON", type: "button", text: "Terms of use" }), null);
 });
 
 // ---------------------------------------------------------------------------

@@ -604,6 +604,94 @@ test("several saved accounts: Update waits until one is picked with a trusted cl
 const captureReply = (status = "review") => (message) => message.action === "capture_submitted_login"
   ? (status === "review" ? { status, prompt: savePrompt } : { status }) : { status: "none" };
 
+/** A button inside the test form: `type` "submit", "button" or "" (a <button> with no type sends its form). */
+function formButton(state, type, text, attrs = {}) {
+  const button = new state.Element("button");
+  button.type = type || "submit";
+  button.form = state.form;
+  button._text = text;
+  Object.assign(button.attrs, attrs);
+  state.form.append(button);
+  return button;
+}
+const capturesOf = (state) => state.requests.filter((request) => request.action === "capture_submitted_login");
+
+test("a sign-in button of type=button inside a form captures the login, a show-password toggle never does", async () => {
+  const state = await page({ reply: captureReply() });
+  state.username._value = "alice@example.com";
+  state.password._value = "typed-secret";
+  const eye = formButton(state, "button", "", { "aria-label": "Show password" });
+  await state.click(eye);
+  assert.equal(capturesOf(state).length, 0, "the eye button is not a submit");
+  const signIn = formButton(state, "button", "Sign in");
+  await state.click(signIn);
+  assert.equal(capturesOf(state).length, 1);
+  assert.equal(capturesOf(state)[0].username, "alice@example.com");
+  assert.equal(capturesOf(state)[0].password, "typed-secret");
+  assert.equal(capturesOf(state)[0].kind, "login");
+});
+
+test("a submit button whose click the page cancels still captures; an uncancelled one leaves it to submit", async () => {
+  const state = await page({ reply: captureReply() });
+  state.username._value = "alice";
+  state.password._value = "secret-1";
+  const submit = formButton(state, "submit", "Log in");
+  await state.click(submit);
+  await state.runTimers();
+  assert.equal(capturesOf(state).length, 0, "the form's own submit event captures it");
+  await state.click(submit, { defaultPrevented: true });
+  await state.runTimers();
+  assert.equal(capturesOf(state).length, 1, "a cancelled click never reaches submit");
+});
+
+test("Enter in a form that never fires submit still captures, once", async () => {
+  const state = await page({ reply: captureReply() });
+  state.username._value = "alice";
+  state.password._value = "secret-2";
+  await state.key(state.password, "Enter");
+  assert.equal(capturesOf(state).length, 0, "waits for the key's own work first");
+  await state.runTimers();
+  assert.equal(capturesOf(state).length, 1);
+  // The same login again in the same gesture is not a second capture.
+  state.doc.fire("submit", { isTrusted: true, target: state.form });
+  await settle();
+  assert.equal(capturesOf(state).length, 1);
+});
+
+test("a password shown as text by a show-password button is still captured as the password", async () => {
+  const state = await page({ reply: captureReply() });
+  await state.focus(state.password); // The page shows it as a password field first.
+  state.username._value = "alice";
+  state.password._value = "shown-secret";
+  state.password.type = "text";
+  await state.submit(true);
+  assert.equal(capturesOf(state).length, 1);
+  assert.equal(capturesOf(state)[0].password, "shown-secret");
+});
+
+test("outside a form, a show-password toggle is never a capture; the sign-in button is", async () => {
+  const state = await page({ reply: captureReply(), build: (dom, { form, username, password }) => {
+    username.form = null;
+    password.form = null;
+    form.remove();
+    dom.doc.body.append(username, password);
+  } });
+  state.username._value = "alice";
+  state.password._value = "formless-secret";
+  const eye = new state.Element("button");
+  eye.type = "button";
+  eye.attrs["aria-label"] = "Toggle password visibility";
+  state.doc.body.append(eye);
+  await state.click(eye);
+  assert.equal(capturesOf(state).length, 0);
+  const go = new state.Element("button");
+  go.type = "button";
+  go._text = "Continue";
+  state.doc.body.append(go);
+  await state.click(go);
+  assert.equal(capturesOf(state).length, 1);
+});
+
 test("M1: a script submit without live user activation is never captured", async () => {
   const state = await page({ reply: captureReply() });
   state.username._value = "alice";

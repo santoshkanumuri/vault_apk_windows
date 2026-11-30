@@ -400,6 +400,27 @@ test("a current host gets an empty status origin, the chosen name on commit, and
   assert.equal(state.requests.filter((request) => request.action === "status").length, 2, "features are cached");
 });
 
+test("a password change with no account field uses the one login saved for the site, else the card asks", async () => {
+  const saved = (credentials) => (request) => request.action === "query_credentials" ? { status: "ok", credentials }
+    : featureHost({ features: FEATURES, review: () => ({ status: "account_exists", credentials }) })(request);
+  const one = [{ id: "a", title: "Example", username: "alice@example.com", selectionToken: "t-a" }];
+  let state = await worker(saved(one));
+  let result = await state.send({ action: "capture_submitted_login", username: "", password: "new-pass", kind: "change" }, page("https://example.com/settings"));
+  assert.equal(state.requests.find((request) => request.action === "seal_login").username, "alice@example.com");
+  assert.equal(result.prompt.kind, "update");
+  // A related page's login (another subdomain) or two own logins: no guess, the card asks.
+  const two = [...one, { id: "b", title: "Example", username: "bob", selectionToken: "t-b" }];
+  for (const credentials of [two, [{ ...one[0], related: true }]]) {
+    state = await worker(saved(credentials));
+    await state.send({ action: "capture_submitted_login", username: "", password: "new-pass", kind: "change" }, page("https://example.com/settings"));
+    assert.equal(state.requests.find((request) => request.action === "seal_login").username, "");
+  }
+  // A sign-in form without an account field is not a change: it never borrows the saved login.
+  state = await worker(saved(one));
+  await state.send({ action: "capture_submitted_login", username: "", password: "p", kind: "login" }, page("https://example.com/login"));
+  assert.equal(state.requests.find((request) => request.action === "seal_login").username, "");
+});
+
 test("whitespace-only usernames are always rejected", async () => {
   const state = await worker(featureHost({ features: FEATURES }));
   const result = await state.send({ action: "capture_submitted_login", username: "   ", password: "p" }, page());

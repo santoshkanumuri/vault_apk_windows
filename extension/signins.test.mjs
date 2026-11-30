@@ -283,12 +283,14 @@ test("GitHub reads its signed-in user; Google reads the chosen account; a click 
   assert.equal(S.providerOfPage("example.com", "/login"), null);
 });
 
-test("every provider has a mark from the shipped set: six CC0 paths and four letter tiles", () => {
+test("every provider has a mark from the shipped set: six CC0 paths, Microsoft's squares and three letter tiles", () => {
   const ids = S.PROVIDERS.map((provider) => provider.id);
   assert.deepEqual(plain(ids), ["google", "apple", "microsoft", "github", "facebook", "x", "linkedin", "discord", "amazon", "slack"]);
   const marks = readFileSync(new URL("../src/lib/sign-in-marks.json", import.meta.url), "utf8");
   assert.deepEqual(plain(S.MARKS), JSON.parse(marks).marks, "the extension and the app ship the same marks");
   assert.deepEqual(plain(ids.filter((id) => S.MARKS[id].path)), ["google", "apple", "github", "facebook", "x", "discord"]);
+  assert.deepEqual(plain(S.MARKS.microsoft.squares), ["F25022", "7FBA00", "00A4EF", "FFB900"]);
+  assert.deepEqual(plain(ids.filter((id) => S.MARKS[id].letter)), ["linkedin", "amazon", "slack"]);
   for (const id of ids) assert.match(S.MARKS[id].hex, /^[0-9A-F]{6}$/);
 });
 
@@ -878,4 +880,33 @@ test("background: a blank new tab in a normal window is never linked to another 
   const github = "https://github.com/login/oauth/authorize?client_id=c&redirect_uri=https%3A%2F%2Fother.example%2Fcb&scope=read%3Auser";
   await state.request({ tabId: 3, url: github, initiator: "https://other.example" });
   assert.equal(state.sent.some((entry) => entry.message.action === "signin_watch"), false, "its sign-in is its own");
+});
+
+// ---------------------------------------------------------------------------
+// The mark: a brand tile, and with { badge: true } a round sign-in arrow on its corner.
+
+function fakeDoc() {
+  const node = (tag) => ({ tag, attrs: {}, style: {}, children: [], className: "", textContent: "",
+    setAttribute(name, value) { this.attrs[name] = String(value); }, removeAttribute(name) { delete this.attrs[name]; },
+    append(...nodes) { this.children.push(...nodes); } });
+  return { createElement: node, createElementNS: (_ns, tag) => node(tag) };
+}
+
+test("a sign-in mark is the provider's tile; with a badge it also carries the sign-in arrow", () => {
+  const doc = fakeDoc();
+  const plainTile = S.markNode(doc, "google", 20);
+  assert.equal(plainTile.attrs["aria-hidden"], "true");
+  assert.equal(plainTile.children.length, 1, "the logo only");
+  assert.equal(plainTile.style.background, "#4285F4");
+  const badged = S.markNode(doc, "google", 20, { badge: true });
+  assert.equal(badged.children.length, 2, "the logo and the badge");
+  const badge = badged.children[1];
+  assert.equal(badge.className, "signin-badge");
+  assert.equal(badge.style.background, "#2E7034");
+  assert.equal(badged.style.position, "relative", "the badge sits on the tile's corner");
+  assert.equal(badge.children[0].children.length, 3, "the log-in arrow: door, arrow head, arrow line");
+  // Letter tiles (no Simple Icons mark) keep their letter and get the same badge.
+  const linkedin = S.markNode(doc, "linkedin", 32, { badge: true });
+  assert.equal(linkedin.textContent, "in");
+  assert.equal(linkedin.children.at(-1).className, "signin-badge");
 });

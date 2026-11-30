@@ -137,14 +137,24 @@ var NuvoriFields = (() => {
   };
 
   /**
+   * The role of `input`, where `secret(input)` says the page showed it as a password field earlier: a "show
+   * password" button turns it into a text field, and it is still the password when the form is sent.
+   */
+  function secretRole(input, secret) {
+    const role = roleOf(input);
+    if (role === "PASSWORD" || role === "NEW_PASSWORD" || typeOf(input) === "hidden" || !secret(input)) return role;
+    return purposes(input).includes("newpassword") ? "NEW_PASSWORD" : "PASSWORD";
+  }
+
+  /**
    * Classify the credential form the user is working in.
    * `inputs`: inputs in document order. `options.live(input)`: visible and enabled.
    * `options.groupOf(input)`: the input's form (or null outside a form). `options.focused`: breaks ties.
    * Returns { kind, username, password, fresh, otp, pin } or null when unsure.
    * kind: "login" | "register" | "change" | "username" | "otp".
    */
-  function classifyForm(inputs, { live = () => true, groupOf = (input) => input?.form ?? null, focused = null } = {}) {
-    const items = inputs.filter((input) => input === focused || live(input)).map((input) => ({ input, role: roleOf(input), group: groupOf(input) }));
+  function classifyForm(inputs, { live = () => true, groupOf = (input) => input?.form ?? null, focused = null, secret = () => false } = {}) {
+    const items = inputs.filter((input) => input === focused || live(input)).map((input) => ({ input, role: secretRole(input, secret), group: groupOf(input) }));
     const credentialGroups = [...new Set(items.filter((item) => ["PASSWORD", "NEW_PASSWORD", "OTP"].includes(item.role)).map((item) => item.group))];
     if (!credentialGroups.length) {
       // A username-only step (password on the next page): exactly one candidate.
@@ -208,8 +218,8 @@ var NuvoriFields = (() => {
    * Read the login a user just submitted from one form's inputs. Returns { username, password } or null.
    * New-password fields win (registration or change); confirmations must match.
    */
-  function pickCaptureFields(inputs, live = () => true, { allowPasswordOnly = false } = {}) {
-    const form = classifyForm(inputs, { live: (input) => !input.disabled && live(input), groupOf: () => null });
+  function pickCaptureFields(inputs, live = () => true, { allowPasswordOnly = false, secret = () => false } = {}) {
+    const form = classifyForm(inputs, { live: (input) => !input.disabled && live(input), groupOf: () => null, secret });
     if (!form || !["login", "register", "change"].includes(form.kind)) return null;
     const candidates = form.fresh.length ? form.fresh : [form.password];
     const password = candidates[0]?.value;
@@ -217,24 +227,46 @@ var NuvoriFields = (() => {
     let username = typeof form.username?.value === "string" && form.username.value.trim() ? form.username : null;
     // Identifier-first pages often keep the account name in a hidden username field.
     if (!username) username = inputs.find((input) => purposes(input).includes("username") && typeof input.value === "string" && input.value.trim()) || null;
-    // Password-only sign-in forms (no account field) can be saved with an empty username, but a
-    // numeric PIN with no account field is never a login, and a change or sign-up form without
-    // an account field can't say whose password changed.
+    // A form without an account field gives an empty username: a password-only sign-in, a
+    // password change in a site's settings, or a "set your password" step. The background then
+    // names the account (the previous step, or the one login saved for the site of a change form)
+    // or the save card asks for it. A numeric PIN with no account field is never a login.
     if (!username) {
-      if (!allowPasswordOnly || form.kind !== "login" || form.pin) return null;
-      return password.length > 4096 ? null : { username: "", password };
+      if (!allowPasswordOnly || form.pin) return null;
+      return password.length > 4096 ? null : { username: "", password, kind: form.kind };
     }
     const name = username.value.trim();
     if (name.length > 1024 || password.length > 4096) return null;
-    return { username: name, password };
+    return { username: name, password, kind: form.kind };
+  }
+
+  // A button that sends a sign-in, sign-up or password change from script (type="button", or an
+  // element with role="button"), by its words. "Show password" and similar toggles never count.
+  const SUBMIT_WORDS = /sign\s*in|log\s*in|signin|login|sign\s*up|signup|register|create|join|continue|next|submit|save|update|change|reset|confirm|verify|proceed|done|unlock|enter|^go$|^ok$/i;
+  const TOGGLE_WORDS = /show|hide|reveal|toggle|visib|unmask|peek|eye|forgot|cancel|back|close/i;
+
+  /**
+   * What a click on a button means for a capture: "submit" (it sends its form), "toggle" (it
+   * shows or hides a password, or it leaves the form) or null (unknown). `button`: { tag, type,
+   * text, label, pressed }, where `label` is its aria-label or title and `pressed` its aria-pressed.
+   */
+  function buttonIntent({ tag = "", type = "", text = "", label = "", pressed = null } = {}) {
+    const words = `${String(label || "")} ${String(text || "")}`.replace(/\s+/g, " ").trim().slice(0, 80);
+    if (pressed !== null && pressed !== undefined) return "toggle";
+    const kind = String(type || "").toLowerCase();
+    const element = String(tag || "").toUpperCase();
+    // A real submit button sends its form whatever it says.
+    if ((element === "BUTTON" && (kind === "submit" || kind === "")) || (element === "INPUT" && (kind === "submit" || kind === "image"))) return "submit";
+    if (!words || TOGGLE_WORDS.test(words)) return words ? "toggle" : null;
+    return SUBMIT_WORDS.test(words) ? "submit" : null;
   }
 
   /**
    * The account name a user just entered on an identifier-first page (the password comes on the
    * next page), or "". Only a page whose one credential field is the account name counts.
    */
-  function pickUsernameStep(inputs, live = () => true) {
-    const form = classifyForm(inputs, { live: (input) => !input.disabled && live(input), groupOf: () => null });
+  function pickUsernameStep(inputs, live = () => true, { secret = () => false } = {}) {
+    const form = classifyForm(inputs, { live: (input) => !input.disabled && live(input), groupOf: () => null, secret });
     if (!form || form.kind !== "username") return "";
     const name = typeof form.username?.value === "string" ? form.username.value.trim() : "";
     return name && name.length <= 1024 ? name : "";
@@ -527,7 +559,7 @@ var NuvoriFields = (() => {
 
   return {
     roleOf, isUsernameField, isPasswordField, isNewPassword, splitPasswords, classifyForm,
-    suggestionKind, pairFields, pickCaptureFields, pickUsernameStep, placeDropdown, boxIsUsable,
+    suggestionKind, pairFields, pickCaptureFields, pickUsernameStep, buttonIntent, placeDropdown, boxIsUsable,
     cardRoleOf, profileRoleOf, isCodeField, codeBoxes, detailFields, detailKind,
     luhn, normalizeExpiry, expiryText, optionValue, monthChoices, yearChoices, pickCardCapture, pickProfileCapture,
   };

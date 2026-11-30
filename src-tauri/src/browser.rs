@@ -526,6 +526,13 @@ pub fn valid_capture_username(username: &str) -> bool {
     username.len() <= 1024 && (username.is_empty() || !username.trim().is_empty())
 }
 
+/// Two usernames name the same account: equal, or one e-mail address typed in another case
+/// ("Alice@Example.com" and "alice@example.com"). Other names keep their case, because some
+/// sites tell "Bob" from "bob". Android's `sameAccount` follows the same rule.
+pub fn same_account(left: &str, right: &str) -> bool {
+    left == right || (left.contains('@') && right.contains('@') && left.to_lowercase() == right.to_lowercase())
+}
+
 /// Accept only the canonical HTTPS origin shape emitted by `URL.origin`.
 /// The caller must still compare the whole value to the stored origin exactly.
 pub fn canonical_https_origin(value: &str) -> Option<String> {
