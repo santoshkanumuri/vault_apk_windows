@@ -1578,6 +1578,15 @@ function captureAllowed(page) {
   return true;
 }
 
+/** The username of the one login saved for exactly this site (not a related page), or "". */
+async function onlySavedAccount(page) {
+  const result = await queryOrigin(page.tabId, page.origin, { fresh: true }).catch(() => null);
+  if (result?.status !== "ok") return "";
+  const own = result.credentials.filter((choice) => choice.related !== true);
+  const name = own.length === 1 && typeof own[0].username === "string" ? own[0].username.trim() : "";
+  return name.length <= 1024 ? name : "";
+}
+
 async function handleCapture(page, message) {
   const { password } = message;
   let { username } = message;
@@ -1587,6 +1596,9 @@ async function handleCapture(page, message) {
   // A password page without an account field: use the name from the previous page of this
   // sign-in (same tab, same site). The save card shows it and lets the user correct it.
   if (username === "") username = await stepName(page);
+  // A password change in a site's settings names no account. With exactly one login saved for
+  // this site, that is the account: the card offers to update it. Otherwise the card asks.
+  if (username === "" && message.kind === "change") username = await onlySavedAccount(page);
   const settings = await readSettings();
   if (settings.neverSave.includes(page.origin)) return { status: "never" };
   const features = await getFeatures();

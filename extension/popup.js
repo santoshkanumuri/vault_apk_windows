@@ -780,8 +780,9 @@ searchConfirmFill?.addEventListener("click", async () => {
 });
 
 // ---------------------------------------------------------------------------
-// Sign-in methods for this site ("sign_in_methods"): "Last time: GitHub · octocat". "Show" points at
-// the site's matching button on the page; Nuvori never clicks it.
+// Sign-in methods for this site ("sign_in_methods"): the provider's mark with a sign-in badge, the
+// account (or the provider's name when it is not known) and when. "Show" points at the site's
+// matching button on the page; Nuvori never clicks it.
 
 function relativeDay(at) {
   const days = Math.floor((Date.now() - at) / 86_400_000);
@@ -796,10 +797,11 @@ function signInRow(method) {
   text.className = "row-text";
   const title = document.createElement("span");
   title.className = "title";
-  title.textContent = `Last time: ${S?.nameOf(method.provider) || method.provider}`;
+  const name = S?.nameOf(method.provider) || method.provider;
+  title.textContent = method.account || name;
   const account = document.createElement("span");
   account.className = "username";
-  account.textContent = [method.account || "Account not known", relativeDay(method.lastUsedAt)].filter(Boolean).join(" · ");
+  account.textContent = relativeDay(method.lastUsedAt);
   text.append(title, account);
   const actions = document.createElement("span");
   actions.className = "row-actions";
@@ -808,7 +810,12 @@ function signInRow(method) {
     try { result = await chrome.tabs.sendMessage(tabId, { target: "nuvori-top", action: "signin_point", provider: method.provider }, { frameId: 0 }); } catch { result = null; }
     showMessage(result?.status === "ok" ? "" : `No ${S?.nameOf(method.provider) || ""} sign-in button found on this page.`);
   }));
-  item.append(S ? S.markNode(document, method.provider, 32) : iconNode("key", "avatar"), text, actions);
+  const mark = S ? S.markNode(document, method.provider, 32, { badge: true }) : iconNode("key", "avatar");
+  // The mark names the provider for screen readers too, since the text shows only the account.
+  mark.removeAttribute("aria-hidden");
+  mark.setAttribute("role", "img");
+  mark.setAttribute("aria-label", `Signed in with ${name}`);
+  item.append(mark, text, actions);
   return item;
 }
 

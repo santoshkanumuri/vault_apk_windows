@@ -13,8 +13,13 @@
   },
   "microsoft": {
    "title": "Microsoft",
-   "hex": "737373",
-   "letter": "M"
+   "hex": "FFFFFF",
+   "squares": [
+    "F25022",
+    "7FBA00",
+    "00A4EF",
+    "FFB900"
+   ]
   },
   "github": {
    "title": "GitHub",

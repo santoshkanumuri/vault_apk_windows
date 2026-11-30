@@ -19,7 +19,7 @@ import marks from "../../lib/sign-in-marks.json";
 import "./signins.css";
 import { codeText, passwordImportText, strings } from "../../strings";
 
-type Mark = { title: string; hex: string; path?: string; letter?: string };
+type Mark = { title: string; hex: string; path?: string; letter?: string; squares?: string[] };
 const MARKS = marks.marks as Record<string, Mark>;
 
 function luminance(hex: string): number {
@@ -30,14 +30,27 @@ function luminance(hex: string): number {
   return 0.2126 * channel(0) + 0.7152 * channel(2) + 0.0722 * channel(4);
 }
 
-/** The provider's mark (Simple Icons, CC0) or its letter, in its brand color. It only names the sign-in method. */
-export function ProviderMark({ provider, size = 28 }: { provider: string; size?: number }) {
+/**
+ * The provider's mark (Simple Icons, CC0) or its letter, in its brand color. It only names the sign-in method.
+ * `badge`: a round sign-in arrow on its lower right corner ("you signed in with this"), as in the browser
+ * extension and on Android, so a row needs no "signed in with" words.
+ */
+export function ProviderMark({ provider, size = 28, badge = false }: { provider: string; size?: number; badge?: boolean }) {
   const mark = MARKS[provider];
   const hex = mark?.hex ?? "737373";
   const ink = luminance(hex) < 0.4 ? "#FFFFFF" : "#111111";
   return (
-    <span className={cx("provider-mark", luminance(hex) < 0.02 && "is-dark")} style={{ width: size, height: size, background: `#${hex}`, color: ink, fontSize: Math.round(size * 0.48) }} aria-hidden="true">
-      {mark?.path ? <svg viewBox="0 0 24 24" width={Math.round(size * 0.6)} height={Math.round(size * 0.6)} focusable="false"><path d={mark.path} fill={ink} /></svg> : (mark?.letter ?? providerName(provider).slice(0, 1))}
+    <span className={cx("provider-mark", luminance(hex) < 0.02 && "is-dark", luminance(hex) > 0.85 && "is-light")} style={{ width: size, height: size, background: `#${hex}`, color: ink, fontSize: Math.round(size * 0.48) }} aria-hidden="true">
+      {mark?.squares ? (
+        <svg viewBox="0 0 24 24" width={Math.round(size * 0.6)} height={Math.round(size * 0.6)} focusable="false">
+          {mark.squares.map((color, index) => <rect key={index} x={index % 2 ? 12.5 : 0.5} y={index < 2 ? 0.5 : 12.5} width={11} height={11} fill={`#${color}`} />)}
+        </svg>
+      ) : mark?.path ? <svg viewBox="0 0 24 24" width={Math.round(size * 0.6)} height={Math.round(size * 0.6)} focusable="false"><path d={mark.path} fill={ink} /></svg> : (mark?.letter ?? providerName(provider).slice(0, 1))}
+      {badge && (
+        <span className="provider-badge" style={{ width: Math.max(10, Math.round(size * 0.5)), height: Math.max(10, Math.round(size * 0.5)) }}>
+          <LogIn size={Math.round(Math.max(10, size * 0.5) * 0.7)} strokeWidth={3} aria-hidden="true" />
+        </span>
+      )}
     </span>
   );
 }
@@ -235,10 +248,10 @@ export function LoginSignIns({ loginId }: { loginId: string }) {
       <h2 id={`signins-${loginId}`} className="login-signins-title">{strings.alsoSignsInWith}</h2>
       <ul className="signin-methods">
         {methods.slice(0, 4).map((item) => (
-          <li key={item.id} className="signin-method is-compact">
-            <ProviderMark provider={item.provider} size={24} />
+          <li key={item.id} className="signin-method is-compact" aria-label={`Signed in with ${providerName(item.provider)}${item.account ? ` as ${item.account}` : ""}, last used ${relativeTime(item.lastUsedAt).toLowerCase()}`}>
+            <ProviderMark provider={item.provider} size={24} badge />
             <span className="signin-text">
-              <span className="signin-title">{providerName(item.provider)}{item.account ? <span className="signin-account"> · {item.account}</span> : null}</span>
+              <span className="signin-title">{item.account || providerName(item.provider)}</span>
               <span className="signin-meta">{codeText.lastUsed2(relativeTime(item.lastUsedAt).toLowerCase())}</span>
             </span>
           </li>

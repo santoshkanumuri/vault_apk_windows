@@ -1605,7 +1605,7 @@ fn handle_request_with(
             // that record's current password fingerprint, and expires like any selection.
             let credentials = if status == "account_exists" {
                 let matches: Vec<_> = provider.query_credentials(&origin)?.into_iter()
-                    .filter(|candidate| candidate.username == pending.username
+                    .filter(|candidate| crate::browser::same_account(&candidate.username, &pending.username)
                         && !candidate.id.is_empty() && candidate.id.len() <= 256)
                     .take(MAX_CANDIDATES)
                     .collect();

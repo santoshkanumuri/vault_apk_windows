@@ -146,7 +146,7 @@
   const storageChanged = () => storageMark !== null && [...storageKeyNames()].some((name) => !storageMark.has(name) && !NOISE_KEYS.test(name));
   // Marks are built with the captured createElement, never a method the page could replace.
   const markDoc = { createElement: (tag) => DOM.createElement.call(doc, tag), createElementNS: (ns, tag) => DOM.createElementNS.call(doc, ns, tag) };
-  const signInMark = (provider, size) => SIGNINS.markNode(markDoc, provider, size);
+  const signInMark = (provider, size, options) => SIGNINS.markNode(markDoc, provider, size, options);
   try {
     if (SIGNINS && !(typeof chrome?.extension?.inIncognitoContext === "boolean" && chrome.extension.inIncognitoContext)) {
       SIGNINS.watchPage({ send, listen, doc, api: signInApi, hostname: location.hostname, pathname: location.pathname, inFrame: IN_FRAME });
@@ -305,8 +305,10 @@
 .confirm .title{font-weight:600;margin-bottom:2px}
 .confirm .actions{margin-top:10px}
 .reminders{display:grid;gap:4px;padding:6px 8px;border-bottom:1px solid var(--hairline)}
-.reminder{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:8px;width:100%;min-height:30px;padding:4px 8px;border-radius:8px;background:var(--surface2);color:var(--text);font-size:12px;line-height:1.3;cursor:pointer}
+.reminder{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:12px;width:100%;min-height:34px;padding:6px 8px;border-radius:8px;background:var(--surface2);color:var(--text);font-size:12px;line-height:1.3;cursor:pointer}
 .reminder:hover{background:var(--hover)}
+.reminder .signin-badge{box-shadow:0 0 0 2px var(--surface2) !important}
+.reminder:hover .signin-badge{box-shadow:0 0 0 2px var(--hover) !important}
 .reminder:focus-visible{outline:2px solid var(--primary);outline-offset:1px}
 .reminder-text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .reminder-label,.reminder-account{color:var(--muted)}
@@ -1415,24 +1417,25 @@
   }
 
   // ---------------------------------------------------------------------------
-  // Sign-in reminders: "Last time: GitHub · octocat". Smaller than a login row, in the list's top and
-  // in a small card when the page shows a matching sign-in button. A click points at that button on
-  // the page (scrolls to it, outlines it, focuses it); it never clicks it.
+  // Sign-in reminders: the provider's mark with a sign-in badge, then the account (the provider's
+  // name when the account is not known). No "Last time:" words: the mark says which provider, the
+  // badge says "you signed in with it". Smaller than a login row, in the list's top and in a small
+  // card when the page shows a matching sign-in button. A click points at that button on the page
+  // (scrolls to it, outlines it, focuses it); it never clicks it.
 
   function reminderRows(methods, surface, onPoint) {
     return el("div", { class: "reminders", role: "group", "aria-label": "Sign-in methods you used on this site" }, ...methods.map((method) => {
       const name = SIGNINS?.nameOf(method.provider) || method.provider;
-      const label = el("span", { class: "reminder-text" }, el("span", { class: "reminder-label", text: "Last time: " }), el("strong", { text: name }),
-        method.account ? el("span", { class: "reminder-account", text: ` · ${method.account}` }) : null);
-      const row = el("button", { class: "reminder", type: "button", title: `Show the ${name} sign-in button on this page`,
+      const shown = () => [el("strong", { text: method.account || name })];
+      const label = el("span", { class: "reminder-text" }, ...shown());
+      const row = el("button", { class: "reminder", type: "button", title: `Signed in with ${name}${method.account ? ` as ${method.account}` : ""}. Show its button on this page.`,
         "aria-label": `Last time you signed in with ${name}${method.account ? ` as ${method.account}` : ""}. Show its button on this page.` },
-        signInMark(method.provider, 18), label);
+        signInMark(method.provider, 20, { badge: true }), label);
       on(row, "click", (event) => {
         if (!surface.canActivate(event, row)) return;
         if (!pointTo(method.provider)) {
           label.replaceChildren(el("span", { class: "reminder-label", text: `No ${name} button on this page` }));
-          setTimeout(() => label.replaceChildren(el("span", { class: "reminder-label", text: "Last time: " }), el("strong", { text: name }),
-            method.account ? el("span", { class: "reminder-account", text: ` · ${method.account}` }) : null), FEEDBACK_MS);
+          setTimeout(() => label.replaceChildren(...shown()), FEEDBACK_MS);
           return;
         }
         onPoint?.();
@@ -1614,7 +1617,7 @@
     } else if (prompt.kind === "signin") {
       // "sign_in_methods": the provider and the account the provider's page showed, editable. Not a secret.
       const name = prompt.providerName || prompt.provider;
-      nodes.push(el("div", { class: "signin-title" }, SIGNINS ? signInMark(prompt.provider, 24) : null,
+      nodes.push(el("div", { class: "signin-title" }, SIGNINS ? signInMark(prompt.provider, 24, { badge: true }) : null,
         el("h2", { text: `Remember that you use ${name} on ${prompt.host}?` })));
       nodes.push(el("p", { class: "desc", text: "Nuvori reminds you which sign-in button and account you used next time." }));
       // A normal full-width field under its label, like "Name" in the save prompt: the text starts at the left.
@@ -1780,9 +1783,77 @@
     }
   }
 
+  // Inputs the page showed as password fields. A "show password" button turns one into a text
+  // field; it is still the password when the form is sent. Only references, never values.
+  const wasPassword = new WeakSet();
+  const secret = (input) => wasPassword.has(input);
+  function notePasswords(node) {
+    if (!node) return;
+    for (const input of inputsIn(rootOf(node))) if (String(input.type).toLowerCase() === "password") wasPassword.add(input);
+  }
+  const hasSecret = (inputs) => inputs.some((input) => (F.isPasswordField(input) || secret(input)) && input.value);
+  // Before a "show password" click (or the key that presses it) changes the field's type.
+  for (const type of ["pointerdown", "focusin"]) {
+    listen(doc, type, (event) => { if (event.isTrusted) notePasswords(eventTarget(event)); }, true);
+  }
+
+  /** What a click on `button` means for a capture (F.buttonIntent): "submit", "toggle" or null. */
+  function intentOf(button) {
+    const tag = tagOf(button);
+    return F.buttonIntent({ tag, type: tag === "BUTTON" || tag === "INPUT" ? String(button.type || "") : "",
+      text: String(button.textContent || button.value || "").slice(0, 120),
+      label: DOM.getAttribute.call(button, "aria-label") || DOM.getAttribute.call(button, "title") || "",
+      pressed: DOM.getAttribute.call(button, "aria-pressed") });
+  }
+
+  /** The button (or role="button" element) a click landed on, or null. */
+  function clickedButton(event) {
+    return event.composedPath().find((node) => node instanceof Element && (tagOf(node) === "BUTTON" ||
+      DOM.getAttribute.call(node, "role") === "button" ||
+      (tagOf(node) === "INPUT" && ["submit", "button", "image"].includes(String(node.type).toLowerCase())))) || null;
+  }
+
+  const formOf = (node) => node.form || node.closest?.("form") || null;
+
+  /**
+   * A click inside a <form> that does not send it: a sign-in button of type="button", or a submit
+   * button whose click the page cancels. Both then sign in from script. A real submit fires
+   * "submit" (captured there); a repeat of the same login is skipped by the capture key.
+   */
+  function captureFormClick(event, button, form) {
+    if (intentOf(button) !== "submit") return;
+    const type = String(button.type || "").toLowerCase();
+    const sends = (tagOf(button) === "BUTTON" && (type === "submit" || type === "")) ||
+      (tagOf(button) === "INPUT" && (type === "submit" || type === "image"));
+    if (!sends) {
+      rememberStep(inputsIn(form));
+      if (hasSecret(inputsIn(form))) void capture(inputsIn(form));
+      return;
+    }
+    // After the page's own handlers: a cancelled click never reaches "submit".
+    setTimeout(() => { if (event.defaultPrevented && hasSecret(inputsIn(form))) void capture(inputsIn(form)); }, 0);
+  }
+
+  /**
+   * Enter in a field of a <form>. The browser sends the form only when it has a submit button or
+   * one text field, and pages often cancel that and sign in from script. After the key's own work,
+   * capture the login unless the form is still invalid. When "submit" fired, it captured already.
+   */
+  function captureFormEnter(target) {
+    const form = target.form;
+    if (!form) return;
+    // An account-first step: remember the name for the next page, as a submit would.
+    if (!hasSecret(inputsIn(form))) { rememberStep(inputsIn(form)); return; }
+    setTimeout(() => {
+      try { if (DOM.matches.call(form, ":invalid")) return; } catch { /* old engines */ }
+      void capture(inputsIn(form));
+    }, 0);
+  }
+
   async function capture(inputs, controls) {
     if (capturing) return;
-    const login = F.pickCaptureFields(inputs, seenField, { allowPasswordOnly: true });
+    notePasswords(inputs[0]);
+    const login = F.pickCaptureFields(inputs, seenField, { allowPasswordOnly: true, secret });
     if (!login) {
       if (controls) await captureDetails(controls);
       return;
@@ -1792,7 +1863,7 @@
     lastCapture = key;
     capturing = true;
     try {
-      const result = await send({ action: "capture_submitted_login", username: login.username, password: login.password, titleHint: siteName() });
+      const result = await send({ action: "capture_submitted_login", username: login.username, password: login.password, kind: login.kind, titleHint: siteName() });
       login.password = "";
       if (result?.status === "review" && result.prompt) showCard(result.prompt, result.theme);
       // The same kind of brief card a dismissed prompt leaves, so "already saved" is not silent.
@@ -1811,7 +1882,7 @@
    * still be saved under the right name. Needs a real user gesture, like a capture.
    */
   function rememberStep(inputs) {
-    const name = F.pickUsernameStep(inputs, seenField);
+    const name = F.pickUsernameStep(inputs, seenField, { secret });
     if (!name || name === lastStep || navigator.userActivation?.isActive !== true) return;
     lastStep = name;
     void send({ action: "remember_username", username: name });
@@ -1952,19 +2023,21 @@
     }, true);
     listen(doc, "click", (event) => {
       if (!event.isTrusted) return;
-      const button = event.composedPath().find((node) => node instanceof Element && (tagOf(node) === "BUTTON" ||
-        DOM.getAttribute.call(node, "role") === "button" ||
-        (tagOf(node) === "INPUT" && ["submit", "button"].includes(String(node.type).toLowerCase()))));
-      if (!button || button.form) return;
+      const button = clickedButton(event);
+      if (!button) return;
+      const form = formOf(button);
+      if (form) { captureFormClick(event, button, form); return; }
+      if (intentOf(button) === "toggle") return;
       const inputs = formlessInputs(button);
       rememberStep(inputs);
-      if (inputs.some((input) => F.isPasswordField(input) && input.value)) void capture(inputs);
+      if (hasSecret(inputs)) void capture(inputs);
     }, true);
     listen(doc, "keydown", (event) => {
       if (!event.isTrusted || event.key !== "Enter") return;
       const target = eventTarget(event);
-      if (!isInput(target) || target.form) return;
-      if (F.isPasswordField(target) && target.value) void capture(formlessInputs(target));
+      if (!isInput(target)) return;
+      if (target.form) { captureFormEnter(target); return; }
+      if ((F.isPasswordField(target) || secret(target)) && target.value) void capture(formlessInputs(target));
       else rememberStep(formlessInputs(target));
     }, true);
     return;
@@ -2121,14 +2194,16 @@
       void openFor(target, { force: true });
       return;
     }
-    // Sign-in buttons outside a <form> (single-page apps) never fire "submit".
-    const button = event.composedPath().find((node) => node instanceof Element && (tagOf(node) === "BUTTON" ||
-      DOM.getAttribute.call(node, "role") === "button" ||
-      (tagOf(node) === "INPUT" && ["submit", "button"].includes(String(node.type).toLowerCase()))));
-    if (!button || button.form) return;
+    // Sign-in buttons outside a <form> (single-page apps) never fire "submit", nor do script
+    // buttons inside one.
+    const button = clickedButton(event);
+    if (!button) return;
+    const form = formOf(button);
+    if (form) { captureFormClick(event, button, form); return; }
+    if (intentOf(button) === "toggle") return;
     const inputs = formlessInputs(button);
     rememberStep(inputs);
-    if (inputs.some((input) => F.isPasswordField(input) && input.value)) void capture(inputs);
+    if (hasSecret(inputs)) void capture(inputs);
     // Single-page checkouts: a Pay / Save / Continue button outside a form.
     else if (/pay|place\s*order|save|continue|submit|confirm|proceed|checkout|next|add/i.test(String(button.textContent || button.value || "").slice(0, 80))) {
       void captureDetails(controlsIn(rootOf(button)).filter((control) => !control.form));
@@ -2156,8 +2231,9 @@
       void openFor(target, { force: true });
       return;
     }
-    if (event.key === "Enter" && isInput(target) && !target.form) {
-      if (F.isPasswordField(target) && target.value) void capture(formlessInputs(target));
+    if (event.key === "Enter" && isInput(target) && target.form) captureFormEnter(target);
+    else if (event.key === "Enter" && isInput(target)) {
+      if ((F.isPasswordField(target) || secret(target)) && target.value) void capture(formlessInputs(target));
       else rememberStep(formlessInputs(target));
     }
   }, true);

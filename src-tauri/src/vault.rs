@@ -2263,11 +2263,12 @@ impl UnlockedVault {
         {
             return Err(VaultError::InvalidEntry);
         }
-        // Only logins for this origin with exactly this username match; an empty username
-        // matches only saved logins whose username is empty too.
+        // Only logins for this origin with this username match (an e-mail address in any case,
+        // `browser::same_account`); an empty username matches only saved logins whose username
+        // is empty too.
         let mut conflict = false;
         for (id, _, saved_username) in self.matching_logins(origin)? {
-            if saved_username == username {
+            if browser::same_account(&saved_username, username) {
                 let (_, mut saved_password) = self
                     .selected_login(&id, origin)?
                     .ok_or(VaultError::BrowserLoginConflict)?;
@@ -2293,7 +2294,7 @@ impl UnlockedVault {
         let (saved_username, mut saved_password) = self.selected_login(id, origin)?.ok_or(VaultError::BrowserLoginConflict)?;
         let hash: [u8; 32] = Sha256::digest(saved_password.as_bytes()).into();
         saved_password.zeroize();
-        if saved_username != username || &hash != expected_hash { return Err(VaultError::BrowserLoginConflict); }
+        if !browser::same_account(&saved_username, username) || &hash != expected_hash { return Err(VaultError::BrowserLoginConflict); }
         let mut entry = self.list_entries()?.into_iter().find(|entry| entry["id"].as_str() == Some(id)).ok_or(VaultError::EntryNotFound)?;
         entry["secondaryValue"] = serde_json::Value::String(password.into());
         self.save_entry(entry)?;
@@ -5035,6 +5036,34 @@ mod tests {
         for field in ["id", "title", "notes", "favorite", "createdAt", "primaryValue", "tertiaryValue", "groupIds"] { assert_eq!(saved[field], entry[field], "{field}"); }
         assert_eq!(saved["secondaryValue"], "new-secret");
         assert_eq!(vault.local_change_count().unwrap(), 3);
+        drop(vault);
+        fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn an_email_typed_in_another_case_is_the_same_account_and_other_names_keep_their_case() {
+        use sha2::{Digest, Sha256};
+        let directory = std::env::temp_dir().join(format!("nuvori-browser-case-{}", Uuid::new_v4()));
+        let store = VaultStore::new(&directory);
+        let mut vault = store.create("twelve-character-password").unwrap();
+        assert!(vault.save_new_browser_login("https://example.com", "alice@example.com", "alice-secret", None).unwrap());
+        assert!(vault.save_new_browser_login("https://example.com", "Bob", "bob-secret", None).unwrap());
+        // Same password: already saved, no second login for "Alice@Example.com".
+        assert!(!vault.review_browser_login("https://example.com", "Alice@Example.com", "alice-secret").unwrap());
+        assert!(!vault.save_new_browser_login("https://example.com", "ALICE@example.com", "alice-secret", None).unwrap());
+        // New password: an update of the saved login, never a new one.
+        assert!(matches!(vault.review_browser_login("https://example.com", "Alice@Example.com", "changed"), Err(VaultError::BrowserLoginConflict)));
+        let id = vault.matching_logins("https://example.com").unwrap().into_iter().find(|(_, _, user)| user == "alice@example.com").unwrap().0;
+        let hash: [u8; 32] = Sha256::digest(b"alice-secret").into();
+        vault.update_browser_login("https://example.com", &id, "Alice@Example.com", "changed", &hash).unwrap();
+        let (saved_user, saved_password) = vault.selected_login(&id, "https://example.com").unwrap().unwrap();
+        assert_eq!((saved_user.as_str(), saved_password.as_str()), ("alice@example.com", "changed"), "the saved username keeps its case");
+        // A name that is not an e-mail address keeps its case: "bob" is another account.
+        assert!(vault.review_browser_login("https://example.com", "bob", "bob-secret").unwrap());
+        assert_eq!(vault.matching_logins("https://example.com").unwrap().len(), 2);
+        assert!(crate::browser::same_account("a@b.co", "A@B.CO"));
+        assert!(!crate::browser::same_account("Bob", "bob"));
+        assert!(!crate::browser::same_account("", "a@b.co"));
         drop(vault);
         fs::remove_dir_all(directory).unwrap();
     }

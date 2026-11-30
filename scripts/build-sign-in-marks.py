@@ -5,15 +5,17 @@ Input (downloaded once, not committed):
             the same release as the built-in website icons (scripts/build-site-icons.py).
 
 Only CC0 icons are used, as for the website icons. Simple Icons has no Microsoft, LinkedIn,
-Amazon or Slack mark (their owners asked for removal), so those providers get a letter tile in
-their brand color. A letter is not a logo, and a wrong or unlicensed logo is worse than a letter.
+Amazon or Slack mark (their owners asked for removal). Microsoft gets its four squares on a white
+tile, the logo Microsoft publishes for "Sign in with Microsoft" buttons. The others get a letter
+tile in their brand color. A letter is not a logo, and a wrong or unlicensed logo is worse than a letter.
 The marks only identify the sign-in method the user chose; they never decorate anything else.
 
-Output: {"source": ..., "marks": {id: {"title", "hex", "path"} or {"title", "hex", "letter"}}}
+Output: {"source": ..., "marks": {id: {"title", "hex", "path"}, {"title", "hex", "letter"}
+or {"title", "hex", "squares"}}}. "squares": four colors, a 2 x 2 grid in reading order.
 """
 import argparse, json, os, re, sys
 
-# Provider id -> Simple Icons slug, or None for a letter tile: (title, hex, letter).
+# Provider id -> Simple Icons slug, or None for a squares or letter tile.
 PROVIDERS = {
     "google": "google",
     "apple": "apple",
@@ -26,8 +28,10 @@ PROVIDERS = {
     "amazon": None,
     "slack": None,
 }
+SQUARES = {
+    "microsoft": ("Microsoft", "FFFFFF", ["F25022", "7FBA00", "00A4EF", "FFB900"]),
+}
 LETTERS = {
-    "microsoft": ("Microsoft", "737373", "M"),
     "linkedin": ("LinkedIn", "0A66C2", "in"),
     "amazon": ("Amazon", "232F3E", "a"),
     "slack": ("Slack", "4A154B", "S"),
@@ -49,6 +53,10 @@ def main():
     version = json.load(open(os.path.join(args.icons, "package.json"), encoding="utf-8"))["version"]
     marks = {}
     for provider, slug in PROVIDERS.items():
+        if provider in SQUARES:
+            title, hex_color, squares = SQUARES[provider]
+            marks[provider] = {"title": title, "hex": hex_color, "squares": squares}
+            continue
         if slug is None:
             title, hex_color, letter = LETTERS[provider]
             marks[provider] = {"title": title, "hex": hex_color, "letter": letter}
