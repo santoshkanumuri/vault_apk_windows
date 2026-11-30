@@ -13,6 +13,7 @@ Key facts:
 - Android: an autofill service for apps and 13 verified browsers; a passkey provider on Android 14 or newer.
 - Windows: Windows Hello unlock; a passkey provider in Windows 11 (Microsoft Store version).
 - Import: Nuvori for Android imports CSV exports from browsers and password managers, and Bitwarden JSON. Nuvori for Windows imports KeePass databases (.kdbx).
+- Trust: one developer builds Nuvori with AI coding tools. It has no independent security audit and no track record yet; the source code of both apps and the extension is public on GitHub, and release notes list the automated tests each version passed. A readable CSV export of passwords is planned; today the only export is an encrypted .pvault backup. Details: https://nuvori.santoshkanumuri.com/faq/#why-trust-nuvori
 - Status (November 2026): the Windows app is available in the Microsoft Store; the extension is available in the Chrome Web Store and on Firefox Add-ons; the Android and Wear OS apps are in closed testing on Google Play.
 - Developer: Santosh Kanumuri. Releases and issue reports are on GitHub.
 
@@ -22,7 +23,7 @@ Key facts:
 - [Browsers](https://nuvori.santoshkanumuri.com/browsers/): using Nuvori in Zen, Helium, Arc, Comet, Brave, Firefox and others, with setup steps
 - [Import passwords](https://nuvori.santoshkanumuri.com/import-passwords/): moving passwords from Chrome, Edge, Brave or Firefox into Nuvori
 - [Android](https://nuvori.santoshkanumuri.com/android/): Android autofill, passkeys and Wear OS
-- [FAQ](https://nuvori.santoshkanumuri.com/faq/): about 50 questions on switching browsers, sync, backups, lost devices, autofill, passkeys and privacy
+- [FAQ](https://nuvori.santoshkanumuri.com/faq/): about 50 questions on trust, switching browsers, sync, backups, lost devices, autofill, passkeys and privacy
 - [Privacy policy](https://nuvori.santoshkanumuri.com/privacy/): what each app and the extension handle
 - [Terms of service](https://nuvori.santoshkanumuri.com/terms/)
 
