@@ -224,6 +224,8 @@ fn validate(request: &BrowserRequest) -> Result<(), &'static str> {
     // "sign_in_methods": a sign-in body belongs to "record_sign_in" only, and that action needs one.
     if request.sign_in.is_some() != matches!(request.action, Action::RecordSignIn)
         || request.sign_in.as_ref().is_some_and(|details| !browser::valid_sign_in_details(details))
+        // "same_site_logins": a site's own login listing and `review_login` only.
+        || !browser::valid_same_site_request(request)
     {
         return Err("The browser request is incomplete.");
     }

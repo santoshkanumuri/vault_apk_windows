@@ -66,6 +66,7 @@ async function loadFeatures() {
     features = Array.isArray(result?.features) ? result.features : [];
   } catch { features = []; }
   showSearch();
+  showSameSite();
   return features;
 }
 
@@ -159,6 +160,7 @@ function setBusy(value) {
   for (const button of choices.querySelectorAll("button")) button.disabled = value;
   if (searchResults) for (const button of searchResults.querySelectorAll("button")) button.disabled = value;
   if (searchConfirmFill) searchConfirmFill.disabled = value;
+  for (const button of $("#same-site")?.querySelectorAll("button") || []) button.disabled = value;
 }
 
 function selectView(name) {
@@ -365,8 +367,10 @@ function pendingRow(item) {
     state.dataset.tone = "warning";
     state.append(iconNode("info"));
     const count = item.choices?.length || 0;
+    // "same_site_logins": an account saved for another page of this site names that page.
+    const elsewhere = count === 1 && item.choices[0].related === true && item.choices[0].site ? ` on ${item.choices[0].site}` : "";
     text.textContent = count > 1 ? "Choose which saved account to update."
-      : item.canUpdate ? `A different password is saved${item.username ? ` for ${item.username}` : ""}. Choose Update to replace it.`
+      : item.canUpdate ? `A different password is saved${item.username ? ` for ${item.username}` : ""}${elsewhere}. Choose Update to replace it.`
       : "A different password is saved for this site. Refresh the review to continue.";
   } else if (item.state === "confirm") {
     state.dataset.tone = "info";
@@ -415,7 +419,7 @@ function pendingRow(item) {
       name.textContent = choice.title || host.textContent;
       const user = document.createElement("span");
       user.className = "username";
-      user.textContent = choice.username || "No username";
+      user.textContent = [choice.username || "No username", choice.related === true && choice.site ? choice.site : ""].filter(Boolean).join(" · ");
       words.append(name, user);
       label.append(radio, words);
       picker.append(label);
@@ -434,6 +438,17 @@ function pendingRow(item) {
     }));
     if (many) updateButton.disabled = true;
     actions.append(updateButton);
+  }
+  if (item.state === "review" && item.canSaveNew) {
+    // Only accounts saved for other pages of this site matched, so this may be another account.
+    actions.append(textButton("Save as new", "btn small", run(async () => {
+      const approved = await chrome.runtime.sendMessage({ action: "approve_pending", id: item.id });
+      if (approved?.status !== "ok") { showMessage(approved?.message || "Refresh the review, then try again."); await refreshPending(); return; }
+      const result = await chrome.runtime.sendMessage({ action: "flush_pending" });
+      showMessage(result?.status === "review" ? "A password is already saved. Review its update below."
+        : result?.pending ? "Encrypted. Saves when Windows unlocks." : "Login saved.");
+      await refreshPending();
+    })));
   }
   if (item.state === "review") {
     actions.append(textButton("Refresh review", "btn small", run(async () => {
@@ -652,17 +667,18 @@ function accountRow(choice, fill = fillSelected) {
   title.textContent = choice.title || choice.username || "Saved login";
   const username = document.createElement("span");
   username.className = "username";
-  username.textContent = choice.searched
+  username.textContent = choice.searched || choice.sameSite
     ? [choice.username || "No username", choice.site || "No website saved"].join(" · ")
     : choice.username || "No username";
   text.append(title, username);
   const actions = document.createElement("span");
   actions.className = "row-actions";
-  actions.append(
+  actions.append(...[
     iconButton("user", "Copy username", () => copyUsername(choice)),
-    iconButton("copy", "Copy password", () => copyPassword(choice)),
+    // A login from another page of this site is only filled into this page, with a token for that click.
+    choice.sameSite ? null : iconButton("copy", "Copy password", () => copyPassword(choice)),
     textButton("Fill", "btn primary small", () => fill(choice)),
-  );
+  ].filter(Boolean));
   item.append(iconNode("key", "avatar"), text);
   if (choice.passkey === true) {
     // "passkey_mark": a passkey for this account is saved too.
@@ -777,6 +793,79 @@ searchConfirmFill?.addEventListener("click", async () => {
   const choice = searchPending;
   clearSearchConfirm();
   if (choice) await fillSelected(choice);
+});
+
+// ---------------------------------------------------------------------------
+// Logins from other pages of this site ("same_site_logins"): listed only after a click, each with
+// the address it is saved for (samesite.js). The page's own list never has them.
+
+const SameSite = typeof NuvoriSameSite === "object" ? NuvoriSameSite : null;
+const sameSiteSection = $("#same-site-section");
+const sameSiteButton = $("#same-site-show");
+const sameSiteResults = $("#same-site-results");
+const sameSiteList = $("#same-site");
+const sameSiteStatus = $("#same-site-status");
+const SAME_SITE_SHOW = "Show logins from other pages of this site";
+
+function showSameSite() {
+  if (!sameSiteSection) return;
+  sameSiteSection.hidden = !(SameSite && origin && supports("same_site_logins"));
+}
+
+function resetSameSite() {
+  if (!sameSiteSection) return;
+  sameSiteList.replaceChildren();
+  sameSiteResults.hidden = true;
+  sameSiteStatus.textContent = "";
+  sameSiteButton.textContent = SAME_SITE_SHOW;
+  sameSiteButton.setAttribute("aria-expanded", "false");
+}
+
+/** This tab's logins from other pages of its site, each with a one-use token for this page; throws with the reason when there is no list. */
+async function loadSameSite(forOrigin) {
+  const response = await callHost(makeRequest("query_credentials", forOrigin, { sameSite: true }));
+  const rows = SameSite.listing(response);
+  if (rows === null) throw new Error(SameSite.statusText(null, response));
+  return rows;
+}
+
+/** Fills with a token asked for on this click: the one from the list may be spent or expired. */
+async function fillSameSite(choice) {
+  if (busy) return;
+  setBusy(true);
+  try {
+    await sameTabStillOpen();
+    const fresh = (await loadSameSite(origin)).find((row) => row.id === choice.id);
+    if (!fresh) throw new Error("This login is no longer saved for this site. Show the list again.");
+    choice.selectionToken = fresh.selectionToken;
+  } catch (error) {
+    showMessage(error instanceof Error ? error.message : "Could not fill this account.");
+    return;
+  } finally {
+    setBusy(false);
+  }
+  await fillSelected(choice);
+}
+
+sameSiteButton?.addEventListener("click", async () => {
+  if (busy || !SameSite || !origin) return;
+  if (sameSiteButton.getAttribute("aria-expanded") === "true") { resetSameSite(); return; }
+  setBusy(true);
+  try {
+    const forOrigin = origin;
+    await sameTabStillOpen();
+    const rows = await loadSameSite(forOrigin);
+    if (origin !== forOrigin) return;
+    sameSiteList.replaceChildren(...rows.map((row) => accountRow(row, fillSameSite)));
+    sameSiteResults.hidden = rows.length === 0;
+    sameSiteStatus.textContent = SameSite.statusText(rows);
+    sameSiteButton.textContent = "Hide logins from other pages of this site";
+    sameSiteButton.setAttribute("aria-expanded", "true");
+  } catch (error) {
+    sameSiteStatus.textContent = error instanceof Error ? error.message : SameSite.statusText(null);
+  } finally {
+    setBusy(false);
+  }
 });
 
 // ---------------------------------------------------------------------------
@@ -957,6 +1046,7 @@ async function findAccounts() {
   setBusy(true);
   choices.replaceChildren();
   emptyAccounts.hidden = true;
+  resetSameSite();
   try {
     ({ tabId, origin } = await currentHttpsTab());
     const response = await callHost(makeRequest("query_credentials", origin));
@@ -967,6 +1057,7 @@ async function findAccounts() {
     }
     retryDelay = 2000;
     showSearch();
+    showSameSite();
     void loadSignIns();
     void loadCodes();
     void loadItems();
@@ -982,6 +1073,7 @@ async function findAccounts() {
     showMessage(error instanceof Error ? error.message : "Could not reach Nuvori for Windows.");
     if (["locked", "offline"].includes(connection.dataset.state)) {
       if (searchSection) searchSection.hidden = true;
+      if (sameSiteSection) sameSiteSection.hidden = true;
       forgetSearch();
       retryTimer = setTimeout(findAccounts, retryDelay);
       retryDelay = Math.min(retryDelay * 2, 15000);

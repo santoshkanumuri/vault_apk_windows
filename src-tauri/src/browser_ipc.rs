@@ -269,6 +269,25 @@ pub trait BrowserCredentialProvider: Send + Sync + 'static {
         Ok(None)
     }
 
+    /// "same_site_logins": logins saved for another origin of this site (`site` says which), for
+    /// the popup's labelled list. Never the page's own list.
+    fn query_same_site_credentials(&self, _origin: &str) -> Result<Vec<LoginCandidate>, BrowserIpcError> {
+        Ok(Vec::new())
+    }
+    /// "same_site_logins": one login from that list, if it is still saved for this site.
+    fn load_same_site_credential(&self, _id: &str, _origin: &str) -> Result<Option<SelectedCredential>, BrowserIpcError> {
+        Ok(None)
+    }
+    /// "same_site_logins": `review_login`, but the account saved for another origin of this site
+    /// counts too (already saved with this password, or a different password to update).
+    fn review_login_on_site(&self, origin: &str, username: &str, password: &str) -> Result<bool, BrowserIpcError> {
+        self.review_login(origin, username, password)
+    }
+    /// "same_site_logins": `update_login` for an update choice saved for another origin of this site.
+    fn update_same_site_login(&self, _origin: &str, _id: &str, _username: &str, _password: &str, _expected_hash: &[u8; 32]) -> Result<(), BrowserIpcError> {
+        Err(BrowserIpcError::LoginConflict)
+    }
+
     /// "cards" / "profiles" / "codes": (id, title, subtitle) for `kind`. `all` lists every code.
     fn query_items(&self, _kind: ItemKind, _origin: &str, _all: bool) -> Result<Vec<LoginCandidate>, BrowserIpcError> {
         Ok(Vec::new())
@@ -337,6 +356,9 @@ enum GrantKind {
     /// "all_logins": a login the user picked from every saved login, for a site it is not saved for.
     /// It fills only; it never updates the login.
     AnyLogin,
+    /// "same_site_logins": a login saved for another origin of this site, picked from the popup's
+    /// labelled list or chosen for an update. Released only after the app checks the site again.
+    SameSiteLogin,
     Item(ItemKind),
     Cvv,
 }
@@ -489,18 +511,20 @@ impl SelectionGrants {
         true
     }
 
-    /// The grant's kind (`Login` or `AnyLogin`) when the token may release this login here.
+    /// The grant's kind (`Login`, `AnyLogin` or `SameSiteLogin`) when the token may release this login here.
     fn consume(&mut self, token: &str, record_id: &str, origin: &str) -> Option<GrantKind> {
         let grant = self.grants.remove(token)?;
         (grant.expires > Instant::now() && grant.record_id == record_id && grant.origin == origin && grant.password_hash.is_none()
-            && matches!(grant.kind, GrantKind::Login | GrantKind::AnyLogin))
+            && matches!(grant.kind, GrantKind::Login | GrantKind::AnyLogin | GrantKind::SameSiteLogin))
             .then_some(grant.kind)
     }
 
-    fn consume_update(&mut self, token: &str, id: &str, origin: &str) -> Option<[u8; 32]> {
+    /// The approved password fingerprint and the grant's kind (`Login` or `SameSiteLogin`).
+    fn consume_update(&mut self, token: &str, id: &str, origin: &str) -> Option<([u8; 32], GrantKind)> {
         let grant = self.grants.remove(token)?;
-        if grant.expires <= Instant::now() || grant.record_id != id || grant.origin != origin || grant.kind != GrantKind::Login { return None; }
-        grant.password_hash
+        if grant.expires <= Instant::now() || grant.record_id != id || grant.origin != origin
+            || !matches!(grant.kind, GrantKind::Login | GrantKind::SameSiteLogin) { return None; }
+        grant.password_hash.map(|hash| (hash, grant.kind))
     }
 }
 
@@ -1171,6 +1195,7 @@ fn handle_request_with(
     // "sign_in_methods": a sign-in body belongs to "record_sign_in" only, and that action needs one.
     if request.sign_in.is_some() != matches!(request.action, BrowserAction::RecordSignIn)
         || request.sign_in.as_ref().is_some_and(|details| !valid_sign_in_details(details))
+        || !crate::browser::valid_same_site_request(&request)
     {
         return Ok(BrowserResponse::invalid(request.request_id, "The browser request is incomplete."));
     }
@@ -1241,7 +1266,10 @@ fn handle_request_with(
             if every && !grants.lock().expect("browser grant lock poisoned").allow_bulk_listing() {
                 return Ok(BrowserResponse::invalid(request.request_id, "Too many requests. Try again in a minute."));
             }
-            let listed = if every { provider.query_all_credentials() } else { provider.query_credentials(&origin) };
+            let same_site = request.same_site == Some(true);
+            let listed = if every { provider.query_all_credentials() }
+                else if same_site { provider.query_same_site_credentials(&origin) }
+                else { provider.query_credentials(&origin) };
             let candidates = match listed {
                 Ok(candidates) => candidates,
                 Err(BrowserIpcError::VaultLocked) => {
@@ -1258,7 +1286,7 @@ fn handle_request_with(
                 if candidate.id.is_empty() || candidate.id.len() > 256 {
                     continue;
                 }
-                let kind = if every { GrantKind::AnyLogin } else { GrantKind::Login };
+                let kind = if every { GrantKind::AnyLogin } else if same_site { GrantKind::SameSiteLogin } else { GrantKind::Login };
                 let selection_token = token_store.issue_kind(candidate.id.clone(), &origin, kind)?;
                 credentials.push(CredentialChoice {
                     id: candidate.id,
@@ -1357,10 +1385,10 @@ fn handle_request_with(
                     sealed_login: None, features: None, appearance: None, item: None, icon_wanted: false, sign_ins: None,
                 });
             };
-            let loaded = if granted == GrantKind::AnyLogin {
-                provider.load_any_credential(&record_id)
-            } else {
-                provider.load_selected_credential(&record_id, &origin)
+            let loaded = match granted {
+                GrantKind::AnyLogin => provider.load_any_credential(&record_id),
+                GrantKind::SameSiteLogin => provider.load_same_site_credential(&record_id, &origin),
+                _ => provider.load_selected_credential(&record_id, &origin),
             };
             let selected = match loaded {
                 Ok(selected) => selected,
@@ -1543,6 +1571,8 @@ fn handle_request_with(
         BrowserAction::CommitLogin | BrowserAction::UpdateLogin | BrowserAction::ReviewLogin => {
             let updating = matches!(request.action, BrowserAction::UpdateLogin);
             let reviewing = matches!(request.action, BrowserAction::ReviewLogin);
+            // "same_site_logins": the extension can show update choices saved for another origin of this site.
+            let same_site = request.same_site == Some(true);
             let Some(sealed) = request.sealed_login else {
                 return Ok(BrowserResponse::invalid(request.request_id, "Missing pending login."));
             };
@@ -1583,13 +1613,18 @@ fn handle_request_with(
                     return Ok(BrowserResponse::invalid(request.request_id, "Review this account before updating it."));
                 };
                 let expected = grants.lock().expect("browser grant lock poisoned").consume_update(&token, &id, &origin);
-                let Some(expected) = expected else {
+                let Some((expected, kind)) = expected else {
                     return Ok(BrowserResponse { version: BROWSER_PROTOCOL_VERSION, request_id: request.request_id,
                         status: "selection_expired".into(), message: "Review this update again; its approval expired.".into(),
                         credentials: None, credential: None, sealed_login: None, features: None, appearance: None, item: None, icon_wanted: false, sign_ins: None, });
                 };
-                provider.update_login(&origin, &id, &pending.username, &pending.password, &expected).map(|_| true)
-            } else if reviewing { provider.review_login(&origin, &pending.username, &pending.password) }
+                if kind == GrantKind::SameSiteLogin {
+                    provider.update_same_site_login(&origin, &id, &pending.username, &pending.password, &expected).map(|_| true)
+                } else {
+                    provider.update_login(&origin, &id, &pending.username, &pending.password, &expected).map(|_| true)
+                }
+            } else if reviewing && same_site { provider.review_login_on_site(&origin, &pending.username, &pending.password) }
+            else if reviewing { provider.review_login(&origin, &pending.username, &pending.password) }
             else { provider.save_new_login(&origin, &pending.username, &pending.password, title) };
             let (status, message) = match saved {
                 Ok(true) if reviewing => ("needs_save", "Review this new account before saving it."),
@@ -1604,20 +1639,29 @@ fn handle_request_with(
             // (empty for password-only forms). Each token is bound to its record, the origin and
             // that record's current password fingerprint, and expires like any selection.
             let credentials = if status == "account_exists" {
+                // Logins saved for this origin first, then (asked with `sameSite`) those saved for
+                // another origin of the site, each with the site it is saved for.
+                let on_site = if same_site { provider.query_same_site_credentials(&origin)? } else { Vec::new() };
                 let matches: Vec<_> = provider.query_credentials(&origin)?.into_iter()
-                    .filter(|candidate| crate::browser::same_account(&candidate.username, &pending.username)
+                    .map(|candidate| (candidate, false))
+                    .chain(on_site.into_iter().map(|candidate| (candidate, true)))
+                    .filter(|(candidate, _)| crate::browser::same_account(&candidate.username, &pending.username)
                         && !candidate.id.is_empty() && candidate.id.len() <= 256)
                     .take(MAX_CANDIDATES)
                     .collect();
                 let mut choices = Vec::with_capacity(matches.len());
-                for candidate in matches {
-                    let Some(mut selected) = provider.load_selected_credential(&candidate.id, &origin)? else { continue };
+                for (candidate, related) in matches {
+                    let loaded = if related { provider.load_same_site_credential(&candidate.id, &origin)? }
+                        else { provider.load_selected_credential(&candidate.id, &origin)? };
+                    let Some(mut selected) = loaded else { continue };
                     let hash: [u8; 32] = Sha256::digest(selected.password.as_bytes()).into();
                     selected.password.zeroize();
                     let mut grants = grants.lock().expect("browser grant lock poisoned");
-                    let token = grants.issue(candidate.id.clone(), &origin)?;
+                    let token = if related { grants.issue_kind(candidate.id.clone(), &origin, GrantKind::SameSiteLogin)? }
+                        else { grants.issue(candidate.id.clone(), &origin)? };
                     grants.grants.get_mut(&token).expect("issued update grant").password_hash = Some(hash);
-                    choices.push(CredentialChoice { id: candidate.id, title: candidate.title, username: candidate.username, selection_token: token, related: false, passkey: false, color: None, site: None, preview: None });
+                    let site = if related { candidate.site } else { None };
+                    choices.push(CredentialChoice { id: candidate.id, title: candidate.title, username: candidate.username, selection_token: token, related, passkey: false, color: None, site, preview: None });
                 }
                 (!choices.is_empty()).then_some(choices)
             } else { None };
@@ -1805,6 +1849,10 @@ fn read_frame(reader: &mut impl Read) -> io::Result<Vec<u8>> {
     reader.read_exact(&mut message)?;
     Ok(message)
 }
+
+#[cfg(test)]
+#[path = "browser_ipc_same_site_tests.rs"]
+mod same_site_tests;
 
 #[cfg(test)]
 mod tests {
@@ -2048,7 +2096,7 @@ mod tests {
         assert!(grants.consume_update(&update, "login-1", "https://other.example.com").is_none());
         let update = grants.issue("login-1".into(), "https://example.com").unwrap();
         grants.grants.get_mut(&update).unwrap().password_hash = Some([7; 32]);
-        assert_eq!(grants.consume_update(&update, "login-1", "https://example.com"), Some([7; 32]));
+        assert_eq!(grants.consume_update(&update, "login-1", "https://example.com"), Some(([7; 32], GrantKind::Login)));
         assert!(grants.consume_update(&update, "login-1", "https://example.com").is_none());
     }
 
@@ -2196,7 +2244,7 @@ mod tests {
         status.origin = String::new();
         let locked = handle_request(status, &provider, &grants).unwrap();
         assert_eq!(locked.status, "locked");
-        assert_eq!(locked.features.as_ref().unwrap().len(), crate::browser::BROWSER_FEATURES.len());
+        assert_eq!(locked.features.as_ref().unwrap().len(), crate::browser::BROWSER_FEATURES.len() + crate::browser::LOGIN_MATCH_FEATURES.len());
         *provider.write().unwrap() = Some(Arc::new(ExampleProvider));
         let mut status = request(BrowserAction::Status, None, None);
         status.origin = String::new();
@@ -2391,7 +2439,7 @@ mod tests {
         let mut store = grants.lock().unwrap();
         let hash: [u8; 32] = Sha256::digest(b"old-b").into();
         assert!(store.consume_update(&choices[0].selection_token, "b", "https://example.com").is_none(), "token is bound to its record");
-        assert_eq!(store.consume_update(&choices[1].selection_token, "b", "https://example.com"), Some(hash));
+        assert_eq!(store.consume_update(&choices[1].selection_token, "b", "https://example.com"), Some((hash, GrantKind::Login)));
         assert!(store.consume_update(&choices[1].selection_token, "b", "https://example.com").is_none(), "one use");
         drop(store);
         let mut commit = request(BrowserAction::CommitLogin, None, None);
@@ -2592,7 +2640,7 @@ mod tests {
     fn sign_in_methods_are_listed_only_while_the_setting_is_on() {
         let on = live_features(ok_response("r".into(), None, None), true).features.unwrap();
         let off = live_features(ok_response("r".into(), None, None), false).features.unwrap();
-        assert_eq!(on.len(), crate::browser::BROWSER_FEATURES.len() + 1);
+        assert_eq!(on.len(), crate::browser::BROWSER_FEATURES.len() + crate::browser::LOGIN_MATCH_FEATURES.len() + 1);
         assert!(on.contains(&"sign_in_methods".to_owned()));
         assert!(!off.contains(&"sign_in_methods".to_owned()));
         let parsed: BrowserRequest = serde_json::from_str(

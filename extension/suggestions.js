@@ -1557,7 +1557,8 @@
         el("span", { class: "dot" }),
         el("span", { class: "text" },
           el("span", { class: "title", text: choice.title || prompt.host }),
-          el("span", { class: "sub", text: choice.username || "No username" })));
+          // "same_site_logins": an account saved for another page of this site names that page.
+          el("span", { class: "sub", text: [choice.username || "No username", choice.related === true && choice.site ? choice.site : ""].filter(Boolean).join(" · ") })));
       const pick = (event) => {
         if (card.busy || !card.surface.canActivate(event, row)) return;
         card.choice = choice.id;
@@ -1636,13 +1637,18 @@
       const choices = Array.isArray(prompt.choices) ? prompt.choices : [];
       const many = choices.length > 1;
       const who = prompt.username || "No username";
+      const elsewhere = !many && choices[0]?.related === true && choices[0].site ? choices[0].site : "";
       nodes.push(el("h2", { text: many ? `Update a password on ${prompt.host}?` : `Update password for ${who}?` }),
-        el("p", { class: "desc", text: many ? "Choose which saved account to update." : `A different password is saved for this account on ${prompt.host}.` }));
+        el("p", { class: "desc", text: many ? "Choose which saved account to update."
+          : elsewhere ? `This account is saved for ${elsewhere} with a different password.`
+          : `A different password is saved for this account on ${prompt.host}.` }));
       if (many) nodes.push(choiceList(prompt));
+      if (prompt.keepsHistory === true) nodes.push(el("p", { class: "desc", text: "Nuvori keeps the old password under Previous passwords on this PC." }));
       const update = cardButton("Update", "update", "primary");
       if (many) update.setAttribute("aria-disabled", "true");
       card.updateButton = update;
-      nodes.push(el("div", { class: "actions" }, update, cardButton("Not now", "dismiss")));
+      // Only accounts saved for other pages of this site matched, so this may be another account.
+      nodes.push(el("div", { class: "actions" }, update, prompt.canSaveNew === true ? cardButton("Save as new", "save") : null, cardButton("Not now", "dismiss")));
     } else {
       nodes.push(el("h2", { text: `A different password is saved for ${prompt.host}` }),
         el("p", { class: "desc", text: "Open Nuvori to choose which account to update." }));

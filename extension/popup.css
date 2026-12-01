@@ -203,3 +203,7 @@ input[role="switch"]:checked::after { transform: translateX(16px); background: v
 .search-status:empty { display: none; }
 #search-confirm { margin: 0 0 8px; }
 #search-confirm .actions { margin-top: 8px; }
+
+/* "same_site_logins": logins from other pages of this site, listed only after a click. */
+#same-site-section { margin: 8px 0; }
+#same-site-results { margin-bottom: 8px; }
