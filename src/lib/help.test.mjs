@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { helpSections, helpTopics, searchHelp } from "./help.ts";
 
 /** Every page a help shortcut may open. A typo here would be a button that goes nowhere. */
-const PAGES = ["home", "codes", "signins", "notes", "sync", "settings", "activity", "trash", "more"];
+const PAGES = ["home", "codes", "signins", "notes", "sync", "backups", "settings", "activity", "trash", "more"];
 const SETTINGS_SECTIONS = ["security", "browser", "devices", "appearance", "colors", "data", "about", "danger"];
 
 test("every answer is a question with an answer and a section", () => {
@@ -74,4 +74,21 @@ test("case is ignored, as in the vault's search", () => {
   assert.ok(searchHelp("KeePass").length >= 1);
   assert.deepEqual(searchHelp("Google DRIVE"), searchHelp("google drive"));
   assert.ok(searchHelp("google drive").length >= 2);
+});
+
+test("the recovery answers send people to steps that keep their items", () => {
+  const answer = (question) => helpTopics.find((topic) => topic.question === question)?.answer ?? "";
+  // A forgotten master password: paired devices share it, and Reset under Danger zone needs it.
+  const forgot = answer("I forgot my master password. What now?");
+  assert.match(forgot, /same master password/);
+  assert.match(forgot, /Start fresh on this PC/);
+  assert.doesNotMatch(forgot, /still has the vault|Danger zone/);
+  // A lost phone: Mark as lost keeps this PC's items for the next group; leaving adds them again.
+  const lost = answer("I lost or reset my phone. What now?");
+  assert.match(lost, /Mark as lost/);
+  assert.match(lost, /Create QR/);
+  assert.match(answer("How do I stop syncing this PC?"), /Mark as lost/);
+  assert.match(answer("How do I move to a new phone?"), /Complete transfer/);
+  assert.ok(searchHelp("lost phone").some((topic) => topic.question === "I lost or reset my phone. What now?"));
+  assert.ok(searchHelp("drive backup").length >= 1, "Google Drive backup is findable");
 });

@@ -122,8 +122,8 @@ export const helpTopics: HelpTopic[] = [
     section: "Locking and unlocking",
     question: "I forgot my master password. What now?",
     answer:
-      "Nuvori cannot reset or recover it: the vault's key comes from that password and nobody else holds it. If this PC is paired, your phone still has the vault, so you can reset this PC's vault in Settings under Danger zone and pair again. Your other devices keep their own copies.",
-    go: { label: "Open Danger zone", route: { page: "settings", section: "danger" } },
+      "Nuvori can't reset or recover it: the vault's key comes from that password and nobody else holds it. If this PC is paired, your phone and other devices use the same master password, so they can't open the vault without it either, and a backup opens only with the master password it was made with. If Windows Hello is on, it still unlocks this PC until Nuvori asks for the master password again, 1 day after you last typed it unless you changed that in Settings; fingerprint unlock on your phone also lasts only until it asks. Changing the master password needs the current one. To start over on this PC, choose Forgot the password or starting over? on the unlock screen, then Start fresh on this PC and type RESET. That deletes this PC's vault without its password, and items that are only on this PC are lost. Pairing again needs the master password your phone's vault uses.",
+    go: { label: "Open Security settings", route: SECURITY },
   },
   {
     section: "Passkeys",
@@ -155,9 +155,30 @@ export const helpTopics: HelpTopic[] = [
   },
   {
     section: "Sync with your phone",
+    question: "What's the difference between Google Drive sync and Google Drive backup?",
+    answer:
+      "Sync carries each change between paired devices through your Drive when they aren't on the same Wi-Fi, so it only helps while another device still has your vault. Backup saves a whole encrypted copy of this PC's vault in your Drive on the schedule you choose, paired or not. It runs while this PC is unlocked, and a missed one runs at the next unlock. Open Settings and choose Google Drive backup under Your data to turn it on. A backup opens only with the master password it was made with, and the Backups page shows which one. Nuvori for Android restores it: when you set up Nuvori on a phone, choose Restore a backup and sign in to the same Google account.",
+    go: { label: "Open Backups", route: { page: "backups" } },
+  },
+  {
+    section: "Sync with your phone",
     question: "Why can't this PC add or remove devices?",
     answer:
       "Only the managing device signs those changes, and that is a phone or tablet. This PC can sync edits, but invitations and removals happen on the managing phone. If a device is listed as removed here, your phone removed it and this PC was told at the next sync.",
+    go: { label: "Open Devices & sync", route: SYNC },
+  },
+  {
+    section: "Sync with your phone",
+    question: "I lost or reset my phone. What now?",
+    answer:
+      "This PC keeps your items and keeps working. Don't leave the group or reset this PC. Open Devices & sync and, under Devices, choose Mark as lost, so this PC stops taking changes from the old phone. Then a phone or tablet has to manage your devices again. If another one still has your vault, mark the old phone as lost there too and tap Make this the managing device. If not, set up Nuvori on the new phone with this PC's master password and choose New vault, or Restore a backup to start from a Google Drive backup. Either way, tap Create QR in that device's Devices & sync, then pair this PC with it on the Devices & sync page: this PC keeps its items, with no duplicates, and the phone gets them. Changes that never left the old phone are lost unless a backup has them. If the lost phone wasn't your managing device, remove it on the one that is instead.",
+    go: { label: "Open Devices & sync", route: SYNC },
+  },
+  {
+    section: "Sync with your phone",
+    question: "How do I move to a new phone?",
+    answer:
+      "Keep the old phone until this PC lists the new one under Devices on the Devices & sync page. Set up Nuvori on the new phone, choose Join an existing vault and use the same master password. On the old phone, open Devices & sync and tap Create QR, scan it with the new phone, and check that both show the same code. Then move the managing role: on the old phone, tap Offer to and the new phone's name under Managing role, tap Accept managing role on the new phone, sync both, and tap Complete transfer on the old phone. This PC doesn't need pairing again: it syncs with the new phone over Wi-Fi, or through Google Drive once the new phone connects it too. Turn on Google Drive backup on the new phone under Backup and import. Last, on the old phone, tap Remove this device from the group and choose Leave and empty this device.",
     go: { label: "Open Devices & sync", route: SYNC },
   },
   {
@@ -178,7 +199,7 @@ export const helpTopics: HelpTopic[] = [
     section: "Sync with your phone",
     question: "How do I stop syncing this PC?",
     answer:
-      "Open Settings and choose Leave group under Danger zone. You can keep this PC's items or start with an empty vault. Your phone is told the next time the devices reach each other, and your other devices are not touched.",
+      "Open Settings and choose Leave group under Danger zone. You can keep this PC's items or start with an empty vault. Your phone is told the next time the devices reach each other, and your other devices are not touched. If your phone is lost, choose Mark as lost on the Devices & sync page instead: items a PC keeps after leaving are added as new copies if it pairs again.",
     go: { label: "Open Danger zone", route: { page: "settings", section: "danger" } },
   },
   {
