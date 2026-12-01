@@ -48,6 +48,8 @@ export type VaultEntry = {
   totpPeriod: number;
   /** A login's "Linked code": the id of an authenticator item in this vault, or "". */
   linkedAuthenticatorId: string;
+  /** A login's linked websites: exact https origins, one per line, that it also fills on. Android's "Fill and link" adds them; synced (lib/websites.ts). */
+  autofillOrigins?: string;
   notes: string;
   tags: string;
   favorite: boolean;
@@ -532,6 +534,8 @@ export const api = {
   openWindowsSettings: (page: "passkeys" | "apps") => call<void>("open_windows_settings", { page }),
   /** Opens a web or mail link from a note, after the person confirmed it. */
   openNoteLink: (link: string) => call<void>("open_note_link", { link }),
+  /** "Open website" on a login: an http or https address, in the default browser (website_links.rs). */
+  openWebsite: (address: string) => call<void>("open_website", { address }),
   listConflicts: () => call<SyncConflict[]>("list_conflicts"),
   resolveConflict: (id: string, keep: "local" | "remote") => call<AppSnapshot>("resolve_conflict", { id, keep }),
   photoSyncStatus: () => call<PhotoSyncStatus>("photo_sync_status"),

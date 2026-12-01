@@ -14,6 +14,7 @@ import { api, type EntryDraft, type VaultEntry } from "../../lib/api";
 import { DEFAULT_CARD_COLOR, defaultCardColor, usedColors } from "../../lib/cardColors";
 import { categories, emptyEntry, foldersFor, profileFields, profileFrom, type Category, type Profile } from "../../lib/entries";
 import { codeLabel, codesToLink } from "../../lib/linkedCode";
+import { LinkedWebsitesField } from "../../components/LinkedWebsites";
 import { cx } from "../../lib/format";
 import { passwordStrength } from "../../lib/strength";
 import { isValidSecret } from "../../lib/totp";
@@ -190,6 +191,7 @@ function LoginFields({ draft, set, errors, codes }: { draft: EntryDraft; set: <K
       </div>
     )}
     <TextField label={strings.website} value={draft.tertiaryValue} onValue={(v) => set("tertiaryValue", v)} placeholder={strings.httpsExampleCom} type="url" spellCheck={false} />
+    <LinkedWebsitesField value={draft.autofillOrigins} website={draft.tertiaryValue} onChange={(v) => set("autofillOrigins", v)} />
     {/* "Linked code", as on the phone: this login shows that code's one-time code too. */}
     {(codes.length > 0 || draft.linkedAuthenticatorId) && (
       <SelectField label={strings.linkedCode} value={draft.linkedAuthenticatorId} onValue={(v) => set("linkedAuthenticatorId", v)}

@@ -16,6 +16,7 @@ import { deleteMessage, restoreDeleted } from "../../lib/trash";
 import { categoryForType, profileFields, profileFrom, typeLabel } from "../../lib/entries";
 import { codeLabel, linkedCode } from "../../lib/linkedCode";
 import { iconHints } from "../../lib/siteIcons";
+import { LoginWebsites } from "../../components/LinkedWebsites";
 import { formatDateTime, groupCardNumber, groupCode, hostFromUrl, maskCard, relativeTime } from "../../lib/format";
 import { totpAt } from "../../lib/totp";
 import { useTotpCodes } from "../codes/useTotp";
@@ -221,7 +222,7 @@ function EntryFields({ entry, entries }: { entry: VaultEntry; entries: VaultEntr
     case "PASSWORD": return <>
       <DetailField label={strings.username} value={entry.primaryValue} />
       <DetailField label={strings.password} value={entry.secondaryValue} secret mono />
-      <DetailField label={strings.website} value={entry.tertiaryValue} />
+      <LoginWebsites entry={entry} />
       {code && <LiveCodeField entry={code} label={strings.linkedCode} note={codeLabel(code)} />}
     </>;
     case "CARD": return <>

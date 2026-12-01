@@ -72,6 +72,7 @@ pub mod sync;
 mod totp;
 pub mod unlock_throttle;
 pub mod vault;
+mod website_links;
 pub mod wire;
 
 use std::{
@@ -4006,6 +4007,7 @@ pub fn run() {
             build_status,
             open_windows_settings,
             open_note_link,
+            website_links::open_website,
             cloud_status,
             cloud_connect,
             cloud_cancel_connect,
