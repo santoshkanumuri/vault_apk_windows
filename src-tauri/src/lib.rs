@@ -23,6 +23,7 @@ pub mod epoch_keys;
 pub mod duplicates;
 pub mod hello;
 pub mod hello_window;
+mod forgot_password;
 pub mod identity;
 pub mod incoming;
 pub mod incoming_apply;
@@ -3785,6 +3786,7 @@ pub fn run() {
             reset_vault,
             change_master_password,
             switch_master_password,
+            forgot_password::set_master_password_with_hello,
             start_fresh,
             list_notes,
             save_note,

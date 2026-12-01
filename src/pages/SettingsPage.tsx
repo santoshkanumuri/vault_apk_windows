@@ -31,6 +31,9 @@ import { managerLabel } from "../lib/deviceList";
 import { browserIndicator, syncIndicator } from "../lib/syncState";
 import { accountText, strings } from "../strings";
 import { passwordStrength } from "../lib/strength";
+import { FORGOT_SECTION } from "../lib/forgotPassword";
+import { ForgotPasswordDialog, useForgotPasswordDialog } from "./ForgotPassword";
+import { forgotPasswordText } from "../text/forgot-password";
 
 
 export function SettingsPage({ section }: { section?: string }) {
@@ -68,7 +71,7 @@ export function SettingsPage({ section }: { section?: string }) {
       <SettingsGroup title={strings.security} id="settings-security">
         <SettingsRow icon={LockKeyhole} title={strings.lockNow} description={strings.shortcutCtrlL} control={<Button size="sm" icon={LockKeyhole} onClick={() => void lock()}>{strings.lock}</Button>} />
         <HelloRow />
-        <ChangePasswordRow />
+        <ChangePasswordRow forgot={section === FORGOT_SECTION} />
         <QuickSearchRow />
         <AutoTypeRow />
         {build && <PasskeyProviderRow state={build.passkeyProvider} />}
@@ -258,11 +261,14 @@ function HelloRow() {
 /**
  * Change master password (Android Settings > Change master password). The vault stays unlocked:
  * only the key file changes (`change_master_password`). New passwords follow the create-vault rules.
+ * "Don't remember it?" sets one with Windows Hello instead (ForgotPassword.tsx); `forgot` opens it
+ * after the lock screen's Windows Hello choice.
  */
-function ChangePasswordRow() {
+function ChangePasswordRow({ forgot = false }: { forgot?: boolean }) {
   const { snapshot } = useVault();
   const membership = useMembership();
   const toast = useToast();
+  const [forgotOpen, setForgotOpen] = useForgotPasswordDialog(forgot, membership);
   const [open, setOpen] = useState(false);
   const [current, setCurrent] = useState("");
   const [replacement, setReplacement] = useState("");
@@ -296,10 +302,10 @@ function ChangePasswordRow() {
 
   return (
     <>
-      <SettingsRow icon={KeyRound} title={accountText.changeMasterPassword}
+      <SettingsRow icon={KeyRound} title={accountText.changeMasterPassword} id={`settings-${FORGOT_SECTION}`}
         description={snapshot.enrolled ? accountText.pairedChangeOnPhone(managerLabel(membership.data?.managerName)) : accountText.changeMasterPasswordRow}
         control={snapshot.enrolled ? undefined : <Button size="sm" onClick={() => setOpen(true)}>{accountText.changePassword}</Button>}>
-        {snapshot.enrolled && <p className="settings-detail muted small">{accountText.pairedOrLeaveGroup}</p>}
+        {snapshot.enrolled && <p className="settings-detail muted small">{accountText.pairedOrLeaveGroup} {forgotPasswordText.pairedRow}</p>}
       </SettingsRow>
       <Dialog open={open} onClose={close} title={accountText.changeMasterPassword} locked={busy}
         footer={<>
@@ -311,7 +317,8 @@ function ChangePasswordRow() {
           {error && <StatusBanner kind="error">{error}</StatusBanner>}
           {busy && <StatusBanner kind="info">{accountText.changing}</StatusBanner>}
           <PasswordField label={accountText.currentPassword} value={current} onValue={(value) => { setCurrent(value); setError(""); }}
-            autoComplete="current-password" capsLockWarning disabled={busy} data-autofocus />
+            autoComplete="current-password" capsLockWarning disabled={busy} data-autofocus
+            trailing={<button type="button" className="link-button" disabled={busy} onClick={() => { close(); setForgotOpen(true); }}>{forgotPasswordText.dontRemember}</button>} />
           <PasswordField label={accountText.newPassword} value={replacement} onValue={(value) => { setReplacement(value); setError(""); }}
             autoComplete="new-password" capsLockWarning disabled={busy} />
           {replacement && (
@@ -328,6 +335,7 @@ function ChangePasswordRow() {
           {snapshot.helloEnabled && <p className="muted">{accountText.hello}</p>}
         </form>
       </Dialog>
+      <ForgotPasswordDialog open={forgotOpen} onClose={() => setForgotOpen(false)} managerName={membership.data?.managerName} />
     </>
   );
 }

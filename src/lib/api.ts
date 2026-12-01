@@ -388,6 +388,8 @@ export const api = {
   /** Wraps the vault key under a new master password on this PC. The vault stays unlocked. */
   changeMasterPassword: (current: string, replacement: string) => call<void>("change_master_password", { current, replacement }),
   switchMasterPassword: (password: string) => call<AppSnapshot>("switch_master_password", { password }),
+  /** Forgot it? Wraps the vault key under a new master password after a new Windows Hello prompt (forgot_password.rs). */
+  setMasterPasswordWithHello: (replacement: string) => call<void>("set_master_password_with_hello", { replacement }),
   /** Deletes this PC's locked vault without its password. `confirmation` is the typed word RESET. */
   startFresh: (confirmation: string) => call<AppSnapshot>("start_fresh", { confirmation }),
   showMainWindow: () => call<void>("show_main_window"),

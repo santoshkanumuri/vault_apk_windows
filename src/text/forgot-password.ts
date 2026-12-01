@@ -1,0 +1,36 @@
+/** "Forgot it? Set a new one" (forgot_password.rs, lib/forgotPassword.ts). */
+export const forgotPasswordText = {
+  // Lock screen, behind "Forgot the password or starting over?"
+  lockHello: "Windows Hello still opens this vault. Unlock with it, then set a new master password. You won't need the old one.",
+  lockClosed: "Windows Hello can't open this vault now. It does only for a while after the master password was last entered.",
+  lockEveryUnlock: "Windows Hello can't open this vault. Nuvori asks for the master password at every unlock, as set in Settings.",
+  lockUnavailable: "Windows Hello isn't working on this PC right now, so it can't open this vault.",
+  lockOff: "Windows Hello unlock isn't set up on this PC, so only the master password opens this vault.",
+  lockChecking: "Checking whether Windows Hello can open this vault.",
+  lockNoRecovery: "Nuvori can't recover a master password. If you can't remember it, start fresh on this PC, then pair it with your phone again to get back the items your phone has. Pairing asks for your phone's master password.",
+  helloChoice: "Unlock with Windows Hello",
+  helloChoiceDetail: "Then set a new master password. Everything on this PC is kept.",
+  pairedNote: "If this PC is paired with your phone, its master password changes only on your phone. Windows Hello still unlocks it.",
+  noneChangesYourPhone: "None of these changes your phone or other devices.",
+  helloFailed: "Windows Hello didn't unlock the vault.",
+  unlocked: "Vault unlocked. Set a new master password.",
+  pairedAfterUnlock: (phone: string) => `This PC is paired, so its master password changes only on ${phone}. Windows Hello keeps unlocking this PC.`,
+
+  // Settings > Change master password
+  dontRemember: "Don't remember it?",
+  title: "Set a new master password",
+  description: "Windows Hello confirms it's you instead of your current password. Windows asks for your PIN, face or fingerprint when you select Set new password.",
+  setPassword: "Set new password",
+  close: "Close",
+  setting: "Waiting for Windows Hello, then saving the new password. This takes a few seconds.",
+  canceled: "Windows Hello was canceled. Nothing changed.",
+  failed: "Couldn't set the new master password. Your current password still works.",
+  pairedRow: "Forgot it? Windows Hello can't set a new one on a paired PC either.",
+  paired: (phone: string) => `This PC is paired, so its master password changes only on ${phone}, even with Windows Hello.`,
+  needsHello: "Without your current password, Nuvori can set a new one only after Windows Hello confirms it's you.",
+  closed: "Windows Hello can't stand in for your master password now. It does only for a while after the master password was last entered.",
+  everyUnlock: "Windows Hello can't stand in for your master password, because Nuvori asks for the master password at every unlock.",
+  unavailable: "Windows Hello isn't working on this PC right now. Check your PIN, face or fingerprint in Windows Settings.",
+  off: "Windows Hello unlock is off, so it can't stand in for your current password.",
+  checking: "Checking Windows Hello.",
+} as const;
