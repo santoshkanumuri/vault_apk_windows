@@ -10,6 +10,8 @@ import { useToast } from "../../app/toast";
 import { useRouter } from "../../app/router";
 import { useVault } from "../../app/vault";
 import { api, type PairingStatus } from "../../lib/api";
+import { forgetPairingPassword, heldPairingPassword, keepPairingPassword, releasePairingPassword } from "../../lib/firstRun";
+import { firstRunText } from "../../text/first-run";
 import { humanError } from "../../lib/errors";
 import { cx } from "../../lib/format";
 import { authenticatorImportText, codeText, strings } from "../../strings";
@@ -126,7 +128,9 @@ export function PairingCard() {
   const { pairing, error: statusError } = usePairingStatus(true);
   const [mode, setMode] = useState<"scan" | "show">("scan");
   const [setupLink, setSetupLink] = useState("");
-  const [masterPassword, setMasterPassword] = useState("");
+  // Filled in after first run's "I use Nuvori on my phone" (lib/firstRun.ts), so it is typed once.
+  const [masterPassword, setMasterPassword] = useState(heldPairingPassword);
+  const [prefilled, setPrefilled] = useState(() => masterPassword !== "");
   const [error, setError] = useState("");
   /** Validation next to the field it is about (P4 of the UI checkup), like the item editors. */
   const [fieldError, setFieldError] = useState<{ link?: string; password?: string }>({});
@@ -141,6 +145,9 @@ export function PairingCard() {
   const router = useRouter();
   const stage = pairing.stage;
   const step = stepFor(stage);
+  // First run's copy stays while this form is open (also across React's remount in dev) and goes
+  // when the form closes, when pairing starts, or after 60 seconds (lib/firstRun.ts).
+  useEffect(() => { keepPairingPassword(); return releasePairingPassword; }, []);
 
   const acceptQr = (link: string): boolean => {
     if (!link.startsWith("nuvori-pair://v3/") || link.length > 2048) {
@@ -155,6 +162,8 @@ export function PairingCard() {
     setScanning(false);
     toast.success(codeText.pairingQrRead);
     window.setTimeout(() => passwordInput.current?.focus(), 0);
+    // Already filled in (first run, or typed before scanning): only Continue is left.
+    if (passwordInput.current?.value) setScanNotice(firstRunText.qrReadContinue);
     return true;
   };
 
@@ -229,6 +238,7 @@ export function PairingCard() {
       toast.info(codeText.connectingToYourPhone);
       setSetupLink("");
       setMasterPassword("");
+      forgetPairingPassword();
     } catch (failure) {
       setError(humanError(failure, codeText.pairingCouldnTStart));
     } finally {
@@ -252,6 +262,7 @@ export function PairingCard() {
       toast.info(codeText.scanTheQrWithYourPhone);
       setMasterPassword("");
       setSetupLink("");
+      forgetPairingPassword();
     } catch (failure) {
       setError(humanError(failure, codeText.couldnTCreateAPairingQr));
     } finally {
@@ -328,7 +339,7 @@ export function PairingCard() {
               {scanning && <video ref={camera} className="pairing-camera" autoPlay muted playsInline aria-label={strings.cameraPreviewForThePhoneS} />}
               {scanNotice && <p className="muted small" role="status">{scanNotice}</p>}
               <PasswordField ref={linkInput} label={strings.setupLink} value={setupLink} onValue={(value) => { setSetupLink(value); setFieldError((current) => ({ ...current, link: undefined })); }} autoComplete="off" hint={strings.startsWithNuvoriPairV3It} error={fieldError.link} />
-              <PasswordField ref={passwordInput} label={strings.phoneSMasterPassword} hint={strings.pairingSamePasswordHint} value={masterPassword} onValue={(value) => { setMasterPassword(value); setFieldError((current) => ({ ...current, password: undefined })); }} autoComplete="current-password" capsLockWarning error={fieldError.password} />
+              <PasswordField ref={passwordInput} label={strings.phoneSMasterPassword} hint={prefilled && masterPassword ? firstRunText.pairingPasswordFilled : strings.pairingSamePasswordHint} value={masterPassword} onValue={(value) => { setMasterPassword(value); setPrefilled(false); setFieldError((current) => ({ ...current, password: undefined })); }} autoComplete="current-password" capsLockWarning error={fieldError.password} />
               <div className="form-actions start">
                 <Button variant="primary" type="submit" busy={busy}>{strings.continue}</Button>
               </div>
@@ -336,7 +347,7 @@ export function PairingCard() {
           ) : (
             <form className="form-stack" onSubmit={(event) => void startReverse(event)} noValidate>
               <p className="muted small">Use this if your phone can't reach this PC. This PC shows a QR; your phone scans it with <strong>{strings.scanWindowsQr}</strong>.</p>
-              <PasswordField ref={passwordInput} label={strings.phoneSMasterPassword} hint={strings.pairingSamePasswordHint} value={masterPassword} onValue={(value) => { setMasterPassword(value); setFieldError({}); }} autoComplete="current-password" capsLockWarning error={fieldError.password} />
+              <PasswordField ref={passwordInput} label={strings.phoneSMasterPassword} hint={prefilled && masterPassword ? firstRunText.pairingPasswordFilled : strings.pairingSamePasswordHint} value={masterPassword} onValue={(value) => { setMasterPassword(value); setPrefilled(false); setFieldError({}); }} autoComplete="current-password" capsLockWarning error={fieldError.password} />
               <div className="form-actions start">
                 <Button variant="primary" type="submit" icon={QrCode} busy={busy}>{strings.showQr}</Button>
               </div>

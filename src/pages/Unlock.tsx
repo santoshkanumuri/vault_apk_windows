@@ -4,7 +4,6 @@ import { Button, IconButton } from "../components/Button";
 import { Dialog } from "../components/Dialog";
 import { PasswordField, TextField } from "../components/Field";
 import { StatusBanner } from "../components/Status";
-import { useRouter } from "../app/router";
 import { useTheme } from "../app/theme";
 import { useToast } from "../app/toast";
 import { useVault } from "../app/vault";
@@ -14,6 +13,8 @@ import { humanError } from "../lib/errors";
 import { cx } from "../lib/format";
 import { helloLockScreen } from "../lib/helloWindow";
 import { lastUsedText, lockedView, startFreshConfirmed, type LockedChoice } from "../lib/startFresh";
+import { firstRunView, type FirstRunPath } from "../lib/firstRun";
+import { BackToSetupChoice, FirstRunSetup } from "./FirstRun";
 import { passwordStrength } from "../lib/strength";
 import { authenticatorImportText, codeText, driveBackupText, strings } from "../strings";
 
@@ -23,13 +24,14 @@ export function BrandMark({ size = "md" }: { size?: "md" | "lg" }) {
 
 export function UnlockPage() {
   const { snapshot, setSnapshot } = useVault();
-  const router = useRouter();
   // "Welcome back" for a vault from an earlier install; the same choices behind the
   // "Forgot the password or starting over?" link (lib/startFresh.ts).
   const [chosen, setChosen] = useState<LockedChoice>("");
   const [freshOpen, setFreshOpen] = useState(false);
-  const [startedFresh, setStartedFresh] = useState(false);
   const view = lockedView(snapshot, chosen);
+  // No vault yet: "I use Nuvori on my phone" or "I'm new to Nuvori" first (FirstRun.tsx).
+  const [path, setPath] = useState<FirstRunPath>("");
+  const setup = firstRunView(snapshot, path);
   const configured = snapshot.vaultState === "locked";
   const toast = useToast();
   const { resolved, toggle } = useTheme();
@@ -60,7 +62,7 @@ export function UnlockPage() {
     const field = passwordRef.current;
     const active = document.activeElement;
     if (field && ((active === field && !field.value) || !active || active === document.body)) helloRef.current?.focus();
-  }, [helloReady, configured, view]);
+  }, [helloReady, configured, view, path]); // path: the create form opens after "I'm new to Nuvori".
 
   // Typing while Windows Hello has the focus goes to the password field, so no keystroke is lost.
   const typeIntoPassword = (event: KeyboardEvent<HTMLButtonElement>) => {
@@ -99,7 +101,7 @@ export function UnlockPage() {
       const next = configured ? await api.unlockVault(password) : await api.createVault(password);
       finish(configured ? codeText.vaultUnlocked : codeText.vaultCreated);
       // After "Start fresh" the next step is pairing with the phone.
-      if (!configured && startedFresh) await router.root({ page: "sync" });
+      // That is first run's "I use Nuvori on my phone" now (FirstRun.tsx); "I'm new" opens Home.
       setSnapshot(next);
     } catch (failure) {
       setPassword("");
@@ -115,7 +117,7 @@ export function UnlockPage() {
   const freshDone = (next: AppSnapshot) => {
     setFreshOpen(false);
     setChosen("");
-    setStartedFresh(true);
+    setPath("");
     setPassword(""); setConfirm(""); setError("");
     toast.success(strings.thisPcSVaultWasDeleted);
     setSnapshot(next);
@@ -134,7 +136,9 @@ export function UnlockPage() {
             <span>{strings.yoursByDesign}</span>
           </div>
         </div>
-        {(view === "welcome" || view === "choices") ? (
+        {setup === "choose" || setup === "phone" ? (
+          <FirstRunSetup view={setup} onPick={setPath} />
+        ) : (view === "welcome" || view === "choices") ? (
           <LockedChoices welcome={view === "welcome"} lastUsedAt={snapshot.lastUsedAt} onUnlock={() => setChosen("unlock")} onStartFresh={() => setFreshOpen(true)} />
         ) : <>
         <div className="auth-heading">
@@ -142,7 +146,6 @@ export function UnlockPage() {
           <p>{configured ? codeText.unlockToUseYourSavedItems : codeText.yourVaultIsEncryptedOnThis}</p>
         </div>
 
-        {!configured && startedFresh && <StatusBanner kind="info">{strings.createANewVaultThenPair}</StatusBanner>}
         {error && <StatusBanner kind="error">{error}</StatusBanner>}
         {!error && hello.notice && <StatusBanner kind="info">{hello.notice === "password" ? strings.enterYourMasterPasswordWindowsHello : strings.nuvoriAsksForYourMasterPassword}</StatusBanner>}
 
@@ -192,6 +195,7 @@ export function UnlockPage() {
           </Button>
         </form>
         {configured && <button type="button" className="link-button auth-link" disabled={busy !== ""} onClick={() => { setError(""); setPassword(""); setChosen("choices"); }}>{strings.forgotThePasswordOrStartingOver}</button>}
+        {!configured && <BackToSetupChoice disabled={busy !== ""} onBack={() => { setPassword(""); setConfirm(""); setError(""); setPath(""); }} />}
         <p className="auth-footnote">
           {configured ? codeText.nuvoriCanTRecoverAForgotten : codeText.thereSNoPasswordRecoveryIf}
         </p>
