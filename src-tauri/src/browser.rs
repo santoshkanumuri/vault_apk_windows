@@ -6,10 +6,10 @@ pub const BROWSER_PROTOCOL_VERSION: u16 = 2;
 /// Optional protocol additions this host and app understand. `status` responses list them in
 /// `features`; an extension sends the matching new fields only when the feature is listed,
 /// because requests use `deny_unknown_fields` and older builds reject unknown fields.
-pub const BROWSER_FEATURES: [&str; 13] = [
+pub const BROWSER_FEATURES: [&str; 14] = [
     "status_no_origin", "login_title", "password_only", "multi_update", "unlock_prompt",
     "cards", "profiles", "codes", "save_details", "login_edit", "related_logins", "all_logins",
-    "startup_browsers",
+    "startup_browsers", "copy_secret",
 ];
 
 /// Longest login title accepted from the extension, in characters.
@@ -39,7 +39,8 @@ pub struct BrowserRequest {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub title: Option<String>,
     /// "cards", "profiles", "codes": the item type for `query_items`, `fill_item`, `request_cvv`
-    /// and `fill_cvv`, and for a `seal_details` capture.
+    /// and `fill_cvv`, and for a `seal_details` capture. "copy_secret": "code" for a code, absent
+    /// for a login's password.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub kind: Option<ItemKind>,
     /// "codes": list every code instead of only those that match the site. "all_logins": on
@@ -112,6 +113,11 @@ pub enum BrowserAction {
     /// "sign_in_methods": remember that the user signed in to the origin's site with a provider.
     /// The extension sends it only after the user chose Save, or for a method already remembered.
     RecordSignIn,
+    /// "copy_secret": the app puts a login's password (no `kind`) or a code's current value
+    /// (`kind` "code") on the Windows clipboard itself, kept out of clipboard history and the
+    /// cloud clipboard, and clears it later (clipboard.rs). Takes the same one-use selection
+    /// token as a fill; the secret never goes back to the extension.
+    CopySecret,
 }
 
 impl BrowserAction {
