@@ -81,6 +81,8 @@ export function Shell() {
   const lock = useLock();
   const { autoLockMinutes } = usePreferences();
   const [searchOpen, setSearchOpen] = useState(false);
+  // The quick search shortcut opened the palette from another app: a copy hides the window again.
+  const [searchFromShortcut, setSearchFromShortcut] = useState(false);
   const key = routeKey(route);
   const entryCategory = useCallback((id: string) => {
     const entry = entries.find((item) => item.id === id);
@@ -102,8 +104,12 @@ export function Shell() {
       if (!requested) return;
       if (hadFocus && searchOpenRef.current) {
         setSearchOpen(false);
+        setSearchFromShortcut(false);
         void api.hideMainWindow().catch(() => {});
-      } else if (!document.querySelector("dialog[open]")) setSearchOpen(true);
+      } else if (!document.querySelector("dialog[open]")) {
+        setSearchFromShortcut(!hadFocus);
+        setSearchOpen(true);
+      } else if (!hadFocus && searchOpenRef.current) setSearchFromShortcut(true);
     };
     void handle(false);
     return onQuickSearch((hadFocus) => void handle(hadFocus));
@@ -265,7 +271,7 @@ export function Shell() {
       </div>
       <AutoTypePicker />
       <MasterPasswordSwitchPrompt />
-      <SearchPalette open={searchOpen} onClose={() => setSearchOpen(false)} />
+      <SearchPalette open={searchOpen} hideAfterCopy={searchFromShortcut} onClose={() => { setSearchOpen(false); setSearchFromShortcut(false); }} />
     </SearchContext.Provider>
   );
 }
