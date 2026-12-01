@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ChevronRight, Fingerprint } from "lucide-react";
 import { Button } from "../components/Button";
 import { Dialog } from "../components/Dialog";
@@ -11,7 +11,7 @@ import { api } from "../lib/api";
 import { managerLabel } from "../lib/deviceList";
 import { humanError } from "../lib/errors";
 import { cx } from "../lib/format";
-import { FORGOT_SECTION, forgotRoute, helloCanceled, newPasswordProblem, type ForgotRoute } from "../lib/forgotPassword";
+import { FORGOT_SECTION, forgotHelloError, forgotRoute, helloCanceled, newPasswordProblem, type ForgotHelloError, type ForgotRoute } from "../lib/forgotPassword";
 import { passwordStrength } from "../lib/strength";
 import { accountText, strings } from "../strings";
 import { forgotPasswordText as text } from "../text/forgot-password";
@@ -47,6 +47,16 @@ const lockScreenReason: Record<ForgotRoute, string> = {
   checking: text.lockChecking,
 };
 
+const lockScreenError: Record<Exclude<ForgotHelloError, "">, string> = {
+  canceled: text.helloCanceled,
+  lockedOut: text.helloLockedOut,
+  savedUnlock: text.helloSavedUnlock,
+  closed: text.lockClosed,
+  everyUnlock: text.lockEveryUnlock,
+  off: text.lockOff,
+  notConfirmed: text.helloNotConfirmed,
+};
+
 /**
  * The lock screen's "Forgot the password?" choices: what Windows Hello can do now, and the choice
  * to unlock with it and go straight to setting a new master password.
@@ -60,6 +70,7 @@ export function useForgotOnLockScreen(active: boolean) {
   const route = forgotRoute(snapshot, available);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const choiceRef = useRef<HTMLButtonElement>(null);
 
   const unlock = async () => {
     setBusy(true); setError("");
@@ -69,10 +80,13 @@ export function useForgotOnLockScreen(active: boolean) {
       await router.root({ page: "settings", section: FORGOT_SECTION });
       setSnapshot(next);
     } catch (failure) {
-      setError(humanError(failure, text.helloFailed));
+      const kind = forgotHelloError(failure);
+      setError(kind ? lockScreenError[kind] : humanError(failure, text.helloFailed));
       // Past the master password window Windows Hello can't help any more (hello_window.rs).
       api.snapshot().then(setSnapshot).catch(() => {});
       setBusy(false);
+      // The button was disabled while Windows Hello was open, which took the focus away.
+      window.setTimeout(() => choiceRef.current?.focus(), 0);
     }
   };
 
@@ -82,10 +96,12 @@ export function useForgotOnLockScreen(active: boolean) {
     /** Under the heading: what Windows Hello can do, and what's left when it can't. */
     intro: helloReady ? reason : route === "checking" ? reason : `${reason} ${text.lockNoRecovery}`,
     error,
+    /** While Windows Hello is open: the other choices wait. */
     busy,
     /** The first choice, while Windows Hello can open the vault. */
+    choiceRef,
     choice: helloReady ? (
-      <button type="button" className="locked-choice" disabled={busy} aria-busy={busy || undefined} onClick={() => void unlock()}>
+      <button ref={choiceRef} type="button" className="locked-choice" disabled={busy} aria-busy={busy || undefined} onClick={() => void unlock()}>
         <span className="row-icon"><Fingerprint aria-hidden="true" /></span>
         <span className="row-text"><span className="row-title">{text.helloChoice}</span><span className="row-description">{text.helloChoiceDetail}</span></span>
         <ChevronRight aria-hidden="true" className="row-chevron" />
@@ -186,7 +202,7 @@ export function ForgotPasswordDialog({ open, onClose, managerName }: { open: boo
           )}
           <PasswordField label={accountText.confirmNewPassword} value={confirmation} onValue={(value) => { setConfirmation(value); setError(""); }}
             autoComplete="new-password" disabled={busy} error={mismatch ? accountText.passwordsDontMatch : undefined} />
-          <StatusBanner kind="warning">{accountText.cantReset}</StatusBanner>
+          <StatusBanner kind="warning">{text.keepItSafe}</StatusBanner>
           <p className="muted">{accountText.hello}</p>
         </form>
       ) : (

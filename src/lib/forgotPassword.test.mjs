@@ -1,7 +1,8 @@
 // Run with `npm test`. Node strips the TypeScript types of forgotPassword.ts on load.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { FORGOT_SECTION, forgotRoute, helloCanceled, MIN_PASSWORD_LENGTH, newPasswordProblem } from "./forgotPassword.ts";
+import { forgotPasswordText } from "../text/forgot-password.ts";
+import { FORGOT_SECTION, forgotHelloError, forgotRoute, helloCanceled, MIN_PASSWORD_LENGTH, newPasswordProblem } from "./forgotPassword.ts";
 
 const on = (helloUnlock, extra = {}) => ({ helloEnabled: true, helloUnlock, ...extra });
 
@@ -58,3 +59,43 @@ test("the Settings section matches the element the page scrolls to", () => {
   assert.equal(FORGOT_SECTION, "forgot-password");
   assert.match(`settings-${FORGOT_SECTION}`, /^settings-[a-z-]+$/);
 });
+
+test("unlock_hello's errors are worded for someone who doesn't know the master password", () => {
+  // The exact messages of hello.rs, hello_window.rs and unlock_hello in lib.rs.
+  const cases = [
+    ["Windows Hello was canceled", "canceled"],
+    ["Windows Hello could not verify you. Use your master password.", "notConfirmed"],
+    ["Windows Hello is locked after too many tries. Use your master password.", "lockedOut"],
+    ["Windows Hello can't open the saved unlock on this PC. Unlock with your master password, then turn Windows Hello off and on again in More.", "savedUnlock"],
+    ["The saved unlock key is invalid. Use your master password.", "savedUnlock"],
+    ["This Windows Hello unlock was saved by a newer version of Nuvori. Use your master password.", "savedUnlock"],
+    ["Enter your master password. Windows Hello works again after that.", "closed"],
+    ["Windows Hello unlock failed: Enter your master password. Windows Hello works again after that.", "closed"],
+    ["Enter your master password. Nuvori asks for it at every unlock, as set in Settings.", "everyUnlock"],
+    ["Set up Windows Hello after unlocking with your master password", "off"],
+    [new Error("Windows Hello could not verify you. Use your master password."), "notConfirmed"],
+  ];
+  for (const [error, expected] of cases) assert.equal(forgotHelloError(error), expected, String(error));
+});
+
+test("other errors keep their own words", () => {
+  assert.equal(forgotHelloError("Windows Hello could not open"), "");
+  assert.equal(forgotHelloError("Windows Hello is unavailable on this PC"), "");
+  assert.equal(forgotHelloError("Vault state is unavailable"), "");
+  assert.equal(forgotHelloError(""), "");
+  assert.equal(forgotHelloError(undefined), "");
+});
+
+test("the wording never sends someone who forgot it back to the master password", () => {
+  for (const [key, value] of Object.entries(forgotPasswordText)) {
+    const words = typeof value === "function" ? value("your phone") : value;
+    assert.doesNotMatch(words, /use your master password/i, key);
+    assert.doesNotMatch(words, /!/, `${key}: no exclamation marks`);
+  }
+  // The lock screen can't tell a paired PC, so its promise holds for both.
+  assert.doesNotMatch(forgotPasswordText.lockHello, /won't need|without the old one/i);
+  assert.match(forgotPasswordText.helloChoiceDetail, /unless this PC is paired/);
+  // The dialog that resets the password doesn't say it can't be reset.
+  assert.doesNotMatch(forgotPasswordText.keepItSafe, /can't reset this password/i);
+});
+

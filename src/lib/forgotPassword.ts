@@ -54,3 +54,23 @@ export function helloCanceled(error: unknown): boolean {
   const text = typeof error === "string" ? error : error instanceof Error ? error.message : "";
   return /\bcancel+ed\b/i.test(text);
 }
+
+/**
+ * A failed Windows Hello unlock on the lock screen's "Forgot the password?" view. `unlock_hello`
+ * words its errors for the plain unlock screen ("Use your master password"), which doesn't fit
+ * someone who doesn't know it, so the view words them itself; "" keeps the error as it is.
+ */
+export type ForgotHelloError = "" | "canceled" | "lockedOut" | "savedUnlock" | "closed" | "everyUnlock" | "off" | "notConfirmed";
+
+export function forgotHelloError(error: unknown): ForgotHelloError {
+  const text = (typeof error === "string" ? error : error instanceof Error ? error.message : "").toLowerCase();
+  if (!text) return "";
+  if (helloCanceled(text)) return "canceled";
+  if (text.includes("locked after too many tries")) return "lockedOut";
+  if (text.includes("can't open the saved unlock") || text.includes("saved unlock key is invalid") || text.includes("saved by a newer version")) return "savedUnlock";
+  if (text.includes("windows hello works again after that")) return "closed";
+  if (text.includes("at every unlock")) return "everyUnlock";
+  if (text.includes("set up windows hello")) return "off";
+  if (text.includes("could not verify you") || text.includes("master password")) return "notConfirmed";
+  return "";
+}

@@ -67,13 +67,18 @@ const DPAPI_DESCRIPTION: &str = "Nuvori Windows Hello unlock";
 /// Window class of the Windows Security (Hello) prompt.
 const PROMPT_WINDOW_CLASS: PCWSTR = w!("Credential Dialog Xaml Host");
 
-const CANCELED: &str = "Windows Hello was canceled";
-const NOT_VERIFIED: &str = "Windows Hello could not verify you. Use your master password.";
+// The errors below are public to the crate so that a caller can word them for its own screen
+// (`forgot_password.rs` does, because its person doesn't know the master password).
+pub(crate) const CANCELED: &str = "Windows Hello was canceled";
+pub(crate) const NOT_VERIFIED: &str = "Windows Hello could not verify you. Use your master password.";
 const NOT_SUPPORTED: &str =
     "Windows Hello can't protect the vault key on this PC. Set up a PIN, face, or fingerprint in Windows Settings, or use your master password.";
-const ENABLE_AGAIN: &str =
+pub(crate) const ENABLE_AGAIN: &str =
     "Windows Hello can't open the saved unlock on this PC. Unlock with your master password, then turn Windows Hello off and on again in More.";
-const INVALID_FILE: &str = "The saved unlock key is invalid. Use your master password.";
+pub(crate) const INVALID_FILE: &str = "The saved unlock key is invalid. Use your master password.";
+pub(crate) const LOCKED_OUT: &str = "Windows Hello is locked after too many tries. Use your master password.";
+pub(crate) const NEWER_VERSION: &str =
+    "This Windows Hello unlock was saved by a newer version of Nuvori. Use your master password.";
 
 // ---------------------------------------------------------------------------------------------
 // Platform: availability and consent prompt
@@ -197,9 +202,7 @@ fn status_result(status: windows::core::Result<KeyCredentialStatus>) -> Result<(
         Ok(KeyCredentialStatus::Success) => Ok(()),
         Ok(KeyCredentialStatus::UserCanceled) => Err(CANCELED.to_owned()),
         Ok(KeyCredentialStatus::NotFound) => Err(ENABLE_AGAIN.to_owned()),
-        Ok(KeyCredentialStatus::SecurityDeviceLocked) => Err(
-            "Windows Hello is locked after too many tries. Use your master password.".to_owned(),
-        ),
+        Ok(KeyCredentialStatus::SecurityDeviceLocked) => Err(LOCKED_OUT.to_owned()),
         _ => Err(NOT_VERIFIED.to_owned()),
     }
 }
@@ -274,10 +277,7 @@ pub fn saved_format(file: &[u8]) -> Result<SavedFormat<'_>, String> {
     match file.strip_prefix(MAGIC.as_slice()) {
         None => Ok(SavedFormat::Legacy),
         Some([FORMAT_VERSION, blob @ ..]) if !blob.is_empty() => Ok(SavedFormat::Current(blob)),
-        Some([version, ..]) if *version > FORMAT_VERSION => Err(
-            "This Windows Hello unlock was saved by a newer version of Nuvori. Use your master password."
-                .to_owned(),
-        ),
+        Some([version, ..]) if *version > FORMAT_VERSION => Err(NEWER_VERSION.to_owned()),
         Some(_) => Err(INVALID_FILE.to_owned()),
     }
 }

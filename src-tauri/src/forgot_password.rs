@@ -47,6 +47,11 @@ const HELLO_EVERY_UNLOCK: &str =
 const HELLO_CHANGED: &str =
     "The vault or Windows Hello changed while Windows Hello was open. Nothing changed. Try again.";
 const SAME_PASSWORD: &str = "That's already your master password. Nothing changed.";
+const HELLO_NOT_CONFIRMED: &str = "Windows Hello didn't confirm it's you, so nothing changed. Try again.";
+const HELLO_LOCKED_OUT: &str =
+    "Windows Hello is locked after too many tries, so nothing changed. Try again once Windows lets you use your PIN, face or fingerprint.";
+const HELLO_SAVED_UNLOCK: &str =
+    "Windows Hello can't open this vault's saved unlock any more, so it can't stand in for your master password. Nothing changed.";
 const FAILED: &str = "Couldn't set the new master password. Your current password still works.";
 
 /// Why a new master password with Windows Hello is refused at `now`, or `None` when it may go
@@ -109,9 +114,50 @@ fn confirm_with_hello(hwnd: isize, saved: &[u8]) -> Result<Zeroizing<[u8; 32]>, 
     }
 }
 
+/// A Windows Hello error from `hello.rs`, worded for someone who doesn't know the master password:
+/// those errors end with "Use your master password". A cancel stays as it is, so the window can tell
+/// it apart.
+fn hello_failure(error: String) -> String {
+    match error.as_str() {
+        hello::CANCELED => error,
+        hello::LOCKED_OUT => HELLO_LOCKED_OUT.to_owned(),
+        hello::ENABLE_AGAIN | hello::INVALID_FILE | hello::NEWER_VERSION => HELLO_SAVED_UNLOCK.to_owned(),
+        _ => HELLO_NOT_CONFIRMED.to_owned(),
+    }
+}
+
 /// Compares two vault keys without stopping at the first difference.
 fn same_key(left: &[u8; 32], right: &[u8; 32]) -> bool {
     left.iter().zip(right).fold(0u8, |difference, (a, b)| difference | (a ^ b)) == 0
+}
+
+/// After the Windows Hello prompt, under the vault lock: `key` is what Windows Hello just released
+/// from `saved`. Checks everything again, then wraps the vault key under `replacement`.
+fn save_after_hello(store: &VaultStore, vault: &mut UnlockedVault, key: &[u8; 32], saved: &[u8], replacement: &str) -> Result<(), String> {
+    // The same vault and the same saved unlock as before the prompt.
+    if !same_key(vault.key_for_hello(), key) || store.hello_file().ok().as_deref() != Some(saved) {
+        return Err(HELLO_CHANGED.to_owned());
+    }
+    check(store, vault, replacement)?;
+    match store.verify_password(replacement) {
+        Ok(()) => return Err(SAME_PASSWORD.to_owned()),
+        Err(VaultError::WrongPasswordOrCorruptKey) => {}
+        Err(other) => {
+            activity::diagnostic(Category::Security, "New master password with Windows Hello failed", &other);
+            return Err(FAILED.to_owned());
+        }
+    }
+    store.adopt_password(key, replacement).map_err(|error| {
+        activity::diagnostic(Category::Security, "New master password with Windows Hello failed", &error);
+        FAILED.to_owned()
+    })?;
+    activity::log(Level::Success, Category::Security, "Master password changed with Windows Hello");
+    // Wrong guesses at the old password mean nothing now, so the next unlock with the new one doesn't
+    // wait. Cleared only once the new key file is saved.
+    if let Err(failure) = store.unlock_throttle().clear() {
+        activity::diagnostic(Category::Security, "Could not clear the wrong-password count", failure);
+    }
+    Ok(())
 }
 
 /// Settings > Change master password > Don't remember it?: wraps the vault key under `replacement`
@@ -134,33 +180,16 @@ pub(crate) async fn set_master_password_with_hello(
             app.store.hello_file().map_err(crate::public_vault_error)?
         };
         // The Windows Hello prompt runs without the vault lock held, as in `unlock_hello`.
-        let key = confirm_with_hello(hwnd, &saved).inspect_err(|_| {
+        let key = confirm_with_hello(hwnd, &saved).map_err(|error| {
             activity::log(Level::Warning, Category::Security, "New master password with Windows Hello: not confirmed");
+            hello_failure(error)
         })?;
         // Held for the checks and the new key file (up to three Argon2id runs), so a lock and unlock
         // can't read the key file in between.
         let mut guard = state.lock().map_err(|_| "Vault state is unavailable")?;
         let app = &mut *guard;
         let vault = app.unlocked.as_mut().ok_or("Unlock the vault first")?;
-        // The same vault and the same saved unlock as before the prompt.
-        if !same_key(vault.key_for_hello(), &key) || app.store.hello_file().ok().as_deref() != Some(saved.as_slice()) {
-            return Err(HELLO_CHANGED.to_owned());
-        }
-        check(&app.store, vault, &replacement)?;
-        match app.store.verify_password(&replacement) {
-            Ok(()) => return Err(SAME_PASSWORD.to_owned()),
-            Err(VaultError::WrongPasswordOrCorruptKey) => {}
-            Err(other) => {
-                activity::diagnostic(Category::Security, "New master password with Windows Hello failed", &other);
-                return Err(FAILED.to_owned());
-            }
-        }
-        app.store.adopt_password(&key, &replacement).map_err(|error| {
-            activity::diagnostic(Category::Security, "New master password with Windows Hello failed", &error);
-            FAILED.to_owned()
-        })?;
-        activity::log(Level::Success, Category::Security, "Master password changed with Windows Hello");
-        Ok(())
+        save_after_hello(&app.store, vault, &key, &saved, &replacement)
     })
     .await
     .map_err(|_| "Setting a new master password stopped unexpectedly".to_owned())?
@@ -212,6 +241,20 @@ mod tests {
     }
 
     #[test]
+    fn hello_errors_never_send_the_person_to_the_master_password() {
+        assert_eq!(hello_failure(hello::CANCELED.to_owned()), hello::CANCELED, "a cancel stays a cancel");
+        assert_eq!(hello_failure(hello::LOCKED_OUT.to_owned()), HELLO_LOCKED_OUT);
+        for broken in [hello::ENABLE_AGAIN, hello::INVALID_FILE, hello::NEWER_VERSION] {
+            assert_eq!(hello_failure(broken.to_owned()), HELLO_SAVED_UNLOCK);
+        }
+        assert_eq!(hello_failure(hello::NOT_VERIFIED.to_owned()), HELLO_NOT_CONFIRMED);
+        assert_eq!(hello_failure("Windows Hello could not open".to_owned()), HELLO_NOT_CONFIRMED);
+        for message in [HELLO_NOT_CONFIRMED, HELLO_LOCKED_OUT, HELLO_SAVED_UNLOCK] {
+            assert!(!message.contains("Use your master password"), "{message}");
+        }
+    }
+
+    #[test]
     fn keys_compare_whole() {
         let key = [7u8; 32];
         assert!(same_key(&key, &[7u8; 32]));
@@ -225,19 +268,35 @@ mod tests {
 
     #[test]
     fn the_key_from_windows_hello_wraps_under_the_new_password_and_hello_keeps_working() {
+        const OLD: &str = "old master password";
         let directory = std::env::temp_dir().join(format!("nuvori-forgot-{}", uuid::Uuid::new_v4()));
         let store = VaultStore::new(&directory);
-        let vault = store.create("old master password").unwrap();
+        let mut vault = store.create(OLD).unwrap();
         let sealed = hello::seal(vault.key_for_hello(), hello::test_signer(1)).unwrap();
         store.enable_hello(&sealed).unwrap();
         // What `confirm_with_hello` returns after the prompt.
-        let key = hello::open(&store.hello_file().unwrap(), hello::test_signer(1)).unwrap();
-        assert!(same_key(vault.key_for_hello(), &key));
+        let saved = store.hello_file().unwrap();
+        let key = hello::open(&saved, hello::test_signer(1)).unwrap();
+        // Wrong passwords on the unlock screen before the person gave up on the old one.
+        let throttle = store.unlock_throttle();
+        let now = activity::now_millis() as i64;
+        for _ in 0..7 {
+            throttle.record_failure(now).unwrap();
+        }
+        assert!(throttle.wait(now) > 0);
 
-        assert!(matches!(store.verify_password(NEW), Err(VaultError::WrongPasswordOrCorruptKey)));
-        store.adopt_password(&key, NEW).unwrap();
+        // Refused, and nothing changes: another key, another saved unlock, the same password, too short.
+        assert_eq!(save_after_hello(&store, &mut vault, &[1; 32], &saved, NEW).unwrap_err(), HELLO_CHANGED);
+        assert_eq!(save_after_hello(&store, &mut vault, &key, b"another saved unlock", NEW).unwrap_err(), HELLO_CHANGED);
+        assert_eq!(save_after_hello(&store, &mut vault, &key, &saved, OLD).unwrap_err(), SAME_PASSWORD);
+        assert_eq!(save_after_hello(&store, &mut vault, &key, &saved, "too short").unwrap_err(), TOO_SHORT);
+        assert!(store.verify_password(OLD).is_ok());
+        assert!(throttle.wait(now) > 0, "the count is cleared only after a change is saved");
+
+        save_after_hello(&store, &mut vault, &key, &saved, NEW).unwrap();
         assert!(store.verify_password(NEW).is_ok());
-        assert!(matches!(store.verify_password("old master password"), Err(VaultError::WrongPasswordOrCorruptKey)));
+        assert!(matches!(store.verify_password(OLD), Err(VaultError::WrongPasswordOrCorruptKey)));
+        assert_eq!(throttle.load(), (0, 0), "the next unlock with the new password doesn't wait");
         drop(vault);
 
         // The new password opens the same vault, and the saved Windows Hello unlock still does.
@@ -247,6 +306,22 @@ mod tests {
         let again = hello::open(&store.hello_file().unwrap(), hello::test_signer(1)).unwrap();
         assert!(same_key(&again, &key));
         assert!(store.unlock_hello(&again).is_ok());
+        let _ = std::fs::remove_dir_all(directory);
+    }
+
+    #[test]
+    fn a_closed_window_refuses_after_the_prompt_too() {
+        let directory = std::env::temp_dir().join(format!("nuvori-forgot-closed-{}", uuid::Uuid::new_v4()));
+        let store = VaultStore::new(&directory);
+        let mut vault = store.create("old master password").unwrap();
+        store.enable_hello(&hello::seal(vault.key_for_hello(), hello::test_signer(1)).unwrap()).unwrap();
+        let saved = store.hello_file().unwrap();
+        let key = hello::open(&saved, hello::test_signer(1)).unwrap();
+        // "Require the master password again" changed while the prompt was open: the window ends.
+        assert!(store.set_master_password_interval(&vault, WEEK_MS).unwrap());
+        assert_eq!(save_after_hello(&store, &mut vault, &key, &saved, NEW).unwrap_err(), HELLO_CLOSED);
+        assert!(store.verify_password("old master password").is_ok());
+        drop(vault);
         let _ = std::fs::remove_dir_all(directory);
     }
 }
