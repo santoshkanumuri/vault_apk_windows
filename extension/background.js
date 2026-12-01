@@ -84,6 +84,14 @@ async function native(action, origin, details = {}) {
   }
 }
 
+/**
+ * True only when the native host couldn't read the request at all: a host older than "copy_secret"
+ * answers "Malformed JSON request." without the request's ID. Every other refusal is an error.
+ */
+function hostLacksAction(response) {
+  return response?.status === "invalid_request" && !response.requestId && response.message === "Malformed JSON request.";
+}
+
 /** Update choices from review_login/commit_login. Older hosts send one; "multi_update" hosts send one per matching account. */
 function updateChoices(response) {
   if (response?.status !== "account_exists" || !Array.isArray(response.credentials)) return [];
@@ -2021,7 +2029,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       let choice = await listed();
       if (!choice) return { status: "missing" };
       // "copy_secret": Nuvori copies the code itself (out of clipboard history) and sends back only
-      // its time left. An older host refuses the request unread, so the browser copies instead.
+      // its time left. Only a host too old to read the request makes the browser copy instead.
       if ((await getFeatures()).includes("copy_secret")) {
         const copy = () => native("copy_secret", origin, { kind: "code", credentialId: choice.id, selectionToken: choice.selectionToken });
         let response = await copy();
@@ -2032,7 +2040,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         }
         void logEvent("copy_code", response?.status || "empty", page.origin);
         if (response?.status === "ok") return { status: "copied", secondsLeft: Number(response.item?.code?.secondsLeft) || 0 };
-        if (response?.status !== "invalid_request") {
+        if (!hostLacksAction(response)) {
           return { status: response?.status || "error", message: response?.status === "copy_failed" ? clip(response.message, 200) : "" };
         }
         choice = await listed();

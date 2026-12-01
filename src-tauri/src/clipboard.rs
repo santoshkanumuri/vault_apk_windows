@@ -7,8 +7,8 @@
 
 use std::{
     sync::{
-        Mutex,
-        atomic::{AtomicU32, Ordering},
+        Mutex, MutexGuard,
+        atomic::{AtomicU32, AtomicU64, Ordering},
     },
     thread,
     time::Duration,
@@ -17,7 +17,11 @@ use std::{
 use zeroize::Zeroize;
 
 /// The clipboard sequence number right after Nuvori's last secret copy, while it may still be there.
+/// Held while a copy is written, so of two copies at once the one written last is the one recorded.
 static OURS: Mutex<Option<u32>> = Mutex::new(None);
+/// Counts the clears on lock or exit (changed under `OURS`). A browser copy whose secret was
+/// released before one of them is dropped, so it can't land after the vault locked.
+static CLEARS: AtomicU64 = AtomicU64::new(0);
 /// The longest clear delay accepted.
 pub const MAX_CLEAR_SECONDS: u32 = 600;
 /// The main window's default "clear copied secrets" delay, used for browser copies until a
@@ -27,17 +31,32 @@ pub const DEFAULT_BROWSER_CLEAR_SECONDS: u32 = 30;
 /// sends it here when it opens and whenever it changes.
 static BROWSER_CLEAR_SECONDS: AtomicU32 = AtomicU32::new(DEFAULT_BROWSER_CLEAR_SECONDS);
 
+fn ours() -> MutexGuard<'static, Option<u32>> {
+    OURS.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
 /// Puts `text` on the clipboard as a secret and clears it after `clear_after_seconds` (0: never).
 /// `text` is wiped from memory here.
-pub fn copy_secret(mut text: String, clear_after_seconds: u32) -> Result<(), String> {
+pub fn copy_secret(text: String, clear_after_seconds: u32) -> Result<(), String> {
+    write_secret(text, clear_after_seconds, None)
+}
+
+/// `ticket`: a browser copy is written only if no clear on lock or exit came after it (`copy_ticket`).
+fn write_secret(mut text: String, clear_after_seconds: u32, ticket: Option<u64>) -> Result<(), String> {
     if clear_after_seconds > MAX_CLEAR_SECONDS {
         text.zeroize();
         return Err("Choose a shorter clipboard delay".to_owned());
     }
+    let mut saved = ours();
+    if ticket.is_some_and(|ticket| ticket != CLEARS.load(Ordering::SeqCst)) {
+        text.zeroize();
+        return Err("Nuvori locked before copying. Unlock it and try again.".to_owned());
+    }
     let result = platform::set_secret_text(&text);
     text.zeroize();
     let sequence = result?;
-    *OURS.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(sequence);
+    *saved = Some(sequence);
+    drop(saved);
     if clear_after_seconds > 0 {
         let _ = thread::Builder::new().name("nuvori-clipboard-clear".to_owned()).spawn(move || {
             thread::sleep(Duration::from_secs(u64::from(clear_after_seconds)));
@@ -60,10 +79,15 @@ pub fn browser_clear_seconds() -> u32 {
     BROWSER_CLEAR_SECONDS.load(Ordering::Relaxed)
 }
 
+/// "copy_secret": taken before the secret is loaded from the vault (browser_ipc.rs).
+pub fn copy_ticket() -> u64 {
+    CLEARS.load(Ordering::SeqCst)
+}
+
 /// "copy_secret" from the browser extension (browser_ipc.rs): the same secret copy as the app's own,
-/// with the user's delay. `text` is wiped here.
-pub fn copy_for_browser(text: String) -> Result<(), String> {
-    copy_secret(text, browser_clear_seconds())
+/// with the user's delay, unless the vault locked since `ticket`. `text` is wiped here.
+pub fn copy_for_browser(text: String, ticket: u64) -> Result<(), String> {
+    write_secret(text, browser_clear_seconds(), Some(ticket))
 }
 
 /// The main window sends its "clear copied secrets" choice, so browser copies follow it too.
@@ -72,11 +96,13 @@ pub fn set_browser_clipboard_seconds(seconds: u32) -> Result<(), String> {
     set_browser_clear_seconds(seconds)
 }
 
-/// Clears the clipboard now if it still holds Nuvori's last secret copy (on lock or exit).
+/// Clears the clipboard now if it still holds Nuvori's last secret copy (on lock or exit). A browser
+/// copy whose secret was released before this is not written.
 pub fn clear_secret_now() {
-    let sequence = *OURS.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-    if let Some(sequence) = sequence {
-        clear_if_unchanged(sequence);
+    let mut saved = ours();
+    CLEARS.fetch_add(1, Ordering::SeqCst);
+    if let Some(sequence) = *saved {
+        clear_saved(&mut saved, sequence);
     }
 }
 
@@ -86,7 +112,10 @@ pub fn still_ours(ours: u32, current: u32) -> bool {
 }
 
 fn clear_if_unchanged(sequence: u32) {
-    let mut saved = OURS.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    clear_saved(&mut ours(), sequence);
+}
+
+fn clear_saved(saved: &mut Option<u32>, sequence: u32) {
     if *saved != Some(sequence) {
         // A newer secret copy owns the clipboard now; its own timer clears it.
         return;
@@ -241,5 +270,16 @@ mod tests {
         set_browser_clear_seconds(0).unwrap();
         assert_eq!(browser_clear_seconds(), 0, "never clear, as the window allows");
         set_browser_clear_seconds(DEFAULT_BROWSER_CLEAR_SECONDS).unwrap();
+    }
+
+    #[test]
+    fn a_browser_copy_released_before_a_lock_is_not_written() {
+        let ticket = copy_ticket();
+        clear_secret_now();
+        assert_ne!(copy_ticket(), ticket);
+        assert_eq!(copy_for_browser("synthetic-secret".to_owned(), ticket), Err("Nuvori locked before copying. Unlock it and try again.".to_owned()));
+        // A ticket taken after the lock passes that check (here the copy itself needs Windows).
+        #[cfg(not(windows))]
+        assert_eq!(copy_for_browser("synthetic-secret".to_owned(), copy_ticket()), Err("Secret copy needs Windows".to_owned()));
     }
 }

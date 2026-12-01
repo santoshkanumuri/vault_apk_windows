@@ -712,10 +712,15 @@ test("codes: copy_secret retries an expired choice once, and reports a busy clip
   assert.equal(busy.requests.some((request) => request.action === "fill_item"), false, "a failed copy never falls back to the browser");
 });
 
-test("codes: an older host refuses copy_secret, and an older app never gets it; both copy in the browser", async () => {
+test("codes: only an older host's unread refusal, or an older app, makes the browser copy", async () => {
   const oldHost = await worker(codeCopyHost({ copy: () => ({ status: "invalid_request", message: "Malformed JSON request." }) }));
   assert.deepEqual(plain(await oldHost.send({ action: "popup_copy_code", origin: "https://example.com", id: "k1" })), { status: "ok", value: "287082", secondsLeft: 9 });
   assert.equal(oldHost.requests.find((request) => request.action === "fill_item").selectionToken, "t2", "the fill uses a fresh listing");
+
+  // Any other refusal is an error: the browser never copies the code then.
+  const refused = await worker(codeCopyHost({ copy: (request) => ({ status: "invalid_request", requestId: request.requestId, message: "The browser request is incomplete." }) }));
+  assert.equal((await refused.send({ action: "popup_copy_code", origin: "https://example.com", id: "k1" })).status, "invalid_request");
+  assert.equal(refused.requests.some((request) => request.action === "fill_item"), false);
 
   const oldApp = await worker(codeCopyHost({ features: ALL_FEATURES, copy: () => { throw new Error("not offered"); } }));
   assert.deepEqual(plain(await oldApp.send({ action: "popup_copy_code", origin: "https://example.com", id: "k1" })), { status: "ok", value: "287082", secondsLeft: 9 });

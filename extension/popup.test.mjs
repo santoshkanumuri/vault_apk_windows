@@ -346,6 +346,76 @@ test("copy_secret: a busy clipboard or a locked vault says so and never copies i
   assert.equal(locked.elements["#connection"].dataset.state, "locked");
 });
 
+// Like the native host: an empty token is refused (as for a fill), and each token works once.
+function strictHost({ copy = () => ({ status: "ok", message: "" }) } = {}) {
+  let listings = 0;
+  const used = new Set();
+  return (request) => {
+    if (["copy_secret", "fill_credential"].includes(request.action)) {
+      if (!request.selectionToken) return { status: "invalid_request", requestId: request.requestId, message: "The browser request is incomplete." };
+      if (used.has(request.selectionToken)) return { status: "selection_expired", requestId: request.requestId };
+      used.add(request.selectionToken);
+    }
+    if (request.action === "query_credentials") {
+      listings++;
+      return { status: "ok", credentials: [{ id: "a", title: "Work", username: "alice", selectionToken: `a-${listings}` }, { id: "b", title: "Home", username: "bob", selectionToken: `b-${listings}` }] };
+    }
+    if (request.action === "copy_secret") return copy(request);
+    if (request.action === "fill_credential") return { status: "ok", credential: { id: request.credentialId, username: "x", password: "synthetic-secret" } };
+    return { status: "ok" };
+  };
+}
+
+test("copy_secret: copying the same row twice asks for a fresh token and never moves to the browser's clipboard", async () => {
+  const state = await popup([], strictHost(), "https://www.seedr.cc/", { messageReply: (message) => message.action === "host_features" ? { status: "ok", features: ["copy_secret"] } : undefined });
+  const [rowA, rowB] = state.elements["#choices"].children;
+  await button(rowA, "Copy password").own.click();
+  await button(rowA, "Copy password").own.click();
+  assert.equal(state.elements["#message"].textContent, "Password copied.");
+  await button(rowB, "Copy password").own.click();
+  assert.equal(state.elements["#message"].textContent, "Password copied.");
+  const copies = state.requests.filter((request) => request.action === "copy_secret").map((request) => [request.credentialId, request.selectionToken]);
+  assert.deepEqual(copies, [["a", "a-1"], ["a", "a-2"], ["b", "b-1"]]);
+  assert.equal(state.requests.some((request) => request.action === "fill_credential"), false);
+  assert.deepEqual(state.clipboard, [], "no password goes through the browser's clipboard while Nuvori offers copy_secret");
+});
+
+test("copy_secret: after 'The clipboard is busy', trying again copies in Nuvori with a fresh token", async () => {
+  let copies = 0;
+  const state = await popup([], strictHost({ copy: () => ++copies === 1 ? { status: "copy_failed", message: "The clipboard is busy. Try again." } : { status: "ok", message: "" } }),
+    "https://www.seedr.cc/", { messageReply: (message) => message.action === "host_features" ? { status: "ok", features: ["copy_secret"] } : undefined });
+  const [row] = state.elements["#choices"].children;
+  await button(row, "Copy password").own.click();
+  assert.equal(state.elements["#message"].textContent, "The clipboard is busy. Try again.");
+  await button(row, "Copy password").own.click();
+  assert.equal(state.elements["#message"].textContent, "Password copied.");
+  assert.deepEqual(state.requests.filter((request) => request.action === "copy_secret").map((request) => request.selectionToken), ["a-1", "a-2"]);
+  assert.deepEqual(state.clipboard, []);
+});
+
+test("copy_secret: only an older host's unread refusal falls back; any other refusal is an error", async () => {
+  const state = await copyPopup(() => ({ status: "invalid_request", requestId: "test-request", message: "The browser request is incomplete." }));
+  const [row] = state.elements["#choices"].children;
+  await button(row, "Copy password").own.click();
+  assert.equal(state.elements["#message"].textContent, "The browser request is incomplete.");
+  assert.equal(state.requests.some((request) => request.action === "fill_credential"), false);
+  assert.deepEqual(state.clipboard, []);
+  // copy_secret stays on for the next try.
+  await button(row, "Copy password").own.click();
+  assert.equal(state.requests.filter((request) => request.action === "copy_secret").length, 2);
+  assert.deepEqual(state.clipboard, []);
+});
+
+test("an app without copy_secret: a second copy or fill of the same row asks for a fresh token", async () => {
+  const state = await popup([], strictHost(), "https://www.seedr.cc/", { messageReply: () => undefined });
+  const [row] = state.elements["#choices"].children;
+  await button(row, "Copy password").own.click();
+  await button(row, "Copy password").own.click();
+  assert.equal(state.elements["#message"].textContent, "Password copied. It may appear in Windows clipboard history.");
+  assert.deepEqual(state.requests.filter((request) => request.action === "fill_credential").map((request) => request.selectionToken), ["a-1", "a-2"]);
+  assert.deepEqual(state.clipboard, ["synthetic-secret", "synthetic-secret"]);
+});
+
 test("codes: a code Nuvori copied never reaches the popup; an older app's copy carries the history note", async () => {
   for (const [reply, clipboard, text, clears] of [
     [{ status: "copied", secondsLeft: 12 }, [], "Code copied. It changes in 12 s.", false],

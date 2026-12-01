@@ -508,7 +508,8 @@ async function freshToken(choice) {
 async function releaseCredential(choice) {
   let response = await callHost(makeRequest("fill_credential", origin, {
     credentialId: choice.id,
-    selectionToken: choice.selectionToken,
+    // A token works once, so a second Fill or Copy on the same row asks for a fresh one.
+    selectionToken: choice.selectionToken || await freshToken(choice),
   }));
   if (response?.status === "selection_expired") {
     response = await callHost(makeRequest("fill_credential", origin, {
@@ -572,14 +573,24 @@ async function fillSelected(choice) {
 const HISTORY_NOTE = "It may appear in Windows clipboard history.";
 
 /**
+ * True only when the native host couldn't read the request at all: a host older than "copy_secret"
+ * answers "Malformed JSON request." without the request's ID. Every other refusal is an error, so
+ * no failure can send a copy to the browser's clipboard.
+ */
+function hostLacksAction(response) {
+  return response?.status === "invalid_request" && !response.requestId && response.message === "Malformed JSON request.";
+}
+
+/**
  * Asks Nuvori to copy the chosen login's password, refreshing an expired token once. True when
- * copied; false when the host or app doesn't understand the request (too old), with the token unused.
+ * copied; false only when the host doesn't know "copy_secret" (too old).
  */
 async function copyInApp(choice) {
   const copy = (selectionToken) => callHost(makeRequest("copy_secret", origin, { credentialId: choice.id, selectionToken }));
-  let response = await copy(choice.selectionToken);
+  // A token works once (a failed copy uses it too), so a second copy on the same row asks for a fresh one.
+  let response = await copy(choice.selectionToken || await freshToken(choice));
   if (response?.status === "selection_expired") response = await copy(await freshToken(choice));
-  if (response?.status === "invalid_request") return false;
+  if (hostLacksAction(response)) return false; // Refused unread: the token is still unused.
   choice.selectionToken = ""; // One use only; the next action asks for a fresh token.
   if (response?.status !== "ok") throw new Error(response?.message || "Nuvori could not copy the selected password.");
   return true;
@@ -594,7 +605,7 @@ async function copyPassword(choice) {
         showMessage("Password copied.");
         return;
       }
-      // Not understood: an older host. Copy in the browser for the rest of this popup.
+      // An older host. Copy in the browser for the rest of this popup.
       features = features.filter((feature) => feature !== "copy_secret");
     }
     const credential = await releaseCredential(choice);

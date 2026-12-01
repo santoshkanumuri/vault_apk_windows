@@ -3711,7 +3711,7 @@ pub fn run() {
                     if show_app { desktop::show_main(&app) } else { desktop::show_unlock_prompt(&app) }
                 });
             });
-            browser_ipc::set_copy_handler(clipboard::copy_for_browser);
+            browser_ipc::set_copy_handler(clipboard::copy_ticket, clipboard::copy_for_browser);
             let handle = app.handle().clone();
             browser_ipc::set_hand_over_handler(store_build::hand_over_allowed, move || {
                 activity::diagnostic(Category::Vault, "Closed for the Microsoft Store build", "it asked to run instead");

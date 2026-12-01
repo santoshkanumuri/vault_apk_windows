@@ -117,15 +117,22 @@ pub fn set_window_handler(handler: impl Fn(&BrowserAction, bool) + Send + Sync +
     let _ = WINDOW_HANDLER.set(Box::new(handler));
 }
 
-/// "copy_secret": puts a released secret on the clipboard (the app's `clipboard::copy_for_browser`)
-/// and wipes it. Errors are short texts for the user. The native host never sets one, so it never
-/// writes the clipboard.
-type CopyHandler = Box<dyn Fn(String) -> Result<(), String> + Send + Sync>;
+/// "copy_secret": the app's clipboard (`clipboard::copy_ticket` and `copy_for_browser`). `ticket` is
+/// read before the secret is loaded; `copy` puts the secret on the clipboard only if the vault didn't
+/// lock since that ticket, and wipes it. Errors are short texts for the user. The native host never
+/// sets these, so it never writes the clipboard.
+struct CopyHandler {
+    ticket: Box<dyn Fn() -> u64 + Send + Sync>,
+    copy: Box<dyn Fn(String, u64) -> Result<(), String> + Send + Sync>,
+}
 static COPY_HANDLER: OnceLock<CopyHandler> = OnceLock::new();
 
 /// Set once by the app at startup. Without a handler, "copy_secret" is refused before its token is used.
-pub fn set_copy_handler(handler: impl Fn(String) -> Result<(), String> + Send + Sync + 'static) {
-    let _ = COPY_HANDLER.set(Box::new(handler));
+pub fn set_copy_handler(
+    ticket: impl Fn() -> u64 + Send + Sync + 'static,
+    copy: impl Fn(String, u64) -> Result<(), String> + Send + Sync + 'static,
+) {
+    let _ = COPY_HANDLER.set(CopyHandler { ticket: Box::new(ticket), copy: Box::new(copy) });
 }
 
 /// What the app does with the browser id that the native host adds to each request.
@@ -1672,9 +1679,11 @@ fn copy_secret(
         return Ok(BrowserResponse::invalid(request_id, "The selected account is invalid or expired."));
     }
     // Checked before the token is used, so the extension can still fill or copy another way.
-    let Some(copy) = COPY_HANDLER.get() else {
+    let Some(handler) = COPY_HANDLER.get() else {
         return Ok(BrowserResponse::invalid(request_id, "This copy of Nuvori can't copy for the browser."));
     };
+    // Before the secret is loaded: a lock in between keeps it off the clipboard.
+    let ticket = (handler.ticket)();
     let answer = |status: &str, message: &str| {
         let mut response = ok_response(request_id.clone(), None, None);
         response.status = status.to_owned();
@@ -1724,7 +1733,7 @@ fn copy_secret(
         (password, None)
     };
     // The handler wipes the secret, also when the copy fails.
-    if let Err(message) = copy(secret) {
+    if let Err(message) = (handler.copy)(secret, ticket) {
         return Ok(answer("copy_failed", &message));
     }
     let mut response = answer("ok", "");
@@ -2747,8 +2756,14 @@ mod tests {
     /// in it fails as a held clipboard would.
     static TEST_CLIPBOARD: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
+    /// The ticket every test copy must carry back, as clipboard.rs checks it against locks.
+    const TEST_TICKET: u64 = 42;
+
     fn test_clipboard() -> &'static Mutex<Vec<String>> {
-        set_copy_handler(|text| {
+        set_copy_handler(|| TEST_TICKET, |text, ticket| {
+            if ticket != TEST_TICKET {
+                return Err("Nuvori locked before copying. Unlock it and try again.".to_owned());
+            }
             if text.contains("busy") {
                 return Err("The clipboard is busy. Try again.".to_owned());
             }
