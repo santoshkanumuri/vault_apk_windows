@@ -22,7 +22,8 @@
         "center": true,
         "resizable": true,
         "fullscreen": false,
-        "decorations": true
+        "decorations": true,
+        "contentProtected": true
       }
     ],
     "security": {

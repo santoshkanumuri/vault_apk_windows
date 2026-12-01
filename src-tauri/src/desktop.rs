@@ -21,6 +21,7 @@ use crate::{
     activity::{self, Category},
     browser::{BROWSER_PROTOCOL_VERSION, BrowserAction, BrowserRequest},
     browser_ipc::send_to_app,
+    screen_capture,
 };
 
 pub const MAIN_WINDOW: &str = "main";
@@ -110,7 +111,8 @@ pub fn show_main(app: &AppHandle) {
     let Some(config) = app.config().app.windows.iter().find(|window| window.label == MAIN_WINDOW).cloned() else {
         return;
     };
-    match WebviewWindowBuilder::from_config(app, &config).and_then(|builder| builder.build()) {
+    let protect = screen_capture::protect(app);
+    match WebviewWindowBuilder::from_config(app, &config).and_then(|builder| builder.content_protected(protect).build()) {
         Ok(window) => {
             let _ = window.set_focus();
         }
@@ -136,6 +138,7 @@ pub fn show_unlock_prompt(app: &AppHandle) {
     }
     let built = WebviewWindowBuilder::new(app, UNLOCK_WINDOW, WebviewUrl::App("index.html".into()))
         .title("Unlock Nuvori")
+        .content_protected(screen_capture::protect(app))
         .inner_size(400.0, 500.0)
         .resizable(false)
         .maximizable(false)
@@ -162,6 +165,7 @@ pub fn show_card_code_prompt(app: &AppHandle) {
     }
     let built = WebviewWindowBuilder::new(app, CARD_CODE_WINDOW, WebviewUrl::App("index.html".into()))
         .title("Approve card security code")
+        .content_protected(screen_capture::protect(app))
         .inner_size(400.0, 460.0)
         .resizable(false)
         .maximizable(false)
