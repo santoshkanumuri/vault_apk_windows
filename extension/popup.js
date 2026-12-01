@@ -15,7 +15,9 @@ const pendingEmpty = $("#pending-empty");
 const connection = $("#connection");
 const connectionText = $("#connection-text");
 const setupPanel = $("#setup");
+const setupTitle = $("#setup-title");
 const setupLead = $("#setup-lead");
+const setupStore = $("#setup-store");
 const reviewPassword = $("#review-password");
 const showPassword = $("#show-password");
 const emptyAccounts = $("#accounts-empty");
@@ -80,19 +82,42 @@ function cleanTitle(value) {
 
 const CONNECTION_TEXT = { ready: "Connected · Unlocked", locked: "Locked", offline: "Not connected", checking: "Checking…", unsupported: "Not checked" };
 
-function setConnection(state, text = CONNECTION_TEXT[state], cause) {
+// "offline" causes: "host" (the browser found no host for this extension), "app" (the host answered
+// that Nuvori isn't running) or "offline" (the host didn't answer). `hostError` is "forbidden" when
+// the host doesn't accept this extension (an older Nuvori). `platformOs` comes from getPlatformInfo.
+const CAUSE_STATUS = { host: "host_missing", app: "desktop_unavailable", offline: "offline" };
+let platformOs = "";
+let setupStatus = "";
+let setupHostError = "";
+let lastSeen = "";
+
+function setConnection(state, text = CONNECTION_TEXT[state], cause, hostError = "") {
   connection.dataset.state = state;
   if (connectionText) connectionText.textContent = text;
   // Nuvori can show its unlock window, or start in the background, unless the host itself is missing.
   if (unlockButton) unlockButton.hidden = !(state === "locked" || (state === "offline" && cause !== "host"));
-  if (setupPanel) {
-    setupPanel.hidden = state !== "offline";
-    if (setupLead) {
-      setupLead.textContent = cause === "host"
-        ? "This browser can't find the Nuvori native host. Register it for this extension."
-        : "Nuvori for Windows isn't running or isn't reachable.";
-    }
+  setupStatus = state === "offline" ? CAUSE_STATUS[cause] || "offline" : "";
+  setupHostError = hostError;
+  renderSetup();
+  // The popup talks to the host itself: tell the background, so the toolbar icon shows the same.
+  const seen = state === "ready" ? "ok" : state === "locked" ? "locked" : setupStatus;
+  if (seen && seen !== lastSeen) {
+    lastSeen = seen;
+    chrome.runtime.sendMessage({ action: "connection_seen", status: seen })?.catch?.(() => {});
   }
+}
+
+/** The setup notice: what to do while Nuvori for Windows can't be reached (the words are in connect.js). */
+function renderSetup() {
+  if (!setupPanel) return;
+  setupPanel.hidden = !setupStatus;
+  const C = globalThis.NuvoriConnect;
+  if (!setupStatus || !C) return;
+  const state = C.connectState({ os: platformOs, status: setupStatus, hostError: setupHostError });
+  const view = C.view(state);
+  if (setupTitle) setupTitle.textContent = C.shortTitle(state);
+  if (setupLead) setupLead.textContent = view.short || view.lead;
+  if (setupStore) setupStore.hidden = !view.store;
 }
 
 function logEvent(action, status, eventOrigin) {
@@ -120,11 +145,12 @@ async function callHost(request) {
     return response;
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error);
-    const missing = /not found|not registered|specified native messaging host|forbidden/i.test(detail);
-    setConnection("offline", CONNECTION_TEXT.offline, missing ? "host" : "app");
+    // Chrome: "...not found" or "...forbidden" (a host that doesn't list this extension); Firefox: "No such native application".
+    const missing = /not found|not registered|specified native messaging host|forbidden|no such native application|does not have permission/i.test(detail);
+    setConnection("offline", CONNECTION_TEXT.offline, missing ? "host" : "offline", /forbidden|does not have permission/i.test(detail) ? "forbidden" : "");
     logEvent(request.action, missing ? "host_missing" : "offline", request.origin);
     throw new Error(missing
-      ? "Register the Nuvori native host for this extension. Setup steps are above."
+      ? "Nuvori for Windows isn't connected to this browser. See the steps above."
       : "Open Nuvori on Windows and unlock your vault. Retrying the connection...");
   }
 }
@@ -137,7 +163,8 @@ async function checkConnection() {
   if (Array.isArray(result?.features)) { features = result.features; showSearch(); }
   if (result?.status === "ok") { setConnection("ready"); return "ready"; }
   if (result?.status === "locked") { setConnection("locked"); return "locked"; }
-  setConnection("offline", CONNECTION_TEXT.offline, result?.status === "host_missing" ? "host" : "app");
+  const cause = result?.status === "host_missing" ? "host" : result?.status === "desktop_unavailable" ? "app" : "offline";
+  setConnection("offline", CONNECTION_TEXT.offline, cause, result?.hostError === "forbidden" ? "forbidden" : "");
   return "offline";
 }
 
@@ -1229,7 +1256,7 @@ const UNLOCK_TEXT = {
   locked: "Enter your master password in the Nuvori window.",
   starting: "Nuvori is starting. Enter your master password in its window.",
   unsupported: "Update Nuvori for Windows to unlock it from here.",
-  host_missing: "Register the Nuvori native host for this extension. Setup steps are above.",
+  host_missing: "Nuvori for Windows isn't connected to this browser. See the steps above.",
 };
 
 unlockButton?.addEventListener("click", async () => {
@@ -1310,8 +1337,11 @@ $("#reconnect").addEventListener("click", async () => {
 // ---------------------------------------------------------------------------
 // Start
 
-const extId = $("#ext-id");
-if (extId) extId.textContent = chrome.runtime.id || "<extension ID>";
+// Off Windows the setup notice says that Nuvori for Windows is needed, not how to connect it.
+Promise.resolve(chrome.runtime.getPlatformInfo?.()).then((info) => {
+  platformOs = typeof info?.os === "string" ? info.os : "";
+  renderSetup();
+}).catch(() => {});
 
 void loadFeatures();
 void renderBrowserState().catch(() => {});

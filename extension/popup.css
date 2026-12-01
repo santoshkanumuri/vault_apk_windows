@@ -86,6 +86,9 @@ button:focus-visible, input:focus-visible, .segmented input:focus-visible + span
 .notice p { margin-top: 4px; }
 .notice ol { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 4px; }
 code { font-family: "Cascadia Mono", Consolas, monospace; font-size: 11px; overflow-wrap: anywhere; }
+a.btn { text-decoration: none; }
+.notice .setup-links { margin-top: 10px; }
+.notice .setup-links .btn:not(.primary) { border-color: currentColor; color: inherit; }
 
 /* Tabs */
 .tabs { display: flex; gap: 4px; margin-top: 12px; padding: 4px; border: 1px solid var(--hairline); border-radius: 12px; background: var(--surface); }
