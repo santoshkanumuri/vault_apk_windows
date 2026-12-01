@@ -3527,6 +3527,12 @@ fn auto_type_cancel(auto_type: State<'_, auto_type::AutoType>) {
     auto_type.cancel();
 }
 
+/// Settings showed the line saying the shortcut moved off a Ctrl+Alt preset; don't show it again.
+#[tauri::command]
+fn auto_type_notice_seen(auto_type: State<'_, auto_type::AutoType>) {
+    auto_type.notice_seen();
+}
+
 /// Types the login's username and password into the recorded window. The vault lock is
 /// released before typing starts; the copies are wiped afterwards.
 #[tauri::command]
@@ -3567,6 +3573,12 @@ fn set_quick_search(
     preset: Option<String>,
 ) -> Result<quick_search::Status, String> {
     search.change(&app, enabled, preset.as_deref())
+}
+
+/// Settings showed the line saying the shortcut moved off a Ctrl+Alt preset; don't show it again.
+#[tauri::command]
+fn quick_search_notice_seen(search: State<'_, quick_search::QuickSearch>) {
+    search.notice_seen();
 }
 
 /// The unlocked main window asks whether the shortcut was pressed recently. Answers yes once.
@@ -3747,6 +3759,7 @@ pub fn run() {
             set_auto_type,
             auto_type_pending,
             auto_type_cancel,
+            auto_type_notice_seen,
             auto_type_login,
             keepass_preview,
             keepass_import,
@@ -3830,6 +3843,7 @@ pub fn run() {
             show_main_window,
             quick_search_status,
             set_quick_search,
+            quick_search_notice_seen,
             auto_lock_status,
             set_auto_lock,
             note_user_activity,

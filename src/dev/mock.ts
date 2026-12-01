@@ -161,10 +161,13 @@ function snapshot(): AppSnapshot {
 }
 
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-const quickSearchPresets = [{ id: "ctrl-shift-space", label: "Ctrl+Shift+Space" }, { id: "ctrl-alt-n", label: "Ctrl+Alt+N" }, { id: "ctrl-shift-l", label: "Ctrl+Shift+L" }];
+const quickSearchPresets = [{ id: "ctrl-shift-space", label: "Ctrl+Shift+Space" }, { id: "ctrl-shift-l", label: "Ctrl+Shift+L" }];
+/** The one-time line in Settings about a shortcut moved off a removed Ctrl+Alt preset: add ?moved to the URL. */
+const previewMoved = typeof location !== "undefined" && location.search.includes("moved");
+const mockMoved: { quickSearch: string | null; autoType: string | null } = { quickSearch: previewMoved ? "Ctrl+Alt+N" : null, autoType: previewMoved ? "Ctrl+Alt+A" : null };
 const quickSearch = (): QuickSearchStatus => {
   const preset = quickSearchPresets.find((item) => item.id === state.quickSearch.preset) ?? quickSearchPresets[0];
-  return { enabled: state.quickSearch.enabled, preset: preset.id, shortcut: preset.label, state: state.quickSearch.enabled ? "active" : "off", presets: quickSearchPresets };
+  return { enabled: state.quickSearch.enabled, preset: preset.id, shortcut: preset.label, state: state.quickSearch.enabled ? "active" : "off", presets: quickSearchPresets, movedFrom: mockMoved.quickSearch };
 };
 const requireUnlocked = () => { if (state.vault !== "unlocked") throw "Unlock the vault first"; };
 const appearanceId = /^[a-z][a-z0-9-]{0,31}$/;
@@ -204,10 +207,11 @@ const mockBrowsers: MockBrowser[] = [
   { id: "vivaldi", name: "Vivaldi", family: "chromium", connected: false, askAtStart: true, lastSeen: null, registered: false },
   { id: "thorium", name: "Thorium Nightly", family: "unknown", connected: false, askAtStart: true, lastSeen: null, registered: false },
 ];
-const mockAutoTypeState = { enabled: false, preset: "ctrl-alt-a", pressEnter: true };
+const mockAutoTypeState = { enabled: false, preset: "ctrl-shift-u", pressEnter: true };
 const mockAutoLock = { minutes: 15, saved: false };
 const autoTypePresets = [{ id: "ctrl-alt-a", label: "Ctrl+Alt+A" }, { id: "ctrl-alt-k", label: "Ctrl+Alt+K" }, { id: "ctrl-shift-u", label: "Ctrl+Shift+U" }];
-const mockAutoType = () => ({ ...mockAutoTypeState, shortcut: autoTypePresets.find((p) => p.id === mockAutoTypeState.preset)?.label ?? "", state: mockAutoTypeState.enabled ? "active" : "off", presets: autoTypePresets });
+// Older versions also offered the Ctrl+Alt presets; the backend no longer does and moves a saved one to Ctrl+Shift+U (auto_type.rs).
+const mockAutoType = () => ({ ...mockAutoTypeState, shortcut: autoTypePresets.find((p) => p.id === mockAutoTypeState.preset)?.label ?? "", state: mockAutoTypeState.enabled ? "active" : "off", presets: autoTypePresets.filter((p) => !p.id.startsWith("ctrl-alt-")), movedFrom: mockMoved.autoType });
 let mockAutoTypeTarget: { title: string; app: string } | null = typeof location !== "undefined" && location.search.includes("autotype")
   ? { title: "Sign in to GitHub - GitHub Desktop", app: "GitHubDesktop.exe" } : null;
 
@@ -262,14 +266,18 @@ export async function mockInvoke(command: string, args: Record<string, unknown> 
     case "quick_search_status": return quickSearch();
     case "set_quick_search":
       state.quickSearch = { enabled: args.enabled === true, preset: typeof args.preset === "string" ? args.preset : state.quickSearch.preset };
+      mockMoved.quickSearch = null;
       return quickSearch();
+    case "quick_search_notice_seen": mockMoved.quickSearch = null; return null;
     case "take_quick_search_request": return false;
     case "auto_type_status": return mockAutoType();
     case "set_auto_type":
       mockAutoTypeState.enabled = args.enabled === true;
       if (typeof args.preset === "string") mockAutoTypeState.preset = args.preset;
       if (typeof args.pressEnter === "boolean") mockAutoTypeState.pressEnter = args.pressEnter;
+      mockMoved.autoType = null;
       return mockAutoType();
+    case "auto_type_notice_seen": mockMoved.autoType = null; return null;
     // A recorded window, so the picker can be tried in the browser: add ?autotype to the URL.
     case "auto_type_pending": return mockAutoTypeTarget;
     case "auto_type_cancel": mockAutoTypeTarget = null; return null;

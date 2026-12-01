@@ -472,6 +472,8 @@ mark { background: transparent; color: var(--primary); font-weight: 650; }
 .row-value { font-weight: 600; font-variant-numeric: tabular-nums; }
 .settings-row-extra { min-width: 0; }
 .site-icons-extra { padding: 0 var(--s4) 12px calc(var(--s4) + 44px); margin-top: -4px; }
+.shortcut-moved-notice { display: flex; align-items: flex-start; gap: 8px; padding: 0 var(--s4) 12px calc(var(--s4) + 44px); margin-top: -4px; color: var(--muted); font-size: 13px; }
+.shortcut-moved-notice svg { flex: 0 0 auto; width: 16px; height: 16px; margin-top: 1px; color: var(--primary); }
 .settings-detail { display: grid; gap: var(--s3); padding: var(--s3) var(--s4) var(--s4) 60px; }
 .settings-detail.guide { padding-top: var(--s3); }
 .settings-detail.guide summary { cursor: pointer; font-weight: 600; color: var(--primary); width: fit-content; }
