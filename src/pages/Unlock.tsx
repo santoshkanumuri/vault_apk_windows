@@ -13,6 +13,8 @@ import { humanError } from "../lib/errors";
 import { cx } from "../lib/format";
 import { helloLockScreen } from "../lib/helloWindow";
 import { lastUsedText, lockedView, startFreshConfirmed, type LockedChoice } from "../lib/startFresh";
+import { firstRunView, type FirstRunPath } from "../lib/firstRun";
+import { BackToSetupChoice, FirstRunSetup } from "./FirstRun";
 import { passwordStrength } from "../lib/strength";
 import { strings } from "../strings";
 
@@ -29,6 +31,9 @@ export function UnlockPage() {
   const [freshOpen, setFreshOpen] = useState(false);
   const [startedFresh, setStartedFresh] = useState(false);
   const view = lockedView(snapshot, chosen);
+  // No vault yet: "I use Nuvori on my phone" or "I'm new to Nuvori" first (FirstRun.tsx).
+  const [path, setPath] = useState<FirstRunPath>("");
+  const setup = firstRunView(snapshot, path);
   const configured = snapshot.vaultState === "locked";
   const toast = useToast();
   const { resolved, toggle } = useTheme();
@@ -59,7 +64,7 @@ export function UnlockPage() {
     const field = passwordRef.current;
     const active = document.activeElement;
     if (field && ((active === field && !field.value) || !active || active === document.body)) helloRef.current?.focus();
-  }, [helloReady, configured, view]);
+  }, [helloReady, configured, view, path]); // path: the create form opens after "I'm new to Nuvori".
 
   // Typing while Windows Hello has the focus goes to the password field, so no keystroke is lost.
   const typeIntoPassword = (event: KeyboardEvent<HTMLButtonElement>) => {
@@ -114,6 +119,7 @@ export function UnlockPage() {
   const freshDone = (next: AppSnapshot) => {
     setFreshOpen(false);
     setChosen("");
+    setPath("");
     setStartedFresh(true);
     setPassword(""); setConfirm(""); setError("");
     toast.success(strings.thisPcSVaultWasDeleted);
@@ -133,7 +139,9 @@ export function UnlockPage() {
             <span>{strings.yoursByDesign}</span>
           </div>
         </div>
-        {(view === "welcome" || view === "choices") ? (
+        {setup === "choose" || setup === "phone" ? (
+          <FirstRunSetup view={setup} onPick={setPath} />
+        ) : (view === "welcome" || view === "choices") ? (
           <LockedChoices welcome={view === "welcome"} lastUsedAt={snapshot.lastUsedAt} onUnlock={() => setChosen("unlock")} onStartFresh={() => setFreshOpen(true)} />
         ) : <>
         <div className="auth-heading">
@@ -191,6 +199,7 @@ export function UnlockPage() {
           </Button>
         </form>
         {configured && <button type="button" className="link-button auth-link" disabled={busy !== ""} onClick={() => { setError(""); setPassword(""); setChosen("choices"); }}>{strings.forgotThePasswordOrStartingOver}</button>}
+        {!configured && <BackToSetupChoice disabled={busy !== ""} onBack={() => { setPassword(""); setConfirm(""); setError(""); setPath(""); }} />}
         <p className="auth-footnote">
           {configured ? "Nuvori can't recover a forgotten master password. Your phone keeps its own copy of the vault." : "There's no password recovery. If you forget it, you'll need to set up this PC again from your phone."}
         </p>
