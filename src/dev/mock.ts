@@ -564,4 +564,4 @@ export async function mockInvoke(command: string, args: Record<string, unknown> 
 }
 
 /** "Start Nuvori when you sign in to Windows" (start_at_sign_in.rs); off by default. */
-const mockStartAtSignIn: { state: "off" | "on" | "disabledByUser" } = { state: "off" };
+const mockStartAtSignIn: { state: "off" | "on" | "disabledByUser" | "disabledByPolicy" | "enabledByPolicy" } = { state: "off" };

@@ -29,7 +29,7 @@ export function StartAtSignInRow() {
       const next = await setStartAtSignIn(enabled);
       setStatus(next);
       if (next.state === "disabledByUser") toast.warning(text.turnedOffInWindows);
-      else toast.success(next.state === "on" ? text.onToast : text.offToast);
+      else toast.success(startAtSignInView(next.state)?.checked ? text.onToast : text.offToast);
     } catch (failure) {
       toast.error(failure, text.couldntChange);
       startAtSignInStatus().then(setStatus).catch(() => {});

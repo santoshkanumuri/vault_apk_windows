@@ -4,17 +4,22 @@
 //!   holds `"<folder>\nuvori.exe" --startup`. The setting reads that value back, so it never
 //!   shows on while the value is missing. When the running exe is not the one the value names
 //!   (Nuvori was installed to another folder), the value is pointed at it again at launch.
-//! - Store build (MSIX): Windows ignores a Run value for a packaged app, so the setting is
-//!   hidden there.
+//! - Store build (MSIX): a Run value would start the exe without its package identity, so the
+//!   package declares a `windows.startupTask` (`NuvoriStartup` in `scripts/package-msix.ps1`),
+//!   off until the user turns it on. `StartupTask.RequestEnableAsync` turns it on without a
+//!   dialog for a packaged desktop app. Windows starts the app with no arguments;
+//!   `AppInstance.GetActivatedEventArgs` tells that start apart. Once the user turns the task off
+//!   in Windows (`DisabledByUser`), `RequestEnableAsync` leaves it off: only Windows Settings >
+//!   Apps > Startup or Task Manager can turn it on again. A policy can also decide either way.
 //!
 //! A start at sign-in opens no window and decrypts nothing. The tray icon, the shortcuts, the
 //! browser connection, the Wi-Fi listener and the sync and backup threads come up as in any
 //! start, and the vault stays locked: sync and backups wait for it to be unlocked, as they do
 //! after any start.
 //!
-//! Settings > Apps > Startup and Task Manager's Startup apps can turn the value off without
-//! deleting it. They keep that switch under `Explorer\StartupApproved\Run`, and Nuvori reports
-//! it as turned off in Windows, which only Windows can undo.
+//! In the installer build too, Settings > Apps > Startup and Task Manager can turn the value off
+//! without deleting it. They keep that switch under `Explorer\StartupApproved\Run`, and Nuvori
+//! reports it as turned off in Windows, which only Windows can undo.
 
 use serde::Serialize;
 use tauri::{AppHandle, Manager};
@@ -38,6 +43,9 @@ pub enum StartState {
     On,
     /// Turned off in Windows (Settings > Apps > Startup or Task Manager). Nuvori can't undo it.
     DisabledByUser,
+    /// Store build: an organization's policy decides.
+    DisabledByPolicy,
+    EnabledByPolicy,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -51,9 +59,11 @@ pub fn launched_with_switch(args: impl IntoIterator<Item = String>) -> bool {
     args.into_iter().skip(1).any(|arg| arg.eq_ignore_ascii_case(STARTUP_ARG))
 }
 
-/// This process was started at sign-in.
+/// This process was started at sign-in: by the Run value, by the installer build handing over
+/// to the Store build, or by the Store build's startup task.
 pub fn launched_at_sign_in() -> bool {
     launched_with_switch(std::env::args_os().map(|arg| arg.to_string_lossy().into_owned()))
+        || (packaged() && store_task::activated_at_sign_in())
 }
 
 /// The Run value for `exe`: the path in quotes, since it may hold spaces, then the switch.
@@ -80,6 +90,17 @@ pub fn installer_state(command: Option<&str>, approved: bool) -> StartState {
     }
 }
 
+/// `StartupTaskState` as Windows reports it. A value this build doesn't know counts as off.
+pub fn task_state(value: i32) -> StartState {
+    match value {
+        1 => StartState::DisabledByUser,
+        2 => StartState::On,
+        3 => StartState::DisabledByPolicy,
+        4 => StartState::EnabledByPolicy,
+        _ => StartState::Off,
+    }
+}
+
 /// The Run value this exe should have, or `None` when its path can't be written as text.
 fn expected_command() -> Option<String> {
     let exe = std::env::current_exe().ok()?;
@@ -88,7 +109,7 @@ fn expected_command() -> Option<String> {
 
 fn current() -> Result<Status, String> {
     if packaged() {
-        return Err("Not available in the Microsoft Store build".to_owned());
+        return store_task::state().map(|state| Status { state });
     }
     let command = registry::read_text(RUN_KEY, VALUE_NAME);
     let flags = registry::read_bytes(APPROVED_KEY, VALUE_NAME);
@@ -97,7 +118,9 @@ fn current() -> Result<Status, String> {
 
 fn change(enabled: bool) -> Result<Status, String> {
     if packaged() {
-        return Err("Not available in the Microsoft Store build".to_owned());
+        let state = store_task::set(enabled)?;
+        log(state);
+        return Ok(Status { state });
     }
     if enabled {
         let command = expected_command().ok_or("Nuvori couldn't find its own program file.")?;
@@ -112,16 +135,20 @@ fn change(enabled: bool) -> Result<Status, String> {
         })?;
     }
     let status = current()?;
+    log(status.state);
+    Ok(status)
+}
+
+fn log(state: StartState) {
     activity::log(
         Level::Info,
         Category::Vault,
-        match status.state {
-            StartState::On => "Nuvori starts when you sign in to Windows",
-            StartState::Off => "Nuvori no longer starts when you sign in to Windows",
+        match state {
+            StartState::On | StartState::EnabledByPolicy => "Nuvori starts when you sign in to Windows",
+            StartState::Off | StartState::DisabledByPolicy => "Nuvori no longer starts when you sign in to Windows",
             StartState::DisabledByUser => "Nuvori is turned off in Windows' startup apps",
         },
     );
-    Ok(status)
 }
 
 /// At launch: points the value at this exe if it names another one. Only when the user turned
@@ -158,6 +185,61 @@ pub async fn set_start_at_sign_in(enabled: bool, app: AppHandle) -> Result<Statu
     })
     .await
     .map_err(|_| "The startup setting is unavailable".to_owned())?
+}
+
+/// Store build: the package's startup task. Each call blocks, so it runs off the UI thread.
+mod store_task {
+    use windows::{
+        ApplicationModel::{Activation::ActivationKind, AppInstance, StartupTask},
+        core::HSTRING,
+    };
+
+    use super::{StartState, task_state};
+    use crate::activity::{self, Category};
+
+    /// `TaskId` of the `uap5:StartupTask` in `scripts/package-msix.ps1`.
+    pub const TASK_ID: &str = "NuvoriStartup";
+
+    fn task() -> windows::core::Result<StartupTask> {
+        StartupTask::GetAsync(&HSTRING::from(TASK_ID))?.get()
+    }
+
+    /// Fails for a package built before the task was declared; the setting is hidden then.
+    pub fn state() -> Result<StartState, String> {
+        task().and_then(|task| task.State()).map(|state| task_state(state.0)).map_err(|error| {
+            activity::diagnostic(Category::Vault, "Could not read the startup task", error);
+            "This copy of Nuvori can't start when you sign in".to_owned()
+        })
+    }
+
+    /// Turns the task on or off and returns the state Windows reports afterwards: a task the
+    /// user or a policy turned off stays off.
+    pub fn set(enabled: bool) -> Result<StartState, String> {
+        let changed = task().and_then(|task| {
+            if enabled {
+                task.RequestEnableAsync()?.get().map(|state| task_state(state.0))
+            } else {
+                task.Disable()?;
+                task.State().map(|state| task_state(state.0))
+            }
+        });
+        changed.map_err(|error| {
+            activity::diagnostic(Category::Vault, "Could not change the startup task", error);
+            "Windows didn't let Nuvori change its startup setting.".to_owned()
+        })
+    }
+
+    /// True when Windows started this process through the startup task. COM runs on its own
+    /// thread, so the main thread's apartment stays free for the window code.
+    pub fn activated_at_sign_in() -> bool {
+        std::thread::spawn(|| {
+            AppInstance::GetActivatedEventArgs()
+                .and_then(|args| args.Kind())
+                .is_ok_and(|kind| kind == ActivationKind::StartupTask)
+        })
+        .join()
+        .unwrap_or(false)
+    }
 }
 
 /// HKCU values. Every function opens and closes its own key.
@@ -280,6 +362,22 @@ mod tests {
         assert!(approved(Some(&[6, 0, 0, 0])));
         assert!(!approved(Some(&[3, 0, 0, 0, 0x10, 0x20, 0x30, 0x40, 0x50, 0x60, 0x70, 0x01])));
         assert!(!approved(Some(&[7])));
+    }
+
+    #[test]
+    fn the_store_builds_task_states_map_to_what_the_row_shows() {
+        // StartupTaskState: Disabled 0, DisabledByUser 1, Enabled 2, DisabledByPolicy 3, EnabledByPolicy 4.
+        assert_eq!(task_state(0), StartState::Off);
+        assert_eq!(task_state(1), StartState::DisabledByUser);
+        assert_eq!(task_state(2), StartState::On);
+        assert_eq!(task_state(3), StartState::DisabledByPolicy);
+        assert_eq!(task_state(4), StartState::EnabledByPolicy);
+        assert_eq!(task_state(9), StartState::Off, "a newer state is never shown as on");
+        use windows::ApplicationModel::StartupTaskState;
+        for (state, value) in [(StartupTaskState::Disabled, 0), (StartupTaskState::DisabledByUser, 1), (StartupTaskState::Enabled, 2), (StartupTaskState::DisabledByPolicy, 3), (StartupTaskState::EnabledByPolicy, 4)] {
+            assert_eq!(state.0, value);
+        }
+        assert_eq!(serde_json::to_string(&StartState::DisabledByPolicy).unwrap(), r#""disabledByPolicy""#);
     }
 
     #[test]
