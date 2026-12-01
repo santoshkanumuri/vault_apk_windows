@@ -25,7 +25,7 @@ const state = {
   revision: 1,
   entries: [
     entry({ type: "PASSWORD", title: "GitHub", primaryValue: "dev@example.com", secondaryValue: "correct-horse-battery", tertiaryValue: "https://github.com/login", favorite: true, tags: "work, code" }, 30),
-    entry({ type: "PASSWORD", title: "Gmail", primaryValue: "someone@gmail.com", secondaryValue: "S3cure!mail-2026", tertiaryValue: "https://accounts.google.com" }, 120),
+    entry({ type: "PASSWORD", title: "Gmail", primaryValue: "someone@gmail.com", secondaryValue: "S3cure!mail-2026", tertiaryValue: "https://accounts.google.com", autofillOrigins: "https://mail.google.com\nhttps://myaccount.google.com" }, 120),
     entry({ type: "PASSWORD", title: "Café Münster", primaryValue: "guest", secondaryValue: "latte4ever", tertiaryValue: "https://cafe-muenster.de", notes: "Wi-Fi portal login" }, 600),
     entry({ type: "PASSWORD", title: "Netflix", primaryValue: "family@example.com", secondaryValue: "popcorn-night-42", tertiaryValue: "netflix.com" }, 2000),
     entry({ type: "PASSWORD", title: "Bank of Example", primaryValue: "jdoe", secondaryValue: "vault-door-77", tertiaryValue: "https://online.bank.example", favorite: true, tags: "finance" }, 4000),
@@ -370,6 +370,7 @@ export async function mockInvoke(command: string, args: Record<string, unknown> 
       state.notes = [saved, ...state.notes.filter((n) => n.id !== saved.id)]; state.revision++; log("success", "items", "Note saved"); return saved;
     }
     case "open_note_link": return null;
+    case "open_website": return null;
     case "duplicate_entry": {
       // As item_copy.rs: no password, card number, cardholder, security code or answer.
       requireUnlocked();
