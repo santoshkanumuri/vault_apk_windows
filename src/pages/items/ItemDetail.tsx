@@ -4,6 +4,7 @@ import { Button, IconButton } from "../../components/Button";
 import { Avatar, CountdownRing, EmptyState } from "../../components/Display";
 import { CardFace } from "../../components/CardFace";
 import { CopyButton, DetailField } from "../../components/DetailField";
+import { CardSecurityCodeField } from "./CardSecurityCode";
 import { Spinner } from "../../components/Spinner";
 import { useConfirm } from "../../app/confirm";
 import { useNow } from "../../app/hooks";
@@ -227,7 +228,7 @@ function EntryFields({ entry, entries }: { entry: VaultEntry; entries: VaultEntr
       <DetailField label={strings.cardNumber} value={entry.primaryValue} secret mono masked={maskCard(entry.primaryValue) || "••••"} display={groupCardNumber(entry.primaryValue)} copyValue={entry.primaryValue.replace(/\D/g, "")} />
       <DetailField label={strings.nameOnCard} value={entry.secondaryValue} />
       <DetailField label={strings.expiry} value={entry.tertiaryValue} mono />
-      <DetailField label={strings.securityCode} value={entry.fourthValue} secret mono masked="•••" />
+      <CardSecurityCodeField entry={entry} />
       <DetailField label={strings.type} value={`${entry.cardKind === "DEBIT" ? "Debit" : "Credit"}${entry.network ? ` · ${entry.network}` : ""}`} copy={false} />
     </>;
     case "AUTHENTICATOR": return <>

@@ -12,6 +12,7 @@ mod drive_backup;
 mod clipboard;
 pub mod change_store;
 pub mod checkpoint;
+mod card_code;
 pub mod compaction;
 pub mod conflicts;
 pub mod drive_refill;
@@ -2413,6 +2414,8 @@ fn lock_from_tray(app: &AppHandle) {
 /// Tells every window that the vault opened or closed. An unlock from any window also closes the
 /// small unlock window.
 fn vault_changed(app: &AppHandle, unlocked: bool) {
+    // CARD-1: an unlock counts as a check for card security codes; a lock forgets it.
+    card_code::vault_changed(unlocked);
     if unlocked {
         // This install has now opened the vault: no "Welcome back" on the next start.
         install_marker::record_current();
@@ -2801,7 +2804,7 @@ fn duplicate_entry(id: String, state: State<'_, ManagedState>) -> Result<serde_j
         .duplicate_entry(&id)
         .map_err(public_vault_error)?;
     log_entry_saved(&saved, true);
-    Ok(saved)
+    Ok(card_code::redact(saved))
 }
 
 /// "Duplicate" on a note: a new note with the same text, formatting and folders.
@@ -2837,24 +2840,27 @@ fn list_entries(state: State<'_, ManagedState>) -> Result<Vec<serde_json::Value>
         .as_ref()
         .ok_or("Unlock the vault first".to_owned())?
         .list_entries()
+        .map(card_code::redact_all)
         .map_err(public_vault_error)
 }
 
 #[tauri::command]
 fn save_entry(
-    entry: serde_json::Value,
+    mut entry: serde_json::Value,
     state: State<'_, ManagedState>,
 ) -> Result<serde_json::Value, String> {
     let created = entry.get("id").is_none_or(|id| id.is_null() || id.as_str() == Some(""));
     let mut app = state.lock().map_err(|_| "Vault state is unavailable")?;
-    let saved = app
-        .unlocked
-        .as_mut()
-        .ok_or("Unlock the vault first".to_owned())?
-        .save_entry(entry)
-        .map_err(public_vault_error)?;
+    let vault = app.unlocked.as_mut().ok_or("Unlock the vault first".to_owned())?;
+    // The window never has a saved card's security code (card_code.rs): keep it unless replaced.
+    let saved_type = match entry.get("id").and_then(serde_json::Value::as_str).filter(|id| !id.is_empty()) {
+        Some(id) => vault.entry_type(id).map_err(public_vault_error)?,
+        None => None,
+    };
+    card_code::keep_saved_code(&mut entry, saved_type.as_deref());
+    let saved = vault.save_entry(entry).map_err(public_vault_error)?;
     log_entry_saved(&saved, created);
-    Ok(saved)
+    Ok(card_code::redact(saved))
 }
 
 /// Logs an item save by type only. The entry's title, usernames and secrets never leave it.
@@ -3843,6 +3849,9 @@ pub fn run() {
             pending_card_code,
             approve_card_code,
             decline_card_code,
+            card_code::check_for_card_code,
+            card_code::reveal_card_security_code,
+            card_code::copy_card_security_code,
             drive_backup::drive_backup_status,
             drive_backup::set_drive_backup,
             drive_backup::set_drive_backup_interval,

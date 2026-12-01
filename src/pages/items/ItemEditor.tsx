@@ -4,6 +4,7 @@ import { Button, IconButton } from "../../components/Button";
 import { generateWithSavedSettings, PasswordGeneratorDialog } from "../../components/PasswordGenerator";
 import { Checkbox, PasswordField, SelectField, TextArea, TextField } from "../../components/Field";
 import { CardColorPicker } from "../../components/CardColorPicker";
+import { CardSecurityCodeInput } from "./CardSecurityCode";
 import { StatusBanner } from "../../components/Status";
 import { useConfirm } from "../../app/confirm";
 import { useRouter } from "../../app/router";
@@ -121,7 +122,7 @@ export function ItemEditorPage({ id, category }: { id?: string; category: Catego
             <TextField label={strings.nameOnCard} value={draft.secondaryValue} onValue={(v) => set("secondaryValue", v)} autoComplete="off" />
             <div className="field-row">
               <TextField label={strings.expiry} value={draft.tertiaryValue} onValue={(v) => set("tertiaryValue", formatExpiry(v))} placeholder={strings.mmYy} inputMode="numeric" autoComplete="off" className="mono" />
-              <PasswordField label={strings.securityCode} value={draft.fourthValue} onValue={(v) => set("fourthValue", v.replace(/\D/g, "").slice(0, 4))} inputMode="numeric" autoComplete="off" />
+              <CardSecurityCodeInput id={existing?.id} saved={existing?.hasSecurityCode === true} draft={draft} set={set} />
             </div>
             <CardColorPicker value={draft.color ?? DEFAULT_CARD_COLOR} onChange={(color) => set("color", color)}
               used={usedColors(otherCardColors)} title={draft.title} lastDigits={draft.primaryValue.slice(-4)} />

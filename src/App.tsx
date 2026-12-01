@@ -8,6 +8,7 @@ import { ToastProvider } from "./app/toast";
 import { SiteIconsProvider } from "./app/siteIcons";
 import { useVault, VaultProvider } from "./app/vault";
 import { SplashScreen, UnlockPage } from "./pages/Unlock";
+import { CardCodeCheckProvider } from "./pages/items/CardSecurityCode";
 
 function Gate() {
   const { ready, unlocked } = useVault();
@@ -26,9 +27,11 @@ export default function App() {
           <ConfirmProvider>
             <VaultProvider>
               <SiteIconsProvider>
-                <RouterProvider>
-                  <Gate />
-                </RouterProvider>
+                <CardCodeCheckProvider>
+                  <RouterProvider>
+                    <Gate />
+                  </RouterProvider>
+                </CardCodeCheckProvider>
               </SiteIconsProvider>
             </VaultProvider>
           </ConfirmProvider>
