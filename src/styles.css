@@ -1079,6 +1079,8 @@ details[open]::details-content { block-size: auto; }
 .browser-ask { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 var(--s4) 10px 60px; font-size: 13px; color: var(--muted); }
 .browser-hint { margin: 0; padding: var(--s2) var(--s4) var(--s3); font-size: 12px; }
 @media (max-width: 720px) { .browser-ask { padding-left: var(--s4); } }
+.guide-stores { margin-top: var(--s2); }
+.guide-dev-note { margin: 0; font-size: 12px; }
 
 /* ---------- UI review fixes (layout and components) ---------- */
 /* W-M3: menus and the search palette show the shared focus ring, not only a faint fill. */
