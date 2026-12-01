@@ -11,6 +11,7 @@ import { driveBackupText } from "../strings";
 import { PasswordField, Segmented, TextField, Toggle } from "../components/Field";
 import { StatusBanner, StatusChip, type StatusKind } from "../components/Status";
 import { useConfirm } from "../app/confirm";
+import { StartAtSignInRow } from "./StartAtSignInRow";
 import { useBrowserStatus, useBuildStatus, useCloudStatus, useLastSync, useLock, useMembership, useSyncStatus } from "../app/hooks";
 import { PendingLeaveChip, useLeaveGroup } from "./sync/Membership";
 import { DuplicatePasswordsSection } from "./DuplicatePasswords";
@@ -109,6 +110,7 @@ export function SettingsPage({ section }: { section?: string }) {
           )}
         </div>
         <SiteIconsRow />
+        <StartAtSignInRow />
         <SettingsRow icon={Activity} title={strings.activityLog} description={strings.recentUnlocksSavesSyncsAndBrowser} onClick={() => void router.navigate({ page: "activity" })} />
       </SettingsGroup>
 

@@ -61,6 +61,7 @@ pub mod site_icons;
 pub mod signer;
 pub mod snapshot;
 pub mod snapshot_import;
+mod start_at_sign_in;
 mod store_build;
 pub mod store_launch;
 pub mod sync;
@@ -957,9 +958,11 @@ async fn build_status(app: AppHandle) -> Result<BuildStatus, String> {
     .map_err(|_| "Build status is unavailable".to_owned())
 }
 
-/// The Windows Settings pages Nuvori links to. Only these two can be opened.
+/// The Windows Settings pages Nuvori links to. Only these can be opened.
 fn windows_settings_uri(page: &str) -> Option<&'static str> {
     match page {
+        // Settings > Apps > Startup, where the user can turn Nuvori's start at sign-in back on.
+        "startup" => Some("ms-settings:startupapps"),
         // Settings > Accounts > Passkeys > Advanced options, where passkey managers are turned on.
         "passkeys" => Some("ms-settings:passkeys-advancedoptions"),
         // Settings > Apps > Installed apps.
@@ -3586,9 +3589,10 @@ fn hide_main_window(app: AppHandle) {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let background = desktop::background_launch();
+    let at_sign_in = start_at_sign_in::launched_at_sign_in();
     // Store and installer builds on one PC: the Store build runs (store_build.rs).
     store_build::record();
-    if store_build::open_store_build_instead(background) {
+    if store_build::open_store_build_instead(background, at_sign_in) {
         return;
     }
     // One Nuvori per Windows session: a second launch brings the first one forward. A Store
@@ -3599,7 +3603,10 @@ pub fn run() {
             .flatten()
     });
     let Some(_instance) = instance else {
-        desktop::hand_over_to_running_app(background);
+        // Started at sign-in while Nuvori already runs (the browser started it): nothing to show.
+        if !at_sign_in {
+            desktop::hand_over_to_running_app(background);
+        }
         return;
     };
     let app = tauri::Builder::default()
@@ -3725,8 +3732,11 @@ pub fn run() {
                 .set(Box::new(move |needed| desktop::show_sign_in_needed(&handle, needed)));
             passkey_plugin::start(app.state::<ManagedState>().inner().clone(), app.handle().clone());
             drive_backup::start(app.state::<ManagedState>().inner().clone());
+            start_at_sign_in::refresh();
             if desktop::plugin_launch() {
                 // Windows started Nuvori for a passkey request. The request opens the unlock window if needed.
+            } else if at_sign_in {
+                // Started when the user signed in to Windows: the tray only, with the vault locked.
             } else if background && vault_configured(app.handle()) {
                 desktop::show_unlock_prompt(app.handle());
             } else {
@@ -3828,6 +3838,8 @@ pub fn run() {
             leave_group,
             dismiss_removed_notice,
             show_main_window,
+            start_at_sign_in::start_at_sign_in_status,
+            start_at_sign_in::set_start_at_sign_in,
             quick_search_status,
             set_quick_search,
             auto_lock_status,
