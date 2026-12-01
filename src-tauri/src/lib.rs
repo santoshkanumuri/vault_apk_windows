@@ -1,6 +1,7 @@
 pub mod activity;
 mod auto_lock;
 mod auto_type;
+mod backup_health;
 pub mod appearance;
 pub mod authenticator_import;
 pub mod browser;
@@ -2425,6 +2426,7 @@ fn vault_changed(app: &AppHandle, unlocked: bool) {
         // This install has now opened the vault: no "Welcome back" on the next start.
         install_marker::record_current();
         desktop::close_unlock_prompt(app);
+        backup_health::after_unlock();
     }
     let _ = app.emit("vault-changed", ());
 }
@@ -4041,6 +4043,7 @@ pub fn run() {
             drive_backup::drive_backup_status,
             drive_backup::set_drive_backup,
             drive_backup::set_drive_backup_interval,
+            backup_health::drive_backup_health,
             drive_backup::turn_off_drive_backup,
             drive_backup::back_up_to_drive_now
         ])

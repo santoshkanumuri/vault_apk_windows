@@ -34,7 +34,9 @@ use zeroize::Zeroizing;
 use crate::{
     ManagedState,
     activity::{self, Category, Level},
-    backup_export, google_drive,
+    backup_export,
+    backup_health::{self, Held},
+    google_drive,
     lan_sync::cloud::{self, CloudError, CloudFile, CloudStore},
     pvault::BackupKey,
     public_vault_error,
@@ -332,6 +334,7 @@ fn write_then_upload(state: &ManagedState, force: bool) -> Pass {
     let prepared = {
         let Ok(mut app) = state.lock() else { return Pass::Idle };
         let Some(vault) = app.unlocked.as_mut() else { return Pass::Idle };
+        save_held(vault.connection());
         let Ok(Some(saved)) = read(vault.connection()) else { return Pass::Idle };
         let Some(key) = saved.key else { return Pass::Idle };
         if !saved.enabled {
@@ -360,7 +363,8 @@ fn write_then_upload(state: &ManagedState, force: bool) -> Pass {
         Ok(written) => written,
         Err(error) => {
             activity::diagnostic(Category::Vault, "Drive backup could not be written", &error);
-            return finish(state, now, Err("Couldn't write the backup on this PC. Check free disk space.".to_owned()));
+            let error = "Couldn't write the backup on this PC. Check free disk space.".to_owned();
+            return finish(state, &backup_id, now, Err(error));
         }
     };
     let mut drive = google_drive::GoogleDrive::new(account.refresh_token.clone());
@@ -371,28 +375,27 @@ fn write_then_upload(state: &ManagedState, force: bool) -> Pass {
                     db.execute("UPDATE drive_backup_settings SET password_changed_at = 0 WHERE id = 1", []).map(|_| ())
                 });
             }
-            finish(state, now, Ok((written.items, written.photos)))
+            finish(state, &backup_id, now, Ok((written.items, written.photos)))
         }
         Err(error) => {
             if !matches!(error, CloudError::Auth | CloudError::Offline | CloudError::Busy) {
                 activity::diagnostic(Category::Vault, "Drive backup failed", format!("{error:?}"));
             }
-            finish(state, now, Err(message(&error)))
+            finish(state, &backup_id, now, Err(message(&error)))
         }
     }
 }
 
-/// Writes the outcome of a pass to the settings and the activity log.
-fn finish(state: &ManagedState, now: i64, outcome: Result<(usize, usize), String>) -> Pass {
+/// Writes the outcome of a pass to the settings and the activity log. When the vault locked before
+/// the upload ended, the outcome waits in memory and is saved at the next unlock ([`save_held`]).
+fn finish(state: &ManagedState, backup_id: &str, now: i64, outcome: Result<(usize, usize), String>) -> Pass {
+    let ended = outcome.as_ref().map(|_| ()).map_err(Clone::clone);
+    let held = Held { backup_id: backup_id.to_owned(), attempted_at: now, outcome: ended };
+    if with_vault(state, |db| save_outcome(db, &held)).is_err() {
+        backup_health::hold(held);
+    }
     match outcome {
         Ok((items, photos)) => {
-            let _ = with_vault(state, |db| {
-                db.execute(
-                    "UPDATE drive_backup_settings SET last_backup_at = ?1, last_error = '' WHERE id = 1",
-                    [now],
-                )
-                .map(|_| ())
-            });
             activity::log(
                 Level::Success,
                 Category::Vault,
@@ -401,17 +404,37 @@ fn finish(state: &ManagedState, now: i64, outcome: Result<(usize, usize), String
             Pass::Done
         }
         Err(error) => {
-            let _ = with_vault(state, |db| {
-                db.execute("UPDATE drive_backup_settings SET last_error = ?1 WHERE id = 1", [&error]).map(|_| ())
-            });
             activity::log(Level::Warning, Category::Vault, "A Google Drive backup didn't finish");
             Pass::Failed(error)
         }
     }
 }
 
-/// Runs `work` on the unlocked vault's database. The vault may have locked while a pass ran, and
-/// then the outcome is simply not recorded.
+/// Saves how a backup ended: the card's last backup or error, and the failures in a row.
+fn save_outcome(db: &Connection, held: &Held) -> Result<(), rusqlite::Error> {
+    match &held.outcome {
+        Ok(()) => db.execute(
+            "UPDATE drive_backup_settings SET last_backup_at = ?1, last_error = '' WHERE id = 1",
+            [held.attempted_at],
+        )?,
+        Err(error) => db.execute("UPDATE drive_backup_settings SET last_error = ?1 WHERE id = 1", [error])?,
+    };
+    let offline = held.outcome.as_ref().err() == Some(&message(&CloudError::Offline));
+    backup_health::record(db, held.attempted_at, held.outcome.is_ok(), offline)
+}
+
+/// Saves the outcome of a backup that ended while the vault was locked, if it is this vault's
+/// latest. Called on the first look after an unlock: the next pass, the card or Home.
+pub(crate) fn save_held(db: &Connection) {
+    let current = read(db).ok().flatten();
+    let latest = current.as_ref().map(|saved| (saved.backup_id.as_str(), saved.last_attempt_at));
+    if let Some(held) = backup_health::take_held(latest) {
+        let _ = save_outcome(db, &held);
+    }
+}
+
+/// Runs `work` on the unlocked vault's database. The vault may have locked while a pass ran: then
+/// this fails, and [`finish`] keeps the outcome for the next unlock.
 fn with_vault<T>(state: &ManagedState, work: impl FnOnce(&Connection) -> Result<T, rusqlite::Error>) -> Result<T, String> {
     let mut app = state.lock().map_err(|_| "Vault state unavailable".to_owned())?;
     let vault = app.unlocked.as_mut().ok_or("Unlock the vault first")?;
@@ -423,6 +446,7 @@ fn read_status(state: &ManagedState) -> Result<Status, String> {
     let mut app = state.lock().map_err(|_| "Vault state unavailable".to_owned())?;
     let salt = app.store.password_salt().map_err(public_vault_error)?;
     let vault = app.unlocked.as_mut().ok_or("Unlock the vault first")?;
+    save_held(vault.connection());
     let account = cloud::account(vault.connection());
     let saved = read(vault.connection()).map_err(storage)?;
     let saved = saved.unwrap_or(Saved {
@@ -518,6 +542,7 @@ pub fn set_drive_backup_interval(interval_ms: i64, state: State<'_, ManagedState
 pub fn turn_off_drive_backup(state: State<'_, ManagedState>) -> Result<Status, String> {
     let state = state.inner();
     with_vault(state, forget_key)?;
+    let _ = with_vault(state, backup_health::forget);
     activity::log(Level::Info, Category::Vault, "Google Drive backup is off for this PC");
     read_status(state)
 }
@@ -556,7 +581,7 @@ pub fn start(state: ManagedState) {
     }
     thread::spawn(move || {
         loop {
-            thread::sleep(TICK);
+            backup_health::wait(TICK);
             let _ = pass(&state, false);
         }
     });

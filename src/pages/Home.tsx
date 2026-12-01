@@ -7,6 +7,7 @@ import { StatusIcon, type StatusKind } from "../components/Status";
 import { useCopy } from "../app/clipboard";
 import { useBrowserStatus, useCloudStatus, useConflicts, useHelloAvailable, useLastSync, useLock, useMembership, useNow, useSyncStatus } from "../app/hooks";
 import { RemovedNoticeBanner } from "./sync/Membership";
+import { BackupHealthBanner } from "./BackupHealth";
 import { useSyncOverview } from "../app/useSyncOverview";
 import { dismissHint, readDismissed, readRecent } from "../app/recent";
 import { useRouter } from "../app/router";
@@ -61,6 +62,7 @@ export function HomePage() {
       </section>
 
       <HomeRemovedNotice />
+      <BackupHealthBanner />
       <AttentionStrip />
 
       <div className="home-grid">
