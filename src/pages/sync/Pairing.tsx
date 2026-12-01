@@ -10,7 +10,7 @@ import { useToast } from "../../app/toast";
 import { useRouter } from "../../app/router";
 import { useVault } from "../../app/vault";
 import { api, type PairingStatus } from "../../lib/api";
-import { forgetPairingPassword, heldPairingPassword } from "../../lib/firstRun";
+import { forgetPairingPassword, heldPairingPassword, keepPairingPassword, releasePairingPassword } from "../../lib/firstRun";
 import { firstRunText } from "../../text/first-run";
 import { humanError } from "../../lib/errors";
 import { cx } from "../../lib/format";
@@ -145,8 +145,9 @@ export function PairingCard() {
   const router = useRouter();
   const stage = pairing.stage;
   const step = stepFor(stage);
-  // From here on that password lives only in this form, like a typed one.
-  useEffect(() => { forgetPairingPassword(); }, []);
+  // First run's copy stays while this form is open (also across React's remount in dev) and goes
+  // when the form closes, when pairing starts, or after 60 seconds (lib/firstRun.ts).
+  useEffect(() => { keepPairingPassword(); return releasePairingPassword; }, []);
 
   const acceptQr = (link: string): boolean => {
     if (!link.startsWith("nuvori-pair://v3/") || link.length > 2048) {
@@ -237,6 +238,7 @@ export function PairingCard() {
       toast.info("Connecting to your phone…");
       setSetupLink("");
       setMasterPassword("");
+      forgetPairingPassword();
     } catch (failure) {
       setError(humanError(failure, "Pairing couldn't start."));
     } finally {
@@ -260,6 +262,7 @@ export function PairingCard() {
       toast.info("Scan the QR with your phone");
       setMasterPassword("");
       setSetupLink("");
+      forgetPairingPassword();
     } catch (failure) {
       setError(humanError(failure, "Couldn't create a pairing QR."));
     } finally {

@@ -37,9 +37,10 @@ export function phonePasswordProblem(password: string): "" | "empty" | "short" {
 }
 
 // The phone path's password, between creating the vault and the pairing form. Memory only, never
-// storage, and briefly: the pairing form takes it on opening and forgets it here
-// (forgetPairingPassword), so from then on it lives only in that form, like a typed password.
+// storage, and briefly: it goes when the pairing form starts pairing or closes, or after
+// PAIRING_HOLD_MS, whichever comes first. Until then the pairing form also holds it, like a typed one.
 let held: { password: string; until: number } | null = null;
+let release: ReturnType<typeof setTimeout> | undefined;
 
 /** Keep the phone's master password for the pairing form that opens next. "" forgets it. */
 export function holdPairingPassword(password: string, now = Date.now()): void {
@@ -54,4 +55,19 @@ export function heldPairingPassword(now = Date.now()): string {
 
 export function forgetPairingPassword(): void {
   held = null;
+}
+
+/** The pairing form opened: keep the copy, also when it reopens straight after closing. */
+export function keepPairingPassword(): void {
+  if (release !== undefined) clearTimeout(release);
+  release = undefined;
+}
+
+/**
+ * The pairing form closed: forget the copy on the next turn, unless the form opens again first.
+ * React's StrictMode closes and reopens every new form at once in development; that keeps it.
+ */
+export function releasePairingPassword(): void {
+  keepPairingPassword();
+  release = setTimeout(() => { release = undefined; forgetPairingPassword(); }, 0);
 }

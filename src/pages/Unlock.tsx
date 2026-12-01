@@ -4,7 +4,6 @@ import { Button, IconButton } from "../components/Button";
 import { Dialog } from "../components/Dialog";
 import { PasswordField, TextField } from "../components/Field";
 import { StatusBanner } from "../components/Status";
-import { useRouter } from "../app/router";
 import { useTheme } from "../app/theme";
 import { useToast } from "../app/toast";
 import { useVault } from "../app/vault";
@@ -24,12 +23,10 @@ export function BrandMark({ size = "md" }: { size?: "md" | "lg" }) {
 
 export function UnlockPage() {
   const { snapshot, setSnapshot } = useVault();
-  const router = useRouter();
   // "Welcome back" for a vault from an earlier install; the same choices behind the
   // "Forgot the password or starting over?" link (lib/startFresh.ts).
   const [chosen, setChosen] = useState<LockedChoice>("");
   const [freshOpen, setFreshOpen] = useState(false);
-  const [startedFresh, setStartedFresh] = useState(false);
   const view = lockedView(snapshot, chosen);
   // No vault yet: "I use Nuvori on my phone" or "I'm new to Nuvori" first (FirstRun.tsx).
   const [path, setPath] = useState<FirstRunPath>("");
@@ -103,7 +100,7 @@ export function UnlockPage() {
       const next = configured ? await api.unlockVault(password) : await api.createVault(password);
       finish(configured ? "Vault unlocked" : "Vault created");
       // After "Start fresh" the next step is pairing with the phone.
-      if (!configured && startedFresh) await router.root({ page: "sync" });
+      // That is first run's "I use Nuvori on my phone" now (FirstRun.tsx); "I'm new" opens Home.
       setSnapshot(next);
     } catch (failure) {
       setPassword("");
@@ -120,7 +117,6 @@ export function UnlockPage() {
     setFreshOpen(false);
     setChosen("");
     setPath("");
-    setStartedFresh(true);
     setPassword(""); setConfirm(""); setError("");
     toast.success(strings.thisPcSVaultWasDeleted);
     setSnapshot(next);
@@ -149,7 +145,6 @@ export function UnlockPage() {
           <p>{configured ? "Unlock to use your saved items and browser filling." : "Your vault is encrypted on this PC. Pick a master password you'll remember. It can differ from your phone's."}</p>
         </div>
 
-        {!configured && startedFresh && <StatusBanner kind="info">{strings.createANewVaultThenPair}</StatusBanner>}
         {error && <StatusBanner kind="error">{error}</StatusBanner>}
         {!error && hello.notice && <StatusBanner kind="info">{hello.notice === "password" ? strings.enterYourMasterPasswordWindowsHello : strings.nuvoriAsksForYourMasterPassword}</StatusBanner>}
 

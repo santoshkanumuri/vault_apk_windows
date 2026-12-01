@@ -82,7 +82,7 @@ function PhoneSetup({ onBack }: { onBack: () => void }) {
     holdPairingPassword(password);
     setPassword("");
     toast.success(firstRunText.pairNext);
-    // Devices & sync opens unlocked, on the pairing form, as after "Start fresh".
+    // Devices & sync opens unlocked, on the pairing form.
     await router.root({ page: "sync" });
     setSnapshot(next);
   };

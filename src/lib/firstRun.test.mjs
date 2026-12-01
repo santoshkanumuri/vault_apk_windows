@@ -2,7 +2,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  firstRunView, forgetPairingPassword, heldPairingPassword, holdPairingPassword, MIN_MASTER_PASSWORD, PAIRING_HOLD_MS, phonePasswordProblem
+  firstRunView, forgetPairingPassword, heldPairingPassword, holdPairingPassword, keepPairingPassword, MIN_MASTER_PASSWORD, PAIRING_HOLD_MS,
+  phonePasswordProblem, releasePairingPassword
 } from "./firstRun.ts";
 
 test("a PC with a vault keeps its unlock screens; without one the choice comes first", () => {
@@ -45,7 +46,7 @@ test("the phone path's password waits briefly for the pairing form, then is forg
   // Reading doesn't use it up: React may build the pairing form twice before it opens.
   assert.equal(heldPairingPassword(start + 1), "phone master password");
 
-  // The pairing form forgets it once it opens.
+  // Pairing started: forgotten.
   forgetPairingPassword();
   assert.equal(heldPairingPassword(start + 2), "");
 
@@ -58,6 +59,30 @@ test("the phone path's password waits briefly for the pairing form, then is forg
   holdPairingPassword("phone master password", start);
   holdPairingPassword("", start);
   assert.equal(heldPairingPassword(start), "");
+});
+
+const nextTurn = () => new Promise((resolve) => setTimeout(resolve, 5));
+
+test("the copy stays while the pairing form is open, also across React's remount in dev", async () => {
+  forgetPairingPassword();
+  holdPairingPassword("phone master password");
+  keepPairingPassword(); // the form opens
+  releasePairingPassword(); // StrictMode closes it
+  keepPairingPassword(); // and opens it again at once
+  await nextTurn();
+  assert.equal(heldPairingPassword(), "phone master password");
+
+  // The form really closes: gone on the next turn.
+  releasePairingPassword();
+  await nextTurn();
+  assert.equal(heldPairingPassword(), "");
+
+  // A release that already ran doesn't touch a later hold.
+  holdPairingPassword("phone master password");
+  keepPairingPassword();
+  await nextTurn();
+  assert.equal(heldPairingPassword(), "phone master password");
+  forgetPairingPassword();
 });
 
 test("the hold is short: the pairing form opens right after the vault is created", () => {
