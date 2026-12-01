@@ -1,0 +1,22 @@
+/** Showing and copying a card's security code in the app (CARD-1, card_code.rs). */
+export const cardCodeText = {
+  checkTitle: "Confirm it's you",
+  checkDescription: "Showing or copying a card's security code needs Windows Hello or your master password. Nuvori won't ask again for a minute.",
+  useHello: "Use Windows Hello",
+  confirm: "Confirm",
+  checking: "Waiting for Windows Hello…",
+  helloFailed: "Windows Hello didn't confirm it. Use your master password.",
+  enterPassword: "Enter your master password.",
+  wrongPassword: "That password didn't work.",
+  copyAction: "Copy security code",
+  copyLabel: "Security code",
+  copied: "Security code copied",
+  couldntCopy: "Couldn't copy the security code.",
+  couldntShow: "Couldn't show the security code.",
+  noCode: "This card has no security code saved.",
+  notConfirmed: "Nuvori couldn't confirm it's you. Try again.",
+  show: "Show security code",
+  hide: "Hide security code",
+  savedHint: "Saved. Type a new code to replace it, or show the saved one to change it.",
+  showSaved: "Show saved code",
+} as const;

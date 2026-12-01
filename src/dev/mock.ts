@@ -214,6 +214,10 @@ const autoTypePresets = [{ id: "ctrl-alt-a", label: "Ctrl+Alt+A" }, { id: "ctrl-
 const mockAutoType = () => ({ ...mockAutoTypeState, shortcut: autoTypePresets.find((p) => p.id === mockAutoTypeState.preset)?.label ?? "", state: mockAutoTypeState.enabled ? "active" : "off", presets: autoTypePresets });
 let mockAutoTypeTarget: { title: string; app: string } | null = typeof location !== "undefined" && location.search.includes("autotype")
   ? { title: "Sign in to GitHub - GitHub Desktop", app: "GitHubDesktop.exe" } : null;
+/** When the last Windows Hello or master password check for card security codes passed (card_code.rs). */
+let mockCardCodeCheckedAt = 0;
+/** The item list never carries a card's security code, only whether it has one. */
+const withoutCardCode = (entry: VaultEntry): VaultEntry => entry.type === "CARD" ? { ...entry, fourthValue: "", hasSecurityCode: /\d/.test(entry.fourthValue) } : { ...entry };
 
 export async function mockInvoke(command: string, args: Record<string, unknown> = {}): Promise<unknown> {
   await delay(command.startsWith("list") || command.endsWith("status") || command === "app_snapshot" ? 30 : 250);
@@ -284,13 +288,28 @@ export async function mockInvoke(command: string, args: Record<string, unknown> 
     case "set_appearance": return setAppearance(args.accent, args.surface);
     case "hide_main_window": case "show_main_window": case "close_unlock_prompt": case "approve_card_code": case "decline_card_code": return null;
     case "pending_card_code": return { id: "preview", title: "Travel card", card: "Visa · •••• 1111 · 12/29", site: "shop.example", helloAvailable: false };
-    case "list_entries": requireUnlocked(); return state.entries.map((e) => ({ ...e }));
+    case "list_entries": requireUnlocked(); return state.entries.map(withoutCardCode);
     case "save_entry": {
       requireUnlocked();
-      const draft = args.entry as VaultEntry;
+      const { securityCodeChanged, hasSecurityCode: _has, ...draft } = args.entry as VaultEntry;
+      // As card_code.rs: a saved card keeps its code unless the editor changed it.
+      const before = state.entries.find((e) => e.id === draft.id);
+      if (before?.type === "CARD" && !securityCodeChanged) draft.fourthValue = before.fourthValue;
       const saved = { ...draft, id: draft.id ?? id(), createdAt: draft.createdAt ?? Date.now(), updatedAt: Date.now() };
       state.entries = [saved, ...state.entries.filter((e) => e.id !== saved.id)];
-      state.revision++; log("success", "items", "Item saved"); return saved;
+      state.revision++; log("success", "items", "Item saved"); return withoutCardCode(saved);
+    }
+    // CARD-1 (card_code.rs): a card's code needs a check within the last minute; any password but "wrong" passes.
+    case "check_for_card_code":
+      requireUnlocked();
+      if (args.password === "wrong") { log("warning", "security", "Card security code check failed"); throw "Wrong password or damaged vault key."; }
+      mockCardCodeCheckedAt = Date.now(); return null;
+    case "reveal_card_security_code": case "copy_card_security_code": {
+      requireUnlocked();
+      if (Date.now() - mockCardCodeCheckedAt > 60_000) return { status: "needsCheck" };
+      const code = (state.entries.find((e) => e.id === args.id && e.type === "CARD")?.fourthValue ?? "").replace(/\D/g, "");
+      if (!code) return { status: "noCode" };
+      return command === "copy_card_security_code" ? { status: "copied" } : { status: "shown", code };
     }
     case "delete_entry": {
       const gone = state.entries.find((e) => e.id === args.id);

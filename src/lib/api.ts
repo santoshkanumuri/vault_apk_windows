@@ -53,6 +53,10 @@ export type VaultEntry = {
   favorite: boolean;
   /** Card color as opaque ARGB (0xFFRRGGBB); synced with the phone. */
   color?: number;
+  /** A card with a saved security code. The item list never carries the code itself (card_code.rs). */
+  hasSecurityCode?: boolean;
+  /** Set by the editor when it replaces or clears a card's saved security code; otherwise it stays. */
+  securityCodeChanged?: boolean;
   createdAt: number;
   updatedAt: number;
   groupIds: string[];
