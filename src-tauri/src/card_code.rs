@@ -18,6 +18,7 @@ use zeroize::Zeroizing;
 use crate::{
     ManagedState,
     activity::{self, Category, Level},
+    browser::card_digits,
     clipboard, hello, public_vault_error,
 };
 
@@ -46,7 +47,8 @@ fn is_card(entry: &serde_json::Value) -> bool {
 /// a code is saved. Other items are unchanged.
 pub fn redact(mut entry: serde_json::Value) -> serde_json::Value {
     if is_card(&entry) && let Some(fields) = entry.as_object_mut() {
-        let has_code = fields.get(CODE).and_then(serde_json::Value::as_str).is_some_and(|code| !code.trim().is_empty());
+        // Digits only, as show and copy read it (`browser_card`), so "has a code" never disagrees with them.
+        let has_code = fields.get(CODE).and_then(serde_json::Value::as_str).is_some_and(|code| !card_digits(code).is_empty());
         fields.insert(CODE.to_owned(), "".into());
         fields.insert(HAS_CODE.to_owned(), has_code.into());
     }
@@ -173,6 +175,9 @@ mod tests {
         assert_eq!(card["primaryValue"], "4111111111111111", "the card number is unchanged");
         let blank = redact(json!({"id": "c", "type": "CARD", "fourthValue": "  "}));
         assert_eq!(blank["hasSecurityCode"], false);
+        let no_digits = redact(json!({"id": "c", "type": "CARD", "fourthValue": "n/a"}));
+        assert_eq!(no_digits["hasSecurityCode"], false, "show and copy would find no digits either");
+        assert_eq!(redact(json!({"type": "CARD", "fourthValue": " 12 3"}))["hasSecurityCode"], true);
         let missing = redact(json!({"id": "c", "type": "CARD"}));
         assert_eq!((missing["fourthValue"].as_str(), missing["hasSecurityCode"].as_bool()), (Some(""), Some(false)));
         let login = json!({"id": "l", "type": "PASSWORD", "secondaryValue": "secret", "fourthValue": "x"});

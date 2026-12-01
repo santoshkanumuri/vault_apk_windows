@@ -7,6 +7,7 @@ import { PasswordField } from "../../components/Field";
 import { StatusBanner } from "../../components/Status";
 import { usePreferences } from "../../app/settings";
 import { useToast } from "../../app/toast";
+import { useVault } from "../../app/vault";
 import { call, type EntryDraft, type VaultEntry } from "../../lib/api";
 import { humanError } from "../../lib/errors";
 import { cx } from "../../lib/format";
@@ -30,6 +31,7 @@ const CheckContext = createContext<CheckFn | null>(null);
 
 /** Hosts the "Confirm it's you" dialog for the whole app, as ConfirmProvider does for questions. */
 export function CardCodeCheckProvider({ children }: { children: ReactNode }) {
+  const { unlocked } = useVault();
   const [open, setOpen] = useState(false);
   const resolver = useRef<((confirmed: boolean) => void) | null>(null);
   const check = useCallback<CheckFn>(() => new Promise<boolean>((resolve) => {
@@ -42,10 +44,12 @@ export function CardCodeCheckProvider({ children }: { children: ReactNode }) {
     resolver.current = null;
     setOpen(false);
   }, []);
+  // A lock (auto-lock, Ctrl+L, the tray) cancels the check: the backend would refuse it anyway.
+  useEffect(() => { if (!unlocked) finish(false); }, [unlocked, finish]);
   return (
     <CheckContext.Provider value={check}>
       {children}
-      {open && <CheckDialog onDone={finish} />}
+      {open && unlocked && <CheckDialog onDone={finish} />}
     </CheckContext.Provider>
   );
 }

@@ -213,7 +213,7 @@ let mockAutoTypeTarget: { title: string; app: string } | null = typeof location 
 /** When the last Windows Hello or master password check for card security codes passed (card_code.rs). */
 let mockCardCodeCheckedAt = 0;
 /** The item list never carries a card's security code, only whether it has one. */
-const withoutCardCode = (entry: VaultEntry): VaultEntry => entry.type === "CARD" ? { ...entry, fourthValue: "", hasSecurityCode: Boolean(entry.fourthValue.trim()) } : { ...entry };
+const withoutCardCode = (entry: VaultEntry): VaultEntry => entry.type === "CARD" ? { ...entry, fourthValue: "", hasSecurityCode: /\d/.test(entry.fourthValue) } : { ...entry };
 
 export async function mockInvoke(command: string, args: Record<string, unknown> = {}): Promise<unknown> {
   await delay(command.startsWith("list") || command.endsWith("status") || command === "app_snapshot" ? 30 : 250);
@@ -301,7 +301,7 @@ export async function mockInvoke(command: string, args: Record<string, unknown> 
     case "reveal_card_security_code": case "copy_card_security_code": {
       requireUnlocked();
       if (Date.now() - mockCardCodeCheckedAt > 60_000) return { status: "needsCheck" };
-      const code = state.entries.find((e) => e.id === args.id && e.type === "CARD")?.fourthValue ?? "";
+      const code = (state.entries.find((e) => e.id === args.id && e.type === "CARD")?.fourthValue ?? "").replace(/\D/g, "");
       if (!code) return { status: "noCode" };
       return command === "copy_card_security_code" ? { status: "copied" } : { status: "shown", code };
     }
