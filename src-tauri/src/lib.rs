@@ -3845,10 +3845,10 @@ pub fn run() {
             pending_card_code,
             approve_card_code,
             decline_card_code,
-            backup_health::drive_backup_health,
             drive_backup::drive_backup_status,
             drive_backup::set_drive_backup,
             drive_backup::set_drive_backup_interval,
+            backup_health::drive_backup_health,
             drive_backup::turn_off_drive_backup,
             drive_backup::back_up_to_drive_now
         ])
