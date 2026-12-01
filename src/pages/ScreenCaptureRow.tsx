@@ -7,8 +7,8 @@ import { useToast } from "../app/toast";
 import { call } from "../lib/api";
 import { screenCaptureText as text } from "../text/screen-capture";
 
-/** `allowed` is true when the user turned the protection off (screen_capture.rs). */
-type ScreenCaptureStatus = { allowed: boolean };
+/** `allowed`: capture is allowed now. `thisRunOnly`: only because of the start-up switch (screen_capture.rs). */
+type ScreenCaptureStatus = { allowed: boolean; thisRunOnly?: boolean };
 
 const screenCaptureStatus = () => call<ScreenCaptureStatus>("screen_capture_status");
 const setScreenCapture = (allowed: boolean) => call<ScreenCaptureStatus>("set_screen_capture", { allowed });
@@ -42,7 +42,7 @@ export function ScreenCaptureRow() {
   };
 
   return (
-    <SettingsRow icon={ScreenShareOff} title={text.title} description={status.allowed ? text.allowed : text.hidden}
+    <SettingsRow icon={ScreenShareOff} title={text.title} description={status.thisRunOnly ? text.thisRunOnly : status.allowed ? text.allowed : text.hidden}
       control={<Toggle label={text.title} checked={status.allowed} disabled={busy} onChange={(value) => void change(value)} />} />
   );
 }

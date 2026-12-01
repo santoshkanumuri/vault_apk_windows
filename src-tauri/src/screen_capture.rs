@@ -8,6 +8,10 @@
 //! `screen-capture.json` next to the vault, off unless that file says otherwise: a missing,
 //! unreadable or unknown file keeps the windows protected.
 //!
+//! Someone who reaches this PC only through a remote-access tool that captures the screen sees a
+//! blank window and can't reach the setting. Starting Nuvori with [`ALLOW_ARG`] allows capture
+//! until it closes, without saving anything, so the default stays as it is.
+//!
 //! This is a privacy aid, not a security boundary: Microsoft notes that display affinity does not
 //! stop every way of reading the screen, and a camera pointed at the screen still works.
 
@@ -25,12 +29,21 @@ use crate::{
 };
 
 const SETTINGS_FILE: &str = "screen-capture.json";
+/// The start-up switch that allows capture for this run only. Never saved.
+pub const ALLOW_ARG: &str = "--allow-screencapture";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Status {
-    /// True when the user allowed screenshots: the windows are not protected.
+    /// True when screenshots are allowed now: the windows are not protected.
     pub allowed: bool,
+    /// Allowed only because of [`ALLOW_ARG`]: protected again at the next start.
+    pub this_run_only: bool,
+}
+
+/// True when the command line (program name first) has [`ALLOW_ARG`].
+pub fn allowed_by_switch(args: impl IntoIterator<Item = String>) -> bool {
+    args.into_iter().skip(1).any(|arg| arg.eq_ignore_ascii_case(ALLOW_ARG))
 }
 
 /// `{"allowScreenshots": true}` allows capture. Anything else, including a damaged file, keeps the
@@ -46,42 +59,67 @@ pub fn settings_json(allowed: bool) -> String {
     serde_json::json!({ "allowScreenshots": allowed }).to_string()
 }
 
+/// Allowing writes the file. Hiding again deletes it, since no file means hidden, and only if the
+/// delete fails is it overwritten; a save that fails both ways is reported, never ignored.
+fn save(file: &Path, allowed: bool) -> std::io::Result<()> {
+    if allowed {
+        file.parent().map_or(Ok(()), std::fs::create_dir_all)?;
+        return std::fs::write(file, settings_json(true));
+    }
+    match std::fs::remove_file(file) {
+        Ok(()) => Ok(()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(_) => std::fs::write(file, settings_json(false)),
+    }
+}
+
 pub struct ScreenCapture {
     file: Option<PathBuf>,
+    /// The user's choice, as saved.
     allowed: AtomicBool,
+    /// Started with [`ALLOW_ARG`]; any change in Settings ends it.
+    this_run: AtomicBool,
 }
 
 impl ScreenCapture {
-    /// Reads `screen-capture.json` from `directory`; without it, the windows are protected.
+    /// Reads `screen-capture.json` from `directory`; without it, the windows are protected. The
+    /// start-up switch allows capture until Nuvori closes.
     pub fn new(directory: &Path) -> Self {
+        let this_run = allowed_by_switch(std::env::args());
+        if this_run {
+            activity::log(Level::Warning, Category::Security, "Screenshots of Nuvori allowed until it closes (started with --allow-screencapture)");
+        }
+        Self::open(directory, this_run)
+    }
+
+    fn open(directory: &Path, this_run: bool) -> Self {
         let file = directory.join(SETTINGS_FILE);
         let allowed = std::fs::read_to_string(&file).map(|text| parse_settings(&text)).unwrap_or(false);
-        Self { file: Some(file), allowed: AtomicBool::new(allowed) }
+        Self { file: Some(file), allowed: AtomicBool::new(allowed), this_run: AtomicBool::new(this_run) }
     }
 
     #[cfg(test)]
     fn in_memory(allowed: bool) -> Self {
-        Self { file: None, allowed: AtomicBool::new(allowed) }
+        Self { file: None, allowed: AtomicBool::new(allowed), this_run: AtomicBool::new(false) }
     }
 
     pub fn status(&self) -> Status {
-        Status { allowed: self.allowed.load(Ordering::SeqCst) }
+        let (allowed, this_run) = (self.allowed.load(Ordering::SeqCst), self.this_run.load(Ordering::SeqCst));
+        Status { allowed: allowed || this_run, this_run_only: this_run && !allowed }
     }
 
     /// True when windows should be hidden from capture.
     pub fn protects(&self) -> bool {
-        !self.allowed.load(Ordering::SeqCst)
+        !self.status().allowed
     }
 
-    /// Saves the choice. It applies at once even when the file can't be written; then it lasts
-    /// until Nuvori closes.
+    /// Saves the choice. It applies at once even when the file can't be saved; then it lasts
+    /// until Nuvori closes, and a failed "hide" leaves no "allowed" file behind if it can help it.
     fn set_allowed(&self, allowed: bool) -> Result<Status, String> {
+        self.this_run.store(false, Ordering::SeqCst);
         self.allowed.store(allowed, Ordering::SeqCst);
         if let Some(file) = &self.file {
-            file.parent()
-                .map_or(Ok(()), std::fs::create_dir_all)
-                .and_then(|()| std::fs::write(file, settings_json(allowed)))
-                .map_err(|_| "The screenshot setting could not be saved".to_owned())?;
+            save(file, allowed).map_err(|_| "The screenshot setting could not be saved".to_owned())?;
         }
         Ok(self.status())
     }
@@ -143,30 +181,69 @@ mod tests {
         }
     }
 
+    const HIDDEN: Status = Status { allowed: false, this_run_only: false };
+    const ALLOWED: Status = Status { allowed: true, this_run_only: false };
+
+    fn new_directory() -> PathBuf {
+        std::env::temp_dir().join(format!("nuvori-screen-capture-{}", uuid::Uuid::new_v4()))
+    }
+
     #[test]
     fn a_missing_file_protects() {
-        let directory = std::env::temp_dir().join(format!("nuvori-screen-capture-{}", uuid::Uuid::new_v4()));
-        let capture = ScreenCapture::new(&directory);
+        let capture = ScreenCapture::open(&new_directory(), false);
         assert!(capture.protects());
-        assert_eq!(capture.status(), Status { allowed: false });
+        assert_eq!(capture.status(), HIDDEN);
     }
 
     #[test]
     fn the_choice_is_saved_and_read_back() {
-        let directory = std::env::temp_dir().join(format!("nuvori-screen-capture-{}", uuid::Uuid::new_v4()));
-        let capture = ScreenCapture::new(&directory);
-        assert_eq!(capture.set_allowed(true), Ok(Status { allowed: true }));
+        let directory = new_directory();
+        let capture = ScreenCapture::open(&directory, false);
+        assert_eq!(capture.set_allowed(true), Ok(ALLOWED));
         assert!(!capture.protects());
-        assert!(!ScreenCapture::new(&directory).protects(), "allowed after a restart");
-        assert_eq!(capture.set_allowed(false), Ok(Status { allowed: false }));
-        assert!(ScreenCapture::new(&directory).protects(), "protected again after a restart");
+        assert!(!ScreenCapture::open(&directory, false).protects(), "allowed after a restart");
+        assert_eq!(capture.set_allowed(false), Ok(HIDDEN));
+        assert!(!directory.join(SETTINGS_FILE).exists(), "hiding again deletes the file");
+        assert!(ScreenCapture::open(&directory, false).protects(), "protected again after a restart");
+        let _ = std::fs::remove_dir_all(&directory);
+    }
+
+    #[test]
+    fn a_hide_that_cant_be_saved_still_hides_and_says_so() {
+        let directory = new_directory();
+        // A folder where the file belongs: it can be neither deleted nor overwritten.
+        std::fs::create_dir_all(directory.join(SETTINGS_FILE).join("blocked")).unwrap();
+        let capture = ScreenCapture::open(&directory, true);
+        assert!(capture.set_allowed(false).is_err(), "the failure is reported");
+        assert!(capture.protects(), "and the windows are hidden now anyway");
+        assert!(ScreenCapture::open(&directory, false).protects(), "an unreadable setting protects");
+        let _ = std::fs::remove_dir_all(&directory);
+    }
+
+    #[test]
+    fn the_start_up_switch_allows_this_run_only() {
+        let args = |list: &[&str]| list.iter().map(|arg| (*arg).to_owned()).collect::<Vec<_>>();
+        assert!(allowed_by_switch(args(&["Nuvori.exe", "--background", "--allow-screencapture"])));
+        assert!(allowed_by_switch(args(&["Nuvori.exe", "--Allow-ScreenCapture"])));
+        assert!(!allowed_by_switch(args(&["Nuvori.exe"])));
+        assert!(!allowed_by_switch(args(&["--allow-screencapture"])), "the program's own name doesn't count");
+        assert!(!allowed_by_switch(args(&["Nuvori.exe", "--allow-screencapture=no"])));
+
+        let directory = new_directory();
+        let capture = ScreenCapture::open(&directory, true);
+        assert!(!capture.protects());
+        assert_eq!(capture.status(), Status { allowed: true, this_run_only: true });
+        assert!(!directory.join(SETTINGS_FILE).exists(), "nothing is saved");
+        assert!(ScreenCapture::open(&directory, false).protects(), "the next start is protected");
+        assert_eq!(capture.set_allowed(false), Ok(HIDDEN), "turning it off in Settings ends it");
+        assert!(capture.protects());
         let _ = std::fs::remove_dir_all(&directory);
     }
 
     #[test]
     fn in_memory_applies_without_a_file() {
         let capture = ScreenCapture::in_memory(false);
-        assert_eq!(capture.set_allowed(true), Ok(Status { allowed: true }));
+        assert_eq!(capture.set_allowed(true), Ok(ALLOWED));
         assert!(!capture.protects());
     }
 }

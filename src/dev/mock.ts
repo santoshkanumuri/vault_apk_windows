@@ -207,7 +207,7 @@ const mockBrowsers: MockBrowser[] = [
 const mockAutoTypeState = { enabled: false, preset: "ctrl-alt-a", pressEnter: true };
 const mockAutoLock = { minutes: 15, saved: false };
 /** "Allow screenshots of Nuvori" (screen_capture.rs); hidden from capture by default. */
-const mockScreenCapture = { allowed: false };
+const mockScreenCapture = { allowed: false, thisRunOnly: false };
 const autoTypePresets = [{ id: "ctrl-alt-a", label: "Ctrl+Alt+A" }, { id: "ctrl-alt-k", label: "Ctrl+Alt+K" }, { id: "ctrl-shift-u", label: "Ctrl+Shift+U" }];
 const mockAutoType = () => ({ ...mockAutoTypeState, shortcut: autoTypePresets.find((p) => p.id === mockAutoTypeState.preset)?.label ?? "", state: mockAutoTypeState.enabled ? "active" : "off", presets: autoTypePresets });
 let mockAutoTypeTarget: { title: string; app: string } | null = typeof location !== "undefined" && location.search.includes("autotype")
@@ -262,7 +262,7 @@ export async function mockInvoke(command: string, args: Record<string, unknown> 
     case "set_auto_lock": mockAutoLock.minutes = Number(args.minutes) || 0; mockAutoLock.saved = true; return { minutes: mockAutoLock.minutes, saved: true };
     case "note_user_activity": return undefined;
     case "screen_capture_status": return { ...mockScreenCapture };
-    case "set_screen_capture": mockScreenCapture.allowed = args.allowed === true; log("info", "security", mockScreenCapture.allowed ? "Screenshots of Nuvori allowed" : "Nuvori hidden from screenshots again"); return { ...mockScreenCapture };
+    case "set_screen_capture": mockScreenCapture.allowed = args.allowed === true; mockScreenCapture.thisRunOnly = false; log("info", "security", mockScreenCapture.allowed ? "Screenshots of Nuvori allowed" : "Nuvori hidden from screenshots again"); return { ...mockScreenCapture };
     case "quick_search_status": return quickSearch();
     case "set_quick_search":
       state.quickSearch = { enabled: args.enabled === true, preset: typeof args.preset === "string" ? args.preset : state.quickSearch.preset };
