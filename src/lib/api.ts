@@ -286,6 +286,8 @@ export type AutoTypeStatus = {
   pressEnter: boolean;
   state: "off" | "active" | "inUse";
   presets: Array<{ id: string; label: string }>;
+  /** The removed Ctrl+Alt shortcut an update moved this one from, until Settings has shown that once. */
+  movedFrom: string | null;
 };
 
 /** The window the auto-type shortcut recorded. */
@@ -301,6 +303,8 @@ export type QuickSearchStatus = {
   /** "inUse" means another app already owns the key. */
   state: "off" | "active" | "inUse";
   presets: Array<{ id: string; label: string }>;
+  /** The removed Ctrl+Alt shortcut an update moved this one from, until Settings has shown that once. */
+  movedFrom: string | null;
 };
 
 export type CardCodeRequest = { id: string; title: string; card: string; site: string; helloAvailable: boolean };
@@ -411,10 +415,12 @@ export const api = {
   clearSecretClipboard: () => call<void>("clear_secret_clipboard"),
   quickSearchStatus: () => call<QuickSearchStatus>("quick_search_status"),
   setQuickSearch: (enabled: boolean, preset?: string) => call<QuickSearchStatus>("set_quick_search", { enabled, preset: preset ?? null }),
+  quickSearchNoticeSeen: () => call<void>("quick_search_notice_seen"),
   takeQuickSearchRequest: () => call<boolean>("take_quick_search_request"),
   autoTypeStatus: () => call<AutoTypeStatus>("auto_type_status"),
   setAutoType: (enabled: boolean, preset?: string, pressEnter?: boolean) =>
     call<AutoTypeStatus>("set_auto_type", { enabled, preset: preset ?? null, pressEnter: pressEnter ?? null }),
+  autoTypeNoticeSeen: () => call<void>("auto_type_notice_seen"),
   autoTypePending: () => call<AutoTypeTarget | null>("auto_type_pending"),
   autoTypeCancel: () => call<void>("auto_type_cancel"),
   /** Types the login into the recorded window. Nuvori minimizes itself first. */

@@ -12,6 +12,7 @@ import { driveBackupText } from "../strings";
 import { PasswordField, Segmented, TextField, Toggle } from "../components/Field";
 import { StatusBanner, StatusChip, type StatusKind } from "../components/Status";
 import { useConfirm } from "../app/confirm";
+import { OnlyShortcutInUse, ShortcutMovedNotice } from "./ShortcutNotice";
 import { useBrowserStatus, useBuildStatus, useCloudStatus, useLastSync, useLock, useMembership, useSyncStatus } from "../app/hooks";
 import { PendingLeaveChip, useLeaveGroup } from "./sync/Membership";
 import { DuplicatePasswordsSection } from "./DuplicatePasswords";
@@ -369,13 +370,15 @@ function AutoTypeRow() {
     : codeText.offTurnOnToFillLogins;
   return (
     <>
-      <SettingsRow icon={Keyboard} title={strings.autoType} description={description}
+      <SettingsRow icon={Keyboard} title={strings.autoType} description={status.state === "inUse" && status.presets.length < 2 ? <OnlyShortcutInUse shortcut={status.shortcut} /> : description}
         control={<span className="row-inline">
-          {status.enabled && <select className="input select select-compact" aria-label={strings.autoTypeShortcut} value={status.preset} disabled={busy} onChange={(event) => void change(true, event.target.value)}>
+          {status.enabled && status.presets.length > 1 && <select className="input select select-compact" aria-label={strings.autoTypeShortcut} value={status.preset} disabled={busy} onChange={(event) => void change(true, event.target.value)}>
             {status.presets.map((preset) => <option key={preset.id} value={preset.id}>{preset.label}</option>)}
           </select>}
           <Toggle label={strings.autoType} checked={status.enabled} disabled={busy} onChange={(on) => void change(on)} />
-        </span>} />
+        </span>}>
+        {status.movedFrom && <ShortcutMovedNotice from={status.movedFrom} to={status.shortcut} onShown={api.autoTypeNoticeSeen} />}
+      </SettingsRow>
       {status.enabled && <SettingsRow icon={CornerDownLeft} title={strings.pressEnterAfterTyping} description={strings.signsInRightAwayTurnOff}
         control={<Toggle label={strings.pressEnterAfterTyping} checked={status.pressEnter} disabled={busy} onChange={(on) => void change(true, undefined, on)} />} />}
     </>
@@ -466,7 +469,9 @@ function QuickSearchRow() {
           {status.presets.map((preset) => <option key={preset.id} value={preset.id}>{preset.label}</option>)}
         </select>}
         <Toggle label={strings.quickSearchShortcut} checked={status.enabled} disabled={busy} onChange={(on) => void change(on)} />
-      </span>} />
+      </span>}>
+      {status.movedFrom && <ShortcutMovedNotice from={status.movedFrom} to={status.shortcut} onShown={api.quickSearchNoticeSeen} />}
+    </SettingsRow>
   );
 }
 
