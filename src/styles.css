@@ -385,6 +385,9 @@ mark { background: transparent; color: var(--primary); font-weight: 650; }
 .generator-option small { color: var(--muted); font-weight: 400; font-size: 12px; }
 .generator-count, .generator-label { font-size: 13px; font-weight: 600; }
 .generator-count { font-variant-numeric: tabular-nums; color: var(--muted); }
+/* Minimum numbers and symbols (components/GeneratorRuleOptions.tsx) */
+.generator-stepper { display: inline-flex; align-items: center; gap: 4px; }
+.generator-stepper output { min-width: 2ch; text-align: center; }
 .range { width: 100%; accent-color: var(--primary); }
 .password-tools { display: inline-flex; align-items: center; gap: 2px; }
 .strength { display: grid; gap: 6px; margin-top: -6px; }

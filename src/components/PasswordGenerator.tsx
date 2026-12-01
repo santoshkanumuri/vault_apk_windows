@@ -6,6 +6,8 @@ import {
 } from "../lib/generator";
 import { loadWordList, readGeneratorSettings, saveGeneratorSettings, WORD_COUNT } from "../lib/wordlist";
 import { Button, IconButton } from "./Button";
+import { GeneratorRuleOptions } from "./GeneratorRuleOptions";
+import { spacedSymbols } from "../lib/generatorRules";
 import { Dialog } from "./Dialog";
 import { Segmented, Toggle } from "./Field";
 import { StatusBanner } from "./Status";
@@ -98,9 +100,10 @@ export function PasswordGeneratorDialog({ open, onClose, onUse }: { open: boolea
             <Option label={strings.uppercase} detail="A–Z" checked={settings.uppercase} disabled={onlySet(settings.uppercase)} onChange={(uppercase) => change({ uppercase })} />
             <Option label={strings.lowercase} detail="a–z" checked={settings.lowercase} disabled={onlySet(settings.lowercase)} onChange={(lowercase) => change({ lowercase })} />
             <Option label={strings.numbers} detail="0–9" checked={settings.digits} disabled={onlySet(settings.digits)} onChange={(digits) => change({ digits })} />
-            <Option label={strings.symbols} detail="! @ # $ % ^ & * - _ = + ?" checked={settings.symbols} disabled={onlySet(settings.symbols)} onChange={(symbols) => change({ symbols })} />
+            <Option label={strings.symbols} detail={spacedSymbols(settings.symbolSet)} checked={settings.symbols} disabled={onlySet(settings.symbols)} onChange={(symbols) => change({ symbols })} />
             <Option label={strings.avoidSimilarCharacters} detail="Leaves out l, I, O, 0 and 1" checked={settings.avoidSimilar} onChange={(avoidSimilar) => change({ avoidSimilar })} />
           </div>
+          <GeneratorRuleOptions settings={settings} onChange={change} />
         </> : <>
           <Range label={strings.words} value={settings.words} min={WORDS_RANGE.min} max={WORDS_RANGE.max} onChange={(count) => change({ words: count })} />
           <div className="field">
