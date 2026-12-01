@@ -6,6 +6,7 @@ import { passwordImportText } from "../strings";
 import { Button } from "../components/Button";
 import { Kbd, SettingsGroup, SettingsRow } from "../components/Display";
 import { Dialog } from "../components/Dialog";
+import { ExtensionDeveloperNote, GetExtensionLine, GetExtensionNote, GetExtensionRow, InstallExtensionStep } from "./GetExtension";
 import { CloudUpload, DatabaseBackup } from "lucide-react";
 import { driveBackupText } from "../strings";
 import { PasswordField, Segmented, TextField, Toggle } from "../components/Field";
@@ -554,10 +555,12 @@ function BrowsersList({ reloadKey, onAvailable }: { reloadKey: number; onAvailab
               <span id={`ask-${browser.id}`}>{strings.askForThePasswordWhenIt}</span>
               <Toggle label={`Ask in ${browser.name} when it starts`} checked={browser.askAtStart} disabled={off} onChange={(on) => void change(browser, { askAtStart: on })} />
             </div>}
+            <GetExtensionLine browser={browser} />
           </SettingsRow>
         );
       })}
       <p className="browser-hint muted">{strings.restartABrowserAfterYouConnect}</p>
+      <GetExtensionNote browsers={browsers} />
     </div>
   );
 }
@@ -599,6 +602,7 @@ function BrowserSection() {
       <SettingsRow icon={PlugZap} title={strings.connectBrowsers} description={strings.letsTheNuvoriExtensionReachThis}
         control={<Button size="sm" busy={connecting} onClick={() => void connect()}>{strings.reconnectAll}</Button>} />
       <BrowsersList reloadKey={reloadKey} onAvailable={setBrowserListShown} />
+      {!browserListShown && <GetExtensionRow />}
       <SignInsSettingRow />
       {status && (
         <div className="settings-detail">
@@ -615,10 +619,11 @@ function BrowserSection() {
       <details className="settings-detail guide">
         <summary>{strings.setUpTheExtension}</summary>
         <ol className="how-list">
-          <li>Install <strong>{strings.nuvoriPasswordFill}</strong> from the Chrome Web Store. In Edge, first allow extensions from other stores. You can also choose <strong>{strings.loadUnpacked}</strong> on the extensions page and pick the <code>{strings.extension}</code> folder.</li>
+          <InstallExtensionStep />
           <li>Nuvori connects the browsers when it starts. If a browser above shows <strong>{strings.notSetUp}</strong>, choose <strong>{strings.reconnectAll}</strong>.</li>
           <li>{strings.restartTheBrowserKeepNuvoriOpen}</li>
         </ol>
+        <ExtensionDeveloperNote />
       </details>
     </SettingsGroup>
   );
