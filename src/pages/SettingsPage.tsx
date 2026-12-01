@@ -15,6 +15,7 @@ import { useBrowserStatus, useBuildStatus, useCloudStatus, useLastSync, useLock,
 import { PendingLeaveChip, useLeaveGroup } from "./sync/Membership";
 import { DuplicatePasswordsSection } from "./DuplicatePasswords";
 import { useRouter } from "../app/router";
+import { ScreenCaptureRow } from "./ScreenCaptureRow";
 import { autoLockChoices, clipboardChoices, usePreferences } from "../app/settings";
 import { AccentPicker, AppearancePreview, SurfacePicker } from "../components/AppearancePicker";
 import { capInterval, confirmsFirst, DAY_MS, WEEK_MS } from "../lib/helloWindow";
@@ -84,6 +85,7 @@ export function SettingsPage({ section }: { section?: string }) {
           control={<select className="input select select-compact" aria-label={strings.clearCopiedSecrets} value={clipboardSeconds} onChange={(event) => { const value = Number(event.target.value); setClipboardSeconds(value); toast.success(value ? codeText.clipboardClearsAfterSWhileNuvori(value) : codeText.clipboardClearingOff); }}>
             {clipboardChoices.map((value) => <option key={value} value={value}>{value === 0 ? codeText.never : `${value} s`}</option>)}
           </select>} />
+        <ScreenCaptureRow />
       </SettingsGroup>
 
       <BrowserSection />

@@ -55,6 +55,7 @@ pub mod protocol;
 pub mod pvault;
 pub mod quick_search;
 pub mod refusal;
+mod screen_capture;
 pub mod site_icon_sync;
 pub mod sign_in_sync;
 pub mod sign_ins;
@@ -3847,6 +3848,8 @@ pub fn run() {
                 move |reason| auto_lock_vault(&lock_handle, reason),
             );
             app.manage(Arc::new(SyncController::default()));
+            // Before any window opens: every window is created hidden from screen capture unless allowed.
+            app.manage(screen_capture::ScreenCapture::new(&directory));
             app.manage(quick_search::QuickSearch::new(directory.clone()));
             app.state::<quick_search::QuickSearch>().apply(app.handle());
             let icons_handle = app.handle().clone();
@@ -4016,6 +4019,8 @@ pub fn run() {
             get_appearance,
             set_appearance,
             hide_main_window,
+            screen_capture::screen_capture_status,
+            screen_capture::set_screen_capture,
             close_unlock_prompt,
             pending_card_code,
             approve_card_code,

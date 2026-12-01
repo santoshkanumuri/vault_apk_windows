@@ -113,6 +113,13 @@ export const helpTopics: HelpTopic[] = [
   },
   {
     section: "Locking and unlocking",
+    question: "Can a screenshot or screen share show my passwords?",
+    answer:
+      "Not by default. Nuvori's windows show as blank in screenshots, screen recordings, screen sharing in apps like Teams or Zoom, and Windows Recall, so a revealed password or card stays off them. The browser extension's popup is part of your browser, so it isn't hidden. To take a screenshot for yourself or let someone help you remotely, turn on Allow screenshots of Nuvori in Settings under Security, and turn it off again when you're done. If you reach this PC only through a remote-access app that shows Nuvori blank, quit Nuvori from the tray and start nuvori.exe again with --allow-screencapture after it: capture is allowed until Nuvori closes, and nothing is saved. This works in the installer build, not the Microsoft Store build. Someone looking at your screen, or a camera pointed at it, can still see what you show.",
+    go: { label: "Open Security settings", route: SECURITY },
+  },
+  {
+    section: "Locking and unlocking",
     question: "Does a copied password stay on the clipboard?",
     answer:
       "Only as long as you allow. Clear copied secrets in Settings under Security clears a copied password, code or card number after the seconds you choose, while Nuvori is open. With it off, what you copied stays until you copy something else.",
