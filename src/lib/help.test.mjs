@@ -78,17 +78,25 @@ test("case is ignored, as in the vault's search", () => {
 
 test("the recovery answers send people to steps that keep their items", () => {
   const answer = (question) => helpTopics.find((topic) => topic.question === question)?.answer ?? "";
-  // A forgotten master password: paired devices share it, and Reset under Danger zone needs it.
+  // A forgotten master password: Windows Hello on this PC, or the managing phone for a paired one,
+  // can set a new one; Start fresh comes last. Reset under Danger zone needs the password.
   const forgot = answer("I forgot my master password. What now?");
-  assert.match(forgot, /same master password/);
-  assert.match(forgot, /Start fresh on this PC/);
-  assert.doesNotMatch(forgot, /still has the vault|Danger zone/);
-  // A lost phone: Mark as lost keeps this PC's items for the next group; leaving adds them again.
+  const before = (first, then) => forgot.indexOf(first) >= 0 && forgot.indexOf(first) < forgot.lastIndexOf(then);
+  assert.match(forgot, /share one master password/);
+  for (const step of ["Unlock with Windows Hello", "Don't remember it?", "Forgot it?"]) {
+    assert.ok(before(step, "Start fresh on this PC"), `${step} comes before Start fresh`);
+  }
+  assert.doesNotMatch(forgot, /needs the current one|can't open the vault without it|still has the vault|Danger zone/);
+  // A lost phone: a phone that didn't manage is removed on the one that does, before anything
+  // touches this PC. Mark as lost keeps this PC's items for the next group; leaving adds them again.
   const lost = answer("I lost or reset my phone. What now?");
+  assert.match(lost, /^If the lost phone wasn't your managing device/);
   assert.match(lost, /Mark as lost/);
   assert.match(lost, /Create QR/);
+  assert.match(lost, /no duplicates.*conflicts for you to review/);
   assert.match(answer("How do I stop syncing this PC?"), /Mark as lost/);
-  assert.match(answer("How do I move to a new phone?"), /Complete transfer/);
+  // A new phone: the managing role moves only after both phones synced (Android's own order).
+  assert.match(answer("How do I move to a new phone?"), /managing device.*Create QR.*If the old phone manages.*sync both phones, tap Accept managing role.*sync both again, and tap Complete transfer/);
   assert.ok(searchHelp("lost phone").some((topic) => topic.question === "I lost or reset my phone. What now?"));
   assert.ok(searchHelp("drive backup").length >= 1, "Google Drive backup is findable");
 });
