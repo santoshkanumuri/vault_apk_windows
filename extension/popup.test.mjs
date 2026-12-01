@@ -6,6 +6,7 @@ import vm from "node:vm";
 
 const source = readFileSync(fileURLToPath(new URL("./popup.js", import.meta.url)), "utf8");
 const searchSource = readFileSync(fileURLToPath(new URL("./loginsearch.js", import.meta.url)), "utf8");
+const connectSource = readFileSync(fileURLToPath(new URL("./connect.js", import.meta.url)), "utf8");
 
 class FakeElement {
   constructor(name, events) {
@@ -35,7 +36,7 @@ class FakeElement {
   allText() { return [this.textContent, ...this.children.map((child) => child.allText?.() ?? "")].join(" "); }
 }
 
-async function popup(frameResults, hostReply, url = "https://www.seedr.cc/", { local = {}, session = {}, messageReply = () => undefined, chromeExtra = {}, navigatorExtra = {}, search = false } = {}) {
+async function popup(frameResults, hostReply, url = "https://www.seedr.cc/", { local = {}, session = {}, messageReply = () => undefined, chromeExtra = {}, navigatorExtra = {}, search = false, platform } = {}) {
   const timers = [];
   const events = {};
   const requests = [];
@@ -63,6 +64,7 @@ async function popup(frameResults, hostReply, url = "https://www.seedr.cc/", { l
       tabs: { query: async () => [{ id: 1, url }] },
       runtime: {
         id: "abcdefghijklmnopabcdefghijklmnop",
+        ...(platform ? { getPlatformInfo: async () => ({ os: platform }) } : {}),
         sendNativeMessage: async (_name, request) => {
           requests.push(request);
           return hostReply(request, requests.length);
@@ -82,6 +84,7 @@ async function popup(frameResults, hostReply, url = "https://www.seedr.cc/", { l
     },
   });
   if (search) vm.runInContext(searchSource, context);
+  vm.runInContext(connectSource, context);
   vm.runInContext(source, context);
   await new Promise(setImmediate);
   return { context, elements, requests, injections, timers, events, messages, clipboard, local, session };
@@ -167,9 +170,11 @@ test("missing native host gives setup guidance and bounded retry delays", async 
   assert.equal(state.elements["#connection"].dataset.state, "offline");
   assert.equal(state.elements["#connection-text"].textContent, "Not connected");
   assert.equal(state.elements["#setup"].hidden, false);
-  assert.match(state.elements["#setup-lead"].textContent, /native host/);
-  assert.equal(state.elements["#ext-id"].textContent, "abcdefghijklmnopabcdefghijklmnop");
-  assert.match(state.elements["#message"].textContent, /Register the Nuvori native host/);
+  assert.equal(state.elements["#setup-title"].textContent, "Get Nuvori for Windows");
+  assert.match(state.elements["#setup-lead"].textContent, /can't find Nuvori for Windows/);
+  assert.equal(state.elements["#setup-store"].hidden, false, "the Microsoft Store link shows");
+  assert.equal(state.elements["#unlock-app"].hidden, true, "nothing to unlock without a host");
+  assert.match(state.elements["#message"].textContent, /isn't connected to this browser/);
   for (let index = 0; index < 5; index++) await state.timers[index].callback();
   assert.deepEqual(state.timers.map(timer => timer.delay), [2000, 4000, 8000, 15000, 15000, 15000]);
   const logged = state.messages.filter((entry) => entry.action === "log_event");
@@ -206,11 +211,81 @@ test("HTTP pages disable capture and never request credentials, but still show t
 
 test("Test connection reports a missing host with setup steps", async () => {
   const state = await popup([], () => ({ status: "ok", credentials: [] }), "https://www.seedr.cc/",
-    { messageReply: (message) => message.action === "connection_status" ? { status: "host_missing", features: [] } : undefined });
+    { messageReply: (message) => message.action === "connection_status" ? { status: "host_missing", hostError: "missing", features: [] } : undefined });
+  assert.equal(state.elements["#setup"].hidden, true, "connected at first");
   await state.events["#test-connection:click"]();
   assert.equal(state.elements["#connection"].dataset.state, "offline");
   assert.equal(state.elements["#setup"].hidden, false);
-  assert.match(state.elements["#setup-lead"].textContent, /native host/);
+  assert.equal(state.elements["#setup-title"].textContent, "Get Nuvori for Windows");
+  assert.match(state.elements["#setup-lead"].textContent, /Microsoft Store/);
+});
+
+// --- Setup notice (connect.js): no developer script, the same states as the welcome page ---------
+
+test("setup: each way the connection fails gets its own next step", async () => {
+  const cases = [
+    // A host that doesn't list this extension (an older Nuvori in Chrome).
+    [() => { throw new Error("Access to the specified native messaging host is forbidden."); }, "Update Nuvori for Windows", { store: false, unlock: true }],
+    // Firefox's word for a missing host.
+    [() => { throw new Error("No such native application com.nuvori.desktop"); }, "Get Nuvori for Windows", { store: false, unlock: true }],
+    // The host started but didn't answer.
+    [() => { throw new Error("Native host has exited."); }, "Nuvori for Windows isn't answering", { store: false, unlock: false }],
+    // The host answered: Nuvori isn't running.
+    [() => ({ status: "desktop_unavailable" }), "Start Nuvori for Windows", { store: true, unlock: false }],
+  ];
+  for (const [reply, title, hidden] of cases) {
+    const state = await popup([], reply);
+    assert.equal(state.elements["#setup"].hidden, false, title);
+    assert.equal(state.elements["#setup-title"].textContent, title);
+    assert.equal(state.elements["#setup-store"].hidden, hidden.store, `${title}: store link`);
+    assert.equal(state.elements["#unlock-app"].hidden, hidden.unlock, `${title}: unlock button`);
+    assert.doesNotMatch(state.elements["#setup-lead"].textContent, /register|native host|ps1/i);
+  }
+});
+
+test("setup: Firefox's missing host is logged as host_missing", async () => {
+  const state = await popup([], () => { throw new Error("No such native application com.nuvori.desktop"); });
+  const logged = state.messages.filter((entry) => entry.action === "log_event");
+  assert.equal(logged[0].event.status, "host_missing");
+});
+
+test("setup: off Windows the notice says Nuvori for Windows is needed, with no store link", async () => {
+  const state = await popup([], () => { throw new Error("Specified native messaging host not found."); }, "https://www.seedr.cc/", { platform: "mac" });
+  await new Promise(setImmediate);
+  assert.equal(state.elements["#setup"].hidden, false);
+  assert.equal(state.elements["#setup-title"].textContent, "Windows only for now");
+  assert.match(state.elements["#setup-lead"].textContent, /Nuvori for Windows/);
+  assert.equal(state.elements["#setup-store"].hidden, true);
+  assert.equal(state.elements["#unlock-app"].hidden, true);
+});
+
+test("setup: a connected or locked vault on any platform hides the notice", async () => {
+  for (const [platform, status, chip] of [["win", "ok", "ready"], ["linux", "ok", "ready"], ["win", "locked", "locked"]]) {
+    const state = await popup([], () => ({ status, credentials: [] }), "https://www.seedr.cc/", { platform });
+    await new Promise(setImmediate);
+    assert.equal(state.elements["#connection"].dataset.state, chip);
+    assert.equal(state.elements["#setup"].hidden, true, `${platform} ${status}`);
+  }
+});
+
+test("setup: the popup tells the background what it saw, once per change, for the toolbar icon", async () => {
+  let fail = true;
+  const state = await popup([], () => { if (fail) throw new Error("Specified native messaging host not found."); return { status: "ok", credentials: [] }; });
+  await state.timers[0].callback();
+  fail = false;
+  await state.timers[1].callback();
+  const seen = state.messages.filter((message) => message.action === "connection_seen").map((message) => message.status);
+  assert.deepEqual(seen, ["host_missing", "ok"]);
+});
+
+test("setup: popup.html has no developer script step, and links to the welcome page and the Store", () => {
+  const html = readFileSync(fileURLToPath(new URL("./popup.html", import.meta.url)), "utf8");
+  assert.doesNotMatch(html, /register-native-host|ExtensionId|ext-id/);
+  assert.match(html, /<a id="setup-help"[^>]* href="welcome\.html" target="_blank"/);
+  const store = html.match(/<a id="setup-store"[^>]* href="([^"]+)"/)[1];
+  const readme = readFileSync(fileURLToPath(new URL("../README.md", import.meta.url)), "utf8");
+  assert.ok(readme.includes(`[Microsoft Store](${store})`), "the same Store link as the README");
+  assert.ok(html.indexOf('<script src="connect.js">') < html.indexOf('<script src="popup.js">'));
 });
 
 const ALL = ["status_no_origin", "login_title", "password_only", "multi_update"];

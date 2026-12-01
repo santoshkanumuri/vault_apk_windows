@@ -33,7 +33,13 @@ const PROFILE_KEYS = ["name", "email", "phone", "address1", "address2", "unit", 
 const STATUS_ORIGIN = "https://status.nuvori.invalid";
 const MAX_TITLE = 256;
 const MAX_CHOICES = 20;
-const BADGE = { success: "#1E7A33", warning: "#8A5300", text: "#FFFFFF" };
+const BADGE = { success: "#1E7A33", warning: "#8A5300", neutral: "#5F665D", text: "#FFFFFF" };
+// The toolbar icon while Nuvori for Windows can't be reached (not installed, not running, or not
+// answering): a grey "×", so it doesn't look like "no saved login here". "!" stays for a login to review.
+const BADGE_NOT_CONNECTED = "\u00D7";
+const TITLE_NOT_CONNECTED = "Nuvori: not connected. Click for setup steps.";
+const TITLE_DEFAULT = "Fill with Nuvori"; // manifest.json action.default_title
+const CONNECTION_KEY = "hostConnection";
 // Firefox has no IntersectionObserver v2, so the page can't prove Nuvori's in-page list is really
 // visible before a click. There the list fills only what is tied to the page's own site (its
 // logins and its matching codes); cards, addresses, every code and every login fill from the popup.
@@ -67,9 +73,19 @@ function logEvent(action, status, origin) {
 // ---------------------------------------------------------------------------
 // Native host
 
-function hostErrorStatus(error) {
+/**
+ * Why the browser couldn't start the native host: "forbidden" (a host that doesn't list this
+ * extension, such as an older Nuvori), "missing" (no host for this browser; Firefox says "No such
+ * native application") or "failed" (it started but didn't answer).
+ */
+function hostErrorKind(error) {
   const detail = error instanceof Error ? error.message : String(error);
-  return /not found|not registered|specified native messaging host|forbidden/i.test(detail) ? "host_missing" : "offline";
+  if (/forbidden|does not have permission/i.test(detail)) return "forbidden";
+  return /not found|not registered|specified native messaging host|no such native application/i.test(detail) ? "missing" : "failed";
+}
+
+function hostErrorStatus(error) {
+  return hostErrorKind(error) === "failed" ? "offline" : "host_missing";
 }
 
 async function native(action, origin, details = {}) {
@@ -77,9 +93,11 @@ async function native(action, origin, details = {}) {
     const response = await chrome.runtime.sendNativeMessage(HOST_NAME, { version: 2, requestId: crypto.randomUUID(), action, origin, ...details });
     if (action === "status") await noteFeatures(response);
     void logEvent(action, response?.status || "empty", origin);
+    void noteConnection(response?.status).catch(() => {});
     return response;
   } catch (error) {
     void logEvent(action, hostErrorStatus(error), origin);
+    void noteConnection(hostErrorStatus(error)).catch(() => {});
     throw error;
   }
 }
@@ -149,12 +167,17 @@ async function cachedFeatures() {
 
 /** Ping the host (refreshing the feature list) and return its status word. */
 async function pingStatus() {
+  return (await pingDetail()).status;
+}
+
+/** The same ping, with why the host couldn't start ("hostError", see hostErrorKind) for the setup pages. */
+async function pingDetail() {
   const known = (await cachedFeatures())?.list || [];
   try {
     const response = await native("status", known.includes("status_no_origin") ? "" : STATUS_ORIGIN);
-    return response?.status || "error";
+    return { status: response?.status || "error" };
   } catch (error) {
-    return hostErrorStatus(error);
+    return { status: hostErrorStatus(error), hostError: hostErrorKind(error) };
   }
 }
 
@@ -1109,12 +1132,14 @@ async function handleDetailsApprove(page, message, prompts, prompt) {
 // Badge
 
 async function setBadge(tabId, { status, count, pending }) {
-  const text = pending ? "!" : count ? String(count) : status === "locked" ? "L" : "";
-  const color = pending || status === "locked" ? BADGE.warning : BADGE.success;
+  const offline = status === "offline" || status === "host_missing";
+  const text = pending ? "!" : count ? String(count) : status === "locked" ? "L" : offline ? BADGE_NOT_CONNECTED : "";
+  const color = pending || status === "locked" ? BADGE.warning : offline ? BADGE.neutral : BADGE.success;
   const title = pending ? "Nuvori: review a captured login"
     : count ? `Nuvori: ${count} saved login${count === 1 ? "" : "s"} for this site`
     : status === "locked" ? "Nuvori is locked"
     : status === "ok" ? "Nuvori: no saved login for this site"
+    : offline ? TITLE_NOT_CONNECTED
     : "Nuvori: not connected";
   await chrome.action.setBadgeText({ tabId, text });
   await chrome.action.setBadgeBackgroundColor({ tabId, color });
@@ -1135,6 +1160,47 @@ async function pageStatus(tab) {
 async function refreshActiveTab() {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   if (tab?.url?.startsWith("https://")) await pageStatus(tab);
+}
+
+// Whether Nuvori answered the last request, for the icon on tabs without a badge of their own
+// (new tabs, browser pages, HTTP pages). Every request updates it, with no extra pings: browser
+// start, the popup, the welcome page, unlock watching and page checks. The icon changes only when
+// the answer does. Kept in session storage so a restarted service worker remembers it.
+// Only the app says "ok" or "locked". The host answers some requests alone ("sealed" from
+// seal_login, "starting" from unlock_prompt), so other words don't prove the app is there.
+const CONNECTED_WORDS = ["ok", "locked"];
+const NOT_CONNECTED_WORDS = ["desktop_unavailable", "host_missing", "offline"];
+let hostConnection; // "connected" | "not_connected" | null (not known yet this session)
+
+async function knownConnection() {
+  if (hostConnection === undefined) {
+    const saved = await chrome.storage.session?.get(CONNECTION_KEY).catch(() => null);
+    hostConnection ??= saved?.[CONNECTION_KEY] ?? null;
+  }
+  return hostConnection;
+}
+
+/** Notes a status word from Nuvori or the browser; words that say nothing about the app change nothing. */
+async function noteConnection(status) {
+  const connected = CONNECTED_WORDS.includes(status);
+  if (!connected && !NOT_CONNECTED_WORDS.includes(status)) return;
+  const state = connected ? "connected" : "not_connected";
+  if ((await knownConnection()) === state) return;
+  hostConnection = state;
+  await chrome.storage.session?.set({ [CONNECTION_KEY]: state });
+  await setGlobalBadge();
+  // The active tab's own badge may still show the old answer.
+  if (connected) void refreshActiveTab().catch(() => {});
+}
+
+/** The icon on tabs without a badge of their own: "!" while a login waits for review, else "×" while Nuvori can't be reached. */
+async function setGlobalBadge(waiting) {
+  if (waiting === undefined) waiting = (await readPending()).filter((item) => ["confirm", "review"].includes(item.state)).length;
+  const offline = (await knownConnection()) === "not_connected";
+  await chrome.action.setBadgeText({ text: waiting ? "!" : offline ? BADGE_NOT_CONNECTED : "" });
+  await chrome.action.setBadgeBackgroundColor({ color: waiting ? BADGE.warning : BADGE.neutral });
+  await chrome.action.setBadgeTextColor?.({ color: BADGE.text });
+  await chrome.action.setTitle({ title: waiting ? "Nuvori: review a captured login" : offline ? TITLE_NOT_CONNECTED : TITLE_DEFAULT });
 }
 
 // ---------------------------------------------------------------------------
@@ -1180,7 +1246,8 @@ function watchForUnlock() {
 
 /** Browser start: ask for the Nuvori password once, unless turned off in Settings. */
 async function unlockOnStartup() {
-  if (!(await readSettings()).unlockOnStartup) return;
+  // Turned off: one status check still sets the toolbar icon (connected or not) for this session.
+  if (!(await readSettings()).unlockOnStartup) { await pingStatus(); return; }
   const result = await requestUnlock({ startup: true });
   void logEvent("startup_unlock", result, "");
 }
@@ -1228,9 +1295,7 @@ async function savePending(items) {
   const captures = items.filter((item) => item.transient).map(({ transient, ...item }) => item);
   await chrome.storage.local.set({ [STORAGE_KEY]: approved });
   await chrome.storage.session?.set({ [CAPTURES_KEY]: captures });
-  const waiting = items.filter((item) => ["confirm", "review"].includes(item.state)).length;
-  await chrome.action.setBadgeText({ text: waiting ? "!" : "" });
-  await chrome.action.setBadgeBackgroundColor({ color: BADGE.warning });
+  await setGlobalBadge(items.filter((item) => ["confirm", "review"].includes(item.state)).length);
 }
 
 /** Send one approved item to the vault. Never used for password replacement. */
@@ -1889,6 +1954,16 @@ async function handlePageMessage(page, message) {
   }
 }
 
+// The welcome page (welcome.html) is the extension's own page, but it runs in a tab: it may check the
+// connection and ask for the unlock window, and nothing else that needs the extension's pages.
+const WELCOME_ACTIONS = ["connection_status", "unlock_app"];
+
+function welcomePageMessage(message, sender) {
+  const page = chrome.runtime.getURL?.("welcome.html");
+  return WELCOME_ACTIONS.includes(message?.action) && typeof page === "string" && page.length > 0
+    && sender?.frameId === 0 && typeof sender.url === "string" && sender.url.split(/[?#]/)[0] === page;
+}
+
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message?.target === "offscreen") return false;
   if ((message?.action === "signin_click" || message?.action === "signin_account") && typeof sender?.tab?.id === "number") {
@@ -1909,7 +1984,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
   // Page scripts can only use the page actions above. Saving, replacement,
   // and queue management otherwise require the extension's own pages.
-  if (sender.tab) return false;
+  if (sender.tab && !welcomePageMessage(message, sender)) return false;
+  if (message?.action === "connection_seen") {
+    // The popup talks to the host itself; it reports what it saw so the toolbar icon matches.
+    void noteConnection(typeof message.status === "string" ? message.status : "").catch(() => {});
+    sendResponse({ status: "ok" });
+    return false;
+  }
   if (message?.action === "update_pending") {
     runInOrder(async () => {
       const items = await readPending();
@@ -1994,8 +2075,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message?.action === "host_features" || message?.action === "connection_status") {
     (async () => {
       if (message.action === "connection_status") {
-        const status = await pingStatus();
-        return { status, features: featureCache?.list || [] };
+        const { status, hostError } = await pingDetail();
+        return { status, ...(hostError ? { hostError } : {}), features: featureCache?.list || [] };
       }
       return { status: "ok", features: await getFeatures() };
     })().then(sendResponse, () => sendResponse({ status: "error", features: [] }));
@@ -2116,6 +2197,11 @@ chrome.alarms.onAlarm.addListener((alarm) => {
 });
 
 chrome.runtime.onStartup?.addListener(() => void unlockOnStartup().catch(() => {}));
+// A new install opens the welcome page: is this Windows, does Nuvori for Windows answer, what next.
+// tabs.create with the extension's own page needs no permission. Updates and reloads open nothing.
+chrome.runtime.onInstalled?.addListener((details) => {
+  if (details?.reason === "install") void chrome.tabs.create?.({ url: chrome.runtime.getURL("welcome.html") })?.catch?.(() => {});
+});
 chrome.tabs.onActivated.addListener(() => void refreshActiveTab().catch(() => {}));
 chrome.tabs.onUpdated.addListener((id, change, tab) => {
   if (change.status === "complete" && tab.url?.startsWith("https://")) void pageStatus({ id, url: tab.url }).catch(() => {});

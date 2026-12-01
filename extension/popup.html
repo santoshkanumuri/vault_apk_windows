@@ -43,11 +43,10 @@
       <section id="setup" class="notice" data-tone="error" aria-labelledby="setup-title" hidden>
         <h2 id="setup-title">Connect Nuvori for Windows</h2>
         <p id="setup-lead">The extension can't reach the Windows app.</p>
-        <ol>
-          <li>Install and open Nuvori for Windows.</li>
-          <li>Register the browser host for this extension:<br /><code>register-native-host.ps1 -ExtensionId <span id="ext-id"></span></code></li>
-          <li>Unlock your vault, then choose Retry.</li>
-        </ol>
+        <div class="actions setup-links">
+          <a id="setup-store" class="btn small primary" href="https://apps.microsoft.com/detail/9MWN4TC0RWQK" target="_blank" rel="noopener noreferrer" hidden>Microsoft Store</a>
+          <a id="setup-help" class="btn small" href="welcome.html" target="_blank" rel="noopener">Setup help</a>
+        </div>
       </section>
 
       <section id="site-access" class="notice" data-tone="error" aria-labelledby="site-access-title" hidden>
@@ -276,6 +275,7 @@
     <script src="appearance.js"></script>
     <script src="signins.js"></script>
     <script src="loginsearch.js"></script>
+    <script src="connect.js"></script>
     <script src="popup.js"></script>
   </body>
 </html>
