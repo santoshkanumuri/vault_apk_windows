@@ -276,9 +276,91 @@ test("account rows offer Fill and copy actions; copying a password uses a one-us
   assert.equal(fill.selectionToken, "token-1");
   assert.equal(fill.origin, "https://www.seedr.cc");
   assert.ok(state.messages.some((entry) => entry.action === "clipboard_clear_later"));
-  assert.equal(state.elements["#message"].textContent, "Password copied.");
+  // An app without "copy_secret": the browser's copy can land in clipboard history, and the popup says so.
+  assert.equal(state.elements["#message"].textContent, "Password copied. It may appear in Windows clipboard history.");
   assert.equal(JSON.stringify(state.messages).includes("synthetic-secret"), false, "the password never reaches extension messages");
   assert.equal(JSON.stringify(state.messages.filter((entry) => entry.action === "log_event")).includes("alice"), false);
+});
+
+// "copy_secret": Nuvori for Windows copies the password itself, out of clipboard history.
+async function copyPopup(copyReply, { features = ["copy_secret"] } = {}) {
+  let listings = 0;
+  return popup([], (request) => {
+    if (request.action === "query_credentials") return { status: "ok", credentials: [{ id: "a", title: "Work", username: "alice", selectionToken: `token-${++listings}` }] };
+    if (request.action === "copy_secret") return copyReply(request);
+    if (request.action === "fill_credential") return { status: "ok", credential: { id: "a", username: "alice", password: "synthetic-secret" } };
+    return { status: "ok" };
+  }, "https://www.seedr.cc/", { messageReply: (message) => message.action === "host_features" ? { status: "ok", features } : undefined });
+}
+
+test("copy_secret: Nuvori copies the password, and it never reaches the extension", async () => {
+  const state = await copyPopup(() => ({ status: "ok", message: "" }));
+  const [row] = state.elements["#choices"].children;
+  await button(row, "Copy password").own.click();
+  const copy = state.requests.find((request) => request.action === "copy_secret");
+  assert.deepEqual([copy.credentialId, copy.selectionToken, copy.origin, copy.kind, copy.password], ["a", "token-1", "https://www.seedr.cc", undefined, undefined]);
+  assert.equal(state.requests.some((request) => request.action === "fill_credential"), false, "no password is released to the browser");
+  assert.deepEqual(state.clipboard, [], "the browser's clipboard is never used");
+  assert.equal(state.messages.some((entry) => entry.action === "clipboard_clear_later"), false, "Nuvori clears its own copy; no blind overwrite");
+  assert.equal(state.elements["#message"].textContent, "Password copied.");
+  // Copy username stays a plain browser copy.
+  await button(row, "Copy username").own.click();
+  assert.deepEqual(state.clipboard, ["alice"]);
+});
+
+test("copy_secret: an expired choice is refreshed once from its own listing", async () => {
+  const state = await copyPopup((request) => request.selectionToken === "token-1" ? { status: "selection_expired" } : { status: "ok" });
+  await button(state.elements["#choices"].children[0], "Copy password").own.click();
+  const copies = state.requests.filter((request) => request.action === "copy_secret");
+  assert.deepEqual(copies.map((request) => request.selectionToken), ["token-1", "token-2"]);
+  assert.equal(state.elements["#message"].textContent, "Password copied.");
+  assert.deepEqual(state.clipboard, []);
+});
+
+test("copy_secret: an older host falls back to the browser's copy, with the history note", async () => {
+  const state = await copyPopup(() => ({ status: "invalid_request", message: "Malformed JSON request." }));
+  const [row] = state.elements["#choices"].children;
+  await button(row, "Copy password").own.click();
+  const fill = state.requests.find((request) => request.action === "fill_credential");
+  assert.equal(fill.selectionToken, "token-1", "the refused request left the token unused");
+  assert.deepEqual(state.clipboard, ["synthetic-secret"]);
+  assert.ok(state.messages.some((entry) => entry.action === "clipboard_clear_later"));
+  assert.equal(state.elements["#message"].textContent, "Password copied. It may appear in Windows clipboard history.");
+  // The rest of this popup copies in the browser without asking again.
+  await button(row, "Copy password").own.click();
+  assert.equal(state.requests.filter((request) => request.action === "copy_secret").length, 1);
+});
+
+test("copy_secret: a busy clipboard or a locked vault says so and never copies in the browser", async () => {
+  const busy = await copyPopup(() => ({ status: "copy_failed", message: "The clipboard is busy. Try again." }));
+  await button(busy.elements["#choices"].children[0], "Copy password").own.click();
+  assert.equal(busy.elements["#message"].textContent, "The clipboard is busy. Try again.");
+  assert.deepEqual(busy.clipboard, []);
+  assert.equal(busy.requests.some((request) => request.action === "fill_credential"), false);
+  assert.equal(busy.elements["#connection"].dataset.state, "ready");
+
+  const locked = await copyPopup(() => ({ status: "locked", message: "Unlock Nuvori for Windows to use browser filling." }));
+  await button(locked.elements["#choices"].children[0], "Copy password").own.click();
+  assert.equal(locked.elements["#message"].textContent, "Unlock Nuvori for Windows to use browser filling.");
+  assert.deepEqual(locked.clipboard, []);
+  assert.equal(locked.elements["#connection"].dataset.state, "locked");
+});
+
+test("codes: a code Nuvori copied never reaches the popup; an older app's copy carries the history note", async () => {
+  for (const [reply, clipboard, text, clears] of [
+    [{ status: "copied", secondsLeft: 12 }, [], "Code copied. It changes in 12 s.", false],
+    [{ status: "ok", value: "287082", secondsLeft: 12 }, ["287082"], "Code copied. It changes in 12 s. It may appear in Windows clipboard history.", true],
+    [{ status: "copy_failed", message: "The clipboard is busy. Try again." }, [], "The clipboard is busy. Try again.", false],
+  ]) {
+    const state = await popup([], (request) => request.action === "query_credentials" ? { status: "ok", credentials: [] } : { status: "ok" },
+      "https://www.seedr.cc/", { messageReply: (message) => message.action === "popup_codes" ? { status: "ok", items: [{ id: "k1", title: "Seedr", subtitle: "" }] }
+        : message.action === "popup_copy_code" ? structuredClone(reply) : undefined });
+    const [row] = state.elements["#codes"].children;
+    await button(row, "Copy code").own.click();
+    assert.deepEqual(state.clipboard, clipboard);
+    assert.equal(state.elements["#message"].textContent, text);
+    assert.equal(state.messages.some((entry) => entry.action === "clipboard_clear_later"), clears);
+  }
 });
 
 test("settings toggle inline suggestions and manage site lists", async () => {
@@ -584,6 +666,23 @@ test("search: an expired token is refreshed from the full listing, and copy need
   assert.equal(listings.length, 2, "the refresh asked for every login again");
   assert.deepEqual(state.clipboard, ["pw-bank"]);
   assert.ok(state.messages.some((message) => message.action === "clipboard_clear_later"));
+});
+
+test("search: copy_secret copies a login from every login in Nuvori, refreshing from the full listing", async () => {
+  let expired = true;
+  const state = await searchPopup({ features: ["all_logins", "copy_secret"], extraReply: (request) => {
+    if (request.action === "copy_secret" && expired) { expired = false; return { status: "selection_expired" }; }
+    return request.action === "copy_secret" ? { status: "ok" } : undefined;
+  } });
+  await state.type("bank");
+  await button(state.elements["#search-results"].children[0], "Copy password").own.click();
+  const copies = state.requests.filter((request) => request.action === "copy_secret");
+  assert.equal(copies.length, 2);
+  assert.ok(copies.every((request) => request.credentialId === "bank" && request.origin === "https://www.seedr.cc"));
+  assert.equal(state.requests.filter((request) => request.action === "query_credentials" && request.all === true).length, 2, "the refresh asked for every login again");
+  assert.equal(state.requests.some((request) => request.action === "fill_credential"), false);
+  assert.deepEqual(state.clipboard, []);
+  assert.equal(state.elements["#message"].textContent, "Password copied.");
 });
 
 test("search: a refused or locked listing shows why and lists nothing", async () => {

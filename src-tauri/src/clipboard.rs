@@ -2,10 +2,14 @@
 //! with the formats that keep it out of clipboard history (Win+V), cloud clipboard sync and
 //! clipboard monitors, and the backend clears it after the delay, also with no window open.
 //! It clears only while the clipboard still holds that copy (same sequence number), so it never
-//! wipes something the user copied since.
+//! wipes something the user copied since. Copies the browser extension asks for ("copy_secret")
+//! take the same path, so they never reach the browser's own clipboard API.
 
 use std::{
-    sync::Mutex,
+    sync::{
+        Mutex,
+        atomic::{AtomicU32, Ordering},
+    },
     thread,
     time::Duration,
 };
@@ -16,6 +20,12 @@ use zeroize::Zeroize;
 static OURS: Mutex<Option<u32>> = Mutex::new(None);
 /// The longest clear delay accepted.
 pub const MAX_CLEAR_SECONDS: u32 = 600;
+/// The main window's default "clear copied secrets" delay, used for browser copies until a
+/// window sends the user's choice (the extension cleared after 30 s too).
+pub const DEFAULT_BROWSER_CLEAR_SECONDS: u32 = 30;
+/// The delay for copies the browser extension asks for. The setting lives in the main window, which
+/// sends it here when it opens and whenever it changes.
+static BROWSER_CLEAR_SECONDS: AtomicU32 = AtomicU32::new(DEFAULT_BROWSER_CLEAR_SECONDS);
 
 /// Puts `text` on the clipboard as a secret and clears it after `clear_after_seconds` (0: never).
 /// `text` is wiped from memory here.
@@ -35,6 +45,31 @@ pub fn copy_secret(mut text: String, clear_after_seconds: u32) -> Result<(), Str
         });
     }
     Ok(())
+}
+
+/// The delay that browser copies use from now on (0: never, like the app's own copies).
+pub fn set_browser_clear_seconds(seconds: u32) -> Result<(), String> {
+    if seconds > MAX_CLEAR_SECONDS {
+        return Err("Choose a shorter clipboard delay".to_owned());
+    }
+    BROWSER_CLEAR_SECONDS.store(seconds, Ordering::Relaxed);
+    Ok(())
+}
+
+pub fn browser_clear_seconds() -> u32 {
+    BROWSER_CLEAR_SECONDS.load(Ordering::Relaxed)
+}
+
+/// "copy_secret" from the browser extension (browser_ipc.rs): the same secret copy as the app's own,
+/// with the user's delay. `text` is wiped here.
+pub fn copy_for_browser(text: String) -> Result<(), String> {
+    copy_secret(text, browser_clear_seconds())
+}
+
+/// The main window sends its "clear copied secrets" choice, so browser copies follow it too.
+#[tauri::command]
+pub fn set_browser_clipboard_seconds(seconds: u32) -> Result<(), String> {
+    set_browser_clear_seconds(seconds)
 }
 
 /// Clears the clipboard now if it still holds Nuvori's last secret copy (on lock or exit).
@@ -194,5 +229,17 @@ mod tests {
     #[test]
     fn a_delay_over_the_limit_is_refused() {
         assert!(copy_secret("synthetic-secret".to_owned(), MAX_CLEAR_SECONDS + 1).is_err());
+    }
+
+    #[test]
+    fn browser_copies_follow_the_window_choice_within_the_limit() {
+        assert_eq!(browser_clear_seconds(), DEFAULT_BROWSER_CLEAR_SECONDS, "30 s until a window says otherwise");
+        assert!(set_browser_clear_seconds(MAX_CLEAR_SECONDS + 1).is_err());
+        assert_eq!(browser_clear_seconds(), DEFAULT_BROWSER_CLEAR_SECONDS, "a refused value changes nothing");
+        set_browser_clear_seconds(90).unwrap();
+        assert_eq!(browser_clear_seconds(), 90);
+        set_browser_clear_seconds(0).unwrap();
+        assert_eq!(browser_clear_seconds(), 0, "never clear, as the window allows");
+        set_browser_clear_seconds(DEFAULT_BROWSER_CLEAR_SECONDS).unwrap();
     }
 }

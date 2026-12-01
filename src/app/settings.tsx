@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { api } from "../lib/api";
+import { shareClipboardSeconds } from "./browserClipboard";
 
 export const AUTO_LOCK_KEY = "nuvori.autoLockMinutes";
 export const CLIPBOARD_KEY = "nuvori.clipboardClearSeconds";
@@ -53,6 +54,7 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
     void api.setAutoLock(value).catch(() => {});
   }, []);
   const setClipboardSeconds = useCallback((value: number) => { setClipboard(value); writeNumber(CLIPBOARD_KEY, value); }, []);
+  useEffect(() => shareClipboardSeconds(clipboardSeconds), [clipboardSeconds]);
   const value = useMemo(() => ({ autoLockMinutes, clipboardSeconds, setAutoLockMinutes, setClipboardSeconds }), [autoLockMinutes, clipboardSeconds, setAutoLockMinutes, setClipboardSeconds]);
   return <PreferencesContext.Provider value={value}>{children}</PreferencesContext.Provider>;
 }

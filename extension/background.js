@@ -2013,9 +2013,31 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         const result = await queryItems(-1, origin, "code", false);
         return { status: result.status, items: result.items.slice(0, 20).map((choice) => ({ id: choice.id, title: clip(choice.title), subtitle: clip(choice.username), color: cardColor(choice.color) })) };
       }
-      const listing = await queryItems(-1, origin, "code", false);
-      const choice = listing.items.find((entry) => entry.id === message.id);
+      // Tokens are single use: each try starts from a fresh listing.
+      const listed = async () => {
+        const listing = await queryItems(-1, origin, "code", false);
+        return listing.items.find((entry) => entry.id === message.id);
+      };
+      let choice = await listed();
       if (!choice) return { status: "missing" };
+      // "copy_secret": Nuvori copies the code itself (out of clipboard history) and sends back only
+      // its time left. An older host refuses the request unread, so the browser copies instead.
+      if ((await getFeatures()).includes("copy_secret")) {
+        const copy = () => native("copy_secret", origin, { kind: "code", credentialId: choice.id, selectionToken: choice.selectionToken });
+        let response = await copy();
+        forgetItems(-1, origin, "code");
+        if (response?.status === "selection_expired" && (choice = await listed())) {
+          response = await copy();
+          forgetItems(-1, origin, "code");
+        }
+        void logEvent("copy_code", response?.status || "empty", page.origin);
+        if (response?.status === "ok") return { status: "copied", secondsLeft: Number(response.item?.code?.secondsLeft) || 0 };
+        if (response?.status !== "invalid_request") {
+          return { status: response?.status || "error", message: response?.status === "copy_failed" ? clip(response.message, 200) : "" };
+        }
+        choice = await listed();
+        if (!choice) return { status: "missing" };
+      }
       const response = await native("fill_item", origin, { kind: "code", credentialId: choice.id, selectionToken: choice.selectionToken });
       forgetItems(-1, origin, "code");
       const value = response?.item?.code?.value;

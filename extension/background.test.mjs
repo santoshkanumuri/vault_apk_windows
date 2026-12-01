@@ -679,6 +679,49 @@ test("codes: the page gets this site's codes only; every code is refused to page
   assert.equal((await state.send({ action: "inline_items", kind: "nope" }, page())).status, "error");
 });
 
+// "copy_secret": the popup's Copy code asks Nuvori to copy the code itself, out of clipboard history.
+/** A plain copy of an answer from the worker's own realm, for deepEqual. */
+const plain = (value) => JSON.parse(JSON.stringify(value));
+
+function codeCopyHost({ features = [...ALL_FEATURES, "copy_secret"], copy }) {
+  let listings = 0;
+  return (request) => request.action === "status" ? { status: "ok", features }
+    : request.action === "query_items" ? { status: "ok", credentials: [{ id: "k1", title: "Bank", username: "", selectionToken: `t${++listings}` }] }
+    : request.action === "copy_secret" ? copy(request)
+    : request.action === "fill_item" ? { status: "ok", item: { id: "k1", kind: "code", code: { value: "287082", secondsLeft: 9 } } } : { status: "error" };
+}
+
+test("codes: with copy_secret the popup's code is copied by Nuvori and only its time left comes back", async () => {
+  const state = await worker(codeCopyHost({ copy: () => ({ status: "ok", item: { id: "k1", kind: "code", code: { value: "", secondsLeft: 9 } } }) }));
+  const result = await state.send({ action: "popup_copy_code", origin: "https://example.com", id: "k1" });
+  assert.deepEqual(plain(result), { status: "copied", secondsLeft: 9 });
+  const copy = state.requests.find((request) => request.action === "copy_secret");
+  assert.deepEqual([copy.kind, copy.credentialId, copy.selectionToken, copy.origin], ["code", "k1", "t1", "https://example.com"]);
+  assert.equal(state.requests.some((request) => request.action === "fill_item"), false, "the code is never released to the extension");
+  // Pages can't ask for it.
+  assert.equal((await state.send({ action: "popup_copy_code", origin: "https://example.com", id: "k1" }, page())).status, "rejected");
+});
+
+test("codes: copy_secret retries an expired choice once, and reports a busy clipboard", async () => {
+  const expiring = await worker(codeCopyHost({ copy: (request) => request.selectionToken === "t1" ? { status: "selection_expired" } : { status: "ok", item: { code: { value: "", secondsLeft: 20 } } } }));
+  assert.deepEqual(plain(await expiring.send({ action: "popup_copy_code", origin: "https://example.com", id: "k1" })), { status: "copied", secondsLeft: 20 });
+  assert.deepEqual(expiring.requests.filter((request) => request.action === "copy_secret").map((request) => request.selectionToken), ["t1", "t2"]);
+
+  const busy = await worker(codeCopyHost({ copy: () => ({ status: "copy_failed", message: "The clipboard is busy. Try again." }) }));
+  assert.deepEqual(plain(await busy.send({ action: "popup_copy_code", origin: "https://example.com", id: "k1" })), { status: "copy_failed", message: "The clipboard is busy. Try again." });
+  assert.equal(busy.requests.some((request) => request.action === "fill_item"), false, "a failed copy never falls back to the browser");
+});
+
+test("codes: an older host refuses copy_secret, and an older app never gets it; both copy in the browser", async () => {
+  const oldHost = await worker(codeCopyHost({ copy: () => ({ status: "invalid_request", message: "Malformed JSON request." }) }));
+  assert.deepEqual(plain(await oldHost.send({ action: "popup_copy_code", origin: "https://example.com", id: "k1" })), { status: "ok", value: "287082", secondsLeft: 9 });
+  assert.equal(oldHost.requests.find((request) => request.action === "fill_item").selectionToken, "t2", "the fill uses a fresh listing");
+
+  const oldApp = await worker(codeCopyHost({ features: ALL_FEATURES, copy: () => { throw new Error("not offered"); } }));
+  assert.deepEqual(plain(await oldApp.send({ action: "popup_copy_code", origin: "https://example.com", id: "k1" })), { status: "ok", value: "287082", secondsLeft: 9 });
+  assert.equal(oldApp.requests.some((request) => request.action === "copy_secret"), false);
+});
+
 test("addresses: the listing carries each address's values for its row, and only text parts; cards never do", async () => {
   const home = { name: " Alice Smith ", email: "alice@example.com", postalCode: "78701", city: 42, password: "nope", country: "" };
   const state = await worker((request) => request.action === "status" ? { status: "ok", features: ALL_FEATURES }

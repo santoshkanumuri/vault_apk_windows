@@ -116,7 +116,7 @@ async function callHost(request) {
     logEvent(request.action, response?.status || "empty", request.origin);
     if (response?.status === "locked") setConnection("locked");
     else if (response?.status === "desktop_unavailable") setConnection("offline", CONNECTION_TEXT.offline, "app");
-    else if (["ok", "selection_expired", "saved", "already_saved", "needs_save", "account_exists"].includes(response?.status)) setConnection("ready");
+    else if (["ok", "selection_expired", "saved", "already_saved", "needs_save", "account_exists", "copy_failed"].includes(response?.status)) setConnection("ready");
     return response;
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error);
@@ -493,6 +493,17 @@ retryPendingButton.addEventListener("click", async () => {
 // ---------------------------------------------------------------------------
 // Accounts for this site: fill, copy username, copy password
 
+/** A new one-use token for the chosen login, from the listing it came from. */
+async function freshToken(choice) {
+  // A login found by search comes from the listing of every login, so it is refreshed from that.
+  const refreshed = await callHost(makeRequest("query_credentials", origin, choice.searched ? { all: true } : {}));
+  const replacement = refreshed?.credentials?.find((item) => item.id === choice.id);
+  if (!replacement?.selectionToken) {
+    throw new Error("This account is no longer available for this site. Refresh and try again.");
+  }
+  return replacement.selectionToken;
+}
+
 /** Ask Windows for one selected login, refreshing an expired one-use token once. */
 async function releaseCredential(choice) {
   let response = await callHost(makeRequest("fill_credential", origin, {
@@ -500,15 +511,9 @@ async function releaseCredential(choice) {
     selectionToken: choice.selectionToken,
   }));
   if (response?.status === "selection_expired") {
-    // A login found by search comes from the listing of every login, so it is refreshed from that.
-    const refreshed = await callHost(makeRequest("query_credentials", origin, choice.searched ? { all: true } : {}));
-    const replacement = refreshed?.credentials?.find((item) => item.id === choice.id);
-    if (!replacement?.selectionToken) {
-      throw new Error("This account is no longer available for this site. Refresh and try again.");
-    }
     response = await callHost(makeRequest("fill_credential", origin, {
       credentialId: choice.id,
-      selectionToken: replacement.selectionToken,
+      selectionToken: await freshToken(choice),
     }));
   }
   choice.selectionToken = ""; // One use only; the next action asks for a fresh token.
@@ -560,18 +565,46 @@ async function fillSelected(choice) {
   }
 }
 
+// "copy_secret": Nuvori for Windows copies a password or code itself, with the formats that keep it
+// out of Windows clipboard history (Win+V) and the cloud clipboard, and later clears only its own
+// copy. The secret never reaches the extension. An older app or host doesn't offer it: the browser
+// copies instead, which history can keep, so the popup says so.
+const HISTORY_NOTE = "It may appear in Windows clipboard history.";
+
+/**
+ * Asks Nuvori to copy the chosen login's password, refreshing an expired token once. True when
+ * copied; false when the host or app doesn't understand the request (too old), with the token unused.
+ */
+async function copyInApp(choice) {
+  const copy = (selectionToken) => callHost(makeRequest("copy_secret", origin, { credentialId: choice.id, selectionToken }));
+  let response = await copy(choice.selectionToken);
+  if (response?.status === "selection_expired") response = await copy(await freshToken(choice));
+  if (response?.status === "invalid_request") return false;
+  choice.selectionToken = ""; // One use only; the next action asks for a fresh token.
+  if (response?.status !== "ok") throw new Error(response?.message || "Nuvori could not copy the selected password.");
+  return true;
+}
+
 async function copyPassword(choice) {
   setBusy(true);
   try {
     await sameTabStillOpen();
+    if (supports("copy_secret")) {
+      if (await copyInApp(choice)) {
+        showMessage("Password copied.");
+        return;
+      }
+      // Not understood: an older host. Copy in the browser for the rest of this popup.
+      features = features.filter((feature) => feature !== "copy_secret");
+    }
     const credential = await releaseCredential(choice);
     let secret = credential.password;
     credential.password = "";
     try { await navigator.clipboard.writeText(secret); }
     finally { secret = ""; }
     await chrome.runtime.sendMessage({ action: "clipboard_clear_later" });
-    // Best effort only (the browser may close first), so the message promises nothing.
-    showMessage("Password copied.");
+    // The clear is best effort only (the browser may close first), so the message promises nothing.
+    showMessage(`Password copied. ${HISTORY_NOTE}`);
   } catch (error) {
     showMessage(error instanceof Error ? error.message : "Could not copy the password.");
   } finally {
@@ -836,8 +869,16 @@ async function loadSignIns() {
 async function copyCode(code) {
   let result;
   try { result = await chrome.runtime.sendMessage({ action: "popup_copy_code", origin, id: code.id }); } catch { result = { status: "error" }; }
+  const changes = result?.secondsLeft > 0 ? ` It changes in ${result.secondsLeft} s.` : "";
+  // "copy_secret": Nuvori copied it; the code never came here.
+  if (result?.status === "copied") {
+    showMessage(`Code copied.${changes}`);
+    return;
+  }
   if (result?.status !== "ok" || typeof result.value !== "string") {
-    showMessage(result?.status === "locked" ? "Unlock Nuvori on Windows first." : "Could not get this code. Try again.");
+    showMessage(result?.status === "locked" ? "Unlock Nuvori on Windows first."
+      : result?.status === "copy_failed" && result.message ? result.message
+      : "Could not get this code. Try again.");
     return;
   }
   let value = result.value;
@@ -845,7 +886,7 @@ async function copyCode(code) {
   try {
     await navigator.clipboard.writeText(value);
     await chrome.runtime.sendMessage({ action: "clipboard_clear_later" });
-    showMessage(result.secondsLeft > 0 ? `Code copied. It changes in ${result.secondsLeft} s.` : "Code copied.");
+    showMessage(`Code copied.${changes} ${HISTORY_NOTE}`);
   } catch {
     showMessage("Could not copy the code.");
   } finally {
@@ -1199,13 +1240,14 @@ const ACTION_LABEL = {
   browser_autofill_on: "Browser autofill off", browser_autofill_off: "Browser autofill restored",
   open_password_settings: "Open browser passwords",
   status: "Status check", query_credentials: "Find logins", fill_credential: "Release login", seal_login: "Encrypt capture",
+  copy_secret: "Copy in Nuvori", copy_code: "Copy code",
   commit_login: "Save login", update_login: "Update password", review_login: "Review capture", inline_fill: "Fill in page",
   inline_never: "Never save", inline_dismiss: "Not now", inline_dont_suggest: "Stop suggestions",
 };
 const STATUS_TONE = {
   cleared: "success", denied: "warning", not_controllable: "warning", controlled_by_other_extensions: "warning", unavailable: "error",
   ok: "success", saved: "success", already_saved: "success", sealed: "success", needs_save: "success",
-  locked: "warning", selection_expired: "warning", account_exists: "warning", missing: "warning",
+  locked: "warning", selection_expired: "warning", account_exists: "warning", missing: "warning", copy_failed: "warning",
   offline: "error", host_missing: "error", desktop_unavailable: "error", error: "error", invalid_request: "error", retry: "warning",
 };
 
