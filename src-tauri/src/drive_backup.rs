@@ -383,6 +383,8 @@ fn write_then_upload(state: &ManagedState, force: bool) -> Pass {
 
 /// Writes the outcome of a pass to the settings and the activity log.
 fn finish(state: &ManagedState, now: i64, outcome: Result<(usize, usize), String>) -> Pass {
+    let offline = outcome.as_ref().err() == Some(&message(&CloudError::Offline));
+    let _ = with_vault(state, |db| crate::backup_health::record(db, now, outcome.is_ok(), offline));
     match outcome {
         Ok((items, photos)) => {
             let _ = with_vault(state, |db| {
@@ -517,6 +519,7 @@ pub fn set_drive_backup_interval(interval_ms: i64, state: State<'_, ManagedState
 pub fn turn_off_drive_backup(state: State<'_, ManagedState>) -> Result<Status, String> {
     let state = state.inner();
     with_vault(state, forget_key)?;
+    let _ = with_vault(state, crate::backup_health::forget);
     activity::log(Level::Info, Category::Vault, "Google Drive backup is off for this PC");
     read_status(state)
 }
@@ -555,7 +558,7 @@ pub fn start(state: ManagedState) {
     }
     thread::spawn(move || {
         loop {
-            thread::sleep(TICK);
+            crate::backup_health::wait(TICK);
             let _ = pass(&state, false);
         }
     });
