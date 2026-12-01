@@ -34,6 +34,7 @@ import { passwordStrength } from "../lib/strength";
 import { FORGOT_SECTION } from "../lib/forgotPassword";
 import { ForgotPasswordDialog, useForgotPasswordDialog } from "./ForgotPassword";
 import { forgotPasswordText } from "../text/forgot-password";
+import { uninstallText } from "../text/uninstall";
 
 
 export function SettingsPage({ section }: { section?: string }) {
@@ -506,7 +507,7 @@ function InstallerBuildRow() {
   };
   return (
     <SettingsRow icon={Package} title={strings.installerBuildAlsoInstalled}
-      description={strings.startingItOpensThisStoreBuild}
+      description={uninstallText.installerBuildRow}
       control={<Button size="sm" variant="ghost" icon={ExternalLink} onClick={() => void open()}>{strings.installedApps}</Button>} />
   );
 }
