@@ -260,6 +260,20 @@ test("several saved accounts: the Pending view needs a pick before Update", asyn
   assert.equal(JSON.stringify(sent).includes("selectionToken"), false);
 });
 
+test("a strong password kept from a sign-up form waits in Pending until Save or Discard", async () => {
+  const items = [{ id: "made", origin: "https://example.com", state: "generated", createdAt: Date.now(), choices: [], canUpdate: false }];
+  const state = await popup([], () => ({ status: "ok", credentials: [] }), "https://www.seedr.cc/",
+    { messageReply: (message) => message.action === "pending_status" ? { pending: 1, review: 0, items } : message.action === "flush_pending" ? { status: "saved" } : { status: "ok" } });
+  const [row] = state.elements["#pending"].children;
+  assert.match(row.allText(), /A strong password Nuvori filled here\. If you used it, choose Save to keep it as a login\./);
+  assert.equal(state.elements["#retry-pending"].hidden, true, "nothing to retry: it waits for the user");
+  const save = row.children.find((child) => child.className === "actions").children.find((child) => child.textContent === "Save");
+  await save.own.click();
+  const asked = state.messages.filter((message) => ["approve_pending", "flush_pending"].includes(message.action)).map((message) => message.action);
+  assert.deepEqual(asked.slice(-2), ["approve_pending", "flush_pending"]);
+  assert.equal(state.messages.find((message) => message.action === "approve_pending").id, "made");
+});
+
 test("account rows offer Fill and copy actions; copying a password uses a one-use release", async () => {
   const state = await popup([], (request) => request.action === "query_credentials"
     ? { status: "ok", credentials: [{ id: "a", title: "Work", username: "alice", selectionToken: "token-1" }] }

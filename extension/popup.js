@@ -372,6 +372,11 @@ function pendingRow(item) {
     state.dataset.tone = "info";
     state.append(iconNode("key"));
     text.textContent = "Captured from a sign-in form. Choose Save to keep it.";
+  } else if (item.state === "generated") {
+    // A strong password Nuvori filled on a sign-up or change-password form, kept until it is saved.
+    state.dataset.tone = "info";
+    state.append(iconNode("key"));
+    text.textContent = "A strong password Nuvori filled here. If you used it, choose Save to keep it as a login.";
   } else {
     state.dataset.tone = "neutral";
     state.append(iconNode("clock"));
@@ -442,7 +447,7 @@ function pendingRow(item) {
       await refreshPending();
     })));
   }
-  if (item.state === "confirm") {
+  if (item.state === "confirm" || item.state === "generated") {
     actions.append(textButton("Save", "btn primary small", run(async () => {
       await chrome.runtime.sendMessage({ action: "approve_pending", id: item.id });
       const result = await chrome.runtime.sendMessage({ action: "flush_pending" });
@@ -468,7 +473,7 @@ async function refreshPending() {
   const items = state?.items || [];
   pendingList.replaceChildren(...items.map(pendingRow));
   if (pendingEmpty) pendingEmpty.hidden = items.length > 0;
-  retryPendingButton.hidden = !items.some((item) => !["confirm", "review"].includes(item.state));
+  retryPendingButton.hidden = !items.some((item) => !["confirm", "review", "generated"].includes(item.state));
   const count = state?.pending || 0;
   $("#pending-title").textContent = count ? `Waiting to save (${count})` : "Waiting to save";
   const badge = $("#pending-count");
