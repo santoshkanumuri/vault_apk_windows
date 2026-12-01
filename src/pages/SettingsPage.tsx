@@ -31,6 +31,7 @@ import { managerLabel } from "../lib/deviceList";
 import { browserIndicator, syncIndicator } from "../lib/syncState";
 import { accountText, strings } from "../strings";
 import { passwordStrength } from "../lib/strength";
+import { uninstallText } from "../text/uninstall";
 
 
 export function SettingsPage({ section }: { section?: string }) {
@@ -498,7 +499,7 @@ function InstallerBuildRow() {
   };
   return (
     <SettingsRow icon={Package} title={strings.installerBuildAlsoInstalled}
-      description={strings.startingItOpensThisStoreBuild}
+      description={uninstallText.installerBuildRow}
       control={<Button size="sm" variant="ghost" icon={ExternalLink} onClick={() => void open()}>{strings.installedApps}</Button>} />
   );
 }
