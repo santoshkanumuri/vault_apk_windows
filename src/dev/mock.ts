@@ -256,6 +256,15 @@ export async function mockInvoke(command: string, args: Record<string, unknown> 
       if (args.current === "wrong password") throw new Error("The current password is wrong.");
       log("success", "security", "Master password changed");
       return undefined;
+    // Like forgot_password.rs: the paired rule, the Windows Hello window, then the prompt ("cancel" cancels it).
+    case "set_master_password_with_hello":
+      requireUnlocked();
+      if (state.enrolled) throw new Error("Master password changes are unavailable on a paired PC. Paired devices keep your phone's master password: change it on your phone, and this PC asks for the new one.");
+      if (mockHelloUnlock() !== "ready") throw new Error("Windows Hello can't stand in for your master password now. It does only for a while after the master password was last entered.");
+      if (String(args.replacement ?? "").length < 12) throw new Error("Use a new master password with at least 12 characters.");
+      if (String(args.replacement).startsWith("cancel")) throw "Windows Hello was canceled";
+      log("success", "security", "Master password changed with Windows Hello");
+      return undefined;
     // Like AppState::start_fresh in lib.rs: no password, the typed word, and only while locked.
     case "start_fresh":
       if (args.confirmation !== "RESET") throw "Type RESET to confirm.";

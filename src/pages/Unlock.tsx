@@ -8,6 +8,7 @@ import { useRouter } from "../app/router";
 import { useTheme } from "../app/theme";
 import { useToast } from "../app/toast";
 import { useVault } from "../app/vault";
+import { useForgotOnLockScreen } from "./ForgotPassword";
 import { api, usingDevMock, type AppSnapshot } from "../lib/api";
 import { humanError } from "../lib/errors";
 import { cx } from "../lib/format";
@@ -206,27 +207,40 @@ export function UnlockPage() {
 function LockedChoices({ welcome, lastUsedAt, onUnlock, onStartFresh }: { welcome: boolean; lastUsedAt?: number; onUnlock: () => void; onStartFresh: () => void }) {
   const lastUsed = lastUsedText(lastUsedAt);
   const firstRef = useRef<HTMLButtonElement>(null);
-  useEffect(() => { firstRef.current?.focus(); }, [welcome]);
+  // Behind the link: whether Windows Hello still opens the vault, to set a new password (ForgotPassword.tsx).
+  const forgot = useForgotOnLockScreen(!welcome);
+  const helloChoice = !welcome && forgot.choice !== null;
+  // The first choice takes the focus. The Windows Hello choice appears once Windows answers, so it
+  // takes over only from the focus given here, never from where the person has moved it.
+  useEffect(() => {
+    const active = document.activeElement;
+    const untouched = !active || active === document.body || active === firstRef.current;
+    if (helloChoice && untouched) forgot.choiceRef.current?.focus();
+    else if (!helloChoice) firstRef.current?.focus();
+  }, [welcome, helloChoice, forgot.choiceRef]);
+  const waiting = !welcome && forgot.busy;
   return (
     <>
       <div className="auth-heading">
         <h1 id="auth-title">{welcome ? strings.welcomeBack : strings.forgotThePassword}</h1>
-        <p>{welcome ? strings.nuvoriFoundAVaultFromAnEarlierInstall : strings.nuvoriCanTRecoverAMasterPassword}</p>
+        <p>{welcome ? strings.nuvoriFoundAVaultFromAnEarlierInstall : forgot.intro}</p>
         {lastUsed && <p className="auth-meta"><Clock aria-hidden="true" />{lastUsed}</p>}
       </div>
+      {!welcome && forgot.error && <StatusBanner kind="error">{forgot.error}</StatusBanner>}
       <div className="locked-choices" role="group" aria-label={strings.whatToDoWithThisVault}>
-        <button ref={firstRef} type="button" className="locked-choice" onClick={onUnlock}>
+        {!welcome && forgot.choice}
+        <button ref={firstRef} type="button" className="locked-choice" disabled={waiting} onClick={onUnlock}>
           <span className="row-icon"><LockKeyhole aria-hidden="true" /></span>
           <span className="row-text"><span className="row-title">{strings.unlockIt}</span><span className="row-description">{strings.useItsMasterPasswordEverythingIsKept}</span></span>
           <ChevronRight aria-hidden="true" className="row-chevron" />
         </button>
-        <button type="button" className="locked-choice" onClick={onStartFresh}>
+        <button type="button" className="locked-choice" disabled={waiting} onClick={onStartFresh}>
           <span className="row-icon is-danger"><RotateCcw aria-hidden="true" /></span>
           <span className="row-text"><span className="row-title">{strings.startFreshOnThisPc}</span><span className="row-description">{strings.deleteThisPcSVaultAndSetUpANewOne}</span></span>
           <ChevronRight aria-hidden="true" className="row-chevron" />
         </button>
       </div>
-      <p className="auth-footnote">{strings.neitherChoiceChangesYourPhone}</p>
+      <p className="auth-footnote">{(!welcome && forgot.footnote) || strings.neitherChoiceChangesYourPhone}</p>
     </>
   );
 }
