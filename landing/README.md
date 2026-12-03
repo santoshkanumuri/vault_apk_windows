@@ -98,13 +98,74 @@ To add a topic, copy a whole `<section class="faq-cat">` with a new `data-faq-ca
 
 After you add or change a question, rebuild the FAQPage structured data (see [Search and speed](#search-and-speed)). Deep links such as `/faq/#which-browsers` are fragments of one page, not separate pages: search engines index `/faq/`, which is its canonical URL, and `?q=` and `?cat=` addresses point to it too.
 
+## Features section
+
+`/features/` shows how each app works, screen by screen. Its examples are interactive mocks: HTML and CSS drawn like the apps, filled with sample data, that visitors can tap and click through. They are code, not screenshots, so they follow light and dark mode, stay sharp at any size and weigh little.
+
+| File | What it is for |
+| --- | --- |
+| `features/index.html` | The hub: one live example (the same login on the phone, the PC and in the browser) and one entry per page. |
+| `features/android/`, `features/windows/`, `features/extension/`, `features/setup-and-sync/` | One page each. A page keeps its own styles and scripts in its folder (`android.css`, `android.js`, and so on). |
+| `features/mock.css` | The shared kit. `fp-` classes lay out every features page; `mk-` classes draw the apps; `mi-` classes are the icons. |
+| `features/mock.js` | The engine. It reads `data-` attributes and makes the mocks work: screens, tabs, sheets, copy, reveal, live authenticator codes, toasts. No dependencies, nothing stored, nothing sent. Page scripts can use `window.NuvoriMock`. |
+| `../scripts/check-feature-mocks.py` | Static checks for every features page (see [Check a features page](#check-a-features-page)). |
+| `../scripts/landing-mock.test.mjs` | Tests for the engine's codes, site initials and password generator. |
+
+### Build a features page
+
+A page in `features/<name>/` links, in this order: `../../site.css?v=…`, `../mock.css?v=…`, its own CSS; and at the end of `<body>`: `../../site.js?v=…`, `../mock.js?v=…` (both `defer`), then its own script. It also needs everything in [Every new page needs](#every-new-page-needs), a `Features` crumb in its `BreadcrumbList`, and a run of `seo.py`.
+
+- **Layout.** `.fp` holds the page. `.fp-head` has the `h1` and `.fp-lead`; `.fp-toc` lists the sections. Each part of the page (setup, daily use, a screen) is a `.fp-section` with an `h2`. Each feature in it is a `.fp-demo`: `.fp-demo__intro` (an `h3` and what it is for), `.fp-demo__mock` (the mock) and `.fp-demo__parts` (a `dl.fp-parts`: the app's exact label, then a plain sentence on what it does). On wide screens a phone or watch sits beside the text; use `.fp-demo--wide` for a Windows window or a browser, which need the full width.
+- **A mock** is a `<figure class="mk" data-mk aria-label="Interactive example of Nuvori for Android, not the real app">` around one frame, with a `<figcaption class="mk-cap">` that says what it is and holds the **Start over** button (`data-reset`).
+- **Frames:** an Android phone (`.mk-phone > .mk-app.mk-android`), a round Wear OS watch (`.mk-watch > .mk-app.mk-wear`, always dark), a Windows window (`.mk-window > .mk-window__frame.mk-app.mk-win`, which lays itself out as sidebar, icon rail or bottom bar by its width), and a browser (`.mk-browser > .mk-browser__frame.mk-app`) with the extension's popup (`.mk-popup.mk-ext`), its save and update prompt (`.mk-prompt.mk-ext`), its list under a field (`.mk-drop.mk-ext`), and a small Nuvori for Windows window that steps in over the browser (`.mk-appwin.mk-win`).
+- **Screens.** A `.mk-viewport` holds the `.mk-screen` elements, each with `data-screen="name"`. Every screen but the first has `hidden`. Without JavaScript the first screen shows as plain markup, and the text beside it still explains everything.
+- **Behaviour** comes from attributes (below), not page scripts. A page script is only for what the attributes can't do; it listens for the mock's events (`mk:start`, `mk:screen`, `mk:open`, `mk:close`, `mk:state`, `mk:copy`, `mk:reset`) and calls `NuvoriMock.go`, `.back`, `.open`, `.close`, `.set`, `.get`, `.toast` or `.reset`.
+
+| Attribute | On | What it does |
+| --- | --- | --- |
+| `data-mk`, `data-state="key=value; key2"` | the `figure` | Makes it a mock, with its starting state. |
+| `data-screen="name"`, `data-panel="name"` | a screen, a tab panel | Names it. |
+| `data-go="name"`, `data-back`, `data-tab="name"` | a button | Opens a screen (Back returns to the one before), or switches a tab or the bottom bar. |
+| `data-overlay="name"`, `data-open="name"`, `data-close` | a sheet, dialog, menu, popup, prompt; its buttons | Opens and closes it, with the scrim, focus and <kbd>Esc</kbd> handled. `data-open-when="key"` opens only while that state is on. |
+| `data-toggle="key"`, `data-set="key=value"`, `data-unset="key"` | a switch, choice or button | Changes the mock's state. `data-label-on`, `data-icon-on` and `data-toast-on` / `-off` change what the control says. |
+| `data-when="key"`, `data-unless="key=value"`, `data-text="key"`, `data-theme-from="key"`, `data-bind="key"` | anything | Shows, hides, writes or themes a part from the state; `data-bind` ties an input to it. |
+| `data-secret="text"`, `data-reveal`, `data-copy`, `data-copy-toast` | a value and its buttons | Shows and hides a secret, copies the value next to the button, and says so in a toast. |
+| `data-totp="SECRET"` (`data-digits`, `data-period`, `data-algo`) | a code tile | A live code, with `data-code-value`, `data-code-next`, `data-code-seconds`, `.mk-ring` or `.mk-wbar` inside, and `data-copy-code` to copy it. |
+| `data-field="name"`, `data-fill="name=value; name2=value2"` | an input; a button | Fills the sample form. |
+| `data-search`, `data-item`, `data-filter`, `data-kind`, `data-none` | a search box, a chip; the items | Filters a list, and shows the empty state when nothing matches. |
+| `data-generate="field"`, `data-length`, `data-auto` | a button | The generator, with the Android app's rules; options come from the state keys `gen.length`, `gen.symbols` and so on. |
+| `data-toast="text"`, `data-toast-tone` | a button | Shows a toast: `ok`, `info`, `warn`, `err` or `neutral`. |
+| `data-reset` | the Start over button | Puts the mock back as it was. |
+
+- **Colors** are the apps' own, as `--mk-` tokens at the top of the mock part of `mock.css`, light and dark. A mock follows the site's theme, including the theme switch. `.mk-light` or `.mk-dark` fixes one part, and `data-theme-from` lets a mocked Appearance setting change it.
+- **Motion** only answers a press: a screen slides in, a sheet rises, a toast appears. Nothing moves on load or scroll, and nothing moves with `prefers-reduced-motion`. A mock starts when it scrolls into view; its codes tick once a second only while it is on screen.
+- **Accessibility.** Every control is a real `<button>`, link or input with a name. Focus moves to the new screen's heading, into an opened sheet and back to the button that opened it; <kbd>Esc</kbd> closes. Toasts are read out from one live region per mock. Icons are `aria-hidden="true"` unless they carry meaning.
+
+### Content rules for features pages
+
+- **Sample data only**, from `NuvoriMock.sample` in `mock.js`: Ada Park, sites under `.example`, published test card numbers, and the RFC 6238 test keys for authenticator codes (the codes are real, the accounts are not). Copy buttons copy only this sample text.
+- **No other company's logo, mark or icon.** Where the app itself names another company (a card network, a sign-in provider, a browser), show the name as plain text in a neutral tile: `.mk-provider`, `.mk-avatar--neutral`, or `.mk-cardface__net` on a card. Sample sites, people and banks stay fictional.
+- **Every label as the app says it**, checked against the string files on `main`, and nothing the app doesn't do.
+- **Icons** are Lucide 0.544.0 (ISC License, credit in `mock.css`), the set both apps use, drawn as CSS masks: `<span class="mi mi-copy" aria-hidden="true"></span>`. `scripts/check-feature-mocks.py` lists unknown icon names.
+
+### Check a features page
+
+Run from the repository root, then click through every mock at 360 px and desktop widths, light and dark, with the keyboard, and once with JavaScript turned off.
+
+```powershell
+python scripts/check-feature-mocks.py          # every features page; exit 1 on an error
+node --test scripts/landing-mock.test.mjs      # codes, initials, generator
+```
+
+The checker finds duplicate ids, anything loaded from another server, controls without a name, icons that don't exist, mocks without the "not the real app" label, and `data-go`, `data-open` or `data-fill` targets that aren't in the same mock.
+
 ## Design
 
 The site has one idea: the vault stays put, the browsers change. The home hero sets the browsers Nuvori recognizes as large type, and the visitor picks theirs to get its exact setup. Everything else is quiet.
 
 - **Colors** (tokens at the top of `site.css`, light and dark): Porcelain `#f3f5f1` / `#101b15` (page), Shackle `#0a3b22` (ink, buttons; from the logo's shackle), Leaf `#44b048` (the logo's green; used only as a field: the selected browser, the FAQ topic, edges), Stone `#d9e0d6` (lines), Amber `#8a5a00` (store status only). Dark mode has its own values, not an inversion.
 - **Type:** Atkinson Hyperlegible Next for everything, Atkinson Hyperlegible Mono only for literal code (URLs, keys). Both are under the SIL Open Font License (`assets/fonts/OFL-*.txt`). The family was drawn so that no letter is mistaken for another (I, l, 1, O, 0), which suits a product where people read passwords and codes.
-- **Rules of the system:** sentence case, no labels above headings, no arrows on buttons, no load or scroll animations, real screenshots only, numbers only for real steps.
+- **Rules of the system:** sentence case, no labels above headings, no arrows on buttons, no load or scroll animations, real screenshots only (the one exception is the interactive mocks in `/features/`, which are code drawn like the apps; see [Features section](#features-section)), numbers only for real steps.
 
 ## Search and speed
 
@@ -116,6 +177,8 @@ The site has one idea: the vault stays put, the browsers change. The home hero s
 | `/browsers/` | Searches such as "password manager for Zen / Helium / Arc / Comet", "switch browsers keep passwords". Setup for each browser. |
 | `/import-passwords/` | "Import passwords from Chrome / Edge / Brave / Firefox". |
 | `/android/` | "Android autofill password manager", "passkeys on Android", Wear OS codes. |
+| `/features/` | The features hub: one live example and a link to each features page. JSON-LD `WebPage` and `BreadcrumbList`. |
+| `/features/android/`, `/features/windows/`, `/features/extension/`, `/features/setup-and-sync/` | Every screen of each app, with interactive mocks. See [Features section](#features-section). |
 | `/faq/`, `/privacy/`, `/terms/` | JSON-LD `BreadcrumbList`; `/faq/` also `FAQPage`. |
 | `404.html` | GitHub Pages serves it for every missing path, at any depth, so it uses root paths (`/assets/...`) only. `noindex`. |
 | `robots.txt`, `sitemap.xml` | Crawl rules and the page list. |
@@ -151,7 +214,7 @@ python scripts/landing/seo.py ..\card_app_windows --check  # changes nothing; ex
 - **Fonts.** Self-hosted in `assets/fonts/` (about 52 KB together), so no font service sees visitors. Every page preloads `atkinson-hyperlegible-next.woff2`. The `"Atkinson Fallback"` faces in `site.css` scale Arial per weight (size, ascent and descent measured from the font file), so text doesn't move when the font arrives (CLS 0).
 - **Hero.** No animation. The `h1` is plain text and is the LCP element.
 - **Images.** Screenshots and QR codes load lazily (`loading="lazy"`); QR codes sit in closed `<details>`, so they load only when opened.
-- After changing `site.css`, `site.js` or `faq/faq.js`, change their `?v=` in every page.
+- After changing `site.css`, `site.js` or `faq/faq.js`, change their `?v=` in every page. After changing `features/mock.css` or `features/mock.js`, change their `?v=` in every page under `features/`.
 
 ### Off-site checklist (for the owner)
 

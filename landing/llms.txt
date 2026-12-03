@@ -23,6 +23,11 @@ Key facts:
 - [Browsers](https://nuvori.santoshkanumuri.com/browsers/): using Nuvori in Zen, Helium, Arc, Comet, Brave, Firefox and others, with setup steps
 - [Import passwords](https://nuvori.santoshkanumuri.com/import-passwords/): moving passwords from Chrome, Edge, Brave or Firefox into Nuvori
 - [Android](https://nuvori.santoshkanumuri.com/android/): Android autofill, passkeys and Wear OS
+- [Features](https://nuvori.santoshkanumuri.com/features/): how each app works, screen by screen, with interactive examples on sample data
+- [Features: Android and Wear OS](https://nuvori.santoshkanumuri.com/features/android/): every screen of Nuvori for Android and the Wear OS app, from setup to autofill and settings
+- [Features: Windows](https://nuvori.santoshkanumuri.com/features/windows/): every screen of Nuvori for Windows, from setup to Windows Hello, passkeys and settings
+- [Features: browser extension](https://nuvori.santoshkanumuri.com/features/extension/): what Nuvori Password Fill shows in the browser, from connecting to filling and saving logins
+- [Features: setup and sync](https://nuvori.santoshkanumuri.com/features/setup-and-sync/): setting up a vault, adding devices and keeping the phone and the PC in sync
 - [FAQ](https://nuvori.santoshkanumuri.com/faq/): about 50 questions on trust, switching browsers, sync, backups, lost devices, autofill, passkeys and privacy
 - [Privacy policy](https://nuvori.santoshkanumuri.com/privacy/): what each app and the extension handle
 - [Terms of service](https://nuvori.santoshkanumuri.com/terms/)
