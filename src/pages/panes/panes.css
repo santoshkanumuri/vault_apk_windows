@@ -12,6 +12,8 @@
 .two-pane .pane-toolbar > .filter-input { flex: 1 1 200px; }
 .two-pane .pane-toolbar .toolbar-group:has(.folder-picker) { width: 100%; margin-left: 0; flex-wrap: nowrap; }
 .two-pane .pane-toolbar .folder-picker { flex: 1 1 0; min-width: 0; }
+.two-pane .pane-toolbar > .login-source { flex: 1 1 100%; }
+.two-pane .pane-toolbar > .login-source select { width: 100%; }
 .two-pane .pane-toolbar .toolbar-group select { flex: 1 1 0; min-width: 0; }
 .two-pane .pane-toolbar .toolbar-add { flex: 0 0 auto; width: 36px; padding: 0; }
 .two-pane .pane-toolbar .toolbar-add > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

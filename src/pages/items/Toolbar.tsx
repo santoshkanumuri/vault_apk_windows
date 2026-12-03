@@ -3,6 +3,8 @@ import { IconButton } from "../../components/Button";
 import type { VaultGroup } from "../../lib/api";
 import type { SortMode } from "../../lib/entries";
 import { strings } from "../../strings";
+import type { LoginSource } from "../../lib/appLogins";
+import { appLoginsText } from "../../text/app-logins";
 
 export function FilterInput({ value, onChange, placeholder }: { value: string; onChange: (value: string) => void; placeholder: string }) {
   return (
@@ -24,6 +26,20 @@ export function FolderPicker({ folders, value, onChange, onNew, onEdit, allLabel
         {folders.map((folder) => <option key={folder.id} value={folder.id}>{folder.name}</option>)}
       </select>
       {value ? <IconButton label={strings.editFolder} icon={FolderPen} onClick={onEdit} variant="secondary" /> : <IconButton label={strings.newFolder} icon={FolderPlus} onClick={onNew} variant="secondary" />}
+    </div>
+  );
+}
+
+/** Passwords: logins saved for websites, for Android apps, or both (lib/appLogins.ts). */
+export function LoginSourcePicker({ value, onChange }: { value: LoginSource; onChange: (value: LoginSource) => void }) {
+  return (
+    <div className="login-source">
+      <label className="sr-only" htmlFor="login-source">{appLoginsText.source}</label>
+      <select id="login-source" className="input select select-compact" value={value} onChange={(event) => onChange(event.target.value as LoginSource)}>
+        <option value="all">{appLoginsText.allLogins}</option>
+        <option value="websites">{appLoginsText.websites}</option>
+        <option value="apps">{appLoginsText.apps}</option>
+      </select>
     </div>
   );
 }

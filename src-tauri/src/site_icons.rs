@@ -85,10 +85,12 @@ pub fn known_sites(connection: &Connection) -> rusqlite::Result<HashSet<String>>
     let mut sites = HashSet::new();
     let mut logins = connection.prepare("SELECT data_json FROM local_entries WHERE type = 'PASSWORD'")?;
     for json in logins.query_map([], |row| row.get::<_, String>(0))? {
-        let url = serde_json::from_str::<serde_json::Value>(&json?)
-            .ok()
-            .and_then(|entry| entry["tertiaryValue"].as_str().map(str::to_owned));
-        sites.extend(url.as_deref().and_then(site_of_login_url));
+        let Ok(entry) = serde_json::from_str::<serde_json::Value>(&json?) else { continue };
+        sites.extend(entry["tertiaryValue"].as_str().and_then(site_of_login_url));
+        // The websites a login also fills on, so a login saved for an Android app gets the icon of
+        // the site it was linked to.
+        let linked = entry["autofillOrigins"].as_str().unwrap_or_default();
+        sites.extend(linked.lines().filter(|line| line.trim().starts_with("https://")).filter_map(site_of_login_url));
     }
     let mut passkeys = connection.prepare("SELECT rp_id FROM local_passkeys")?;
     for rp_id in passkeys.query_map([], |row| row.get::<_, String>(0))? {
@@ -307,6 +309,23 @@ mod tests {
         assert!(!wanted(connection, "https://github.io", true, now).unwrap());
         // The setting off wins.
         assert!(!wanted(connection, "https://www.google.com", false, now).unwrap());
+        drop(vault);
+        std::fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn an_app_login_wants_the_icon_of_the_websites_it_also_fills_on() {
+        let directory = temp_directory();
+        let mut vault = VaultStore::new(&directory).create("synthetic-test-password").unwrap();
+        vault
+            .save_entry(serde_json::json!({"type": "PASSWORD", "title": "Hulu", "primaryValue": "me", "secondaryValue": "pw",
+                "tertiaryValue": "android://hash@com.hulu.plus/", "autofillOrigins": "https://hulu.com\nnot a site\nhttp://plain.example"}))
+            .unwrap();
+        let connection = vault.connection();
+        let now = 1_000 * DAY;
+        assert!(wanted(connection, "https://www.hulu.com", true, now).unwrap());
+        assert!(!wanted(connection, "https://plain.example", true, now).unwrap(), "only https lines link a website");
+        assert_eq!(known_sites(connection).unwrap(), HashSet::from(["hulu.com".to_owned()]));
         drop(vault);
         std::fs::remove_dir_all(directory).unwrap();
     }

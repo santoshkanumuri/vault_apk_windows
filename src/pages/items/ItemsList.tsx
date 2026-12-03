@@ -15,7 +15,8 @@ import { cx, plural } from "../../lib/format";
 import { buildIndex, matchesFilter } from "../../lib/search";
 import { FolderDialog } from "../FolderDialog";
 import { EntryQuickActions } from "./actions";
-import { FilterInput, FolderPicker, SortPicker } from "./Toolbar";
+import { FilterInput, FolderPicker, LoginSourcePicker, SortPicker } from "./Toolbar";
+import { isAndroidAppLogin, matchesLoginSource, type LoginSource } from "../../lib/appLogins";
 import { codeText, strings } from "../../strings";
 
 export function ItemsListPage({ category }: { category: Exclude<Category, "codes"> }) {
@@ -25,6 +26,9 @@ export function ItemsListPage({ category }: { category: Exclude<Category, "codes
   const [filter, setFilter] = useRouteState("filter", "");
   const [folderId, setFolderId] = useRouteState("folder", "");
   const [sort, setSort] = useRouteState<SortMode>("sort", "recent");
+  // Logins saved for websites, for Android apps ("android://…"), or both; offered only when there are app logins.
+  const [source, setSource] = useRouteState<LoginSource>("source", "all");
+
   // Cards show as a wallet of card faces by default; the compact list stays one click away.
   const [view, setView] = useRouteState<"cards" | "list">("view", "cards");
   const wallet = info.type === "CARD" && view === "cards";
@@ -32,12 +36,14 @@ export function ItemsListPage({ category }: { category: Exclude<Category, "codes
 
   const folders = foldersFor(groups, info.type);
   const ofType = useMemo(() => entries.filter((entry) => entry.type === info.type), [entries, info.type]);
+  const logins = useMemo(() => ofType.some(isAndroidAppLogin), [ofType]);
   const docs = useMemo(() => buildIndex(ofType, []), [ofType]);
   const subtitles = useMemo(() => new Map(docs.map((doc) => [doc.id, doc.subtitle])), [docs]);
   const visible = useMemo(() => {
-    const matched = docs.filter((doc) => doc.kind === "entry" && (!folderId || doc.entry.groupIds?.includes(folderId)) && matchesFilter(doc, filter));
+    const matched = docs.filter((doc) => doc.kind === "entry" && (!folderId || doc.entry.groupIds?.includes(folderId))
+      && (!logins || matchesLoginSource(doc.entry, source)) && matchesFilter(doc, filter));
     return sortItems(matched.map((doc) => doc.kind === "entry" ? doc.entry : null).filter((entry) => entry !== null), sort);
-  }, [docs, folderId, filter, sort]);
+  }, [docs, folderId, filter, sort, logins, source]);
 
   const fresh = useNewIds(visible.map((entry) => entry.id));
   const add = () => void router.navigate({ page: "edit", category });
@@ -50,6 +56,7 @@ export function ItemsListPage({ category }: { category: Exclude<Category, "codes
           <FolderPicker folders={folders} value={folderId} onChange={setFolderId} allLabel={codeText.allFolders}
             onNew={() => setFolderDialog({ folder: null })}
             onEdit={() => setFolderDialog({ folder: folders.find((folder) => folder.id === folderId) ?? null })} />
+          {logins && <LoginSourcePicker value={source} onChange={setSource} />}
           <SortPicker value={sort} onChange={setSort} />
           <Button variant="primary" icon={Plus} onClick={add} className="toolbar-add">{codeText.add(info.singular)}</Button>
         </div>
@@ -59,7 +66,7 @@ export function ItemsListPage({ category }: { category: Exclude<Category, "codes
         : ofType.length === 0 ? (
           <div className="card"><EmptyState icon={info.icon} title={codeText.noYet(info.label.toLowerCase())} body={codeText.addYourFirstToKeepIt(info.singular)} action={<Button variant="primary" icon={Plus} onClick={add}>{codeText.add(info.singular)}</Button>} /></div>
         ) : visible.length === 0 ? (
-          <div className="card"><EmptyState icon={SearchX} title={strings.noMatches} body={codeText.tryAnotherWordOrClearThe} action={<Button onClick={() => { setFilter(""); setFolderId(""); }}>{strings.clearFilters}</Button>} /></div>
+          <div className="card"><EmptyState icon={SearchX} title={strings.noMatches} body={codeText.tryAnotherWordOrClearThe} action={<Button onClick={() => { setFilter(""); setFolderId(""); setSource("all"); }}>{strings.clearFilters}</Button>} /></div>
         ) : (
           <>
             <div className="list-head">

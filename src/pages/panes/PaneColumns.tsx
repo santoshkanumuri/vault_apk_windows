@@ -15,7 +15,8 @@ import { codeText, strings } from "../../strings";
 import { Passkeys } from "../codes/CodesPage";
 import { useTotpCodes } from "../codes/useTotp";
 import { FolderDialog } from "../FolderDialog";
-import { FilterInput, FolderPicker, SortPicker } from "../items/Toolbar";
+import { FilterInput, FolderPicker, LoginSourcePicker, SortPicker } from "../items/Toolbar";
+import { isAndroidAppLogin, matchesLoginSource, type LoginSource } from "../../lib/appLogins";
 import { PaneListbox, type ListApi } from "./PaneListbox";
 import type { PaneController, PaneRow } from "./rowActions";
 
@@ -78,26 +79,33 @@ export function EntriesColumn({ category, listKey, controller, apiRef }: ColumnP
   const [filter, setFilter] = useListState(listKey, "filter", "");
   const [folderId, setFolderId] = useListState(listKey, "folder", "");
   const [sort, setSort] = useListState<SortMode>(listKey, "sort", "recent");
+  const [source, setSource] = useListState<LoginSource>(listKey, "source", "all");
   const [folderDialog, setFolderDialog] = useState<{ folder: VaultGroup | null } | null>(null);
 
   const folders = foldersFor(groups, info.type);
   const ofType = useMemo(() => entries.filter((entry) => entry.type === info.type), [entries, info.type]);
+  // Logins: websites, Android apps ("android://…") or both, offered only when there are app logins.
+  const hasAppLogins = useMemo(() => ofType.some(isAndroidAppLogin), [ofType]);
+  const bySource = hasAppLogins ? source : "all";
   const docs = useMemo(() => buildIndex(ofType, []), [ofType]);
   const rows = useMemo<PaneRow[]>(() => {
-    const matched = docs.filter((doc) => doc.kind === "entry" && (!folderId || doc.entry.groupIds?.includes(folderId)) && matchesFilter(doc, filter));
+    const matched = docs.filter((doc) => doc.kind === "entry" && (!folderId || doc.entry.groupIds?.includes(folderId))
+      && matchesLoginSource(doc.entry, bySource) && matchesFilter(doc, filter));
     const subtitles = new Map(matched.map((doc) => [doc.id, doc.subtitle]));
     return sortItems(matched.map((doc) => doc.kind === "entry" ? doc.entry : null).filter((entry) => entry !== null), sort).map((entry) => ({
       id: entry.id, title: entry.title || codeText.untitled, subtitle: subtitles.get(entry.id) ?? "", favorite: entry.favorite,
       passkey: entry.type === "PASSWORD" && passkeyIds.has(entry.id), entry,
       avatar: <Avatar title={entry.title || info.label} {...iconHints(entry, entries)} />
     }));
-  }, [docs, folderId, filter, sort, passkeyIds, entries, info.label]);
+  }, [docs, folderId, filter, sort, passkeyIds, entries, info.label, bySource]);
 
   // A new item replaces what the pane shows (asking first about unsaved changes there).
   const add = () => void navigate({ page: "edit", category }, { above: listKey });
 
   const toolbar = <>
     <FilterInput value={filter} onChange={setFilter} placeholder={codeText.filter(info.label.toLowerCase())} />
+    {/* Its own row: the column has room for only two pickers beside the buttons. */}
+    {hasAppLogins && <LoginSourcePicker value={source} onChange={setSource} />}
     <div className="toolbar-group">
       <FolderPicker folders={folders} value={folderId} onChange={setFolderId} allLabel={codeText.allFolders}
         onNew={() => setFolderDialog({ folder: null })}
@@ -111,7 +119,7 @@ export function EntriesColumn({ category, listKey, controller, apiRef }: ColumnP
     <PaneColumn listKey={listKey} apiRef={apiRef} toolbar={toolbar}>
       {!loaded ? <div className="card card-padded center"><Spinner label={strings.loading} /></div>
         : ofType.length === 0 ? <div className="card"><EmptyState icon={info.icon} title={codeText.noYet(info.label.toLowerCase())} body={codeText.addYourFirstToKeepIt(info.singular)} action={<Button variant="primary" icon={Plus} onClick={add}>{codeText.add(info.singular)}</Button>} /></div>
-        : rows.length === 0 ? <div className="card"><EmptyState icon={SearchX} title={strings.noMatches} body={codeText.tryAnotherWordOrClearThe} action={<Button onClick={() => { setFilter(""); setFolderId(""); }}>{strings.clearFilters}</Button>} /></div>
+        : rows.length === 0 ? <div className="card"><EmptyState icon={SearchX} title={strings.noMatches} body={codeText.tryAnotherWordOrClearThe} action={<Button onClick={() => { setFilter(""); setFolderId(""); setSource("all"); }}>{strings.clearFilters}</Button>} /></div>
         : <>
           <p className="list-count">{plural(rows.length, info.singular)}{rows.length !== ofType.length ? codeText.of(ofType.length) : ""}</p>
           <PaneListbox rows={rows} label={info.label} listKey={listKey} controller={controller} apiRef={apiRef} />

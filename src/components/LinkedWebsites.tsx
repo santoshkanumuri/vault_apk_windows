@@ -1,13 +1,16 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { ExternalLink, Plus, X } from "lucide-react";
+import { ExternalLink, Link2, Plus, X } from "lucide-react";
 import { Button, IconButton } from "./Button";
 import { DetailField } from "./DetailField";
 import { Dialog } from "./Dialog";
 import { TextField } from "./Field";
 import { useToast } from "../app/toast";
+import { useVault } from "../app/vault";
 import { api, type VaultEntry } from "../lib/api";
-import { MAX_LINKED_WEBSITES, addLinkedWebsite, linkedWebsites, openableUrl, removeLinkedWebsite, type AddWebsiteResult } from "../lib/websites";
+import { androidPackage } from "../lib/appLogins";
+import { MAX_LINKED_WEBSITES, addLinkedWebsite, linkedWebsites, openableUrl, originHost, removeLinkedWebsite, type AddWebsiteResult } from "../lib/websites";
 import { strings } from "../strings";
+import { appLoginsText } from "../text/app-logins";
 import { linkedWebsitesText as text } from "../text/linked-websites";
 import "./LinkedWebsites.css";
 
@@ -17,13 +20,63 @@ import "./LinkedWebsites.css";
  */
 export function LoginWebsites({ entry }: { entry: VaultEntry }) {
   const main = openableUrl(entry.tertiaryValue);
+  const packageName = androidPackage(entry.tertiaryValue);
   return <>
     <DetailField label={strings.website} value={entry.tertiaryValue} extra={main ? <OpenWebsiteButton address={main} label={text.openWebsite} /> : undefined} />
     {linkedWebsites(entry.autofillOrigins).map((site, index) => (
       <DetailField key={`${index}:${site.line}`} label={text.alsoFillsOn} value={site.host} copy={false}
         extra={site.origin ? <OpenWebsiteButton address={site.origin} label={text.openSite(site.host)} /> : undefined} />
     ))}
+    {packageName && <AppWebsiteSuggestion entry={entry} packageName={packageName} />}
   </>;
+}
+
+/**
+ * A login saved for an Android app ("android://…@com.hulu.plus/"): when the app's website lists the
+ * app as its own (app_websites.rs), offer to link that website so the login fills there too. Nothing
+ * changes until Link; a website already linked, or its "www." twin, offers nothing.
+ */
+function AppWebsiteSuggestion({ entry, packageName }: { entry: VaultEntry; packageName: string }) {
+  const { upsertEntry } = useVault();
+  const toast = useToast();
+  const [origin, setOrigin] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    let live = true;
+    setOrigin(null);
+    api.appWebsite(packageName).then((found) => { if (live) setOrigin(found); }).catch(() => {});
+    return () => { live = false; };
+  }, [packageName]);
+  if (!origin) return null;
+  const host = originHost(origin);
+  const twin = host.startsWith("www.") ? host.slice(4) : `www.${host}`;
+  if (linkedWebsites(entry.autofillOrigins).some((site) => site.host === host || site.host === twin)) return null;
+  const added = addLinkedWebsite(entry.autofillOrigins, origin, entry.tertiaryValue);
+  if (!added.ok) return null;
+  const link = async () => {
+    setBusy(true);
+    try {
+      const saved = await api.saveEntry({ ...entry, autofillOrigins: added.value });
+      upsertEntry(saved);
+      toast.success(appLoginsText.linked(added.host));
+    } catch (failure) {
+      toast.error(failure, appLoginsText.couldntLink);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="detail-field app-website-suggestion">
+      <div className="detail-field-text">
+        <span className="detail-label">{appLoginsText.suggestLabel}</span>
+        <span className="detail-value">{added.host}</span>
+        <span className="field-hint">{appLoginsText.suggestNote(added.host)}</span>
+      </div>
+      <div className="detail-actions">
+        <Button size="sm" icon={Link2} busy={busy} aria-label={appLoginsText.linkSite(added.host)} onClick={() => void link()}>{appLoginsText.link}</Button>
+      </div>
+    </div>
+  );
 }
 
 /** Opens a website in the default browser. Windows checks the address again (website_links.rs). */

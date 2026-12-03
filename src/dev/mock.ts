@@ -3,6 +3,7 @@
 // it is reached solely through a branch guarded by `import.meta.env.DEV`.
 import type { ActivityEvent, Appearance, AppSnapshot, BrowserStatus, BuildStatus, CloudStatus, EntryPhoto, LocalNote, MembershipStatus, PairingStatus, PasskeyRequest, PasskeySummary, QuickSearchStatus, SyncConflict, SyncStatus, VaultEntry, VaultGroup } from "../lib/api";
 import { MOCK_APPEARANCE_EVENT } from "../lib/api";
+import { appSiteGuess } from "../lib/appLogins";
 
 const now = Date.now();
 const minutes = (n: number) => now - n * 60_000;
@@ -28,6 +29,8 @@ const state = {
     entry({ type: "PASSWORD", title: "Gmail", primaryValue: "someone@gmail.com", secondaryValue: "S3cure!mail-2026", tertiaryValue: "https://accounts.google.com", autofillOrigins: "https://mail.google.com\nhttps://myaccount.google.com" }, 120),
     entry({ type: "PASSWORD", title: "Café Münster", primaryValue: "guest", secondaryValue: "latte4ever", tertiaryValue: "https://cafe-muenster.de", notes: "Wi-Fi portal login" }, 600),
     entry({ type: "PASSWORD", title: "Netflix", primaryValue: "family@example.com", secondaryValue: "popcorn-night-42", tertiaryValue: "netflix.com" }, 2000),
+    entry({ type: "PASSWORD", title: "hulu.com", primaryValue: "viewer@example.com", secondaryValue: "couch-time-9", tertiaryValue: "android://HMsJiG_cnrBs4KjclEzYvQp4qTr3qAsZnaXQIlpxvcmQPKdP8psjPWjzNLFIiffIAMwsRgrk_HbAciMA-gAutA==@com.hulu.plus/" }, 3000),
+    entry({ type: "PASSWORD", title: "Netflix app", primaryValue: "family@example.com", secondaryValue: "popcorn-night-42", tertiaryValue: "android://GQqHx0Xjj0a@com.netflix.mediaclient/" }, 3100),
     entry({ type: "PASSWORD", title: "Bank of Example", primaryValue: "jdoe", secondaryValue: "vault-door-77", tertiaryValue: "https://online.bank.example", favorite: true, tags: "finance" }, 4000),
     // Two copies an import left behind, so "Check for duplicates" has something to find.
     entry({ type: "PASSWORD", title: "Netflix", primaryValue: "family@example.com", secondaryValue: "popcorn-night-42", tertiaryValue: "netflix.com" }, 1800),
@@ -452,6 +455,8 @@ export async function mockInvoke(command: string, args: Record<string, unknown> 
     }
     case "open_note_link": return null;
     case "open_website": return null;
+    // As app_websites.rs with a site that lists the app: the guessed site confirms every package it names.
+    case "app_website": { const site = appSiteGuess(String(args.packageName)); return site ? `https://${site}` : null; }
     case "duplicate_entry": {
       // As item_copy.rs: no password, card number, cardholder, security code or answer.
       requireUnlocked();

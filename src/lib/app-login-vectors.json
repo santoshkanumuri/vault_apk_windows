@@ -1,0 +1,27 @@
+{
+  "about": "Logins saved for an Android app: the app's package in the website field, and the site guessed from it. Read by src/lib/appLogins.test.mjs and src-tauri/src/app_websites.rs, and copied to card_app's app-login-vectors.json. The guess only names the site to ask; the site's own assetlinks.json has to name the app before Nuvori offers a link.",
+  "cases": [
+    { "website": "android://HMsJiG_cnrBs4KjclEzYvQp4qTr3qAsZnaXQIlpxvcmQPKdP8psjPWjzNLFIiffIAMwsRgrk_HbAciMA-gAutA==@com.hulu.plus/", "package": "com.hulu.plus", "site": "hulu.com" },
+    { "website": "android://GQqHx0Xjj0a@com.netflix.mediaclient/", "package": "com.netflix.mediaclient", "site": "netflix.com" },
+    { "website": "android://com.netflix.mediaclient", "package": "com.netflix.mediaclient", "site": "netflix.com" },
+    { "website": "  android://hash@com.hulu.plus/  ", "package": "com.hulu.plus", "site": "hulu.com" },
+    { "website": "ANDROID://hash@Com.Hulu.Plus", "package": "Com.Hulu.Plus", "site": "hulu.com" },
+    { "website": "android://hash@uk.co.bbc.iplayer/", "package": "uk.co.bbc.iplayer", "site": "bbc.co.uk" },
+    { "website": "android://hash@au.com.realestate.app/", "package": "au.com.realestate.app", "site": "realestate.com.au" },
+    { "website": "android://hash@tv.twitch.android.app/", "package": "tv.twitch.android.app", "site": "twitch.tv" },
+    { "website": "android://hash@org.wikipedia/", "package": "org.wikipedia", "site": "wikipedia.org" },
+    { "website": "android://hash@in.startv.hotstar/", "package": "in.startv.hotstar", "site": "startv.in" },
+    { "website": "android://hash@air.com.example.game/", "package": "air.com.example.game", "site": null },
+    { "website": "android://hash@com.x_y.app/", "package": "com.x_y.app", "site": null },
+    { "website": "android://hash@uk.co/", "package": "uk.co", "site": null },
+    { "website": "android://hash@com/", "package": null, "site": null },
+    { "website": "android://hash@1com.hulu/", "package": null, "site": null },
+    { "website": "android://hash@com.hulu.plus/login", "package": null, "site": null },
+    { "website": "android://a@b@com.hulu.plus/", "package": null, "site": null },
+    { "website": "android://has h@com.hulu.plus/", "package": null, "site": null },
+    { "website": "android://@com.hulu.plus/", "package": null, "site": null },
+    { "website": "https://hulu.com", "package": null, "site": null },
+    { "website": "hulu.com", "package": null, "site": null },
+    { "website": "", "package": null, "site": null }
+  ]
+}

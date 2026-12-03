@@ -1,6 +1,8 @@
 // Website icons: which icon belongs to a login's website or a passkey's relying-party ID.
-// No imports, so `node --test` loads it directly (src/lib/siteIcons.test.mjs).
+// Imports use the .ts extension, so `node --test` loads it directly (src/lib/siteIcons.test.mjs).
 // The lookup rules are the same on Android and in the extension; keep them in step.
+
+import { appLoginIconSite } from "./appLogins.ts";
 
 /** A built-in icon: brand title, brand color (hex, no "#") and an SVG path for a 24x24 viewBox. */
 export type BuiltinIcon = { title: string; hex: string; path: string };
@@ -91,7 +93,7 @@ export function buildBrandDomains(data: SiteIconData): Map<string, string> {
 }
 
 /** The fields of a vault item that the icon hints read. `linkedAuthenticatorId` comes with every login from the app. */
-export type IconHintItem = { id: string; type: string; title: string; tertiaryValue: string; linkedAuthenticatorId?: string };
+export type IconHintItem = { id: string; type: string; title: string; tertiaryValue: string; linkedAuthenticatorId?: string; autofillOrigins?: string };
 
 /**
  * The website to use for a code's icon. A code has no website of its own, so:
@@ -112,9 +114,12 @@ export function codeSite(code: IconHintItem, items: readonly IconHintItem[]): st
   return hosts.size === 1 ? same[0].tertiaryValue : undefined;
 }
 
-/** What `Avatar` looks up for an item: a login's website; a code's website or issuer name. */
+/**
+ * What `Avatar` looks up for an item: a login's website (for a login saved for an Android app, the
+ * website it also fills on, else the site its package names); a code's website or issuer name.
+ */
 export function iconHints(item: IconHintItem, items: readonly IconHintItem[]): { site?: string; brand?: string } {
-  if (item.type === "PASSWORD") return { site: item.tertiaryValue };
+  if (item.type === "PASSWORD") return { site: appLoginIconSite(item) ?? item.tertiaryValue };
   if (item.type === "AUTHENTICATOR") return { site: codeSite(item, items), brand: item.title };
   return {};
 }
