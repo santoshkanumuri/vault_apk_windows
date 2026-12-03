@@ -521,7 +521,7 @@ test("hidden fields are never filled and no password is requested without a visi
   assert.match(textOf(state.hosts()[0].closedRoot), /No visible sign-in field/);
 });
 
-test("a sign-up form gets no suggestions", async () => {
+test("a sign-up form never lists saved logins", async () => {
   const state = await page({
     reply: (message) => message.action === "inline_query" ? accounts : { status: "none" },
     build: (_dom, { password }) => { password.attrs.autocomplete = "new-password"; },
@@ -529,6 +529,124 @@ test("a sign-up form gets no suggestions", async () => {
   await state.focus(state.password);
   assert.equal(state.requests.some((request) => request.action === "inline_query"), false);
   assert.equal(state.hosts().length, 0);
+});
+
+// --- Strong passwords on sign-up and change-password forms ---------------------
+
+/** A sign-up form: email, new password and its confirmation, each with its own box on screen. */
+const signUp = (attrs = {}) => (dom, { form, password }) => {
+  Object.assign(password.attrs, { autocomplete: "new-password", ...attrs });
+  const confirm = new dom.Input("password", { name: "confirm_password" }, "");
+  confirm.form = form;
+  confirm.rect = { left: 100, top: 180, right: 400, bottom: 210, width: 300, height: 30 };
+  form.append(confirm);
+};
+const confirmOf = (state) => state.form.children.find((node) => node.attrs?.name === "confirm_password");
+const generated = (overrides = {}) => (message) => message.action === "generate_offer" ? { status: "ok", theme: "system" }
+  : message.action === "generate_password" ? { status: "ok", password: "Gen-erated-Pass-2024", theme: "system", ...overrides } : { status: "none" };
+
+test("sign-up: a new-password field offers a strong password and fills it into both fields on a trusted, delayed click", async () => {
+  const state = await page({ reply: generated(), build: signUp({ maxlength: "16", passwordrules: "required: upper; required: digit;" }) });
+  state.username.value = " new@example.com ";
+  await state.focus(state.password);
+  assert.equal(state.requests.some((request) => request.action === "inline_query"), false, "never lists saved logins here");
+  const [dropdown] = state.hosts();
+  assert.match(textOf(dropdown.closedRoot), /New password.*Use a strong password.*Nuvori keeps a copy until you save it/);
+  const [option] = state.inside(dropdown).filter((node) => node.attrs.role === "option");
+  await state.click(option);
+  state.clock.now += 450;
+  await state.click(option, { isTrusted: false });
+  assert.equal(state.requests.some((request) => request.action === "generate_password"), false, "only a trusted click after the delay");
+  await state.click(option);
+  const asked = state.requests.filter((request) => request.action === "generate_password");
+  assert.equal(asked.length, 1);
+  assert.deepEqual(JSON.parse(JSON.stringify(asked[0].rules)), { passwordrules: "required: upper; required: digit;", maxLength: 16, minLength: 0 });
+  assert.equal(asked[0].username, "new@example.com");
+  assert.equal(asked[0].titleHint, "example.com");
+  assert.equal(state.password.value, "Gen-erated-Pass-2024");
+  assert.equal(confirmOf(state).value, "Gen-erated-Pass-2024");
+  assert.deepEqual(confirmOf(state).dispatched, ["input", "change"]);
+  assert.equal(state.form.submitted, 0, "never submits");
+  assert.equal(dropdown.isConnected, false);
+  const card = state.hosts().find((host) => /Strong password filled/.test(textOf(host.closedRoot)));
+  assert.match(textOf(card.closedRoot), /Nuvori keeps a copy in Pending until you save the login/);
+  // Back in the filled field: no list until the user asks for one.
+  const before = state.requests.length;
+  await state.focus(state.username);
+  await state.focus(state.password);
+  assert.equal(state.requests.slice(before).some((request) => request.action === "generate_offer"), false);
+  state.doc.fire("keydown", { key: "ArrowDown", target: state.password });
+  await settle();
+  assert.equal(state.requests.slice(before).some((request) => request.action === "generate_offer"), true, "the Down key asks again");
+});
+
+test("sign-up: Enter on the offer makes the password; a note says when the site's rules couldn't be followed", async () => {
+  const state = await page({ reply: generated({ note: "rules" }), build: signUp() });
+  await state.focus(confirmOf(state));
+  const [dropdown] = state.hosts();
+  state.doc.fire("keydown", { key: "ArrowDown", target: confirmOf(state) });
+  await settle();
+  const panel = state.find(dropdown, (node) => node.className === "panel");
+  state.clock.now += 450;
+  await state.key(panel, "Enter");
+  assert.equal(state.password.value, "Gen-erated-Pass-2024");
+  assert.equal(confirmOf(state).value, "Gen-erated-Pass-2024");
+  assert.ok(state.hosts().some((host) => /couldn't follow all of this site's password rules/.test(textOf(host.closedRoot))));
+});
+
+test("sign-in forms and change forms' current password never offer a strong password", async () => {
+  const signIn = await page({ reply: (message) => message.action === "inline_query" ? accounts : generated()(message) });
+  await signIn.focus(signIn.password);
+  assert.equal(signIn.requests.some((request) => request.action === "generate_offer"), false);
+  const change = await page({
+    reply: (message) => message.action === "inline_query" ? accounts : generated()(message),
+    build: (dom, { form, password }) => {
+      password.attrs.autocomplete = "current-password";
+      for (const [name, top] of [["new_password", 180], ["confirm_password", 220]]) {
+        const field = new dom.Input("password", { name }, "");
+        field.form = form;
+        field.rect = { left: 100, top, right: 400, bottom: top + 30, width: 300, height: 30 };
+        form.append(field);
+      }
+    },
+  });
+  await change.focus(change.password);
+  assert.equal(change.requests.some((request) => request.action === "generate_offer"), false, "the current password lists saved logins");
+  assert.equal(change.requests.some((request) => request.action === "inline_query"), true);
+  const fresh = change.form.children.find((node) => node.attrs?.name === "new_password");
+  await change.focus(fresh);
+  assert.equal(change.requests.filter((request) => request.action === "generate_offer").length, 1, "the new password offers one");
+  const [dropdown] = change.hosts().filter((host) => /Use a strong password/.test(textOf(host.closedRoot)));
+  change.clock.now += 450;
+  await change.click(change.inside(dropdown).find((node) => node.attrs.role === "option"));
+  assert.equal(fresh.value, "Gen-erated-Pass-2024");
+  assert.equal(change.form.children.find((node) => node.attrs?.name === "confirm_password").value, "Gen-erated-Pass-2024");
+  assert.equal(change.password.value, "", "the current password is left alone");
+});
+
+test("sign-up: turned-off suggestions stay quiet, and a refusal fills nothing and says why", async () => {
+  const off = await page({ reply: (message) => message.action === "generate_offer" ? { status: "disabled" } : { status: "none" }, build: signUp() });
+  await off.focus(off.password);
+  assert.equal(off.hosts().length, 0);
+  const missing = await page({ reply: generated({ status: "host_missing", password: undefined }), build: signUp() });
+  await missing.focus(missing.password);
+  const [dropdown] = missing.hosts();
+  missing.clock.now += 450;
+  await missing.click(missing.inside(dropdown).find((node) => node.attrs.role === "option"));
+  assert.equal(missing.password.value, "");
+  assert.match(textOf(missing.hosts()[0].closedRoot), /Can't reach Nuvori for Windows/);
+});
+
+test("sign-up: no password is asked for without a visible new-password field", async () => {
+  const state = await page({ reply: generated(), build: signUp() });
+  await state.focus(state.password);
+  const [dropdown] = state.hosts();
+  state.form.computed = { visibility: "visible", display: "block", opacity: "0" };
+  state.clock.now += 450;
+  await state.click(state.inside(dropdown).find((node) => node.attrs.role === "option"));
+  assert.equal(state.requests.some((request) => request.action === "generate_password"), false);
+  assert.equal(state.password.value, "");
+  assert.match(textOf(state.hosts()[0].closedRoot), /No visible password field to fill/);
 });
 
 // --- Additive host features ---------------------------------------------------

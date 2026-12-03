@@ -1345,7 +1345,7 @@ async function flushPending() {
   let lastStatus = "none";
   for (let index = 0; index < items.length;) {
     const item = items[index];
-    if (["review", "confirm"].includes(item.state)) { index++; continue; }
+    if (["review", "confirm", "generated"].includes(item.state)) { index++; continue; }
     const result = await commitItem(item);
     if (result.outcome === "saved" || result.outcome === "already_saved") {
       lastStatus = result.outcome;
@@ -1654,7 +1654,7 @@ function takeSavedNote(page) {
 
 const PAGE_ACTIONS = ["page_status", "open_popup", "capture_submitted_login", "remember_username", "inline_query", "inline_fill", "inline_pending", "inline_approve",
   "inline_dont_suggest", "inline_unlock", "inline_items", "inline_fill_item", "inline_card_code", "capture_details", "inline_fill_frame",
-  "inline_all_logins", "inline_fill_any", "signin_reminders"];
+  "inline_all_logins", "inline_fill_any", "signin_reminders", "generate_offer", "generate_password"];
 
 // Capture rate limits: page scripts can submit forms (requestSubmit) during a user gesture, so
 // each tab gets one capture per 5 seconds and each site four per minute.
@@ -1762,6 +1762,7 @@ async function handleApprove(page, message) {
   if (decision === "update") {
     if (!choicesOf(item).length) return { status: "error", message: "Open Nuvori to review this account." };
     const result = await applyUpdate(items, item, message.credentialId);
+    if (result.status === "saved" && dropGenerated(items, item.origin)) await savePending(items);
     if (result.status === "saved") { await finish(); forgetQueries(page.tabId); return { status: "updated" }; }
     if (result.status === "review") {
       prompt.createdAt = item.createdAt = Date.now();
@@ -1771,10 +1772,11 @@ async function handleApprove(page, message) {
     }
     if (result.unavailable && item.transient) {
       // The user chose Update while the vault was locked: keep it (encrypted) for the popup to finish.
-      if (!roomToPersist(items, item)) return { status: "error", message: "Too many logins are waiting for this site. Review them in Nuvori first." };
+      if (!roomForSave(items, item)) return { status: "error", message: "Too many logins are waiting for this site. Review them in Nuvori first." };
       delete item.transient;
       item.approved = true;
       setChoices(item, []); // Update tokens expire; the popup reviews again before replacing.
+      dropGenerated(items, item.origin);
       await savePending(items);
       await finish();
       return { status: "queued_update" };
@@ -1796,6 +1798,7 @@ async function handleApprove(page, message) {
   const result = await commitItem(item);
   if (result.outcome === "saved" || result.outcome === "already_saved") {
     items.splice(items.indexOf(item), 1);
+    dropGenerated(items, item.origin);
     await savePending(items);
     await finish();
     forgetQueries(page.tabId); // The new login shows in the list at once.
@@ -1816,16 +1819,118 @@ async function handleApprove(page, message) {
     await finish();
     return { status: "error", message: "This login expired. Sign in again to save it." };
   }
-  if (!roomToPersist(items, item)) {
+  if (!roomForSave(items, item)) {
     items.splice(items.indexOf(item), 1);
     await savePending(items);
     await finish();
     return { status: "error", message: "Too many logins are waiting for this site. Review them in Nuvori first." };
   }
   delete item.transient;
+  dropGenerated(items, item.origin);
   await savePending(items);
   await finish();
   return { status: "queued" };
+}
+
+// ---------------------------------------------------------------------------
+// Strong passwords for sign-up and change-password forms (passwordrules.js). The background makes
+// the password with crypto.getRandomValues, fitted to the field's passwordrules, maxlength and
+// minlength. Before the page gets it, the native host seals it (seal_login, DPAPI) and the sealed
+// copy goes into the pending queue as "generated", so it isn't lost when the site shows an error
+// or no save card appears. It waits there (7 days at most, like every pending login) until the
+// user saves or discards it in the popup; saving or updating this site's login from the card
+// drops it. It never commits by itself. Nothing is released from the vault, so Firefox has it too.
+
+if (typeof NuvoriPasswordRules === "undefined" && typeof importScripts === "function") {
+  try { importScripts("passwordrules.js"); } catch { /* strong passwords stay off */ }
+}
+const PASSWORD_RULES = () => (typeof NuvoriPasswordRules === "object" && NuvoriPasswordRules ? NuvoriPasswordRules : null);
+const GENERATED_PER_ORIGIN = 3;  // a site keeps its newest few
+const MAX_GENERATED = 10;
+const GENERATE_PER_MINUTE = 6;   // per site
+const generateLog = new Map();
+
+const isGenerated = (item, origin) => item.state === "generated" && (origin === undefined || item.origin === origin);
+
+/** Removes this site's generated passwords from `items` (a save or update of its login answers them). */
+function dropGenerated(items, origin) {
+  let dropped = false;
+  for (let index = items.length - 1; index >= 0; index--) {
+    if (isGenerated(items[index], origin)) { items.splice(index, 1); dropped = true; }
+  }
+  return dropped;
+}
+
+/** May an approved login move to chrome.storage.local, once this site's generated passwords make way? */
+const roomForSave = (items, item) => roomToPersist(items.filter((entry) => !isGenerated(entry, item.origin)), item);
+
+function generateAllowed(page) {
+  const time = Date.now();
+  const recent = (generateLog.get(page.origin) || []).filter((at) => time - at < 60 * 1000);
+  if (recent.length >= GENERATE_PER_MINUTE) return false;
+  recent.push(time);
+  generateLog.set(page.origin, recent);
+  while (generateLog.size > 256) generateLog.delete(generateLog.keys().next().value);
+  return true;
+}
+
+/** "generate_offer": may the list offer a strong password on this page? The same switches as the login list. */
+async function generateOffer(page) {
+  const settings = await readSettings();
+  if (!settings.inlineSuggestions || settings.noSuggest.includes(page.origin)) return { status: "disabled", theme: settings.theme };
+  return { status: PASSWORD_RULES() ? "ok" : "unsupported", theme: settings.theme };
+}
+
+/** "generate_password": make, seal and keep a password for this page, then hand it to the page. */
+async function handleGenerate(page, message) {
+  const offer = await generateOffer(page);
+  if (offer.status !== "ok") return offer;
+  const limits = message.rules && typeof message.rules === "object" ? message.rules : {};
+  const number = (value) => (Number.isSafeInteger(value) && value > 0 && value <= 100000 ? value : 0);
+  let username = typeof message.username === "string" && message.username.length <= 1024 ? message.username.replace(/\p{Cc}/gu, "").trim() : "";
+  // The account name from the previous page of a sign-up, as for a capture.
+  if (!username) username = await stepName(page);
+  // A change form in a site's settings: with exactly one login saved here, that is the account.
+  if (!username && message.kind === "change") username = await onlySavedAccount(page);
+  if (!username && !(await getFeatures()).includes("password_only")) {
+    return { status: "error", message: "Enter your username or email first, then try again." };
+  }
+  if (!generateAllowed(page)) return { status: "error", message: "Wait a moment, then try again." };
+  const made = PASSWORD_RULES().generate({
+    rules: typeof limits.passwordrules === "string" ? limits.passwordrules.slice(0, 2048) : "",
+    maxLength: number(limits.maxLength), minLength: number(limits.minLength),
+  });
+  const refuse = (result) => { made.password = ""; return result; };
+  let sealed;
+  try { sealed = await native("seal_login", page.origin, { username, password: made.password }); }
+  catch (error) { return refuse({ status: hostErrorStatus(error) }); }
+  if (sealed?.status !== "sealed" || typeof sealed.sealedLogin !== "string") {
+    return refuse({ status: "error", message: "Nuvori couldn't keep a copy of a new password, so it filled nothing. Try again." });
+  }
+  const title = cleanTitle(message.titleHint).slice(0, 80);
+  const kept = await runInOrder(async () => {
+    const items = await readPending();
+    // This site keeps its newest few generated passwords: the oldest makes way.
+    const own = items.filter((item) => isGenerated(item, page.origin)).sort((a, b) => a.createdAt - b.createdAt);
+    for (const old of own.slice(0, Math.max(0, own.length - GENERATED_PER_ORIGIN + 1))) items.splice(items.indexOf(old), 1);
+    const item = { id: crypto.randomUUID(), origin: page.origin, sealed: sealed.sealedLogin, state: "generated", createdAt: Date.now(), ...(title ? { title } : {}) };
+    if (items.filter((entry) => isGenerated(entry)).length >= MAX_GENERATED || !roomToPersist(items, item)) return null;
+    items.push(item);
+    await savePending(items);
+    return item.id;
+  });
+  if (!kept) return refuse({ status: "error", message: "Too many logins are waiting to save. Save or discard some in Nuvori first." });
+  // Release it only if the same tab still shows the same site. Otherwise no page ever got it, so
+  // its sealed copy goes too.
+  if (!(await stillThere(page))) {
+    await runInOrder(async () => {
+      const items = await readPending();
+      const index = items.findIndex((item) => item.id === kept);
+      if (index >= 0) { items.splice(index, 1); await savePending(items); }
+    });
+    return refuse({ status: "error", message: "The page changed. Try again." });
+  }
+  return { status: "ok", password: made.password, ...(made.note ? { note: made.note } : {}), theme: offer.theme };
 }
 
 /**
@@ -1981,6 +2086,13 @@ async function handlePageMessage(page, message) {
     case "inline_unlock":
       forgetQueries(page.tabId);
       return { status: await requestUnlock() };
+    case "generate_offer":
+      return generateOffer(page);
+    case "generate_password": {
+      const result = await handleGenerate(page, message);
+      void logEvent("generate_password", result.status, page.origin);
+      return result;
+    }
     default:
       return { status: "error" };
   }
@@ -2089,6 +2201,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       const items = await readPending();
       const index = items.findIndex((item) => item.id === message.id);
       if (index < 0) return { status: "missing" };
+      // Save on a kept strong password: approved like a capture, then flushed.
+      if (message.action === "approve_pending" && items[index].state === "generated") items[index].state = "confirm";
       if (message.action === "retry_pending") {
         const item = items[index];
         const response = await reviewLogin(item.origin, item.sealed);

@@ -122,6 +122,28 @@ test("registration, change and ambiguous password shapes", () => {
   assert.deepEqual({ ...F.pairFields(ambiguous[1], ambiguous) }, { username: null, password: null });
 });
 
+test("strong passwords: only a sign-up or change form's new-password fields, with their limits", () => {
+  const email = input("email");
+  const fresh = input("password", { name: "password", maxlength: "20", passwordrules: " required: upper; " });
+  const confirm = input("password", { name: "password_confirmation", maxlength: "16", minlength: "10" });
+  const signup = [email, fresh, confirm];
+  const found = F.newPasswordFields(confirm, signup);
+  assert.equal(found.kind, "register");
+  assert.equal(found.username, email);
+  assert.deepEqual([...found.fresh], [fresh, confirm]);
+  assert.deepEqual({ ...found.rules }, { passwordrules: "required: upper;", maxLength: 16, minLength: 10 }, "the strictest limits of both fields");
+  assert.equal(F.newPasswordFields(email, signup), null, "the account field is not a new-password field");
+  const marked = [input("email"), input("password", { autocomplete: "new-password", maxlength: "abc", minlength: "-3" })];
+  assert.deepEqual({ ...F.newPasswordFields(marked[1], marked).rules }, { passwordrules: "", maxLength: 0, minLength: 0 }, "autocomplete=new-password alone; unreadable limits are none");
+  const change = [input("password", { name: "current_password" }), input("password", { name: "new_password" }), input("password", { name: "confirm_password" })];
+  assert.equal(F.newPasswordFields(change[1], change).kind, "change");
+  assert.equal(F.newPasswordFields(change[0], change), null, "never the current password");
+  const signin = [input("email"), input("password", { name: "password" })];
+  assert.equal(F.newPasswordFields(signin[1], signin), null, "never a sign-in form");
+  const ambiguous = [input("email"), input("password", { name: "pw" }), input("password", { autocomplete: "new-password" })];
+  assert.equal(F.newPasswordFields(ambiguous[2], ambiguous), null, "nor a form Nuvori can't read");
+});
+
 test("one-time-code screens stand alone; a sign-in with a code field is still a sign-in", () => {
   const code = input("text", { autocomplete: "one-time-code" });
   assert.equal(F.classifyForm([code]).kind, "otp");
