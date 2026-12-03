@@ -2766,6 +2766,7 @@ async fn switch_master_password(password: String, app_handle: AppHandle, state: 
             activity::diagnostic(Category::Security, "Master password switch failed", &error);
             "Couldn't switch to the new master password. Your current password still works.".to_owned()
         })?;
+        recovery_kit_commands::after_master_password_switch();
         // From here the vault opens with the new password. If the switch can't be recorded now, the
         // next unlock with it records it (`unlock_vault`).
         if let Err(error) = vault.record_master_password_switch(pending.current.check.epoch) {
@@ -4100,7 +4101,6 @@ pub fn run() {
             recovery_kit_commands::recovery_kit_session,
             recovery_kit_commands::end_recovery_kit_session,
             recovery_kit_commands::set_master_password_with_recovery_kit,
-            recovery_kit_commands::switch_master_password_with_recovery_kit,
             recovery_kit_commands::recovery_kit_status,
             recovery_kit_commands::recovery_kit_notices,
             recovery_kit_commands::prepare_recovery_kit,

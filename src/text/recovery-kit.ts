@@ -15,7 +15,6 @@ export const recoveryKitText = {
   check: "Check",
   makeNew: "Make a new kit",
   remove: "Remove",
-  moreChoices: "More Recovery Kit choices",
 
   // One card at setup, one at Google Drive turn-on, each shown once (spec 7.1).
   setupCardTitle: "Make a Recovery Kit?",
@@ -56,7 +55,7 @@ export const recoveryKitText = {
   // The printed page (spec 7.3): no vault ID, account, email or QR code.
   printTitle: "Nuvori Recovery Kit",
   printHowTitle: "How to use it",
-  printHow: "On this PC's lock screen, choose Forgot the password or starting over?, then Use your Recovery Kit. Type the key, then set a new master password. To restore a backup made while this kit was on, choose Restore from backup in Settings, then Use Recovery Kit instead.",
+  printHow: "On this PC's lock screen, choose Forgot the password or starting over?, then Use your Recovery Kit, and type the key. If this PC isn't paired, set a new master password. If it's paired, set the new one on your phone, and this PC asks for it. To restore a backup made while this kit was on, choose Restore from backup in Settings, then Use Recovery Kit instead.",
   printNever: "Nuvori never asks for this kit anywhere else. No person, email or website from Nuvori will ever ask for it.",
 
   // Typing it back (spec 6.2 step 4)
@@ -104,7 +103,7 @@ export const recoveryKitText = {
 
   // Lock screen (spec 5.1)
   lockChoice: "Use your Recovery Kit",
-  lockChoiceDetail: "Type the key from your kit, then set a new master password. Everything on this PC is kept.",
+  lockChoiceDetail: "Open this PC's vault with the key from your kit. Everything on this PC is kept.",
   lockTitle: "Use your Recovery Kit",
   lockLead: "Type the 28-character key from your kit.",
   open: "Open",
@@ -120,18 +119,9 @@ export const recoveryKitText = {
   setPassword: "Set password",
   settingPassword: "Saving the new master password. This takes a few seconds.",
   cancel: "Cancel",
-  lock: "Lock",
   unlocked: "New master password set. Vault unlocked.",
-  pairedTitle: "Set the new password on your phone first",
-  paired: (phone: string) => `Set a new master password on ${phone} first (Settings > Security > Forgot your master password?). Then open this PC with your Recovery Kit again, and it will ask for that password.`,
-  pairedNote: "This PC is paired, so its master password changes only on the phone that manages your devices.",
-  tryAgain: "Try again",
-  stillWaiting: "This PC hasn't received a new master password yet.",
-  switchTitle: "Enter your phone's new master password",
-  switchLead: (phone: string) => `${phone} has a new master password. Enter it to unlock this PC.`,
-  phonePassword: "Phone's new master password",
-  switchAction: "Unlock",
-  sessionEnded: "The Recovery Kit screen closed. Nothing changed.",
+  // A paired PC opens as with the password (owner decision on #58); the switch prompt does the rest.
+  openedPaired: "Vault opened with your Recovery Kit. When your phone sets a new master password, this PC asks for it.",
 
   // Restore (spec 5.3)
   useKitInstead: "Use Recovery Kit instead",
@@ -153,7 +143,7 @@ export const recoveryKitHelp = {
     "A key on paper that opens this PC's vault without your master password, so you can set a new one if you forget it. It's off unless you make one, in Settings under Security. It works on this PC only: your phone and other devices need their own. Anyone who has the kit and this PC, a copy of its files, or your Google Drive backups can open your vault, so keep it on paper somewhere safe, like your passport, and don't photograph it, email it or keep it in a notes app.",
   forgotQuestion: "How do I use my Recovery Kit if I forget my master password?",
   forgotAnswer:
-    "On the unlock screen, choose Forgot the password or starting over?, then Use your Recovery Kit, and type the 28-character key. Then set a new master password: nothing else opens until you do, and everything on this PC is kept. The kit keeps working afterwards. If this PC is paired, its master password changes only on the phone that manages your devices: set the new one there first, then use the kit here again.",
+    "On the unlock screen, choose Forgot the password or starting over?, then Use your Recovery Kit, and type the 28-character key. If this PC isn't paired, set a new master password next: nothing else opens until you do, and everything on this PC is kept. The kit keeps working afterwards. If this PC is paired, the kit opens the vault as your password would, because paired devices keep your phone's master password: set a new one on your phone (Forgot it? on its lock screen), and this PC asks for it.",
   backupQuestion: "Do my backups open with the Recovery Kit?",
   backupAnswer:
     "Backups made while a kit is on open with your master password and with the kit: encrypted backups you export, and Google Drive backups. To restore one with the kit, choose Restore from backup in Settings, then Use Recovery Kit instead. Making a new kit or removing it stops the old kit opening this PC and future backups, and this PC's older Google Drive backups go once a new one is up. Files you exported earlier still open with the old kit, so delete them if it may be lost.",

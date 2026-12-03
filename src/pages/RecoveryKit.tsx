@@ -10,6 +10,7 @@ import { useConfirm } from "../app/confirm";
 import { readDismissed, dismissHint } from "../app/recent";
 import { useRouteState, useRouter } from "../app/router";
 import { useToast } from "../app/toast";
+import { useVault } from "../app/vault";
 import { humanError } from "../lib/errors";
 import { kitDate, kitGroups, kitProblem, readKitField, spelled, type KitProblem } from "../lib/recoveryKit";
 import { recoveryKitApi as kitApi, type KitStatus, type NewKit } from "../lib/recoveryKitApi";
@@ -397,10 +398,14 @@ export function RecoveryKitRow({ request = false }: { request?: boolean }) {
 
 /**
  * After an unlock, once: a kit the unlock check removed (spec 3.5), or, after a new master password
- * was set with the kit, the offer of a new kit, with no pressure.
+ * was set with the kit, the offer of a new kit, with no pressure. On a paired PC the kit opened,
+ * that password arrives later, through the switch to the phone's password, so the notices are read
+ * again when a switch ends.
  */
 export function RecoveryKitNotice() {
   const router = useRouter();
+  const { snapshot } = useVault();
+  const switching = Boolean(snapshot.masterPasswordSwitch);
   const [notice, setNotice] = useState<"" | "removed" | "offer">("");
   useEffect(() => {
     // No `live` flag: in development React runs this twice, and only the first answer has notices.
@@ -408,7 +413,7 @@ export function RecoveryKitNotice() {
       if (notices.offerNewKit) setNotice("offer");
       else if (notices.removed) setNotice("removed");
     }).catch(() => {});
-  }, []);
+  }, [switching]);
   const makeNew = () => {
     setNotice("");
     void router.root({ page: "settings", section: RECOVERY_KIT_SECTION });

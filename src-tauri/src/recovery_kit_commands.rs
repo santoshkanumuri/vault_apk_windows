@@ -4,11 +4,14 @@
 //! `recovery_kit_record.rs`.
 //!
 //! A kit is one reusable key for this PC only, made here and never synced. It opens the vault in
-//! place of the master password, and then only to one screen (spec 5.2): set a new master password,
-//! or, on a paired PC, wait for the phone's. While that screen shows, the vault key is held here
+//! place of the master password. On a PC that doesn't share its vault, it opens only one screen
+//! (spec 5.2): set a new master password. While that screen shows, the vault key is held here
 //! alone, never in `AppState::unlocked`, so every other command, the browser extension, sync and
 //! Google Drive backup treat the vault as locked. Lock or Cancel wipes it; nothing has changed, so
-//! the kit works again.
+//! the kit works again. A paired PC keeps the managing phone's master password and can't set its
+//! own (Windows never manages), so there the kit opens the vault as a password unlock does (owner
+//! decision on #58): sync runs, and once the phone sets a new master password, the existing switch
+//! prompt (`switch_master_password`, #20) asks for it.
 //!
 //! Making, replacing, removing or adding a kit needs the master password, checked first (spec 6.1);
 //! checking a kit needs nothing. When Google Drive backup is on, every change makes a new Drive key
@@ -35,7 +38,7 @@ use crate::{
     activity::{self, Category, Level},
     backup_restore,
     browser_ipc::BrowserIpcServer,
-    drive_backup, master_password, master_password_check,
+    drive_backup, master_password_check,
     pvault::{BackupKey, Kdf, KitSlot},
     public_vault_error,
     recovery_kit::{self, KEY_BYTES, ParseError, RecordError},
@@ -121,6 +124,9 @@ static SESSION: Mutex<Option<Session>> = Mutex::new(None);
 
 /// A new master password was set with the kit: Settings offers a new kit once (owner decision).
 static OFFER_NEW_KIT: AtomicBool = AtomicBool::new(false);
+/// A paired PC is open with the kit, until it locks: its switch to the phone's new master password
+/// is that new password, so the offer applies then too.
+static OPENED_PAIRED: AtomicBool = AtomicBool::new(false);
 
 fn end_session() {
     if let Ok(mut session) = SESSION.lock() {
@@ -148,29 +154,24 @@ fn open_with_kit_key(store: &VaultStore, vault_key: &[u8; 32]) -> Result<Unlocke
     })
 }
 
-/// What the one screen after a kit unlock shows (spec 5.2).
+/// What "Use your Recovery Kit" did (spec 5.1 and 5.2).
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-pub(crate) struct KitSession {
-    /// `alone`: set a new master password here. `paired`: only the managing phone changes it, so
-    /// this PC waits. `switch`: this PC already received the phone's new password check.
-    role: &'static str,
-    /// The managing phone's name, for `paired` and `switch` (may be empty).
-    manager_name: String,
+pub(crate) struct KitUnlock {
+    /// A paired PC opened as after a password unlock: the window shows this. `None` on a PC that
+    /// doesn't share its vault, where the one screen (set a new master password) shows.
+    snapshot: Option<AppSnapshot>,
 }
 
-fn session_view(vault: &mut UnlockedVault) -> Result<KitSession, String> {
-    if !vault.shares_with_other_devices().map_err(public_vault_error)? {
-        return Ok(KitSession { role: "alone", manager_name: String::new() });
-    }
-    let role = if vault.master_password_switch().is_some() { "switch" } else { "paired" };
-    let manager_name = vault.membership_status().map(|status| status.manager_name).unwrap_or_default();
-    Ok(KitSession { role, manager_name })
+enum Opened {
+    Screen,
+    Vault(AppSnapshot),
 }
 
 /// Lock, auto-lock and a restore's end: the kit screen, a kit being made and a restored kit go.
 pub(crate) fn forget() {
     end_session();
+    OPENED_PAIRED.store(false, Ordering::SeqCst);
     if let Ok(mut pending) = PENDING.lock() {
         *pending = None;
     }
@@ -183,7 +184,16 @@ pub(crate) fn forget() {
 /// closed, and a record that doesn't match the vault is removed with a one-time notice.
 pub(crate) fn after_unlock(store: &VaultStore, vault: &UnlockedVault) {
     end_session();
+    OPENED_PAIRED.store(false, Ordering::SeqCst);
     let _ = record::check(store.directory(), vault.key_for_hello());
+}
+
+/// `switch_master_password` (#20) adopted the phone's new master password. After a kit opened this
+/// paired PC, that is the new password the kit led to, so Settings offers a new kit once.
+pub(crate) fn after_master_password_switch() {
+    if OPENED_PAIRED.swap(false, Ordering::SeqCst) {
+        OFFER_NEW_KIT.store(true, Ordering::SeqCst);
+    }
 }
 
 /// Whether the lock screen offers "Use your Recovery Kit": only when this PC has a record (spec
@@ -200,23 +210,39 @@ pub(crate) fn recovery_kit_on_lock_screen(state: State<'_, ManagedState>) -> Res
 /// "Use your Recovery Kit" on the lock screen (spec 5.1). No throttle: the key has 128 bits, and a
 /// wrong one costs nothing here. A failure never deletes the record.
 #[tauri::command]
-pub(crate) async fn unlock_with_recovery_kit(key: String, state: State<'_, ManagedState>) -> Result<KitSession, String> {
+pub(crate) async fn unlock_with_recovery_kit(
+    key: String,
+    app_handle: AppHandle,
+    state: State<'_, ManagedState>,
+    browser: State<'_, Arc<BrowserIpcServer>>,
+) -> Result<KitUnlock, String> {
     let state = state.inner().clone();
+    let browser = browser.inner().clone();
     let key = Zeroizing::new(key);
-    blocking(move || {
+    let opened = blocking(move || {
         let result = kit_unlock(&state, &key);
         match &result {
             Ok(_) => activity::log(Level::Success, Category::Security, "Vault opened with the Recovery Kit"),
             Err(_) => activity::log(Level::Warning, Category::Security, "A Recovery Kit didn't open the vault"),
         }
+        if let Ok(Opened::Vault(_)) = &result {
+            browser.set_provider(Some(Arc::new(VaultBrowserProvider { state: state.clone() })));
+        }
         result
     })
-    .await
+    .await?;
+    Ok(match opened {
+        Opened::Screen => KitUnlock { snapshot: None },
+        Opened::Vault(snapshot) => {
+            crate::vault_changed(&app_handle, true);
+            KitUnlock { snapshot: Some(snapshot) }
+        }
+    })
 }
 
-fn kit_unlock(state: &ManagedState, text: &str) -> Result<KitSession, String> {
+fn kit_unlock(state: &ManagedState, text: &str) -> Result<Opened, String> {
     let key = recovery_kit::parse(text).map_err(parse_message)?;
-    let app = lock(state)?;
+    let mut app = lock(state)?;
     if app.unlocked.is_some() {
         return Err(ALREADY_UNLOCKED.to_owned());
     }
@@ -231,28 +257,38 @@ fn kit_unlock(state: &ManagedState, text: &str) -> Result<KitSession, String> {
         Stored::None => return Err(NO_KIT.to_owned()),
     };
     let vault_key = record.open(&key).map_err(|error| record_message(error, Some(record.kit_id())))?;
-    let mut vault = open_with_kit_key(&app.store, &vault_key)?;
-    let view = session_view(&mut vault)?;
-    drop(vault);
-    *SESSION.lock().map_err(|_| STATE.to_owned())? = Some(Session { vault_key, started: Instant::now() });
-    Ok(view)
+    let vault = open_with_kit_key(&app.store, &vault_key)?;
+    if !vault.shares_with_other_devices().map_err(public_vault_error)? {
+        drop(vault);
+        *SESSION.lock().map_err(|_| STATE.to_owned())? = Some(Session { vault_key, started: Instant::now() });
+        return Ok(Opened::Screen);
+    }
+    // A paired PC: unlocked as `unlock_vault` unlocks it, so sync runs and the phone's next master
+    // password reaches the switch prompt. A switch already waiting shows that prompt at once.
+    after_unlock(&app.store, &vault);
+    if let Err(failure) = app.store.unlock_throttle().clear() {
+        activity::diagnostic(Category::Security, "Could not clear the wrong-password count", failure);
+    }
+    app.unlocked = Some(vault);
+    // Received changes that wait apply now, before the vault is shown (H5).
+    if let Some(vault) = app.unlocked.as_mut() {
+        let _ = crate::lan_sync::apply_received(vault);
+    }
+    OPENED_PAIRED.store(true, Ordering::SeqCst);
+    Ok(Opened::Vault(app.snapshot()?))
 }
 
-/// The one screen's state again ("Try again" on a paired PC), or `None` once it has closed.
+/// Whether the one screen is still open (the window reloaded while it showed).
 #[tauri::command]
-pub(crate) async fn recovery_kit_session(state: State<'_, ManagedState>) -> Result<Option<KitSession>, String> {
-    let state = state.inner().clone();
-    blocking(move || {
-        let Ok(vault_key) = session_key() else { return Ok(None) };
-        let app = lock(&state)?;
-        if app.unlocked.is_some() {
-            end_session();
-            return Ok(None);
-        }
-        let mut vault = open_with_kit_key(&app.store, &vault_key)?;
-        session_view(&mut vault).map(Some)
-    })
-    .await
+pub(crate) fn recovery_kit_session(state: State<'_, ManagedState>) -> Result<bool, String> {
+    if session_key().is_err() {
+        return Ok(false);
+    }
+    if lock(state.inner())?.unlocked.is_some() {
+        end_session();
+        return Ok(false);
+    }
+    Ok(true)
 }
 
 /// Cancel on the one screen: the key is wiped and nothing has changed.
@@ -327,64 +363,6 @@ pub(crate) async fn set_master_password_with_recovery_kit(
         browser.set_provider(Some(Arc::new(VaultBrowserProvider { state: state.clone() })));
         // Google Drive backup takes the new password at once (spec 5.2), off the vault lock.
         drive_backup::take_new_password(&state, &replacement);
-        Ok(snapshot)
-    })
-    .await?;
-    crate::vault_changed(&app_handle, true);
-    Ok(snapshot)
-}
-
-/// A paired PC with the phone's new master password waiting (spec 5.2): the existing switch, from
-/// the kit screen. The same check and throttle as `switch_master_password`.
-#[tauri::command]
-pub(crate) async fn switch_master_password_with_recovery_kit(
-    password: String,
-    app_handle: AppHandle,
-    state: State<'_, ManagedState>,
-    browser: State<'_, Arc<BrowserIpcServer>>,
-) -> Result<AppSnapshot, String> {
-    let state = state.inner().clone();
-    let browser = browser.inner().clone();
-    let password = Zeroizing::new(password);
-    let snapshot = blocking(move || {
-        let vault_key = session_key()?;
-        let wait = master_password::SWITCH_THROTTLE.lock().map_err(|_| STATE.to_owned())?.wait(Instant::now());
-        if !wait.is_zero() {
-            return Err(format!("Too many wrong passwords. Try again in {}.", master_password::describe_wait(wait)));
-        }
-        let snapshot = {
-            let mut guard = lock(&state)?;
-            let app = &mut *guard;
-            if app.unlocked.is_some() {
-                end_session();
-                return Err(ALREADY_UNLOCKED.to_owned());
-            }
-            let mut vault = open_with_kit_key(&app.store, &vault_key)?;
-            let pending = vault.master_password_switch().cloned().ok_or(crate::NO_MASTER_PASSWORD_SWITCH)?;
-            if !pending.matches(&password) {
-                if let Ok(mut throttle) = master_password::SWITCH_THROTTLE.lock() {
-                    throttle.failed(Instant::now());
-                }
-                activity::log(Level::Warning, Category::Security, "Master password switch: the password didn't match the phone's");
-                return Err(crate::SWITCH_PASSWORD_WRONG.to_owned());
-            }
-            if let Ok(mut throttle) = master_password::SWITCH_THROTTLE.lock() {
-                throttle.succeeded();
-            }
-            app.store.adopt_password(&vault_key, &password).map_err(|error| {
-                activity::diagnostic(Category::Security, "Master password switch failed", &error);
-                "Couldn't switch to the new master password. Nothing changed, so your kit still works.".to_owned()
-            })?;
-            if let Err(error) = vault.record_master_password_switch(pending.current.check.epoch) {
-                activity::diagnostic(Category::Security, "Could not record the master password switch", &error);
-                end_session();
-                return Err("This PC now opens with the new master password. Unlock with it to resume sync.".to_owned());
-            }
-            activity::log(Level::Success, Category::Security, "Switched to the phone's new master password. Sync resumes");
-            finish_kit_unlock(app, vault)?
-        };
-        browser.set_provider(Some(Arc::new(VaultBrowserProvider { state: state.clone() })));
-        drive_backup::take_new_password(&state, &password);
         Ok(snapshot)
     })
     .await?;
@@ -817,6 +795,25 @@ mod tests {
         assert!(!same(&[7; 16], &[7; 15]));
     }
 
+    /// A paired PC opened with the kit: its switch to the phone's new password offers a new kit once,
+    /// and a switch after an ordinary unlock, or after a lock, doesn't.
+    #[test]
+    fn a_switch_after_a_paired_kit_unlock_offers_a_new_kit_once() {
+        OFFER_NEW_KIT.store(false, Ordering::SeqCst);
+        OPENED_PAIRED.store(false, Ordering::SeqCst);
+        after_master_password_switch();
+        assert!(!OFFER_NEW_KIT.load(Ordering::SeqCst));
+        OPENED_PAIRED.store(true, Ordering::SeqCst);
+        forget();
+        after_master_password_switch();
+        assert!(!OFFER_NEW_KIT.load(Ordering::SeqCst), "a lock ends what the kit opened");
+        OPENED_PAIRED.store(true, Ordering::SeqCst);
+        after_master_password_switch();
+        assert!(OFFER_NEW_KIT.swap(false, Ordering::SeqCst));
+        after_master_password_switch();
+        assert!(!OFFER_NEW_KIT.load(Ordering::SeqCst), "once");
+    }
+
     /// Spec 5.1 to 5.2 and 6, on a real vault: the record a kit makes opens the vault with the
     /// kit's key alone, a record of another vault is stale, and a new password keeps the kit.
     #[test]
@@ -833,8 +830,8 @@ mod tests {
         let Ok(Stored::Kit(saved)) = record::read(store.directory()) else { panic!("no record") };
         let opened = saved.open(&key).unwrap();
         assert!(same(&*opened, &*vault_key));
-        let mut kit_vault = store.unlock_with_recovery_key(&opened).unwrap();
-        assert_eq!(session_view(&mut kit_vault).unwrap().role, "alone");
+        let kit_vault = store.unlock_with_recovery_key(&opened).unwrap();
+        assert!(!kit_vault.shares_with_other_devices().unwrap(), "an unpaired PC gets the one screen, not an unlock");
         store.adopt_password(&opened, "a brand new master password").unwrap();
         drop(kit_vault);
         assert!(store.unlock("a brand new master password").is_ok());
