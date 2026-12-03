@@ -11,6 +11,8 @@ import { importChoices, importResult, itemLabel, mappingValid, matchesFilter, re
   type ColumnMapping, type ColumnPreview, type ImportFilter, type ImportReview, type ImportStatus } from "../lib/passwordImport";
 import { base64Of, FilePicker } from "./KeepassImport";
 import { passwordImportText as text, strings } from "../strings";
+import { codeNotes, extrasLine, extrasResult, loginMarks, notImportedLine, skippedCards } from "../lib/importEverything";
+import { importEverythingText as extraText } from "../text/import-everything";
 
 /** The largest export the import reads (password_import.rs MAX_FILE_BYTES). */
 const MAX_BYTES = 16 * 1024 * 1024;
@@ -45,12 +47,13 @@ export function PasswordImportDialog({ open, onClose }: { open: boolean; onClose
   const [review, setReview] = useState<ImportReview | null>(null);
   const [unticked, setUnticked] = useState<Set<number>>(new Set());
   const [useImported, setUseImported] = useState<Set<number>>(new Set());
+  const [untickedCards, setUntickedCards] = useState<Set<number>>(new Set());
   const [filter, setFilter] = useState<ImportFilter>("all");
   const [busy, setBusy] = useState<"" | "open" | "import">("");
   const [error, setError] = useState("");
 
   const reset = () => {
-    setColumns(null); setMapping(null); setReview(null); setUnticked(new Set()); setUseImported(new Set()); setFilter("all"); setError("");
+    setColumns(null); setMapping(null); setReview(null); setUnticked(new Set()); setUseImported(new Set()); setUntickedCards(new Set()); setFilter("all"); setError("");
   };
   const close = () => {
     if (busy) return;
@@ -78,6 +81,7 @@ export function PasswordImportDialog({ open, onClose }: { open: boolean; onClose
         setReview(next);
         setUnticked(new Set());
         setUseImported(new Set());
+        setUntickedCards(new Set());
         setFilter("all");
       }
     } catch (failure) {
@@ -98,9 +102,10 @@ export function PasswordImportDialog({ open, onClose }: { open: boolean; onClose
     setError("");
     setBusy("import");
     try {
-      const done = await api.passwordsImport(await data(), columns ? mapping : null, importChoices(review, unticked, useImported));
+      const done = await api.passwordsImport(await data(), columns ? mapping : null,
+        { ...importChoices(review, unticked, useImported), skipCards: skippedCards(review.cards, untickedCards) });
       await refresh();
-      toast.success(importResult(done));
+      toast.success([importResult(done), extrasResult(done)].filter(Boolean).join(" "));
       setBusy("");
       close();
     } catch (failure) {
@@ -156,6 +161,9 @@ export function PasswordImportDialog({ open, onClose }: { open: boolean; onClose
       {step === "review" && review && (
         <div className="form-stack password-import-review">
           <p>{reviewCounts(review)}</p>
+          {extrasLine(review) && <p>{extrasLine(review)}</p>}
+          {codeNotes(review).map((note) => <p key={note} className="field-hint">{note}</p>)}
+          {notImportedLine(review.notImported) && <p className="field-hint">{notImportedLine(review.notImported)}</p>}
           <Segmented label={text.filter} size="sm" value={filter} onChange={setFilter} options={[
             { value: "all", label: text.filterAll }, { value: "new", label: text.filterNew },
             { value: "alreadySaved", label: text.filterAlreadySaved }, { value: "needsDecision", label: text.filterNeedsDecision }]} />
@@ -175,6 +183,7 @@ export function PasswordImportDialog({ open, onClose }: { open: boolean; onClose
                       label={<span className="password-import-label">{itemLabel(item)}</span>} />
                   : <span className="password-import-label">{itemLabel(item)}</span>}
                 <span className="password-import-status">{statusLabel[item.status]}</span>
+                {loginMarks(item).length > 0 && <span className="field-hint" style={{ flexBasis: "100%" }}>{loginMarks(item).join(" · ")}</span>}
                 {item.status === "passwordDiffers" && (
                   <Segmented label={text.choiceFor(itemLabel(item))} size="sm" value={useImported.has(item.row) ? "imported" : "saved"}
                     onChange={(choice) => setUseImported(toggle(useImported, item.row, choice === "imported"))}
@@ -183,6 +192,21 @@ export function PasswordImportDialog({ open, onClose }: { open: boolean; onClose
               </li>
             ))}
           </ul>
+          {review.cards && review.cards.length > 0 && <>
+            <p className="authenticator-import-heading">{extraText.cardsHeading}</p>
+            <p className="field-hint">{extraText.cardsNote}</p>
+            <ul className="password-import-list">
+              {review.cards.map((card) => (
+                <li key={`card-${card.row}`} className="password-import-item">
+                  {card.status === "new"
+                    ? <Checkbox checked={!untickedCards.has(card.row)} onChange={(on) => setUntickedCards(toggle(untickedCards, card.row, !on))}
+                        label={<span className="password-import-label">{`${card.title} · ${card.label}`}</span>} />
+                    : <span className="password-import-label">{`${card.title} · ${card.label}`}</span>}
+                  <span className="password-import-status">{card.status === "new" ? extraText.cardNew : extraText.cardAlreadySaved}</span>
+                </li>
+              ))}
+            </ul>
+          </>}
           <p className="field-hint">{text.deleteExport}</p>
         </div>
       )}

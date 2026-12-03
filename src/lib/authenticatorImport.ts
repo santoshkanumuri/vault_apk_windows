@@ -11,6 +11,10 @@ export type AuthenticatorSource =
   | { kind: "oneAuth"; text: string; password: string };
 
 export type AuthenticatorStatus = "new" | "alreadySaved" | "conflict";
+/** Why an account wasn't imported (authenticator_import.rs `SkipReason`). */
+export type SkipReason = "hotp" | "steam" | "otherType" | "notALink" | "setupKey" | "settings" | "name" | "unreadable";
+/** An account that wasn't imported: its name, never its setup key, and why. */
+export type SkippedAccount = { label: string; reason: SkipReason };
 
 export type AuthenticatorReview = {
   pages: number;
@@ -19,9 +23,11 @@ export type AuthenticatorReview = {
   new: number;
   alreadySaved: number;
   conflicts: number;
+  /** Accounts that can't be imported, each with its reason (missing in older builds). */
+  skipped?: SkippedAccount[];
 };
 
-export type AuthenticatorSummary = { added: number; alreadySaved: number; conflicts: number };
+export type AuthenticatorSummary = { added: number; alreadySaved: number; conflicts: number; skipped?: number };
 
 /** Android reads export files up to 1 MiB. */
 export const MAX_EXPORT_BYTES = 1_048_576;

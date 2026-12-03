@@ -13,7 +13,6 @@ import { UpdateCheckRows } from "./UpdateCheck";
 import { PasswordField, Segmented, TextField, Toggle } from "../components/Field";
 import { StatusBanner, StatusChip, type StatusKind } from "../components/Status";
 import { useConfirm } from "../app/confirm";
-import { OnlyShortcutInUse, ShortcutMovedNotice } from "./ShortcutNotice";
 import { useBrowserStatus, useBuildStatus, useCloudStatus, useLastSync, useLock, useMembership, useSyncStatus } from "../app/hooks";
 import { PendingLeaveChip, useLeaveGroup } from "./sync/Membership";
 import { StartAtSignInRow } from "./StartAtSignInRow";
@@ -24,6 +23,7 @@ import { autoLockChoices, clipboardChoices, usePreferences } from "../app/settin
 import { AccentPicker, AppearancePreview, SurfacePicker } from "../components/AppearancePicker";
 import { capInterval, confirmsFirst, DAY_MS, WEEK_MS } from "../lib/helloWindow";
 import { DEFAULT_ACCENT, DEFAULT_SURFACE, useTheme, type ThemePreference } from "../app/theme";
+import { OnlyShortcutInUse, ShortcutMovedNotice } from "./ShortcutNotice";
 import { useToast } from "../app/toast";
 import { useSiteIconsSetting } from "../app/siteIcons";
 import { SignInsSettingRow } from "./signins/SignInsPage";
