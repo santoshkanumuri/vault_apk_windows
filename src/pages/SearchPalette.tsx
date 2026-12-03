@@ -5,9 +5,12 @@ import { IconButton } from "../components/Button";
 import { useLock } from "../app/hooks";
 import { useRouter, type Route } from "../app/router";
 import { useVault } from "../app/vault";
-import type { EntryType } from "../lib/api";
+import { api, type EntryType } from "../lib/api";
 import { categories, categoryOrder, typeLabel } from "../lib/entries";
 import { iconHints } from "../lib/siteIcons";
+import { paletteCopyFor, paletteCopyTarget } from "../lib/paletteKeys";
+import { useToast } from "../app/toast";
+import { quickSearchKeysText } from "../text/quick-search-keys";
 import { cx } from "../lib/format";
 import { buildIndex, fold, highlight, searchDocs, tokenize, type SearchDoc } from "../lib/search";
 import { useEntryActions, type QuickAction } from "./items/actions";
@@ -23,7 +26,11 @@ const groupOrder: Array<EntryType | "NOTE" | "COMMAND"> = ["PASSWORD", "CARD", "
 const groupTitle = (group: EntryType | "NOTE" | "COMMAND") => group === "NOTE" ? "Notes" : group === "COMMAND" ? codeText.goTo : categories[categoryOrder.find((key) => categories[key].type === group)!].label;
 const groupIcon = (group: EntryType | "NOTE" | "COMMAND"): LucideIcon => group === "NOTE" ? FileText : group === "COMMAND" ? ArrowRight : categories[categoryOrder.find((key) => categories[key].type === group)!].icon;
 
-export function SearchPalette({ open, onClose }: { open: boolean; onClose: () => void }) {
+/**
+ * `hideAfterCopy`: the quick search shortcut opened the palette from another app, so a copy hides
+ * the window again and that app gets the keyboard back (Shell.tsx).
+ */
+export function SearchPalette({ open, onClose, hideAfterCopy = false }: { open: boolean; onClose: () => void; hideAfterCopy?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
@@ -31,6 +38,7 @@ export function SearchPalette({ open, onClose }: { open: boolean; onClose: () =>
   const router = useRouter();
   const lock = useLock();
   const actionsFor = useEntryActions();
+  const toast = useToast();
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
 
@@ -108,7 +116,28 @@ export function SearchPalette({ open, onClose }: { open: boolean; onClose: () =>
     go(result.doc.kind === "note" ? { page: "note", id: result.doc.id } : { page: "item", id: result.doc.id });
   };
 
+  // Every copy here runs the item's own copy action (items/actions.tsx), so it keeps the copy
+  // buttons' clipboard protections. The backend clears a copied secret without the window, and
+  // the window hides only once the copy is done, so the clipboard write still has focus.
+  const copyAndClose = (action: QuickAction) => {
+    const copied = action.run();
+    onClose();
+    if (hideAfterCopy) void copied.then((done) => { if (done) void api.hideMainWindow().catch(() => {}); });
+  };
+
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    // Ctrl+C username, Ctrl+Shift+C password, Ctrl+T one-time code (lib/paletteKeys.ts).
+    const copy = paletteCopyFor(event, event.currentTarget.selectionStart !== event.currentTarget.selectionEnd);
+    if (copy) {
+      const result = flat[active];
+      if (result?.kind !== "doc" || result.doc.kind !== "entry") return;
+      event.preventDefault();
+      const target = paletteCopyTarget(copy, result.doc.entry, entries);
+      const action = target && actionsFor(target.entry).find((item) => item.key === target.action);
+      if (action) copyAndClose(action);
+      else toast.warning(quickSearchKeysText.nothingToCopy[copy]);
+      return;
+    }
     if (event.key === "ArrowDown") { event.preventDefault(); setActive((index) => Math.min(flat.length - 1, index + 1)); }
     else if (event.key === "ArrowUp") { event.preventDefault(); setActive((index) => Math.max(0, index - 1)); }
     else if (event.key === "Enter") {
@@ -117,8 +146,7 @@ export function SearchPalette({ open, onClose }: { open: boolean; onClose: () =>
       // Ctrl+Enter runs the first quick action (e.g. copy password) without opening the item.
       if ((event.ctrlKey || event.metaKey) && result?.kind === "doc" && result.actions.length) {
         const primary = ["password", "code", "answer", "number", "email"].map((key) => result.actions.find((action) => action.key === key)).find(Boolean) ?? result.actions[0];
-        void primary.run();
-        onClose();
+        copyAndClose(primary);
         return;
       }
       choose(result);
@@ -166,8 +194,8 @@ export function SearchPalette({ open, onClose }: { open: boolean; onClose: () =>
                       </span>
                       <span className="palette-actions">
                         {result.actions.map((action) => (
-                          <IconButton key={action.key} label={action.label} icon={action.icon} size="sm" tabIndex={-1}
-                            onClick={(event) => { event.stopPropagation(); void action.run(); onClose(); }} />
+                          <IconButton key={action.key} label={quickSearchKeysText.actionFor(action.label, doc.title)} icon={action.icon} size="sm" tabIndex={selected ? 0 : -1}
+                            onClick={(event) => { event.stopPropagation(); copyAndClose(action); }} />
                         ))}
                       </span>
                     </div>
@@ -181,6 +209,9 @@ export function SearchPalette({ open, onClose }: { open: boolean; onClose: () =>
           <span><Kbd>↑</Kbd><Kbd>↓</Kbd> move</span>
           <span><Kbd>{strings.enter}</Kbd> open</span>
           <span><Kbd>{strings.ctrl}</Kbd><Kbd>{strings.enter}</Kbd> copy secret</span>
+          <span><Kbd>{strings.ctrl}</Kbd><Kbd>C</Kbd> {quickSearchKeysText.username}</span>
+          <span><Kbd>{strings.ctrl}</Kbd><Kbd>{quickSearchKeysText.shift}</Kbd><Kbd>C</Kbd> {quickSearchKeysText.password}</span>
+          <span><Kbd>{strings.ctrl}</Kbd><Kbd>T</Kbd> {quickSearchKeysText.code}</span>
         </div>
       </div>}
     </dialog>

@@ -693,7 +693,7 @@ mark { background: transparent; color: var(--primary); font-weight: 650; }
 .palette-title { font-weight: 600; }
 .palette-subtitle { color: var(--muted); font-size: 12.5px; }
 .palette-actions { display: flex; gap: 2px; opacity: 0; }
-.palette-item.is-active .palette-actions, .palette-item:hover .palette-actions { opacity: 1; }
+.palette-item.is-active .palette-actions, .palette-item:hover .palette-actions, .palette-actions:focus-within { opacity: 1; }
 .palette-enter { width: 16px; height: 16px; color: var(--subtle); }
 .palette-empty { padding: var(--s5) var(--s4); color: var(--muted); text-align: center; font-size: 13px; }
 .palette-footer { flex: 0 0 auto; display: flex; flex-wrap: wrap; gap: var(--s4); padding: 8px var(--s4); border-top: 1px solid var(--hairline); color: var(--muted); font-size: 12px; }
