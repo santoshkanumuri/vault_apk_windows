@@ -391,7 +391,9 @@ export function onAppearanceChanged(handler: (appearance: Appearance) => void): 
 
 export const api = {
   snapshot: () => call<AppSnapshot>("app_snapshot"),
-  createVault: (password: string) => call<AppSnapshot>("create_vault", { password }),
+  /** `phonePassword`: first run's "I use Nuvori on my phone" sets the phone's existing master password,
+   *  which the new master password rule (master_password_check.rs) doesn't apply to. */
+  createVault: (password: string, phonePassword = false) => call<AppSnapshot>("create_vault", { password, phonePassword }),
   unlockVault: (password: string) => call<AppSnapshot>("unlock_vault", { password }),
   helloAvailable: () => call<boolean>("hello_available"),
   unlockHello: () => call<AppSnapshot>("unlock_hello"),

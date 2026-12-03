@@ -10,11 +10,10 @@ import { useVault } from "../app/vault";
 import { api } from "../lib/api";
 import { managerLabel } from "../lib/deviceList";
 import { humanError } from "../lib/errors";
-import { cx } from "../lib/format";
 import { FORGOT_SECTION, forgotHelloError, forgotRoute, helloCanceled, newPasswordProblem, type ForgotHelloError, type ForgotRoute } from "../lib/forgotPassword";
-import { passwordStrength } from "../lib/strength";
 import { accountText, strings } from "../strings";
 import { forgotPasswordText as text } from "../text/forgot-password";
+import { MasterPasswordMeter, masterPasswordRefusal, useMasterPasswordVerdict } from "./MasterPasswordCheck";
 
 /**
  * "Forgot it? Set a new one" (forgot_password.rs). Windows Hello stands in for a forgotten master
@@ -150,8 +149,7 @@ export function ForgotPasswordDialog({ open, onClose, managerName }: { open: boo
   const [confirmation, setConfirmation] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const strength = passwordStrength(replacement);
-  const strengthTone = ["error", "warning", "info", "success", "success"][strength.score];
+  const verdict = useMasterPasswordVerdict(replacement);
   const problem = newPasswordProblem(replacement, confirmation);
   const mismatch = confirmation !== "" && confirmation !== replacement && confirmation.length >= replacement.length;
 
@@ -163,6 +161,9 @@ export function ForgotPasswordDialog({ open, onClose, managerName }: { open: boo
     if (problem) { setError(problem === "tooShort" ? accountText.tooShort : accountText.passwordsDontMatch); return; }
     setBusy(true); setError("");
     try {
+      // Before the Windows Hello prompt, so a refused password doesn't cost one.
+      const refusal = await masterPasswordRefusal(replacement);
+      if (refusal) { setBusy(false); setError(refusal); return; }
       // The backend asks for Windows Hello again here, and checks everything again.
       await api.setMasterPasswordWithHello(replacement);
       setReplacement(""); setConfirmation("");
@@ -184,7 +185,7 @@ export function ForgotPasswordDialog({ open, onClose, managerName }: { open: boo
       description={ready ? text.description : undefined}
       footer={ready ? <>
         <Button variant="ghost" onClick={close} disabled={busy}>{strings.cancel}</Button>
-        <Button variant="primary" type="submit" form="forgot-password-form" icon={Fingerprint} busy={busy} disabled={problem !== ""}>{text.setPassword}</Button>
+        <Button variant="primary" type="submit" form="forgot-password-form" icon={Fingerprint} busy={busy} disabled={problem !== "" || verdict.current?.acceptable === false}>{text.setPassword}</Button>
       </> : <Button variant="ghost" onClick={close}>{text.close}</Button>}>
       {ready ? (
         <form id="forgot-password-form" className="form-stack" onSubmit={(event) => void submit(event)}>
@@ -192,14 +193,7 @@ export function ForgotPasswordDialog({ open, onClose, managerName }: { open: boo
           {busy && <StatusBanner kind="info">{text.setting}</StatusBanner>}
           <PasswordField label={accountText.newPassword} value={replacement} onValue={(value) => { setReplacement(value); setError(""); }}
             autoComplete="new-password" capsLockWarning disabled={busy} data-autofocus />
-          {replacement && (
-            <div className="strength" aria-live="polite">
-              <div className={cx("strength-bar", `tone-${strengthTone}`)} data-score={strength.score}>
-                {[0, 1, 2, 3].map((index) => <span key={index} className={cx(index < Math.max(1, strength.score) && "is-on")} />)}
-              </div>
-              <span className="strength-label">{strength.label}{strength.hint ? ` · ${strength.hint}` : ""}</span>
-            </div>
-          )}
+          <MasterPasswordMeter verdict={verdict.shown} />
           <PasswordField label={accountText.confirmNewPassword} value={confirmation} onValue={(value) => { setConfirmation(value); setError(""); }}
             autoComplete="new-password" disabled={busy} error={mismatch ? accountText.passwordsDontMatch : undefined} />
           <StatusBanner kind="warning">{text.keepItSafe}</StatusBanner>

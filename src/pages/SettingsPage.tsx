@@ -34,14 +34,15 @@ import { useVault } from "../app/vault";
 import { api, type Browser, type BrowserFamily, type BrowserStatus, type BuildStatus, type PasskeyProviderState, type AutoTypeStatus, type QuickSearchStatus } from "../lib/api";
 import { localDate } from "../lib/backupFile";
 import { humanError } from "../lib/errors";
-import { cx, relativeTime } from "../lib/format";
+import { relativeTime } from "../lib/format";
 import { managerLabel } from "../lib/deviceList";
 import { browserIndicator, syncIndicator } from "../lib/syncState";
 import { accountText, strings } from "../strings";
-import { passwordStrength } from "../lib/strength";
 import { FORGOT_SECTION } from "../lib/forgotPassword";
 import { ForgotPasswordDialog, useForgotPasswordDialog } from "./ForgotPassword";
 import { forgotPasswordText } from "../text/forgot-password";
+import { CHANGE_PASSWORD_SECTION } from "../lib/masterPasswordCheck";
+import { MasterPasswordMeter, masterPasswordRefusal, useChangePasswordRequest, useMasterPasswordVerdict } from "./MasterPasswordCheck";
 import { uninstallText } from "../text/uninstall";
 import { PasswordHealthSettingsGroup } from "./PasswordHealth";
 
@@ -81,7 +82,7 @@ export function SettingsPage({ section }: { section?: string }) {
       <SettingsGroup title={strings.security} id="settings-security">
         <SettingsRow icon={LockKeyhole} title={strings.lockNow} description={strings.shortcutCtrlL} control={<Button size="sm" icon={LockKeyhole} onClick={() => void lock()}>{strings.lock}</Button>} />
         <HelloRow />
-        <ChangePasswordRow forgot={section === FORGOT_SECTION} />
+        <ChangePasswordRow forgot={section === FORGOT_SECTION} change={section === CHANGE_PASSWORD_SECTION} />
         <QuickSearchRow />
         <AutoTypeRow />
         {build && <PasskeyProviderRow state={build.passkeyProvider} />}
@@ -272,9 +273,10 @@ function HelloRow() {
  * Change master password (Android Settings > Change master password). The vault stays unlocked:
  * only the key file changes (`change_master_password`). New passwords follow the create-vault rules.
  * "Don't remember it?" sets one with Windows Hello instead (ForgotPassword.tsx); `forgot` opens it
- * after the lock screen's Windows Hello choice.
+ * after the lock screen's Windows Hello choice. `change` opens it from the prompt after unlocking with
+ * a master password that fails the rule (MasterPasswordCheck.tsx).
  */
-function ChangePasswordRow({ forgot = false }: { forgot?: boolean }) {
+function ChangePasswordRow({ forgot = false, change = false }: { forgot?: boolean; change?: boolean }) {
   const { snapshot } = useVault();
   const membership = useMembership();
   const toast = useToast();
@@ -285,9 +287,9 @@ function ChangePasswordRow({ forgot = false }: { forgot?: boolean }) {
   const [confirmation, setConfirmation] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const strength = passwordStrength(replacement);
-  const strengthTone = ["error", "warning", "info", "success", "success"][strength.score];
+  const verdict = useMasterPasswordVerdict(replacement);
   const mismatch = confirmation !== "" && confirmation !== replacement && confirmation.length >= replacement.length;
+  useChangePasswordRequest(change && !snapshot.enrolled, setOpen);
 
   const close = () => { if (busy) return; setOpen(false); setCurrent(""); setReplacement(""); setConfirmation(""); setError(""); };
 
@@ -299,6 +301,8 @@ function ChangePasswordRow({ forgot = false }: { forgot?: boolean }) {
     if (replacement === current) { setError(accountText.sameAsCurrent); return; }
     setBusy(true); setError("");
     try {
+      const refusal = await masterPasswordRefusal(replacement);
+      if (refusal) { setError(refusal); return; }
       await api.changeMasterPassword(current, replacement);
       setOpen(false); setCurrent(""); setReplacement(""); setConfirmation("");
       toast.success(accountText.changed);
@@ -321,7 +325,7 @@ function ChangePasswordRow({ forgot = false }: { forgot?: boolean }) {
         footer={<>
           <Button variant="ghost" onClick={close} disabled={busy}>{strings.cancel}</Button>
           <Button variant="primary" type="submit" form="change-password-form" busy={busy}
-            disabled={!current || replacement.length < 12 || replacement !== confirmation}>{accountText.changePassword}</Button>
+            disabled={!current || replacement.length < 12 || replacement !== confirmation || verdict.current?.acceptable === false}>{accountText.changePassword}</Button>
         </>}>
         <form id="change-password-form" className="form-stack" onSubmit={(event) => void submit(event)}>
           {error && <StatusBanner kind="error">{error}</StatusBanner>}
@@ -331,14 +335,7 @@ function ChangePasswordRow({ forgot = false }: { forgot?: boolean }) {
             trailing={<button type="button" className="link-button" disabled={busy} onClick={() => { close(); setForgotOpen(true); }}>{forgotPasswordText.dontRemember}</button>} />
           <PasswordField label={accountText.newPassword} value={replacement} onValue={(value) => { setReplacement(value); setError(""); }}
             autoComplete="new-password" capsLockWarning disabled={busy} />
-          {replacement && (
-            <div className="strength" aria-live="polite">
-              <div className={cx("strength-bar", `tone-${strengthTone}`)} data-score={strength.score}>
-                {[0, 1, 2, 3].map((index) => <span key={index} className={cx(index < Math.max(1, strength.score) && "is-on")} />)}
-              </div>
-              <span className="strength-label">{strength.label}{strength.hint ? ` · ${strength.hint}` : ""}</span>
-            </div>
-          )}
+          <MasterPasswordMeter verdict={verdict.shown} />
           <PasswordField label={accountText.confirmNewPassword} value={confirmation} onValue={(value) => { setConfirmation(value); setError(""); }}
             autoComplete="new-password" disabled={busy} error={mismatch ? accountText.passwordsDontMatch : undefined} />
           <StatusBanner kind="warning">{accountText.cantReset}</StatusBanner>

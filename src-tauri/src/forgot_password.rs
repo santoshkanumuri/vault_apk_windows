@@ -88,7 +88,8 @@ fn check(store: &VaultStore, vault: &mut UnlockedVault, replacement: &str) -> Re
     })?;
     let now = i64::try_from(activity::now_millis()).map_err(|_| FAILED.to_owned())?;
     match refusal(shares, store.hello_enabled(), &window, now, replacement) {
-        None => Ok(()),
+        // SEC-4: the new password must pass the master password rule too.
+        None => crate::master_password_check::require_new(replacement, Some(vault)),
         Some(reason) => {
             let why = match reason {
                 TOO_SHORT => None,

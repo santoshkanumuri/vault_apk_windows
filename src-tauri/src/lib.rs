@@ -41,6 +41,8 @@ pub mod local_recovery;
 pub mod login_match;
 mod browser_logins;
 pub mod master_password;
+mod master_password_check;
+mod master_password_rule;
 pub mod merge_join;
 mod discovery;
 mod google_drive;
@@ -2072,9 +2074,13 @@ fn cancel_pairing(controller: State<'_, Arc<PairingController>>) -> Result<(), S
     controller.cancel()
 }
 
+/// `phone_password`: first run's "I use Nuvori on my phone" creates the vault with the phone's
+/// existing master password (FirstRun.tsx), which isn't chosen here and must stay as it is to
+/// pair. Any other new vault's password must pass the master password rule (SEC-4).
 #[tauri::command]
 async fn create_vault(
     password: String,
+    phone_password: Option<bool>,
     app_handle: AppHandle,
     state: State<'_, ManagedState>,
     browser: State<'_, Arc<BrowserIpcServer>>,
@@ -2083,6 +2089,12 @@ async fn create_vault(
     let browser = browser.inner().clone();
     let snapshot = tauri::async_runtime::spawn_blocking(move || -> Result<AppSnapshot, String> {
         let mut password = password;
+        if phone_password != Some(true) {
+            if let Err(refusal) = master_password_check::require_new(&password, None) {
+                password.zeroize();
+                return Err(refusal);
+            }
+        }
         let mut app = state.lock().map_err(|_| "Vault state is unavailable")?;
         let result = app.store.create(&password);
         password.zeroize();
@@ -2125,6 +2137,8 @@ async fn unlock_vault(
         let switched = result.as_ref().ok().and_then(UnlockedVault::master_password_switch)
             .filter(|pending| pending.matches(&password))
             .map(|pending| pending.current.check.epoch);
+        // SEC-4: whether this password passes the master password rule, kept in memory only.
+        let result = master_password_check::note_unlock(&app.store, result, &password);
         password.zeroize();
         let mut vault = result.map_err(|error| {
             activity::log(Level::Warning, Category::Security, "Unlock failed");
@@ -2676,12 +2690,13 @@ async fn change_master_password(
         let replacement = Zeroizing::new(replacement);
         // Held for the whole change (about three Argon2id runs), so a lock and unlock can't
         // read the key file in between.
-        let app = state.lock().map_err(|_| "Vault state is unavailable")?;
-        let vault = app.unlocked.as_ref().ok_or("Unlock the vault first")?;
+        let mut app = state.lock().map_err(|_| "Vault state is unavailable")?;
+        let vault = app.unlocked.as_mut().ok_or("Unlock the vault first")?;
         if vault.shares_with_other_devices().map_err(public_vault_error)? {
             activity::log(Level::Warning, Category::Security, "Master password change blocked: this PC shares its vault");
             return Err(PAIRED_PASSWORD_CHANGE.to_owned());
         }
+        master_password_check::require_new(&replacement, Some(&mut *vault))?;
         let key = Zeroizing::new(*vault.key_for_hello());
         app.store.change_password(&key, &current, &replacement).map_err(|error| match error {
             VaultError::WrongPasswordOrCorruptKey => {
@@ -4056,6 +4071,8 @@ pub fn run() {
             password_health::open_login_website,
             create_vault,
             unlock_vault,
+            master_password_check::check_master_password,
+            master_password_check::master_password_prompt,
             hello_available,
             enable_hello,
             unlock_hello,

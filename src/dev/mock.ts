@@ -83,6 +83,10 @@ state.sync.conflicts = state.conflicts.length;
 const mockSwitch = { pending: window.location.search.includes("switch") };
 // Preview "Welcome back" (a vault from an earlier install, last used 9 days ago) with ?welcome in the URL.
 const mockInstall = { welcomeBack: window.location.search.includes("welcome"), lastUsedAt: minutes(60 * 24 * 9 + 35) };
+// Preview the prompt after unlocking with an easy master password (master_password_check.rs) with
+// ?weakpassword. This PC is then not paired, as the prompt shows only there.
+const mockWeakPassword = { prompt: window.location.search.includes("weakpassword") };
+if (mockWeakPassword.prompt) state.enrolled = false;
 // Sync status previews (lib/syncOverview.ts): ?wifidrive = Wi-Fi couldn't reach the devices but Google Drive
 // delivered everything; ?uptodate = every device confirmed every change. Synthetic devices only.
 const syncScenario = window.location.search.includes("wifidrive") ? "wifidrive" : window.location.search.includes("uptodate") ? "uptodate" : "";
@@ -231,6 +235,18 @@ export async function mockInvoke(command: string, args: Record<string, unknown> 
     case "unlock_vault": case "create_vault":
       if (args.password === "wrong") { log("error", "security", "Unlock failed"); throw "Wrong password or damaged vault key."; }
       state.vault = "unlocked"; mockInstall.welcomeBack = false; mockHelloWindow.open = true; log("success", "vault", "Vault unlocked"); return snapshot();
+    // A stand-in for the master password rule (master_password_rule.rs), which uses zxcvbn.
+    case "check_master_password": {
+      const password = String(args.password ?? "");
+      if (password.length < 12) return { acceptable: false, score: 1, reason: "tooShort" };
+      if (/^[a-z]+(19|20)\d\d\W*$/i.test(password)) return { acceptable: false, score: 2, reason: "wordAndYear" };
+      return { acceptable: true, score: password.length >= 16 ? 4 : 3, reason: null };
+    }
+    case "master_password_prompt": {
+      const show = mockWeakPassword.prompt && state.vault === "unlocked" && !state.enrolled;
+      mockWeakPassword.prompt = false;
+      return show;
+    }
     case "unlock_hello":
       if (mockHelloUnlock() !== "ready") throw mockHelloWindow.intervalMs === 0 ? "Enter your master password. Nuvori asks for it at every unlock, as set in Settings." : "Enter your master password. Windows Hello works again after that.";
       state.vault = "unlocked"; mockInstall.welcomeBack = false; log("success", "vault", "Vault unlocked with Windows Hello"); return snapshot();

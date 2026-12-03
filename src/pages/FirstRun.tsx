@@ -70,7 +70,8 @@ function PhoneSetup({ onBack }: { onBack: () => void }) {
     setBusy(true); setError("");
     let next: AppSnapshot;
     try {
-      next = await api.createVault(password);
+      // The phone's existing master password, not a new one (`phonePassword`).
+      next = await api.createVault(password, true);
     } catch (failure) {
       setBusy(false);
       setError(humanError(failure, firstRunText.couldntCreate));

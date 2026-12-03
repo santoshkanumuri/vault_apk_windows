@@ -58,6 +58,9 @@ windows-future = "0.2"
 zeroize = "1.8"
 tauri-plugin-global-shortcut = "2"
 keepass = { version = "0.17", features = ["totp"] }
+# Scores new master passwords (master_password_rule.rs). Without the default `builder` feature,
+# which only adds derive_builder for building match structs by hand.
+zxcvbn = { version = "3.1.2", default-features = false }
 
 # The vault unlock times Argon2id to about one second in release builds. Unoptimized, the same
 # setting takes many times longer, so development builds and tests optimize these two crates.
