@@ -43,16 +43,6 @@ export function scoreDoc(doc: SearchDoc, tokens: string[]): number {
   return scoreFields(doc.fields, tokens, doc.title, doc.favorite);
 }
 
-export function searchDocs(docs: SearchDoc[], query: string, limit = 60): Array<{ doc: SearchDoc; score: number }> {
-  const tokens = tokenize(query);
-  if (!tokens.length) return [];
-  return docs
-    .map((doc) => ({ doc, score: scoreDoc(doc, tokens) }))
-    .filter((result) => result.score > 0)
-    .sort((a, b) => b.score - a.score || b.doc.updatedAt - a.doc.updatedAt)
-    .slice(0, limit);
-}
-
 /** Simple list filter used by category pages. */
 export function matchesFilter(doc: SearchDoc, query: string): boolean {
   const tokens = tokenize(query);
