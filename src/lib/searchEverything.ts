@@ -97,7 +97,7 @@ export function scoreFields(fields: readonly Field[], tokens: readonly string[],
 export type PlaceTarget =
   | { kind: "passkey"; id: string }
   | { kind: "signin"; site: string }
-  | { kind: "settings"; page: "settings" | "trash"; section?: string }
+  | { kind: "settings"; page: "settings" | "trash" | "updates"; section?: string }
   | { kind: "help"; question: string };
 
 export type Place = { type: ResultType; key: string; title: string; subtitle: string; fields: Field[]; target: PlaceTarget };
@@ -133,11 +133,12 @@ export function signInPlaces(items: readonly SignInLike[], providerName: (id: st
     });
 }
 
-/** Settings' sections (SettingsPage.tsx ids "settings-<section>") and the pages Settings opens. */
+/** Settings' sections (SettingsPage.tsx ids "settings-<section>") and the pages Settings opens (Recently deleted, Check for updates). */
 const SETTINGS_PLACES: ReadonlyArray<[keyof typeof settingsPlacesText, PlaceTarget]> = [
   ["security", { kind: "settings", page: "settings", section: "security" }],
   ["hello", { kind: "settings", page: "settings", section: "security" }],
   ["masterPassword", { kind: "settings", page: "settings", section: "security" }],
+  ["recoveryKit", { kind: "settings", page: "settings", section: "security" }],
   ["autoLock", { kind: "settings", page: "settings", section: "security" }],
   ["clipboard", { kind: "settings", page: "settings", section: "security" }],
   ["quickSearch", { kind: "settings", page: "settings", section: "security" }],
@@ -153,6 +154,7 @@ const SETTINGS_PLACES: ReadonlyArray<[keyof typeof settingsPlacesText, PlaceTarg
   ["export", { kind: "settings", page: "settings", section: "data" }],
   ["trash", { kind: "settings", page: "trash" }],
   ["about", { kind: "settings", page: "settings", section: "about" }],
+  ["updates", { kind: "settings", page: "updates" }],
   ["danger", { kind: "settings", page: "settings", section: "danger" }],
 ];
 

@@ -29,7 +29,7 @@ test("an item's page and its editor narrow to the item's own type", () => {
 });
 
 test("pages that aren't a list of something search everything", () => {
-  for (const page of ["home", "sync", "activity", "trash", "backups", "more", "health", "conflicts"]) assert.equal(pageScope({ page }), null);
+  for (const page of ["home", "sync", "activity", "trash", "backups", "more", "health", "conflicts", "updates", "update-reminder"]) assert.equal(pageScope({ page }), null);
   assert.equal(entryResultType("AUTHENTICATOR"), "codes");
   assert.equal(entryResultType("SOMETHING_NEW"), null);
 });
@@ -74,7 +74,7 @@ test("sign-in methods are one result per site, most recent first, naming provide
   assert.equal(scoreFields(places[0].fields, tokenize("github"), places[0].title), 0);
 });
 
-test("settings places open a section the Settings page has, or Recently deleted", () => {
+test("settings places open a section the Settings page has, Recently deleted or Check for updates", () => {
   const sections = new Set(["security", "browser", "devices", "appearance", "colors", "data", "about", "danger"]);
   const places = settingsPlaces();
   assert.ok(places.length >= 10);
@@ -82,13 +82,15 @@ test("settings places open a section the Settings page has, or Recently deleted"
     assert.equal(place.type, "settings");
     assert.equal(place.target.kind, "settings");
     if (place.target.page === "settings") assert.ok(sections.has(place.target.section), place.key);
-    else assert.equal(place.target.page, "trash");
+    else assert.ok(["trash", "updates"].includes(place.target.page), place.key);
   }
   const find = (query) => places.filter((place) => scoreFields(place.fields, tokenize(query), place.title) > 0).map((place) => place.key);
   assert.ok(find("dark").includes("settings:theme"));
   assert.ok(find("fingerprint").includes("settings:hello"));
   assert.ok(find("clipboard").includes("settings:clipboard"));
   assert.ok(find("restore").includes("settings:trash"));
+  assert.ok(find("update").includes("settings:updates"));
+  assert.ok(find("recovery kit").includes("settings:recoveryKit"));
 });
 
 test("help answers are found by their question, section or answer", () => {
