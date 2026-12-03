@@ -1579,7 +1579,7 @@
       <!-- ============================== Backups ============================== -->
       <section class="fp-section" id="backups" aria-labelledby="backups-h">
         <h2 id="backups-h">Backups</h2>
-        <p class="fp-section__lead">Sync keeps devices in step, so a mistake syncs too. A backup is a whole copy from one moment, which you can restore on a new phone. Nuvori can keep one in your own Google Drive on a schedule, or save a .pvault file you keep yourself. Both open only with your master password.</p>
+        <p class="fp-section__lead">Sync keeps devices in step, so a mistake syncs too. A backup is a whole copy from one moment, which you can restore on a new phone. Nuvori can keep one in your own Google Drive on a schedule, or save a .pvault file you keep yourself. Both open with your master password, and with the device's Recovery Kit if one was on when the backup was made (see <a href="../recovery-kit/#backups">Backups and the kit</a>).</p>
 
         <div class="fp-demo" id="drive-backup">
           <div class="fp-demo__intro">
@@ -2000,13 +2000,13 @@
       <!-- ============================== Forgot your master password ============================== -->
       <section class="fp-section" id="forgot" aria-labelledby="forgot-h">
         <h2 id="forgot-h">Forgot your master password</h2>
-        <p class="fp-section__lead">Nuvori can't reset a forgotten master password. But while fingerprint or face unlock (on a phone) or Windows Hello (on a PC) is still turned on and valid, it can stand in for the password once, so you can set a new one.</p>
+        <p class="fp-section__lead">Nuvori can't reset a forgotten master password. But while fingerprint or face unlock (on a phone) or Windows Hello (on a PC) is still turned on and valid, it can stand in for the password once, so you can set a new one. So can a Recovery Kit, the key on paper that you can make on each device.</p>
 
         <div class="fp-demo" id="forgot-password">
           <div class="fp-demo__intro">
             <h3>Forgot it?</h3>
             <p>On the phone's lock screen, Forgot it? offers Unlock with fingerprint or face when that unlock is still valid. Confirm it's you, then set a new master password. Everything on the device is kept. On a PC, Forgot the password or starting over? offers Unlock with Windows Hello in the same way.</p>
-            <p>In a group, only the managing phone sets the new password, and the other devices then ask for it. Any other device sends you to the managing device. Without a valid fingerprint, face or Windows Hello, the password can't be recovered.</p>
+            <p>In a group, only the managing phone sets the new password, and the other devices then ask for it. Any other device sends you to the managing device. Without a valid fingerprint, face or Windows Hello, only a Recovery Kit made on that device can open it: see <a href="../recovery-kit/#unlock">Recovery Kit, step by step</a>.</p>
           </div>
           <div class="fp-demo__mock">
             <figure class="mk" data-mk id="ss-fp" data-state="fp.bio=true; fp.role=solo; fp.pr=unlock; fp.want=false; fp.chk=false; fp.pw=" data-ss-after="fp.chk=true>800>fp.chk=false" aria-label="Interactive example of Nuvori for Android, not the real app">
@@ -2118,6 +2118,7 @@
             <h4>What each part means</h4>
             <dl class="fp-parts">
               <div><dt>Unlock with fingerprint or face / Unlock with Windows Hello</dt><dd>Opens the vault in place of the password. Then Set a new master password.</dd></div>
+              <div><dt>Use your Recovery Kit</dt><dd>Shown on a device that has a kit. Type the key from the paper, then set a new master password.</dd></div>
               <div><dt>Set a new master password</dt><dd>A new password that follows the usual rule, typed twice.</dd></div>
               <div><dt>Paired, not the managing device</dt><dd>Set the new password on the managing device first. This device then asks for it.</dd></div>
               <div><dt>Start fresh on this PC</dt><dd>The last way out on a PC: it erases this PC's vault so you can pair it again. See <a href="../windows/">the Windows page</a>.</dd></div>
@@ -2629,7 +2630,7 @@
 
       <section class="fp-next" aria-labelledby="next-h">
         <h2 id="next-h">Next</h2>
-        <p>See each app screen by screen: <a href="../android/">Nuvori for Android and Wear OS</a>, <a href="../windows/">Nuvori for Windows</a> and <a href="../extension/">the browser extension</a>. The <a href="../../faq/">FAQ</a> answers the why, and <a href="../../#download">the download section</a> has the apps.</p>
+        <p>See each app screen by screen: <a href="../android/">Nuvori for Android and Wear OS</a>, <a href="../windows/">Nuvori for Windows</a> and <a href="../extension/">the browser extension</a>. The <a href="../recovery-kit/">Recovery Kit page</a> walks through the key on paper. The <a href="../../faq/">FAQ</a> answers the why, and <a href="../../#download">the download section</a> has the apps.</p>
       </section>
     </div>
   </main>
