@@ -59,7 +59,11 @@ use crate::{
     dpapi,
 };
 
+#[cfg(not(test))]
 const PIPE_NAME: &str = r"\\.\pipe\nuvori-browser-v2";
+/// Tests open their own pipe, so a Nuvori running on the same PC never answers them.
+#[cfg(test)]
+const PIPE_NAME: &str = r"\\.\pipe\nuvori-browser-v2-test";
 const MAX_MESSAGE_SIZE: usize = 1024 * 1024;
 const MAX_CANDIDATES: usize = 200;
 /// "all_logins": the most logins one listing of every login returns.
