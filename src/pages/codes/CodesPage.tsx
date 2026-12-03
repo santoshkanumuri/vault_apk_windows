@@ -81,7 +81,7 @@ function CodeTile({ entry, hints, code, onOpen, highlighted }: { entry: VaultEnt
   );
 }
 
-function Passkeys({ list, error, reload }: { list: PasskeySummary[] | null; error: unknown; reload: () => Promise<void> }) {
+export function Passkeys({ list, error, reload }: { list: PasskeySummary[] | null; error: unknown; reload: () => Promise<void> }) {
   const confirm = useConfirm();
   const toast = useToast();
   const [busy, setBusy] = useState("");
