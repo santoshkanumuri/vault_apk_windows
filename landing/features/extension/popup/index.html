@@ -1,0 +1,809 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>The Nuvori Password Fill popup · Nuvori</title>
+  <meta name="description" content="Try the Nuvori Password Fill popup on sample data: This site with search and codes, cards and addresses, Pending and every setting.">
+  <link rel="canonical" href="https://nuvori.santoshkanumuri.com/features/extension/popup/">
+  <meta name="theme-color" content="#101b15" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f3f5f1" media="(prefers-color-scheme: light)">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="Nuvori">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:title" content="The Nuvori Password Fill popup">
+  <meta property="og:description" content="Press through the popup of the Nuvori Password Fill extension with sample data: This site, cards and addresses, Pending and Settings.">
+  <meta property="og:url" content="https://nuvori.santoshkanumuri.com/features/extension/popup/">
+  <meta property="og:image" content="https://nuvori.santoshkanumuri.com/assets/og-image.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="The Nuvori padlock logo and the words: Nuvori, your offline password vault for Windows.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="The Nuvori Password Fill popup">
+  <meta name="twitter:description" content="Press through the popup of the Nuvori Password Fill extension with sample data: This site, cards and addresses, Pending and Settings.">
+  <meta name="twitter:image" content="https://nuvori.santoshkanumuri.com/assets/og-image.jpg">
+  <meta name="twitter:image:alt" content="The Nuvori padlock logo and the words: Nuvori, your offline password vault for Windows.">
+  <link rel="icon" href="../../../favicon.ico" sizes="48x48">
+  <link rel="icon" type="image/png" sizes="32x32" href="../../../assets/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="48x48" href="../../../assets/favicon-48.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="../../../assets/logo-192.png">
+  <link rel="apple-touch-icon" href="../../../assets/apple-touch-icon.png">
+  <link rel="manifest" href="../../../site.webmanifest">
+  <link rel="preload" href="../../../assets/fonts/atkinson-hyperlegible-next.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../../site.css?v=20261203">
+  <link rel="stylesheet" href="../../mock.css?v=20261203">
+  <link rel="stylesheet" href="../extension.css?v=20261203">
+  <link rel="stylesheet" href="popup.css?v=20261203">
+  <script>
+    document.documentElement.classList.add("js");
+    try { var t = localStorage.getItem("nuvori.site.theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {}
+  </script>
+  <script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@graph": [
+  {
+   "@type": "WebPage",
+   "@id": "https://nuvori.santoshkanumuri.com/features/extension/popup/#webpage",
+   "url": "https://nuvori.santoshkanumuri.com/features/extension/popup/",
+   "name": "The Nuvori Password Fill popup · Nuvori",
+   "description": "Try the Nuvori Password Fill popup on sample data: This site with search and codes, cards and addresses, Pending and every setting.",
+   "inLanguage": "en",
+   "isPartOf": {
+    "@id": "https://nuvori.santoshkanumuri.com/#website"
+   },
+   "breadcrumb": {
+    "@id": "https://nuvori.santoshkanumuri.com/features/extension/popup/#breadcrumb"
+   },
+   "about": {
+    "@id": "https://nuvori.santoshkanumuri.com/#extension"
+   }
+  },
+  {
+   "@type": "BreadcrumbList",
+   "@id": "https://nuvori.santoshkanumuri.com/features/extension/popup/#breadcrumb",
+   "itemListElement": [
+    {
+     "@type": "ListItem",
+     "position": 1,
+     "name": "Nuvori",
+     "item": "https://nuvori.santoshkanumuri.com/"
+    },
+    {
+     "@type": "ListItem",
+     "position": 2,
+     "name": "Features",
+     "item": "https://nuvori.santoshkanumuri.com/features/"
+    },
+    {
+     "@type": "ListItem",
+     "position": 3,
+     "name": "Extension",
+     "item": "https://nuvori.santoshkanumuri.com/features/extension/"
+    },
+    {
+     "@type": "ListItem",
+     "position": 4,
+     "name": "The popup",
+     "item": "https://nuvori.santoshkanumuri.com/features/extension/popup/"
+    }
+   ]
+  }
+ ]
+}
+  </script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="top">
+    <div class="wrap top__inner">
+      <a class="brand" href="../../../"><img src="../../../assets/logo-96.webp" alt="" width="30" height="30">Nuvori</a>
+      <nav class="top__nav" aria-label="Site">
+        <a href="../../../features/">Features</a>
+        <a href="../../../browsers/">Browsers</a>
+        <a href="../../../import-passwords/">Import</a>
+        <a href="../../../android/">Android</a>
+        <a href="../../../faq/">FAQ</a>
+      </nav>
+      <button class="theme" id="theme" type="button" aria-label="Use dark theme"><svg class="i i--sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2m-7.07-17.07 1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg><svg class="i i--moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></button>
+      <a class="btn btn--sm" href="../../../#download">Get Nuvori</a>
+    </div>
+  </header>
+
+    <main id="main">
+    <div class="fp">
+      <header class="fp-head">
+        <ol class="crumbs" aria-label="Breadcrumb">
+          <li><a href="../../../">Nuvori</a></li>
+          <li><a href="../../">Features</a></li>
+          <li><a href="../">Extension</a></li>
+          <li aria-current="page">The popup</li>
+        </ol>
+        <h1>The Nuvori Password Fill popup</h1>
+        <p class="fp-lead">The Nuvori button in the browser's toolbar opens a small popup with three tabs: This site, Pending and Settings. It's there for the times the list on the page isn't the right tool. This page shows each tab with sample data. Every site, login and card here is made up, and you can press everything.</p>
+      </header>
+
+      <nav class="fp-toc" aria-labelledby="toc-h">
+        <h2 id="toc-h">On this page</h2>
+        <ul>
+          <li><a href="#this-site">This site</a></li>
+          <li><a href="#forms">Cards and addresses</a></li>
+          <li><a href="#pending">Pending</a></li>
+          <li><a href="#settings">Settings</a></li>
+        </ul>
+      </nav>
+
+      <section class="fp-section" id="this-site" aria-labelledby="this-site-h">
+        <h2 id="this-site-h">This site</h2>
+        <p class="fp-section__lead">Everything Nuvori has for the site in the current tab: logins, sign-in methods and codes, with a search of all your logins that only the popup has.</p>
+
+        <div class="fp-demo fp-demo--wide">
+          <div class="fp-demo__intro">
+            <h3>Logins on a sign-in page</h3>
+            <p>On a site where you have logins, This site lists them with buttons to copy and fill, and adds the tools the list on the page doesn't have: logins from other pages of the same site, a search of all your logins, your sign-in methods and codes, and a way to save a login by hand.</p>
+            <p class="fp-try">Try it: click the Nuvori button at the top right of the browser. Fill a login, show the logins from other pages of the site, search for <em>library</em> and fill it, then type a new password into the page and choose <strong>Review</strong>.</p>
+            <p class="fp-where">In the browser: the Nuvori button in the toolbar, then <strong>This site</strong>.</p>
+          </div>
+          <div class="fp-demo__mock">
+    <figure class="mk" id="ext-site-mock" data-mk data-state="stheme=system; smsg=; sss=false; ssstat=; sq=; swarn=false; swarntext=; srev=false; srevsum=; spend=false; spenduser=; spendd=false; schk=false" aria-label="Interactive example of Nuvori Password Fill in a browser, not the real extension">
+      <div class="mk-browser">
+        <div class="mk-browser__frame mk-app">
+          <div class="mk-browser__tabs" aria-hidden="true"><span class="mk-browser__tab"><span class="mk-browser__favicon"></span>Sign in · Northwind Mail</span></div>
+          <div class="mk-browser__bar">
+            <span class="mk-browser__navs" aria-hidden="true"><span class="mi mi-back" aria-hidden="true"></span><span class="mi mi-forward" aria-hidden="true"></span><span class="mi mi-reload" aria-hidden="true"></span></span>
+            <span class="mk-browser__url"><span class="mi mi-lock" aria-hidden="true"></span><span><span class="mk-vh">Address: </span>mail.northwind.example</span></span>
+            <button class="mk-browser__ext" type="button" data-open="s-popup" aria-label="Nuvori: 2 saved logins for this site"><img src="../../../assets/logo-96.webp" alt="" width="20" height="20"><span class="mk-badge" aria-hidden="true">2</span></button>
+          </div>
+          <div class="mk-browser__page">
+            <div class="mk-viewport">
+              <div class="mk-screen mk-site" data-screen="s-signin">
+                <p class="mk-site__brand">Northwind Mail</p>
+                <form class="mk-site__card" novalidate>
+                  <h4>Sign in</h4>
+                  <div class="mk-site__field"><label for="s-user">Email</label><input class="mk-site__input" id="s-user" type="email" autocomplete="off" data-field="s-user"></div>
+                  <div class="mk-site__field"><label for="s-pass">Password</label><input class="mk-site__input" id="s-pass" type="password" autocomplete="off" data-field="s-pass"></div>
+                  <button class="mk-site__btn" type="submit" data-go="s-done">Sign in</button>
+                  <p class="ext-site-or">or</p>
+                  <button class="ext-site-alt" type="button" data-go="s-done"><span class="ext-provider" aria-hidden="true">G</span>Continue with Google</button>
+                  <p class="mk-site__fine">A sample site for this example.</p>
+                </form>
+              </div>
+              <div class="mk-screen mk-site" data-screen="s-done" hidden>
+                <p class="mk-site__brand">Northwind Mail</p>
+                <div class="mk-site__card">
+                  <h4>Inbox</h4>
+                  <p class="mk-site__fine">You're signed in to the sample site. Nothing was sent anywhere.</p>
+                  <button class="mk-site__btn" type="button" data-back="s-signin">Sign out</button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="mk-popup mk-ext" data-overlay="s-popup" data-theme-from="stheme" role="group" aria-label="Nuvori Password Fill" hidden>
+            <div class="mk-ext-head">
+              <span class="mk-mark mk-mark--lg"><span class="mi mi-ext-key" aria-hidden="true"></span></span>
+              <div class="mk-ext-head__text"><h4>Nuvori</h4><p>mail.northwind.example</p></div>
+              <span class="ext-theme">
+                <button class="mk-iconbtn ext-cycle" type="button" data-when="stheme=system" data-set="stheme=light" aria-label="Theme: system. Switch to light"><span class="mi mi-monitor" aria-hidden="true"></span></button>
+                <button class="mk-iconbtn ext-cycle" type="button" data-when="stheme=light" data-set="stheme=dark" aria-label="Theme: light. Switch to dark" hidden><span class="mi mi-sun" aria-hidden="true"></span></button>
+                <button class="mk-iconbtn ext-cycle" type="button" data-when="stheme=dark" data-set="stheme=system" aria-label="Theme: dark. Switch to system" hidden><span class="mi mi-moon" aria-hidden="true"></span></button>
+              </span>
+            </div>
+            <div class="ext-status">
+              <span class="ext-status__chip">
+                <span class="ext-chip mk-tone-info" data-when="schk" hidden><span class="mi mi-progress mk-spin" aria-hidden="true"></span>Checking…</span>
+                <span class="ext-chip mk-tone-ok" data-unless="schk"><span class="mi mi-success" aria-hidden="true"></span>Connected · Unlocked</span>
+              </span>
+              <button class="mk-btn mk-btn--text mk-btn--sm" type="button" data-set="schk=true">Retry</button>
+            </div>
+            <div class="mk-tabs" role="tablist" aria-label="Nuvori views">
+              <button class="mk-tab" type="button" role="tab" aria-selected="true" data-tab="s-site">This site</button>
+              <button class="mk-tab" type="button" role="tab" aria-selected="false" data-tab="s-pending">Pending <span class="mk-count" data-when="spend" hidden>1</span></button>
+              <button class="mk-tab" type="button" role="tab" aria-selected="false" data-tab="s-settings">Settings</button>
+            </div>
+            <p class="mk-ext-msg" role="status" data-text="smsg"></p>
+            <div data-panel="s-site" role="tabpanel" aria-label="This site">
+              <div class="mk-section-head"><h5>Saved logins</h5><button class="mk-btn mk-btn--text mk-btn--sm" type="button" data-set="schk=true">Refresh</button></div>
+              <ul class="mk-list" aria-label="Saved logins for this site">
+                <li class="mk-row"><span class="mk-avatar"><span class="mi mi-ext-key mi--sm" aria-hidden="true"></span></span><span class="mk-row__text"><span class="mk-row__title">Northwind Mail <span class="ext-tag" title="A passkey for this account is saved in Nuvori. Sign in with it from the site's passkey option.">Passkey</span></span><span class="mk-row__sub">ada.park@northwind.example</span></span><span class="mk-row__end"><button class="mk-iconbtn" type="button" data-copy="ada.park@northwind.example" data-copy-toast="" data-set="smsg=Username copied." aria-label="Copy username"><span class="mi mi-user" aria-hidden="true"></span></button><button class="mk-iconbtn" type="button" data-copy="Lantern-Orbit-Maple-42" data-copy-toast="" data-set="smsg=Password copied." aria-label="Copy password"><span class="mi mi-copy" aria-hidden="true"></span></button><button class="mk-btn mk-btn--primary mk-btn--sm" type="button" data-fill="s-user=ada.park@northwind.example; s-pass=Lantern-Orbit-Maple-42" data-set="smsg=Filled the selected account. Review the form and submit it yourself.">Fill</button></span></li>
+                <li class="mk-row"><span class="mk-avatar"><span class="mi mi-ext-key mi--sm" aria-hidden="true"></span></span><span class="mk-row__text"><span class="mk-row__title">Northwind Mail</span><span class="mk-row__sub">ada.work@northwind.example</span></span><span class="mk-row__end"><button class="mk-iconbtn" type="button" data-copy="ada.work@northwind.example" data-copy-toast="" data-set="smsg=Username copied." aria-label="Copy username"><span class="mi mi-user" aria-hidden="true"></span></button><button class="mk-iconbtn" type="button" data-copy="Tidal-Lamp-Fjord-26" data-copy-toast="" data-set="smsg=Password copied." aria-label="Copy password"><span class="mi mi-copy" aria-hidden="true"></span></button><button class="mk-btn mk-btn--primary mk-btn--sm" type="button" data-fill="s-user=ada.work@northwind.example; s-pass=Tidal-Lamp-Fjord-26" data-set="smsg=Filled the selected account. Review the form and submit it yourself.">Fill</button></span></li>
+              </ul>
+              <div class="ext-block">
+                <button class="mk-btn mk-btn--text mk-btn--sm ext-samesite" type="button" aria-expanded="false" aria-controls="s-ss-results">Show logins from other pages of this site</button>
+                <div id="s-ss-results" data-when="sss" hidden>
+                  <div class="mk-section-head"><h5 id="s-ss-h">From other pages of this site</h5></div>
+                  <ul class="mk-list" aria-labelledby="s-ss-h">
+                    <li class="mk-row"><span class="mk-avatar"><span class="mi mi-ext-key mi--sm" aria-hidden="true"></span></span><span class="mk-row__text"><span class="mk-row__title">Northwind Calendar</span><span class="mk-row__sub">ada.park@northwind.example · calendar.northwind.example</span></span><span class="mk-row__end"><button class="mk-iconbtn" type="button" data-copy="ada.park@northwind.example" data-copy-toast="" data-set="smsg=Username copied." aria-label="Copy username"><span class="mi mi-user" aria-hidden="true"></span></button><button class="mk-btn mk-btn--primary mk-btn--sm" type="button" data-fill="s-user=ada.park@northwind.example; s-pass=Lantern-Orbit-Maple-42" data-set="smsg=Filled the selected account. Review the form and submit it yourself.">Fill</button></span></li>
+                  </ul>
+                </div>
+                <p class="ext-line" role="status" data-text="ssstat"></p>
+              </div>
+              <div class="ext-block">
+                <div class="mk-section-head"><h5><label for="s-q">Search all logins</label></h5></div>
+                <input class="ext-input" id="s-q" type="search" maxlength="100" autocomplete="off" spellcheck="false" placeholder="Site, name or username" aria-describedby="s-q-status" data-search data-bind="sq">
+                <p class="ext-line" id="s-q-status" role="status"><span data-none hidden>No saved login matches.</span></p>
+                <div class="ext-warn mk-tone-warn" role="alertdialog" aria-labelledby="s-warn-text" data-when="swarn" hidden>
+                  <p id="s-warn-text" data-text="swarntext"></p>
+                  <div class="mk-row-line"><button class="mk-btn mk-btn--primary mk-btn--sm" type="button" data-set="swarn=false; smsg=Filled the selected account. Review the form and submit it yourself." data-ext-anyway>Fill anyway</button><button class="mk-btn mk-btn--sm" type="button" data-set="swarn=false" data-ext-cancel>Cancel</button></div>
+                </div>
+                <div data-when="sq" hidden>
+                  <ul class="mk-list" aria-label="Logins that match your search" data-item-group>
+                    <li class="mk-row" data-item="home router admin"><span class="mk-avatar"><span class="mi mi-ext-key mi--sm" aria-hidden="true"></span></span><span class="mk-row__text"><span class="mk-row__title">Home router</span><span class="mk-row__sub">admin · No website saved</span></span><span class="mk-row__end"><button class="mk-iconbtn" type="button" data-copy="admin" data-copy-toast="" data-set="smsg=Username copied." aria-label="Copy username"><span class="mi mi-user" aria-hidden="true"></span></button><button class="mk-iconbtn" type="button" data-copy="Granite-Owl-Lake-73" data-copy-toast="" data-set="smsg=Password copied." aria-label="Copy password"><span class="mi mi-copy" aria-hidden="true"></span></button><button class="mk-btn mk-btn--primary mk-btn--sm" type="button" data-ext-warn="" data-ext-fill="s-user=admin; s-pass=Granite-Owl-Lake-73">Fill</button></span></li>
+                    <li class="mk-row" data-item="calendar.northwind.example northwind calendar ada.park@northwind.example"><span class="mk-avatar"><span class="mi mi-ext-key mi--sm" aria-hidden="true"></span></span><span class="mk-row__text"><span class="mk-row__title">Northwind Calendar</span><span class="mk-row__sub">ada.park@northwind.example · calendar.northwind.example</span></span><span class="mk-row__end"><button class="mk-iconbtn" type="button" data-copy="ada.park@northwind.example" data-copy-toast="" data-set="smsg=Username copied." aria-label="Copy username"><span class="mi mi-user" aria-hidden="true"></span></button><button class="mk-iconbtn" type="button" data-copy="Lantern-Orbit-Maple-42" data-copy-toast="" data-set="smsg=Password copied." aria-label="Copy password"><span class="mi mi-copy" aria-hidden="true"></span></button><button class="mk-btn mk-btn--primary mk-btn--sm" type="button" data-ext-warn="calendar.northwind.example" data-ext-fill="s-user=ada.park@northwind.example; s-pass=Lantern-Orbit-Maple-42">Fill</button></span></li>
+                    <li class="mk-row" data-item="harborbooks.example harbor books ada.park@northwind.example"><span class="mk-avatar"><span class="mi mi-ext-key mi--sm" aria-hidden="true"></span></span><span class="mk-row__text"><span class="mk-row__title">Harbor Books</span><span class="mk-row__sub">ada.park@northwind.example · harborbooks.example</span></span><span class="mk-row__end"><button class="mk-iconbtn" type="button" data-copy="ada.park@northwind.example" data-copy-toast="" data-set="smsg=Username copied." aria-label="Copy username"><span class="mi mi-user" aria-hidden="true"></span></button><button class="mk-iconbtn" type="button" data-copy="Velvet-Comet-Pier-34" data-copy-toast="" data-set="smsg=Password copied." aria-label="Copy password"><span class="mi mi-copy" aria-hidden="true"></span></button><button class="mk-btn mk-btn--primary mk-btn--sm" type="button" data-ext-warn="harborbooks.example" data-ext-fill="s-user=ada.park@northwind.example; s-pass=Velvet-Comet-Pier-34">Fill</button></span></li>
+                    <li class="mk-row" data-item="juniper.example juniper cloud ada.park@northwind.example"><span class="mk-avatar"><span class="mi mi-ext-key mi--sm" aria-hidden="true"></span></span><span class="mk-row__text"><span class="mk-row__title">Juniper Cloud</span><span class="mk-row__sub">ada.park@northwind.example · juniper.example</span></span><span class="mk-row__end"><button class="mk-iconbtn" type="button" data-copy="ada.park@northwind.example" data-copy-toast="" data-set="smsg=Username copied." aria-label="Copy username"><span class="mi mi-user" aria-hidden="true"></span></button><button class="mk-iconbtn" type="button" data-copy="Copper-Fern-Dune-08" data-copy-toast="" data-set="smsg=Password copied." aria-label="Copy password"><span class="mi mi-copy" aria-hidden="true"></span></button><button class="mk-btn mk-btn--primary mk-btn--sm" type="button" data-ext-warn="juniper.example" data-ext-fill="s-user=ada.park@northwind.example; s-pass=Copper-Fern-Dune-08">Fill</button></span></li>
+                    <li class="mk-row" data-item="larkspur.example larkspur games adapark"><span class="mk-avatar"><span class="mi mi-ext-key mi--sm" aria-hidden="true"></span></span><span class="mk-row__text"><span class="mk-row__title">Larkspur Games</span><span class="mk-row__sub">adapark · larkspur.example</span></span><span class="mk-row__end"><button class="mk-iconbtn" type="button" data-copy="adapark" data-copy-toast="" data-set="smsg=Username copied." aria-label="Copy username"><span class="mi mi-user" aria-hidden="true"></span></button><button class="mk-iconbtn" type="button" data-copy="Pixel-Harbor-Moss-63" data-copy-toast="" data-set="smsg=Password copied." aria-label="Copy password"><span class="mi mi-copy" aria-hidden="true"></span></button><button class="mk-btn mk-btn--primary mk-btn--sm" type="button" data-ext-warn="larkspur.example" data-ext-fill="s-user=adapark; s-pass=Pixel-Harbor-Moss-63">Fill</button></span></li>
+                    <li class="mk-row" data-item="library.lakeside.example lakeside library ada.park"><span class="mk-avatar"><span class="mi mi-ext-key mi--sm" aria-hidden="true"></span></span><span class="mk-row__text"><span class="mk-row__title">Lakeside Library</span><span class="mk-row__sub">ada.park · library.lakeside.example</span></span><span class="mk-row__end"><button class="mk-iconbtn" type="button" data-copy="ada.park" data-copy-toast="" data-set="smsg=Username copied." aria-label="Copy username"><span class="mi mi-user" aria-hidden="true"></span></button><button class="mk-iconbtn" type="button" data-copy="Quiet-Shelf-Rain-17" data-copy-toast="" data-set="smsg=Password copied." aria-label="Copy password"><span class="mi mi-copy" aria-hidden="true"></span></button><button class="mk-btn mk-btn--primary mk-btn--sm" type="button" data-ext-warn="library.lakeside.example" data-ext-fill="s-user=ada.park; s-pass=Quiet-Shelf-Rain-17">Fill</button></span></li>
+                    <li class="mk-row" data-item="mail.northwind.example northwind mail ada.park@northwind.example"><span class="mk-avatar"><span class="mi mi-ext-key mi--sm" aria-hidden="true"></span></span><span class="mk-row__text"><span class="mk-row__title">Northwind Mail</span><span class="mk-row__sub">ada.park@northwind.example · mail.northwind.example</span></span><span class="mk-row__end"><button class="mk-iconbtn" type="button" data-copy="ada.park@northwind.example" data-copy-toast="" data-set="smsg=Username copied." aria-label="Copy username"><span class="mi mi-user" aria-hidden="true"></span></button><button class="mk-iconbtn" type="button" data-copy="Lantern-Orbit-Maple-42" data-copy-toast="" data-set="smsg=Password copied." aria-label="Copy password"><span class="mi mi-copy" aria-hidden="true"></span></button><button class="mk-btn mk-btn--primary mk-btn--sm" type="button" data-fill="s-user=ada.park@northwind.example; s-pass=Lantern-Orbit-Maple-42" data-set="smsg=Filled the selected account. Review the form and submit it yourself.; swarn=false">Fill</button></span></li>
+                    <li class="mk-row" data-item="mail.northwind.example northwind mail ada.work@northwind.example"><span class="mk-avatar"><span class="mi mi-ext-key mi--sm" aria-hidden="true"></span></span><span class="mk-row__text"><span class="mk-row__title">Northwind Mail</span><span class="mk-row__sub">ada.work@northwind.example · mail.northwind.example</span></span><span class="mk-row__end"><button class="mk-iconbtn" type="button" data-copy="ada.work@northwind.example" data-copy-toast="" data-set="smsg=Username copied." aria-label="Copy username"><span class="mi mi-user" aria-hidden="true"></span></button><button class="mk-iconbtn" type="button" data-copy="Tidal-Lamp-Fjord-26" data-copy-toast="" data-set="smsg=Password copied." aria-label="Copy password"><span class="mi mi-copy" aria-hidden="true"></span></button><button class="mk-btn mk-btn--primary mk-btn--sm" type="button" data-fill="s-user=ada.work@northwind.example; s-pass=Tidal-Lamp-Fjord-26" data-set="smsg=Filled the selected account. Review the form and submit it yourself.; swarn=false">Fill</button></span></li>
+                    <li class="mk-row" data-item="pinecrest.example pinecrest bank ada.park"><span class="mk-avatar"><span class="mi mi-ext-key mi--sm" aria-hidden="true"></span></span><span class="mk-row__text"><span class="mk-row__title">Pinecrest Bank</span><span class="mk-row__sub">ada.park · pinecrest.example</span></span><span class="mk-row__end"><button class="mk-iconbtn" type="button" data-copy="ada.park" data-copy-toast="" data-set="smsg=Username copied." aria-label="Copy username"><span class="mi mi-user" aria-hidden="true"></span></button><button class="mk-iconbtn" type="button" data-copy="Birch-Signal-Cove-51" data-copy-toast="" data-set="smsg=Password copied." aria-label="Copy password"><span class="mi mi-copy" aria-hidden="true"></span></button><button class="mk-btn mk-btn--primary mk-btn--sm" type="button" data-ext-warn="pinecrest.example" data-ext-fill="s-user=ada.park; s-pass=Birch-Signal-Cove-51">Fill</button></span></li>
+                    <li class="mk-row" data-item="tidewater.example tidewater energy ada.park@northwind.example"><span class="mk-avatar"><span class="mi mi-ext-key mi--sm" aria-hidden="true"></span></span><span class="mk-row__text"><span class="mk-row__title">Tidewater Energy</span><span class="mk-row__sub">ada.park@northwind.example · tidewater.example</span></span><span class="mk-row__end"><button class="mk-iconbtn" type="button" data-copy="ada.park@northwind.example" data-copy-toast="" data-set="smsg=Username copied." aria-label="Copy username"><span class="mi mi-user" aria-hidden="true"></span></button><button class="mk-iconbtn" type="button" data-copy="Amber-River-Stone-29" data-copy-toast="" data-set="smsg=Password copied." aria-label="Copy password"><span class="mi mi-copy" aria-hidden="true"></span></button><button class="mk-btn mk-btn--primary mk-btn--sm" type="button" data-ext-warn="tidewater.example" data-ext-fill="s-user=ada.park@northwind.example; s-pass=Amber-River-Stone-29">Fill</button></span></li>
+                  </ul>
+                </div>
+              </div>
+              <div class="ext-block">
+                <div class="mk-section-head"><h5>Sign-in methods</h5></div>
+                <ul class="mk-list" aria-label="Sign-in methods you used on this site">
+                  <li class="mk-row"><span class="ext-provider ext-provider--xl" role="img" aria-label="Signed in with Google">G<span class="ext-provider__badge"><span class="mi mi-log-in" aria-hidden="true"></span></span></span><span class="mk-row__text"><span class="mk-row__title">ada.park@northwind.example</span><span class="mk-row__sub">3 days ago</span></span><span class="mk-row__end"><button class="mk-btn mk-btn--sm" type="button" data-ext-show="Google">Show</button></span></li>
+                </ul>
+              </div>
+              <div class="ext-block">
+                <div class="mk-section-head"><h5>Authenticator codes</h5></div>
+                <ul class="mk-list" aria-label="Authenticator codes for this site">
+                  <li class="mk-row" data-totp="GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"><span class="mk-avatar"><span class="mi mi-codes mi--sm" aria-hidden="true"></span></span><span class="mk-row__text"><span class="mk-row__title">Northwind Mail</span><span class="mk-row__sub">ada.park@northwind.example</span></span><span class="mk-row__end"><button class="mk-btn mk-btn--sm" type="button" data-copy-code data-copy-toast="" data-ext-code>Copy code</button></span></li>
+                </ul>
+              </div>
+              <div class="mk-group ext-save">
+                <div class="ext-save__head">
+                  <div><h5>Save this page's login</h5><p>Type it into the site's form, then review it here.</p></div><button class="mk-btn mk-btn--sm" type="button" data-ext-review>Review</button>
+                </div>
+                <div class="ext-save__review" data-when="srev" hidden>
+                  <p class="ext-save__sum" data-text="srevsum"></p>
+                  <label class="ext-label" for="s-rev-name">Name</label>
+                  <input class="ext-input" id="s-rev-name" type="text" maxlength="200" autocomplete="off" spellcheck="false">
+                  <label class="ext-label" for="s-rev-pw">Password</label>
+                  <div class="ext-secret"><input class="ext-input" id="s-rev-pw" type="password" autocomplete="off" readonly><button class="mk-btn mk-btn--text mk-btn--sm" type="button" aria-label="Show password" aria-pressed="false" aria-controls="s-rev-pw" data-ext-showpw>Show</button></div>
+                  <div class="mk-row-line"><button class="mk-btn mk-btn--primary mk-btn--sm" type="button" data-ext-savelogin>Save login</button><button class="mk-btn mk-btn--sm" type="button" data-set="srev=false" data-ext-cancelsave>Cancel</button></div>
+                </div>
+              </div>
+            </div>
+            <div data-panel="s-pending" role="tabpanel" aria-label="Pending" hidden>
+              <div class="mk-section-head"><h5><span data-when="spend" hidden>Waiting to save (1)</span><span data-unless="spend">Waiting to save</span></h5></div>
+              <ul class="mk-list" aria-label="Encrypted logins waiting for the vault" data-when="spend" hidden>
+                <li class="ext-pend">
+                  <span class="ext-pend__host">mail.northwind.example</span>
+                  <span class="ext-pend__state mk-tone-warn"><span class="mi mi-info" aria-hidden="true"></span><span>A different password is saved for <span data-text="spenduser"></span>. Choose Update to replace it.</span></span>
+                  <span class="mk-row-line" data-unless="spendd"><button class="mk-btn mk-btn--primary mk-btn--sm" type="button" data-set="spend=false; smsg=Password updated in your Windows vault.">Update</button><button class="mk-btn mk-btn--sm" type="button" data-set="smsg=">Refresh review</button><button class="mk-btn mk-btn--sm" type="button" data-set="spendd=true">Discard</button></span>
+                  <span class="ext-confirm" role="group" aria-label="Confirm" data-when="spendd" hidden><span>Discard the pending login for mail.northwind.example?</span><span class="mk-row-line"><button class="mk-btn mk-btn--sm" type="button" data-set="spendd=false">Cancel</button><button class="mk-btn mk-btn--primary mk-btn--sm" type="button" data-set="spendd=false; spend=false">OK</button></span></span>
+                </li>
+              </ul>
+              <div class="mk-list mk-empty" data-unless="spend"><strong>Nothing waiting</strong><p>Captured logins stay encrypted here until you choose Save or Update.</p></div>
+            </div>
+            <div data-panel="s-settings" role="tabpanel" aria-label="Settings" hidden>
+              <div class="mk-group">
+                <h5>Appearance</h5>
+                <div class="mk-segmented" role="radiogroup" aria-label="Theme">
+                  <button type="button" role="radio" aria-checked="true" data-set="stheme=system">System</button>
+                  <button type="button" role="radio" aria-checked="false" data-set="stheme=light">Light</button>
+                  <button type="button" role="radio" aria-checked="false" data-set="stheme=dark">Dark</button>
+                </div>
+              </div>
+              <p class="ext-hint ext-more-settings">The other settings are in the example under <a href="#settings">Settings</a>, further down this page.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+      <figcaption class="mk-cap"><span>The popup's This site tab on a sample sign-in page.</span><button class="mk-reset" type="button" data-reset><span class="mi mi-start-over mi--sm" aria-hidden="true"></span>Start over</button></figcaption>
+    </figure>
+          </div>
+          <div class="fp-demo__parts">
+            <h4>What each part means</h4>
+            <dl class="fp-parts">
+              <div><dt>Nuvori, mail.northwind.example</dt><dd>The site of the tab you're on. On a page that isn't HTTPS it says <strong>Not a secure site</strong>, and the popup fills and saves nothing there.</dd></div>
+              <div><dt>Connected · Unlocked, Retry</dt><dd>Whether Nuvori for Windows answers and is unlocked. <a href="../#toolbar">The toolbar button</a> shows the other states and what each one asks you to do.</dd></div>
+              <div><dt>Saved logins, Refresh</dt><dd>The logins saved for this site, the same ones the list on the page offers. <strong>Refresh</strong> asks Nuvori for Windows again, for example after you saved a login in the app.</dd></div>
+              <div><dt>Copy username, Copy password</dt><dd><strong>Copy username</strong> copies in the browser. For <strong>Copy password</strong>, Nuvori for Windows copies the password itself, so it never passes through the extension, keeps it out of Windows clipboard history and the cloud clipboard, and clears it after the delay set in the app.</dd></div>
+              <div><dt>Fill</dt><dd>Fills the username and password into the sign-in form on the page, and says <strong>Filled the selected account. Review the form and submit it yourself.</strong> Nuvori never submits a form for you. If the page shows two sign-in forms, or none, it says so and fills nothing.</dd></div>
+              <div><dt>Passkey</dt><dd>A passkey for this login is saved in Nuvori too. Sign in with it from the site's passkey option.</dd></div>
+              <div><dt>Show logins from other pages of this site</dt><dd>A login saved for another address of the same site, such as calendar.northwind.example while you're on mail.northwind.example. Nuvori never offers it on its own: it lists it here after you ask, with the address it's saved for. It has <strong>Copy username</strong> and <strong>Fill</strong>, but no <strong>Copy password</strong>.</dd></div>
+              <div><dt>Search all logins</dt><dd>Finds any of your logins by site, name or username, 25 at a time (<strong>Type more to narrow the list.</strong>). This list is only ever in the popup: web pages never see it. A login saved for this site fills at once.</dd></div>
+              <div><dt>Fill anyway, Cancel</dt><dd>Choosing a login saved for another site, or one with no website saved, asks first: <strong>This login is saved for library.lakeside.example, not mail.northwind.example. Fill it only if you trust this page.</strong></dd></div>
+              <div><dt>Sign-in methods, Show</dt><dd>The accounts you used with a button such as "Continue with Google" on this site, and when. <strong>Show</strong> outlines that button on the page; Nuvori never clicks it. Where the page has none, the popup says <strong>No Google sign-in button found on this page.</strong> The real popup shows each provider's own mark; this page shows a plain tile. <a href="../in-page/#sign-in-methods">Sign-in methods</a> shows how Nuvori remembers them.</dd></div>
+              <div><dt>Authenticator codes, Copy code</dt><dd>The two-step codes in Nuvori for Windows that match this site. Nuvori for Windows copies the current code itself, and the popup says how many seconds it has left: <strong>Code copied. It changes in 12 s.</strong></dd></div>
+              <div><dt>Save this page's login, Review</dt><dd>For a sign-in form that didn't offer to save. Type the username and password into the page, then choose <strong>Review</strong>: the popup reads them from the one visible sign-in form and asks <strong>Save ada.park@northwind.example for mail.northwind.example?</strong>, with a name you can change and the password hidden until you choose <strong>Show</strong>.</dd></div>
+              <div><dt>Save login</dt><dd>Saves it in Nuvori for Windows: <strong>Saved in your Windows vault.</strong> If that account is saved with a different password, it goes to Pending instead: <strong>A different password is already saved. Open Pending to review the update.</strong> While Nuvori is locked: <strong>Encrypted locally. Nuvori saves it after the Windows vault unlocks.</strong></dd></div>
+            </dl>
+            <p class="fp-note">In this example the copy buttons copy the sample text, and every login, code and site is made up.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="fp-section" id="forms" aria-labelledby="forms-h">
+        <h2 id="forms-h">Cards and addresses</h2>
+        <p class="fp-section__lead">On a page with a payment or address form, This site lists your cards and addresses too.</p>
+
+        <div class="fp-demo fp-demo--wide">
+          <div class="fp-demo__intro">
+            <h3>Cards and addresses on a checkout</h3>
+            <p>On a payment or address form, This site also lists your cards and addresses from Nuvori for Windows. It's the same as choosing one in the list on the page, and in browsers built on Firefox it's the only way to fill them.</p>
+            <p class="fp-try">Try it: click the Nuvori button, fill the address, then fill a card and approve the security code. Any password approves in this example.</p>
+            <p class="fp-where">In the browser: the Nuvori button in the toolbar, then <strong>This site</strong>, on a page with a payment or address form.</p>
+          </div>
+          <div class="fp-demo__mock">
+    <figure class="mk" id="ext-forms-mock" data-mk data-state="ftheme=system; fmsg=; fchk=false; fform=true; fcard=everyday" aria-label="Interactive example of Nuvori Password Fill in a browser, not the real extension">
+      <div class="mk-browser">
+        <div class="mk-browser__frame mk-app">
+          <div class="mk-browser__tabs" aria-hidden="true"><span class="mk-browser__tab"><span class="mk-browser__favicon"></span>Checkout · Cobalt Coffee</span></div>
+          <div class="mk-browser__bar">
+            <span class="mk-browser__navs" aria-hidden="true"><span class="mi mi-back" aria-hidden="true"></span><span class="mi mi-forward" aria-hidden="true"></span><span class="mi mi-reload" aria-hidden="true"></span></span>
+            <span class="mk-browser__url"><span class="mi mi-lock" aria-hidden="true"></span><span><span class="mk-vh">Address: </span>cobaltcoffee.example</span></span>
+            <button class="mk-browser__ext" type="button" data-open="f-popup" aria-label="Nuvori: no saved login for this site"><img src="../../../assets/logo-96.webp" alt="" width="20" height="20"></button>
+          </div>
+          <div class="mk-browser__page">
+            <div class="mk-viewport">
+              <div class="mk-screen mk-site" data-screen="f-form">
+                <p class="mk-site__brand">Cobalt Coffee</p>
+                <form class="mk-site__card" novalidate>
+                  <h4>Checkout</h4>
+                  <h5>Delivery</h5>
+                  <div class="mk-site__field"><label for="f-name">Full name</label><input class="mk-site__input" id="f-name" type="text" autocomplete="off" data-field="f-name"></div>
+                  <div class="mk-site__field"><label for="f-email">Email</label><input class="mk-site__input" id="f-email" type="email" autocomplete="off" data-field="f-email"></div>
+                  <div class="mk-site__field"><label for="f-street">Street address</label><input class="mk-site__input" id="f-street" type="text" autocomplete="off" data-field="f-street"></div>
+                  <div class="ext-site-row">
+                    <div class="mk-site__field"><label for="f-city">City</label><input class="mk-site__input" id="f-city" type="text" autocomplete="off" data-field="f-city"></div>
+                    <div class="mk-site__field"><label for="f-zip">Postal code</label><input class="mk-site__input" id="f-zip" type="text" autocomplete="off" data-field="f-zip"></div>
+                  </div>
+                  <h5>Payment</h5>
+                  <div class="mk-site__field"><label for="f-num">Card number</label><input class="mk-site__input" id="f-num" type="text" autocomplete="off" data-field="f-num" inputmode="numeric"></div>
+                  <div class="mk-site__field"><label for="f-cname">Name on card</label><input class="mk-site__input" id="f-cname" type="text" autocomplete="off" data-field="f-cname"></div>
+                  <div class="ext-site-row">
+                    <div class="mk-site__field"><label for="f-exp">Expiry (MM/YY)</label><input class="mk-site__input" id="f-exp" type="text" autocomplete="off" data-field="f-exp"></div>
+                    <div class="mk-site__field"><label for="f-cvc">Security code</label><input class="mk-site__input" id="f-cvc" type="text" autocomplete="off" data-field="f-cvc" inputmode="numeric"></div>
+                  </div>
+                  <button class="mk-site__btn" type="submit" data-go="f-done">Place order</button>
+                  <p class="mk-site__fine">A sample shop. Nothing is charged or sent.</p>
+                </form>
+              </div>
+              <div class="mk-screen mk-site" data-screen="f-done" hidden>
+                <p class="mk-site__brand">Cobalt Coffee</p>
+                <div class="mk-site__card">
+                  <h4>Thanks for your order</h4>
+                  <p class="mk-site__fine">This is a sample shop: nothing was charged or sent.</p>
+                  <button class="mk-site__btn" type="button" data-back="f-form">Back to the shop</button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="mk-popup mk-ext" data-overlay="f-popup" data-theme-from="ftheme" role="group" aria-label="Nuvori Password Fill" hidden>
+            <div class="mk-ext-head">
+              <span class="mk-mark mk-mark--lg"><span class="mi mi-ext-key" aria-hidden="true"></span></span>
+              <div class="mk-ext-head__text"><h4>Nuvori</h4><p>cobaltcoffee.example</p></div>
+              <span class="ext-theme">
+                <button class="mk-iconbtn ext-cycle" type="button" data-when="ftheme=system" data-set="ftheme=light" aria-label="Theme: system. Switch to light"><span class="mi mi-monitor" aria-hidden="true"></span></button>
+                <button class="mk-iconbtn ext-cycle" type="button" data-when="ftheme=light" data-set="ftheme=dark" aria-label="Theme: light. Switch to dark" hidden><span class="mi mi-sun" aria-hidden="true"></span></button>
+                <button class="mk-iconbtn ext-cycle" type="button" data-when="ftheme=dark" data-set="ftheme=system" aria-label="Theme: dark. Switch to system" hidden><span class="mi mi-moon" aria-hidden="true"></span></button>
+              </span>
+            </div>
+            <div class="ext-status">
+              <span class="ext-status__chip">
+                <span class="ext-chip mk-tone-info" data-when="fchk" hidden><span class="mi mi-progress mk-spin" aria-hidden="true"></span>Checking…</span>
+                <span class="ext-chip mk-tone-ok" data-unless="fchk"><span class="mi mi-success" aria-hidden="true"></span>Connected · Unlocked</span>
+              </span>
+              <button class="mk-btn mk-btn--text mk-btn--sm" type="button" data-set="fchk=true">Retry</button>
+            </div>
+            <div class="mk-tabs" role="tablist" aria-label="Nuvori views">
+              <button class="mk-tab" type="button" role="tab" aria-selected="true" data-tab="f-site">This site</button>
+              <button class="mk-tab" type="button" role="tab" aria-selected="false" data-tab="f-pending">Pending</button>
+              <button class="mk-tab" type="button" role="tab" aria-selected="false" data-tab="f-settings">Settings</button>
+            </div>
+            <p class="mk-ext-msg" role="status" data-text="fmsg"></p>
+            <div data-panel="f-site" role="tabpanel" aria-label="This site">
+              <div class="mk-section-head"><h5>Saved logins</h5><button class="mk-btn mk-btn--text mk-btn--sm" type="button" data-set="fchk=true">Refresh</button></div>
+              <div class="mk-list mk-empty"><strong>No saved login for this site</strong><p>Sign in on the page and Nuvori will offer to save it.</p></div>
+              <div class="ext-block" data-when="fform">
+                <div class="mk-section-head"><h5>Cards</h5></div>
+                <ul class="mk-list" aria-label="Cards to fill on this page">
+                  <li class="mk-row"><span class="mk-avatar"><span class="mi mi-card mi--sm" aria-hidden="true"></span></span><span class="mk-row__text"><span class="mk-row__title">Everyday</span><span class="mk-row__sub">Visa · •••• 4242 · 08/29</span></span><span class="mk-row__end"><button class="mk-btn mk-btn--primary mk-btn--sm" type="button" data-fill="f-num=4242424242424242; f-cname=Ada Park; f-exp=08/29" data-set="fcard=everyday" data-close data-open="f-code" data-ext-card>Fill</button></span></li>
+                  <li class="mk-row"><span class="mk-avatar"><span class="mi mi-card mi--sm" aria-hidden="true"></span></span><span class="mk-row__text"><span class="mk-row__title">Travel</span><span class="mk-row__sub">Mastercard · •••• 4444 · 11/28</span></span><span class="mk-row__end"><button class="mk-btn mk-btn--primary mk-btn--sm" type="button" data-fill="f-num=5555555555554444; f-cname=Ada Park; f-exp=11/28" data-set="fcard=travel" data-close data-open="f-code" data-ext-card>Fill</button></span></li>
+                </ul>
+              </div>
+              <div class="ext-block" data-when="fform">
+                <div class="mk-section-head"><h5>Addresses</h5></div>
+                <ul class="mk-list" aria-label="Addresses to fill on this page">
+                  <li class="mk-row"><span class="mk-avatar"><span class="mi mi-user mi--sm" aria-hidden="true"></span></span><span class="mk-row__text"><span class="mk-row__title">Home</span><span class="mk-row__sub">Ada Park · ada.park@northwind.example · Lakeside</span></span><span class="mk-row__end"><button class="mk-btn mk-btn--primary mk-btn--sm" type="button" data-fill="f-name=Ada Park; f-email=ada.park@northwind.example; f-street=12 Willow Lane; f-city=Lakeside; f-zip=99999" data-set="fmsg=Filled. Review the form before you submit it.">Fill</button></span></li>
+                </ul>
+              </div>
+            </div>
+            <div data-panel="f-pending" role="tabpanel" aria-label="Pending" hidden>
+              <div class="mk-list mk-empty"><strong>Nothing waiting</strong><p>Captured logins stay encrypted here until you choose Save or Update.</p></div>
+            </div>
+            <div data-panel="f-settings" role="tabpanel" aria-label="Settings" hidden>
+              <div class="mk-group">
+                <h5>Appearance</h5>
+                <div class="mk-segmented" role="radiogroup" aria-label="Theme">
+                  <button type="button" role="radio" aria-checked="true" data-set="ftheme=system">System</button>
+                  <button type="button" role="radio" aria-checked="false" data-set="ftheme=light">Light</button>
+                  <button type="button" role="radio" aria-checked="false" data-set="ftheme=dark">Dark</button>
+                </div>
+              </div>
+              <p class="ext-hint ext-more-settings">The other settings are in the example under <a href="#settings">Settings</a>, further down this page.</p>
+            </div>
+          </div>
+          <div class="mk-appwin mk-win" data-overlay="f-code" aria-labelledby="f-code-h" data-static hidden>
+            <div class="mk-titlebar" aria-hidden="true"><img src="../../../assets/logo-96.webp" alt="" width="16" height="16"><span class="mk-titlebar__name">Nuvori</span><span class="mk-titlebar__controls"><span><span class="mi mi-minus" aria-hidden="true"></span></span><span><span class="mi mi-close" aria-hidden="true"></span></span></span></div>
+            <div class="mk-body ext-auth">
+              <div class="ext-auth__brand">
+                <img src="../../../assets/logo-96.webp" alt="" width="36" height="36">
+                <div><h4 class="mk-dialog__title" id="f-code-h">Fill security code?</h4><p>Your browser asked for a card's security code</p></div>
+              </div>
+              <div class="ext-auth__summary"><span class="ext-auth__summary-icon"><span class="mi mi-card" aria-hidden="true"></span></span><span class="ext-auth__summary-text"><strong><span data-when="fcard=everyday">Everyday</span><span data-when="fcard=travel" hidden>Travel</span></strong><span><span data-when="fcard=everyday">Visa · •••• 4242 · 08/29</span><span data-when="fcard=travel" hidden>Mastercard · •••• 4444 · 11/28</span></span></span></div>
+              <p class="ext-auth__site"><span class="mi mi-shield" aria-hidden="true"></span>For <strong>cobaltcoffee.example</strong></p>
+              <button class="mk-btn mk-btn--primary mk-btn--block" type="button" data-close data-ext-cvc="approve" data-autofocus>Approve with Windows Hello</button>
+              <p class="ext-auth__divider">or use your master password</p>
+              <div class="mk-input-group"><label for="f-code-pw">Master password</label><input class="mk-input" id="f-code-pw" type="password" autocomplete="off"></div>
+              <button class="mk-btn mk-btn--outline mk-btn--block" type="button" data-close data-ext-cvc="approve">Approve</button>
+              <div class="ext-auth__actions"><button class="mk-btn mk-btn--text mk-btn--sm" type="button" data-close data-ext-cvc="decline">Don't fill</button></div>
+              <p class="ext-auth__note">Only this code is sent, and only to the browser tab that asked.</p>
+            </div>
+          </div>
+          <div class="ext-note mk-ext" role="status" data-host="cobaltcoffee.example"></div>
+        </div>
+      </div>
+      <figcaption class="mk-cap"><span>The popup's This site tab on a sample checkout, and Nuvori's security code window.</span><button class="mk-reset" type="button" data-reset><span class="mi mi-start-over mi--sm" aria-hidden="true"></span>Start over</button></figcaption>
+    </figure>
+          </div>
+          <div class="fp-demo__parts">
+            <h4>What each part means</h4>
+            <dl class="fp-parts">
+              <div><dt>Cards, Addresses</dt><dd>Shown only while the page has a payment or address form. Each card shows its name in Nuvori, its network, the last four digits and the expiry date. Each address shows its name in Nuvori with the person's name, email and city.</dd></div>
+              <div><dt>Fill (a card)</dt><dd>Fills the card number, the name on the card and the expiry date into the form you're working in. When the form asks for the security code too, Nuvori for Windows opens its own window for it, and the popup closes.</dd></div>
+              <div><dt>Fill security code?</dt><dd>Nuvori's window asks for Windows Hello or your master password before it gives the page the card's security code. <strong>Approve</strong> fills it, and the page says <strong>Security code filled.</strong> <strong>Don't fill</strong> leaves the field empty: <strong>Security code not filled.</strong></dd></div>
+              <div><dt>Fill (an address)</dt><dd>Fills the name, email and address parts the form has, and says <strong>Filled. Review the form before you submit it.</strong></dd></div>
+              <div><dt>No saved login for this site</dt><dd>Cobalt Coffee has no login in Nuvori, so This site says so. Sign in on the page and Nuvori offers to save the login.</dd></div>
+            </dl>
+            <p class="fp-note">The list on the page fills cards and addresses too, and offers to save a new card after you order: <a href="../in-page/#cards">Cards and addresses</a> on websites. Card numbers here are published test numbers.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="fp-section" id="pending" aria-labelledby="pending-h">
+        <h2 id="pending-h">Pending</h2>
+        <p class="fp-section__lead">Logins waiting for you to decide, or for Nuvori for Windows to unlock.</p>
+
+        <div class="fp-demo fp-demo--wide">
+          <div class="fp-demo__intro">
+            <h3>Logins waiting to save</h3>
+            <p>Pending is where a login goes when it can't be saved straight away: you haven't chosen yet, it would change a saved password, or Nuvori for Windows is locked.</p>
+            <p class="fp-try">Try it: click the Nuvori button; the popup opens on Pending. Save, update and discard. Then pick <strong>Locked</strong> and save again.</p>
+            <p class="fp-where">In the browser: the Nuvori button in the toolbar, then <strong>Pending</strong>.</p>
+          </div>
+          <div class="fp-demo__mock">
+    <figure class="mk" id="ext-pending-mock" data-mk data-state="plock=false; ptheme=system; pmsg=; pchk=false; pcount=5; pwait=false; pa=on; pb=on; pc=on; pd=on; pe=on; pf=on; pg=on; ph=on; pdpick=" aria-label="Interactive example of Nuvori Password Fill in a browser, not the real extension">
+      <div class="ext-scen">
+        <span class="ext-scen__label" id="p-scen-label">Nuvori for Windows</span>
+        <div class="ext-scen__opts" role="radiogroup" aria-labelledby="p-scen-label">
+          <button type="button" role="radio" aria-checked="true" data-set="plock=false">Unlocked</button>
+          <button type="button" role="radio" aria-checked="false" data-set="plock=true">Locked</button>
+        </div>
+      </div>
+      <div class="mk-browser">
+        <div class="mk-browser__frame mk-app">
+          <div class="mk-browser__tabs" aria-hidden="true"><span class="mk-browser__tab"><span class="mk-browser__favicon"></span>My loans · Lakeside Library</span></div>
+          <div class="mk-browser__bar">
+            <span class="mk-browser__navs" aria-hidden="true"><span class="mi mi-back" aria-hidden="true"></span><span class="mi mi-forward" aria-hidden="true"></span><span class="mi mi-reload" aria-hidden="true"></span></span>
+            <span class="mk-browser__url"><span class="mi mi-lock" aria-hidden="true"></span><span><span class="mk-vh">Address: </span>library.lakeside.example</span></span>
+            <button class="mk-browser__ext" type="button" data-open="p-popup" data-unless="plock" aria-label="Nuvori: review a captured login"><img src="../../../assets/logo-96.webp" alt="" width="20" height="20"><span class="mk-badge mk-badge--warn" aria-hidden="true">!</span></button><button class="mk-browser__ext" type="button" data-open="p-popup" data-when="plock" hidden aria-label="Nuvori is locked"><img src="../../../assets/logo-96.webp" alt="" width="20" height="20"><span class="mk-badge mk-badge--warn" aria-hidden="true">L</span></button>
+          </div>
+          <div class="mk-browser__page">
+            <div class="mk-viewport">
+              <div class="mk-screen mk-site" data-screen="p-page">
+                <p class="mk-site__brand">Lakeside Library</p>
+                <div class="mk-site__card">
+                  <h4>My loans</h4>
+                  <p class="ext-site-sub">You're signed in as ada.park.</p>
+                  <p class="mk-site__fine">A sample site for this example.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="mk-popup mk-ext" data-overlay="p-popup" data-theme-from="ptheme" role="group" aria-label="Nuvori Password Fill" hidden>
+            <div class="mk-ext-head">
+              <span class="mk-mark mk-mark--lg"><span class="mi mi-ext-key" aria-hidden="true"></span></span>
+              <div class="mk-ext-head__text"><h4>Nuvori</h4><p>library.lakeside.example</p></div>
+              <span class="ext-theme">
+                <button class="mk-iconbtn ext-cycle" type="button" data-when="ptheme=system" data-set="ptheme=light" aria-label="Theme: system. Switch to light"><span class="mi mi-monitor" aria-hidden="true"></span></button>
+                <button class="mk-iconbtn ext-cycle" type="button" data-when="ptheme=light" data-set="ptheme=dark" aria-label="Theme: light. Switch to dark" hidden><span class="mi mi-sun" aria-hidden="true"></span></button>
+                <button class="mk-iconbtn ext-cycle" type="button" data-when="ptheme=dark" data-set="ptheme=system" aria-label="Theme: dark. Switch to system" hidden><span class="mi mi-moon" aria-hidden="true"></span></button>
+              </span>
+            </div>
+            <div class="ext-status">
+              <span class="ext-status__chip">
+                <span class="ext-chip mk-tone-info" data-when="pchk" hidden><span class="mi mi-progress mk-spin" aria-hidden="true"></span>Checking…</span>
+                <span class="ext-chip mk-tone-ok" data-unless="pchk" data-when="!plock"><span class="mi mi-success" aria-hidden="true"></span>Connected · Unlocked</span>
+                <span class="ext-chip mk-tone-warn" data-unless="pchk" data-when="plock" hidden><span class="mi mi-lock" aria-hidden="true"></span>Locked</span>
+              </span>
+              <button class="mk-btn mk-btn--text mk-btn--sm" type="button" data-when="plock" hidden data-set="pmsg=Enter your master password in the Nuvori window.">Unlock Nuvori</button>
+              <button class="mk-btn mk-btn--text mk-btn--sm" type="button" data-set="pchk=true">Retry</button>
+            </div>
+            <div class="mk-tabs" role="tablist" aria-label="Nuvori views">
+              <button class="mk-tab" type="button" role="tab" aria-selected="true" data-tab="p-site">This site</button>
+              <button class="mk-tab" type="button" role="tab" aria-selected="false" data-tab="p-pending">Pending <span class="mk-count" data-when="pcount" data-text="pcount">5</span></button>
+              <button class="mk-tab" type="button" role="tab" aria-selected="false" data-tab="p-settings">Settings</button>
+            </div>
+            <p class="mk-ext-msg" role="status" data-text="pmsg"></p>
+            <div data-panel="p-site" role="tabpanel" aria-label="This site">
+              <div class="mk-section-head"><h5>Saved logins</h5><button class="mk-btn mk-btn--text mk-btn--sm" type="button" data-set="pchk=true">Refresh</button></div>
+              <div class="mk-list mk-empty" data-unless="plock"><strong>No saved login for this site</strong><p>Sign in on the page and Nuvori will offer to save it.</p></div>
+            </div>
+            <div data-panel="p-pending" role="tabpanel" aria-label="Pending" hidden>
+              <div class="mk-section-head"><h5><span data-when="pcount" hidden>Waiting to save (<span data-text="pcount">5</span>)</span><span data-unless="pcount">Waiting to save</span></h5><button class="mk-btn mk-btn--text mk-btn--sm" type="button" data-when="pwait" hidden data-set="pmsg=Still waiting. Open and unlock Nuvori on Windows, then retry.">Try saving now</button></div>
+              <ul class="mk-list" aria-label="Encrypted logins waiting for the vault" data-when="pcount">
+                <li class="ext-pend" data-pkind="confirm" data-when="!plock" data-unless="pa=gone"><span class="ext-pend__host">library.lakeside.example</span><span class="ext-pend__state mk-tone-info"><span class="mi mi-ext-key" aria-hidden="true"></span><span>Captured from a sign-in form. Choose Save to keep it.</span></span><span class="mk-row-line" data-unless="pad"><button class="mk-btn mk-btn--primary mk-btn--sm" type="button" data-set="pa=gone; pmsg=Login saved.">Save</button><button class="mk-btn mk-btn--sm" type="button" data-set="pad=true">Discard</button></span><span class="ext-confirm" role="group" aria-label="Confirm" data-when="pad" hidden><span>Discard the pending login for library.lakeside.example?</span><span class="mk-row-line"><button class="mk-btn mk-btn--sm" type="button" data-set="pad=false">Cancel</button><button class="mk-btn mk-btn--primary mk-btn--sm" type="button" data-set="pad=false; pa=gone">OK</button></span></span></li>
+                <li class="ext-pend" data-pkind="generated" data-when="!plock" data-unless="pb=gone"><span class="ext-pend__host">cobaltcoffee.example</span><span class="ext-pend__state mk-tone-info"><span class="mi mi-ext-key" aria-hidden="true"></span><span>A strong password Nuvori filled here. If you used it, choose Save to keep it as a login.</span></span><span class="mk-row-line" data-unless="pbd"><button class="mk-btn mk-btn--primary mk-btn--sm" type="button" data-set="pb=gone; pmsg=Login saved.">Save</button><button class="mk-btn mk-btn--sm" type="button" data-set="pbd=true">Discard</button></span><span class="ext-confirm" role="group" aria-label="Confirm" data-when="pbd" hidden><span>Discard the pending login for cobaltcoffee.example?</span><span class="mk-row-line"><button class="mk-btn mk-btn--sm" type="button" data-set="pbd=false">Cancel</button><button class="mk-btn mk-btn--primary mk-btn--sm" type="button" data-set="pbd=false; pb=gone">OK</button></span></span></li>
+                <li class="ext-pend" data-pkind="review" data-when="!plock" data-unless="pc=gone"><span class="ext-pend__host">mail.northwind.example</span><span class="ext-pend__state mk-tone-warn"><span class="mi mi-info" aria-hidden="true"></span><span>A different password is saved for ada.park@northwind.example. Choose Update to replace it.</span></span><span class="mk-row-line" data-unless="pcd"><button class="mk-btn mk-btn--primary mk-btn--sm" type="button" data-set="pc=gone; pmsg=Password updated in your Windows vault.">Update</button><button class="mk-btn mk-btn--sm" type="button" data-set="pmsg=">Refresh review</button><button class="mk-btn mk-btn--sm" type="button" data-set="pcd=true">Discard</button></span><span class="ext-confirm" role="group" aria-label="Confirm" data-when="pcd" hidden><span>Discard the pending login for mail.northwind.example?</span><span class="mk-row-line"><button class="mk-btn mk-btn--sm" type="button" data-set="pcd=false">Cancel</button><button class="mk-btn mk-btn--primary mk-btn--sm" type="button" data-set="pcd=false; pc=gone">OK</button></span></span></li>
+                <li class="ext-pend" data-pkind="review" data-when="!plock" data-unless="pd=gone"><span class="ext-pend__host">tidewater.example</span><span class="ext-pend__state mk-tone-warn"><span class="mi mi-info" aria-hidden="true"></span><span>Choose which saved account to update.</span></span><span class="ext-choices" role="radiogroup" aria-label="Saved accounts"><button class="mk-choice" type="button" role="radio" aria-checked="false" data-set="pdpick=home"><span class="mk-row__text"><span class="mk-row__title">Tidewater Energy</span><span class="mk-row__sub">ada.park@northwind.example</span></span></button><button class="mk-choice" type="button" role="radio" aria-checked="false" data-set="pdpick=old"><span class="mk-row__text"><span class="mk-row__title">Tidewater Energy (old account)</span><span class="mk-row__sub">ada.park@northwind.example</span></span></button></span><span class="mk-row-line" data-unless="pdd"><button class="mk-btn mk-btn--primary mk-btn--sm" type="button" disabled data-unless="pdpick">Update</button><button class="mk-btn mk-btn--primary mk-btn--sm" type="button" data-when="pdpick" hidden data-set="pd=gone; pmsg=Password updated in your Windows vault.">Update</button><button class="mk-btn mk-btn--sm" type="button" data-set="pmsg=">Refresh review</button><button class="mk-btn mk-btn--sm" type="button" data-set="pdd=true">Discard</button></span><span class="ext-confirm" role="group" aria-label="Confirm" data-when="pdd" hidden><span>Discard the pending login for tidewater.example?</span><span class="mk-row-line"><button class="mk-btn mk-btn--sm" type="button" data-set="pdd=false">Cancel</button><button class="mk-btn mk-btn--primary mk-btn--sm" type="button" data-set="pdd=false; pd=gone">OK</button></span></span></li>
+                <li class="ext-pend" data-pkind="review" data-when="!plock" data-unless="pe=gone"><span class="ext-pend__host">play.larkspur.example</span><span class="ext-pend__state mk-tone-warn"><span class="mi mi-info" aria-hidden="true"></span><span>A different password is saved for adapark on larkspur.example. Choose Update to replace it.</span></span><span class="mk-row-line" data-unless="ped"><button class="mk-btn mk-btn--primary mk-btn--sm" type="button" data-set="pe=gone; pmsg=Password updated in your Windows vault.">Update</button><button class="mk-btn mk-btn--sm" type="button" data-set="pe=gone; pmsg=Login saved.">Save as new</button><button class="mk-btn mk-btn--sm" type="button" data-set="pmsg=">Refresh review</button><button class="mk-btn mk-btn--sm" type="button" data-set="ped=true">Discard</button></span><span class="ext-confirm" role="group" aria-label="Confirm" data-when="ped" hidden><span>Discard the pending login for play.larkspur.example?</span><span class="mk-row-line"><button class="mk-btn mk-btn--sm" type="button" data-set="ped=false">Cancel</button><button class="mk-btn mk-btn--primary mk-btn--sm" type="button" data-set="ped=false; pe=gone">OK</button></span></span></li>
+                <li class="ext-pend" data-pkind="confirm" data-when="plock" data-unless="pf=gone" hidden><span class="ext-pend__host">library.lakeside.example</span><span class="ext-pend__state mk-tone-info" data-unless="pf=wait"><span class="mi mi-ext-key" aria-hidden="true"></span><span>Captured from a sign-in form. Choose Save to keep it.</span></span><span class="ext-pend__state mk-tone-neutral" data-when="pf=wait" hidden data-pwait><span class="mi mi-codes" aria-hidden="true"></span><span>Encrypted. Waiting for the Windows vault to unlock.</span></span><span class="mk-row-line" data-unless="pfd"><button class="mk-btn mk-btn--primary mk-btn--sm" type="button" data-unless="pf=wait" data-set="pf=wait; pmsg=Encrypted. Saves when Windows unlocks.">Save</button><button class="mk-btn mk-btn--sm" type="button" data-set="pfd=true">Discard</button></span><span class="ext-confirm" role="group" aria-label="Confirm" data-when="pfd" hidden><span>Discard the pending login for library.lakeside.example?</span><span class="mk-row-line"><button class="mk-btn mk-btn--sm" type="button" data-set="pfd=false">Cancel</button><button class="mk-btn mk-btn--primary mk-btn--sm" type="button" data-set="pfd=false; pf=gone">OK</button></span></span></li>
+                <li class="ext-pend" data-pkind="generated" data-when="plock" data-unless="pg=gone" hidden><span class="ext-pend__host">cobaltcoffee.example</span><span class="ext-pend__state mk-tone-info" data-unless="pg=wait"><span class="mi mi-ext-key" aria-hidden="true"></span><span>A strong password Nuvori filled here. If you used it, choose Save to keep it as a login.</span></span><span class="ext-pend__state mk-tone-neutral" data-when="pg=wait" hidden data-pwait><span class="mi mi-codes" aria-hidden="true"></span><span>Encrypted. Waiting for the Windows vault to unlock.</span></span><span class="mk-row-line" data-unless="pgd"><button class="mk-btn mk-btn--primary mk-btn--sm" type="button" data-unless="pg=wait" data-set="pg=wait; pmsg=Encrypted. Saves when Windows unlocks.">Save</button><button class="mk-btn mk-btn--sm" type="button" data-set="pgd=true">Discard</button></span><span class="ext-confirm" role="group" aria-label="Confirm" data-when="pgd" hidden><span>Discard the pending login for cobaltcoffee.example?</span><span class="mk-row-line"><button class="mk-btn mk-btn--sm" type="button" data-set="pgd=false">Cancel</button><button class="mk-btn mk-btn--primary mk-btn--sm" type="button" data-set="pgd=false; pg=gone">OK</button></span></span></li>
+                <li class="ext-pend" data-pkind="wait" data-when="plock" data-unless="ph=gone" hidden><span class="ext-pend__host">juniper.example</span><span class="ext-pend__state mk-tone-neutral" data-pwait><span class="mi mi-codes" aria-hidden="true"></span><span>Encrypted. Waiting for the Windows vault to unlock.</span></span><span class="mk-row-line" data-unless="phd"><button class="mk-btn mk-btn--sm" type="button" data-set="phd=true">Discard</button></span><span class="ext-confirm" role="group" aria-label="Confirm" data-when="phd" hidden><span>Discard the pending login for juniper.example?</span><span class="mk-row-line"><button class="mk-btn mk-btn--sm" type="button" data-set="phd=false">Cancel</button><button class="mk-btn mk-btn--primary mk-btn--sm" type="button" data-set="phd=false; ph=gone">OK</button></span></span></li>
+              </ul>
+              <div class="mk-list mk-empty" data-unless="pcount" hidden><strong>Nothing waiting</strong><p>Captured logins stay encrypted here until you choose Save or Update.</p></div>
+            </div>
+            <div data-panel="p-settings" role="tabpanel" aria-label="Settings" hidden>
+              <div class="mk-group">
+                <h5>Appearance</h5>
+                <div class="mk-segmented" role="radiogroup" aria-label="Theme">
+                  <button type="button" role="radio" aria-checked="true" data-set="ptheme=system">System</button>
+                  <button type="button" role="radio" aria-checked="false" data-set="ptheme=light">Light</button>
+                  <button type="button" role="radio" aria-checked="false" data-set="ptheme=dark">Dark</button>
+                </div>
+              </div>
+              <p class="ext-hint ext-more-settings">The other settings are in the example under <a href="#settings">Settings</a>, further down this page.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+      <figcaption class="mk-cap"><span>The popup's Pending tab, with logins waiting in each state.</span><button class="mk-reset" type="button" data-reset><span class="mi mi-start-over mi--sm" aria-hidden="true"></span>Start over</button></figcaption>
+    </figure>
+          </div>
+          <div class="fp-demo__parts">
+            <h4>What each part means</h4>
+            <dl class="fp-parts">
+              <div><dt>Pending, Waiting to save (5)</dt><dd>Logins the extension captured, kept encrypted until you decide or until Nuvori can save them. The number is how many wait. When one waits for your answer, the popup opens on this tab by itself, and the toolbar button shows an amber <strong>!</strong>. One you haven't answered stays 2 minutes, as long as the card on the page does; one you chose to save, or a strong password, stays up to 7 days.</dd></div>
+              <div><dt>library.lakeside.example, Captured from a sign-in form</dt><dd>A login you just signed in with: the one the card at the top right of the page offers to save. <strong>Save</strong> saves it: <strong>Login saved.</strong></dd></div>
+              <div><dt>cobaltcoffee.example, A strong password Nuvori filled here</dt><dd>A password Nuvori made for a sign-up form. If you used it, choose <strong>Save</strong> to keep it as a login. Nuvori keeps it here so a new password is never lost.</dd></div>
+              <div><dt>A different password is saved for …</dt><dd>A sign-in with a new password for a login you have. <strong>Update</strong> replaces the saved password (<strong>Password updated in your Windows vault.</strong>), and Nuvori for Windows keeps the old one under Previous passwords. <strong>Refresh review</strong> checks again.</dd></div>
+              <div><dt>Choose which saved account to update.</dt><dd>Two saved logins match. Pick one, and <strong>Update</strong> turns on.</dd></div>
+              <div><dt>… on larkspur.example, Save as new</dt><dd>The matching login is saved for another page of the same site, so it may be another account. <strong>Save as new</strong> keeps both.</dd></div>
+              <div><dt>Encrypted. Waiting for the Windows vault to unlock.</dt><dd>Pick <strong>Locked</strong> above. A login you chose to save waits, encrypted, until you unlock Nuvori for Windows; then it saves by itself. <strong>Save</strong> while locked says <strong>Encrypted. Saves when Windows unlocks.</strong></dd></div>
+              <div><dt>Try saving now</dt><dd>Shown while a login waits for the vault. It tries again: <strong>Still waiting. Open and unlock Nuvori on Windows, then retry.</strong>, or <strong>All pending logins are saved.</strong></dd></div>
+              <div><dt>Discard</dt><dd>Asks <strong>Discard the pending login for …?</strong> (the browser's own OK and Cancel), then deletes it from Pending. Nothing is saved.</dd></div>
+            </dl>
+            <p class="fp-note">Pending keeps only encrypted copies: the extension can't read the passwords in it. Only Nuvori for Windows can, when it saves them.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="fp-section" id="settings" aria-labelledby="settings-h">
+        <h2 id="settings-h">Settings</h2>
+        <p class="fp-section__lead">The extension's own settings, from the theme to the browser's password manager.</p>
+
+        <div class="fp-demo fp-demo--wide">
+          <div class="fp-demo__intro">
+            <h3>Every setting</h3>
+            <p>Settings holds the extension's own choices. They stay in this browser; Nuvori for Windows has its own <a href="../../windows/">settings for the extension</a>, such as which browsers are connected.</p>
+            <p class="fp-try">Try it: click the Nuvori button, then <strong>Settings</strong>. Switch things on and off, remove a site and test the connection. Pick another browser above to see what changes.</p>
+            <p class="fp-where">In the browser: the Nuvori button in the toolbar, then <strong>Settings</strong>.</p>
+          </div>
+          <div class="fp-demo__mock">
+    <figure class="mk" id="ext-settings-mock" data-mk data-state="gb=chrome; gtheme=system; gmsg=; gchk=false; gbs=false; gba=false; gbnote=; gpath=chrome://password-manager/settings; gchrome=true; gnever=true; gnosug=true; gnosign=true" aria-label="Interactive example of Nuvori Password Fill in a browser, not the real extension">
+      <div class="ext-scen">
+        <span class="ext-scen__label" id="g-scen-label">The browser</span>
+        <div class="ext-scen__opts" role="radiogroup" aria-labelledby="g-scen-label">
+          <button type="button" role="radio" aria-checked="true" data-set="gb=chrome">Chrome</button>
+          <button type="button" role="radio" aria-checked="false" data-set="gb=edge">Edge</button>
+          <button type="button" role="radio" aria-checked="false" data-set="gb=brave">Brave</button>
+          <button type="button" role="radio" aria-checked="false" data-set="gb=firefox">Firefox</button>
+          <button type="button" role="radio" aria-checked="false" data-set="gb=managed">Chrome, managed at work</button>
+        </div>
+      </div>
+      <div class="mk-browser">
+        <div class="mk-browser__frame mk-app">
+          <div class="mk-browser__tabs" aria-hidden="true"><span class="mk-browser__tab"><span class="mk-browser__favicon"></span>Inbox · Northwind Mail</span></div>
+          <div class="mk-browser__bar">
+            <span class="mk-browser__navs" aria-hidden="true"><span class="mi mi-back" aria-hidden="true"></span><span class="mi mi-forward" aria-hidden="true"></span><span class="mi mi-reload" aria-hidden="true"></span></span>
+            <span class="mk-browser__url"><span class="mi mi-lock" aria-hidden="true"></span><span><span class="mk-vh">Address: </span>mail.northwind.example</span></span>
+            <button class="mk-browser__ext" type="button" data-open="g-popup" aria-label="Nuvori: 2 saved logins for this site"><img src="../../../assets/logo-96.webp" alt="" width="20" height="20"><span class="mk-badge" aria-hidden="true">2</span></button>
+          </div>
+          <div class="mk-browser__page">
+            <div class="mk-viewport">
+              <div class="mk-screen mk-site" data-screen="g-page">
+                <p class="mk-site__brand">Northwind Mail</p>
+                <div class="mk-site__card">
+                  <h4>Inbox</h4>
+                  <p class="ext-site-sub">You're signed in to the sample site.</p>
+                  <p class="mk-site__fine">A sample site for this example.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="mk-popup mk-ext" data-overlay="g-popup" data-theme-from="gtheme" role="group" aria-label="Nuvori Password Fill" hidden>
+            <div class="mk-ext-head">
+              <span class="mk-mark mk-mark--lg"><span class="mi mi-ext-key" aria-hidden="true"></span></span>
+              <div class="mk-ext-head__text"><h4>Nuvori</h4><p>mail.northwind.example</p></div>
+              <span class="ext-theme">
+                <button class="mk-iconbtn ext-cycle" type="button" data-when="gtheme=system" data-set="gtheme=light" aria-label="Theme: system. Switch to light"><span class="mi mi-monitor" aria-hidden="true"></span></button>
+                <button class="mk-iconbtn ext-cycle" type="button" data-when="gtheme=light" data-set="gtheme=dark" aria-label="Theme: light. Switch to dark" hidden><span class="mi mi-sun" aria-hidden="true"></span></button>
+                <button class="mk-iconbtn ext-cycle" type="button" data-when="gtheme=dark" data-set="gtheme=system" aria-label="Theme: dark. Switch to system" hidden><span class="mi mi-moon" aria-hidden="true"></span></button>
+              </span>
+            </div>
+            <div class="ext-status">
+              <span class="ext-status__chip">
+                <span class="ext-chip mk-tone-info" data-when="gchk" hidden><span class="mi mi-progress mk-spin" aria-hidden="true"></span>Checking…</span>
+                <span class="ext-chip mk-tone-ok" data-unless="gchk"><span class="mi mi-success" aria-hidden="true"></span>Connected · Unlocked</span>
+              </span>
+              <button class="mk-btn mk-btn--text mk-btn--sm" type="button" data-set="gchk=true">Retry</button>
+            </div>
+            <span class="ext-chip ext-chip--small mk-tone-ok" data-when="gbs" hidden><span class="mi mi-success" aria-hidden="true"></span>Browser saving: off (Nuvori)</span>
+            <div class="mk-tabs" role="tablist" aria-label="Nuvori views">
+              <button class="mk-tab" type="button" role="tab" aria-selected="true" data-tab="g-site">This site</button>
+              <button class="mk-tab" type="button" role="tab" aria-selected="false" data-tab="g-pending">Pending</button>
+              <button class="mk-tab" type="button" role="tab" aria-selected="false" data-tab="g-settings">Settings</button>
+            </div>
+            <p class="mk-ext-msg" role="status" data-text="gmsg"></p>
+            <div data-panel="g-site" role="tabpanel" aria-label="This site">
+              <div class="mk-section-head"><h5>Saved logins</h5><button class="mk-btn mk-btn--text mk-btn--sm" type="button" data-set="gchk=true">Refresh</button></div>
+              <ul class="mk-list" aria-label="Saved logins for this site">
+                <li class="mk-row"><span class="mk-avatar"><span class="mi mi-ext-key mi--sm" aria-hidden="true"></span></span><span class="mk-row__text"><span class="mk-row__title">Northwind Mail <span class="ext-tag" title="A passkey for this account is saved in Nuvori. Sign in with it from the site's passkey option.">Passkey</span></span><span class="mk-row__sub">ada.park@northwind.example</span></span><span class="mk-row__end"><button class="mk-iconbtn" type="button" data-copy="ada.park@northwind.example" data-copy-toast="" data-set="gmsg=Username copied." aria-label="Copy username"><span class="mi mi-user" aria-hidden="true"></span></button><button class="mk-iconbtn" type="button" data-copy="Lantern-Orbit-Maple-42" data-copy-toast="" data-set="gmsg=Password copied." aria-label="Copy password"><span class="mi mi-copy" aria-hidden="true"></span></button><button class="mk-btn mk-btn--primary mk-btn--sm" type="button" data-set="gmsg=No supported sign-in form was found. Open the site's login form and try again.">Fill</button></span></li>
+                <li class="mk-row"><span class="mk-avatar"><span class="mi mi-ext-key mi--sm" aria-hidden="true"></span></span><span class="mk-row__text"><span class="mk-row__title">Northwind Mail</span><span class="mk-row__sub">ada.work@northwind.example</span></span><span class="mk-row__end"><button class="mk-iconbtn" type="button" data-copy="ada.work@northwind.example" data-copy-toast="" data-set="gmsg=Username copied." aria-label="Copy username"><span class="mi mi-user" aria-hidden="true"></span></button><button class="mk-iconbtn" type="button" data-copy="Tidal-Lamp-Fjord-26" data-copy-toast="" data-set="gmsg=Password copied." aria-label="Copy password"><span class="mi mi-copy" aria-hidden="true"></span></button><button class="mk-btn mk-btn--primary mk-btn--sm" type="button" data-set="gmsg=No supported sign-in form was found. Open the site's login form and try again.">Fill</button></span></li>
+              </ul>
+            </div>
+            <div data-panel="g-pending" role="tabpanel" aria-label="Pending" hidden>
+              <div class="mk-list mk-empty"><strong>Nothing waiting</strong><p>Captured logins stay encrypted here until you choose Save or Update.</p></div>
+            </div>
+            <div data-panel="g-settings" role="tabpanel" aria-label="Settings" hidden>
+              <div class="mk-group">
+                <h5>Appearance</h5>
+                <div class="mk-segmented" role="radiogroup" aria-label="Theme">
+                  <button type="button" role="radio" aria-checked="true" data-set="gtheme=system">System</button>
+                  <button type="button" role="radio" aria-checked="false" data-set="gtheme=light">Light</button>
+                  <button type="button" role="radio" aria-checked="false" data-set="gtheme=dark">Dark</button>
+                </div>
+              </div>
+              <div class="mk-group">
+                <div class="mk-switch-row"><span id="g-sw-suggest"><span class="mk-switch-row__title">Suggest logins in pages</span><span class="mk-switch-row__sub">Show saved logins under sign-in fields.</span></span><button class="mk-switch" type="button" role="switch" aria-checked="true" aria-labelledby="g-sw-suggest" data-toggle="gsug"></button></div>
+                <div class="mk-switch-row"><span id="g-sw-unlock"><span class="mk-switch-row__title">Ask to unlock when the browser starts</span><span class="mk-switch-row__sub">Nuvori opens a small password window, then keeps running in the Windows tray. You can also turn this off per browser in the Nuvori app, under Settings.</span></span><button class="mk-switch" type="button" role="switch" aria-checked="true" aria-labelledby="g-sw-unlock" data-toggle="gunl"></button></div>
+              </div>
+              <div class="mk-group">
+                <h5>Fill and save more than logins</h5>
+                <div class="mk-switch-row"><span id="g-sw-cards"><span class="mk-switch-row__title">Cards</span><span class="mk-switch-row__sub">Number and expiry fill in one click. The security code asks for Windows Hello or your master password first.</span></span><button class="mk-switch" type="button" role="switch" aria-checked="true" aria-labelledby="g-sw-cards" data-toggle="gcard"></button></div>
+                <div class="mk-switch-row"><span id="g-sw-profiles"><span class="mk-switch-row__title">Addresses and contact details</span><span class="mk-switch-row__sub">Name, email, phone and address from your Nuvori profiles.</span></span><button class="mk-switch" type="button" role="switch" aria-checked="true" aria-labelledby="g-sw-profiles" data-toggle="gprof"></button></div>
+                <div class="mk-switch-row"><span id="g-sw-codes"><span class="mk-switch-row__title">Authenticator codes</span><span class="mk-switch-row__sub">Suggest the current code on two-step sign-in pages.</span></span><button class="mk-switch" type="button" role="switch" aria-checked="true" aria-labelledby="g-sw-codes" data-toggle="gcode"></button></div>
+                <div class="mk-switch-row"><span id="g-sw-offer"><span class="mk-switch-row__title">Offer to save new cards and addresses</span><span class="mk-switch-row__sub">After you submit a form. Security codes are never saved from a page.</span></span><button class="mk-switch" type="button" role="switch" aria-checked="true" aria-labelledby="g-sw-offer" data-toggle="goffer"></button></div>
+              </div>
+              <div class="mk-group">
+                <h5>Browser password manager</h5>
+                <div class="mk-switch-row"><span id="g-sw-saving"><span class="mk-switch-row__title">Use Nuvori instead of the browser's password manager</span><span class="mk-switch-row__sub">Turns off the browser's “Save password?” prompts.</span></span><button class="mk-switch" type="button" role="switch" aria-checked="false" aria-labelledby="g-sw-saving" data-toggle="gbs"></button></div>
+                <div class="mk-switch-row ext-sub-row" data-unless="gb=firefox"><span id="g-sw-autofill"><span class="mk-switch-row__title">Also turn off the browser's address and card autofill</span></span><button class="mk-switch" type="button" role="switch" aria-checked="false" aria-labelledby="g-sw-autofill" data-toggle="gba" disabled></button></div>
+                <p class="ext-pm-note mk-tone-warn" role="status" data-when="gbnote" data-text="gbnote" hidden></p>
+                <p class="mk-switch-row__sub">Passwords already saved in the browser still show up in its own suggestions. Extensions can't hide them. Turning this off, or removing Nuvori, gives these settings back to the browser.</p>
+                <details class="ext-move">
+                  <summary>Move your passwords to Nuvori</summary>
+                  <ol>
+                    <li>Export them from <code data-text="gpath">chrome://password-manager/settings</code>.</li>
+                    <li>Import the file into Nuvori on your phone, then delete the file.</li>
+                    <li>Delete the passwords from the browser so its suggestions stop.</li>
+                  </ol>
+                  <button class="mk-btn mk-btn--sm" type="button" data-when="gchrome" data-set="gmsg=Open a new tab and go to chrome://password-manager/settings">Open password settings</button>
+                </details>
+              </div>
+              <div class="mk-group">
+                <h5>Never save on</h5>
+                <ul class="ext-sites" aria-label="Sites where Nuvori never offers to save">
+                  <li data-when="gnever"><span>library.lakeside.example</span><button class="mk-btn mk-btn--text mk-btn--sm" type="button" data-set="gnever=false">Remove</button></li>
+                </ul><p class="mk-switch-row__sub" data-unless="gnever" hidden>No sites.</p>
+                <h5>Don't suggest on</h5>
+                <ul class="ext-sites" aria-label="Sites without inline suggestions">
+                  <li data-when="gnosug"><span>cobaltcoffee.example</span><button class="mk-btn mk-btn--text mk-btn--sm" type="button" data-set="gnosug=false">Remove</button></li>
+                </ul><p class="mk-switch-row__sub" data-unless="gnosug" hidden>No sites.</p>
+                <h5>Don't ask about sign-in methods on</h5>
+                <p class="mk-switch-row__sub">Nuvori can't see a sign-in finished in the browser's own account dialog (Google One Tap and some "Sign in with Google" buttons in Chrome), so it never asks about those.</p>
+                <ul class="ext-sites" aria-label="Sites where Nuvori never asks to remember a sign-in method">
+                  <li data-when="gnosign"><span>juniper.example</span><button class="mk-btn mk-btn--text mk-btn--sm" type="button" data-set="gnosign=false">Remove</button></li>
+                </ul><p class="mk-switch-row__sub" data-unless="gnosign" hidden>No sites.</p>
+              </div>
+              <div class="mk-group">
+                <div class="mk-section-head ext-tight"><h5>Diagnostics</h5><span class="mk-row-line"><button class="mk-btn mk-btn--sm" type="button" data-ext-test>Test connection</button><button class="mk-btn mk-btn--text mk-btn--sm" type="button" data-ext-clear>Clear</button></span></div>
+                <p class="mk-switch-row__sub">Recent extension events. No usernames or passwords are recorded.</p>
+                <ol class="ext-diag" aria-label="Recent extension events">
+                  <li><span class="ext-diag__time">09:41:07</span><span class="ext-diag__what">Fill in page · mail.northwind.example</span><span class="ext-diag__status mk-tone-ok">ok</span></li>
+                  <li><span class="ext-diag__time">09:40:52</span><span class="ext-diag__what">Find logins · mail.northwind.example</span><span class="ext-diag__status mk-tone-ok">ok</span></li>
+                  <li><span class="ext-diag__time">09:38:15</span><span class="ext-diag__what">Encrypt capture · library.lakeside.example</span><span class="ext-diag__status mk-tone-ok">sealed</span></li>
+                  <li><span class="ext-diag__time">09:36:40</span><span class="ext-diag__what">Find logins · juniper.example</span><span class="ext-diag__status mk-tone-warn">locked</span></li>
+                  <li><span class="ext-diag__time">09:30:11</span><span class="ext-diag__what">Status check</span><span class="ext-diag__status mk-tone-err">desktop unavailable</span></li>
+                </ol>
+                <p class="mk-switch-row__sub ext-diag-empty" hidden>No events yet.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <figcaption class="mk-cap"><span>The popup's Settings tab, in the browser you pick.</span><button class="mk-reset" type="button" data-reset><span class="mi mi-start-over mi--sm" aria-hidden="true"></span>Start over</button></figcaption>
+    </figure>
+          </div>
+          <div class="fp-demo__parts">
+            <h4>What each part means</h4>
+            <dl class="fp-parts">
+              <div><dt>Appearance: System, Light, Dark</dt><dd>The theme of the popup and of Nuvori's lists and cards on pages. The button at the top of the popup goes through the same three. Their accent and background colors follow the ones you chose in Nuvori for Windows.</dd></div>
+              <div><dt>Suggest logins in pages</dt><dd>Off: no list under sign-in fields and no strong-password offer, but Nuvori still offers to save a login after you sign in. <strong>In-page suggestions are off. Use this popup to fill.</strong></dd></div>
+              <div><dt>Ask to unlock when the browser starts</dt><dd><a href="../#unlock">Unlocking from the browser</a> shows it. Off: <strong>Nuvori won't ask when the browser starts. Use Unlock Nuvori when you need it.</strong></dd></div>
+              <div><dt>Cards, Addresses and contact details, Authenticator codes</dt><dd>Which other kinds Nuvori fills. With Cards or Addresses off, they show neither on pages nor in the popup. With Authenticator codes off, pages no longer offer codes, but the popup still lists them. All three are on at first.</dd></div>
+              <div><dt>Offer to save new cards and addresses</dt><dd>The card at the top right after you submit a payment or address form. A card's security code is never saved from a page.</dd></div>
+              <div><dt>Use Nuvori instead of the browser's password manager</dt><dd>Off at first. Turning it on asks the browser for one more permission, then turns off the browser's own “Save password?”, so only Nuvori asks: <strong>The browser won't offer to save passwords. Nuvori will.</strong> The chip <strong>Browser saving: off (Nuvori)</strong> then shows at the top. Turning it off gives the setting back to the browser.</dd></div>
+              <div><dt>Also turn off the browser's address and card autofill</dt><dd>Works once the switch above is on. Browsers built on Firefox don't have it, because they don't let an extension turn their autofill off.</dd></div>
+              <div><dt>Your organization controls this setting</dt><dd>Pick <strong>Chrome, managed at work</strong>. Where a company policy controls the browser's password saving, Nuvori can't change it and says so. Another extension in charge of it gives <strong>Another extension controls this setting, so Nuvori can't change it.</strong></dd></div>
+              <div><dt>Move your passwords to Nuvori</dt><dd>Three steps, with the address of the browser's own password page (it differs per browser; pick one above). In Chrome, <strong>Open password settings</strong> opens that page in a new tab; this example can't open it, so it shows the extension's fallback message instead.</dd></div>
+              <div><dt>Never save on, Don't suggest on, Don't ask about sign-in methods on</dt><dd>The sites you answered <strong>Never for this site</strong> or <strong>Don't suggest on this site</strong> on the page. <strong>Remove</strong> lets Nuvori offer again there.</dd></div>
+              <div><dt>Diagnostics, Test connection, Clear</dt><dd>The last 20 things the extension did, for when something doesn't work: the time, the action, the site and the result, never a username or password. They're kept only until the browser closes. <strong>Test connection</strong> asks Nuvori for Windows and adds a line; <strong>Clear</strong> empties the list.</dd></div>
+            </dl>
+          </div>
+        </div>
+      </section>
+
+      <section class="fp-next" aria-labelledby="next-h">
+        <h2 id="next-h">Next</h2>
+        <ul>
+          <li><a href="../">Nuvori Password Fill</a>: setting it up, the toolbar button and unlocking, the browsers it works in and how it keeps your logins safe.</li>
+          <li><a href="../in-page/">Nuvori Password Fill on websites</a>: the list under a field and the card at the top right, on sample sites.</li>
+          <li><a href="../../windows/">Nuvori for Windows</a>: where your logins, cards, addresses and codes are kept.</li>
+          <li><a href="../../">All features</a>.</li>
+        </ul>
+      </section>
+    </div>
+  </main>
+
+  <footer class="foot">
+    <div class="wrap foot__inner">
+      <div class="foot__brand">
+        <a class="brand" href="../../../"><img src="../../../assets/logo-96.webp" alt="" width="30" height="30" loading="lazy" decoding="async">Nuvori</a>
+        <p>Yours, by design.</p>
+      </div>
+      <nav class="foot__nav" aria-label="Footer">
+        <div>
+          <p class="foot__head">Guides</p>
+          <ul>
+            <li><a href="../../../features/">Features</a></li>
+            <li><a href="../../../browsers/">Browsers</a></li>
+            <li><a href="../../../import-passwords/">Import passwords</a></li>
+            <li><a href="../../../android/">Android</a></li>
+          </ul>
+        </div>
+        <div>
+          <p class="foot__head">Help</p>
+          <ul>
+            <li><a href="../../../faq/">FAQ</a></li>
+            <li><a href="https://github.com/santoshkanumuri/vault_apk_windows/issues" target="_blank" rel="noopener">Report an issue</a></li>
+            <li><a href="https://docs.google.com/forms/d/e/1FAIpQLSeRYpiuXKW2HwlzFx-wK_J8wFL1630JriA-IfdmaA2KCeuSaw/viewform" target="_blank" rel="noopener">Join testing</a></li>
+          </ul>
+        </div>
+        <div>
+          <p class="foot__head">Nuvori</p>
+          <ul>
+            <li><a href="../../../#download">Download</a></li>
+            <li><a href="../../../privacy/">Privacy policy</a></li>
+            <li><a href="../../../terms/">Terms of service</a></li>
+            <li><a href="https://github.com/santoshkanumuri/vault_apk_windows">Windows app on GitHub</a></li>
+            <li><a href="https://github.com/santoshkanumuri/vault_apk">Android app on GitHub</a></li>
+          </ul>
+        </div>
+      </nav>
+      <p class="foot__fine">© <span data-year>2026</span> Nuvori. Microsoft Store, Google Play, Wear OS and the browser names on this site are trademarks of their owners.</p>
+    </div>
+  </footer>
+
+  <div class="snack" id="snack" role="status" aria-live="polite"></div>
+  <script src="../../../site.js?v=20261123" defer></script>
+  <script src="../../mock.js?v=20261203" defer></script>
+  <script src="../extension.js?v=20261203" defer></script>
+  <script src="popup.js?v=20261203" defer></script>
+</body>
+</html>
