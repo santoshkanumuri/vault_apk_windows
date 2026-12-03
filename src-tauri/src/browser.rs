@@ -948,7 +948,7 @@ mod protocol_addition_tests {
         let response = BrowserResponse::unavailable("r".into()).with_features();
         let json = serde_json::to_value(&response).unwrap();
         assert_eq!(json["features"], serde_json::json!(["status_no_origin", "login_title", "password_only", "multi_update", "unlock_prompt",
-            "cards", "profiles", "codes", "save_details", "login_edit", "related_logins", "all_logins", "startup_browsers",
+            "cards", "profiles", "codes", "save_details", "login_edit", "related_logins", "all_logins", "startup_browsers", "copy_secret",
             "same_site_logins"]));
         assert!(serde_json::to_value(BrowserResponse::unavailable("r".into())).unwrap().get("features").is_none());
     }
