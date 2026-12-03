@@ -25,7 +25,7 @@ const state = {
   revision: 1,
   entries: [
     entry({ type: "PASSWORD", title: "GitHub", primaryValue: "dev@example.com", secondaryValue: "correct-horse-battery", tertiaryValue: "https://github.com/login", favorite: true, tags: "work, code" }, 30),
-    entry({ type: "PASSWORD", title: "Gmail", primaryValue: "someone@gmail.com", secondaryValue: "S3cure!mail-2026", tertiaryValue: "https://accounts.google.com" }, 120),
+    entry({ type: "PASSWORD", title: "Gmail", primaryValue: "someone@gmail.com", secondaryValue: "S3cure!mail-2026", tertiaryValue: "https://accounts.google.com", autofillOrigins: "https://mail.google.com\nhttps://myaccount.google.com" }, 120),
     entry({ type: "PASSWORD", title: "Café Münster", primaryValue: "guest", secondaryValue: "latte4ever", tertiaryValue: "https://cafe-muenster.de", notes: "Wi-Fi portal login" }, 600),
     entry({ type: "PASSWORD", title: "Netflix", primaryValue: "family@example.com", secondaryValue: "popcorn-night-42", tertiaryValue: "netflix.com" }, 2000),
     entry({ type: "PASSWORD", title: "Bank of Example", primaryValue: "jdoe", secondaryValue: "vault-door-77", tertiaryValue: "https://online.bank.example", favorite: true, tags: "finance" }, 4000),
@@ -161,10 +161,13 @@ function snapshot(): AppSnapshot {
 }
 
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-const quickSearchPresets = [{ id: "ctrl-shift-space", label: "Ctrl+Shift+Space" }, { id: "ctrl-alt-n", label: "Ctrl+Alt+N" }, { id: "ctrl-shift-l", label: "Ctrl+Shift+L" }];
+const quickSearchPresets = [{ id: "ctrl-shift-space", label: "Ctrl+Shift+Space" }, { id: "ctrl-shift-l", label: "Ctrl+Shift+L" }];
+/** The one-time line in Settings about a shortcut moved off a removed Ctrl+Alt preset: add ?moved to the URL. */
+const previewMoved = typeof location !== "undefined" && location.search.includes("moved");
+const mockMoved: { quickSearch: string | null; autoType: string | null } = { quickSearch: previewMoved ? "Ctrl+Alt+N" : null, autoType: previewMoved ? "Ctrl+Alt+A" : null };
 const quickSearch = (): QuickSearchStatus => {
   const preset = quickSearchPresets.find((item) => item.id === state.quickSearch.preset) ?? quickSearchPresets[0];
-  return { enabled: state.quickSearch.enabled, preset: preset.id, shortcut: preset.label, state: state.quickSearch.enabled ? "active" : "off", presets: quickSearchPresets };
+  return { enabled: state.quickSearch.enabled, preset: preset.id, shortcut: preset.label, state: state.quickSearch.enabled ? "active" : "off", presets: quickSearchPresets, movedFrom: mockMoved.quickSearch };
 };
 const requireUnlocked = () => { if (state.vault !== "unlocked") throw "Unlock the vault first"; };
 const appearanceId = /^[a-z][a-z0-9-]{0,31}$/;
@@ -181,6 +184,8 @@ const setAppearance = (accent: unknown, surface: unknown): Appearance => {
 // Previous passwords and Recently deleted (local_recovery.rs). Sample data: one login has history,
 // and one item was deleted on the phone.
 const mockHistory = new Map<string, Array<{ password: string; replacedAt: number }>>();
+/** The restore dialog's chosen file, and whether its backup was opened. */
+const mockRestore = { file: null as string | null, opened: false };
 const mockTrash: Array<{ id: string; itemId: string; kind: "entry" | "note"; itemType: string; title: string; deletedAt: number; deletedElsewhere: boolean; expiresAt: number; data: unknown; reason?: "" | "join" | "removal" }> = [];
 {
   const now = Date.now();
@@ -204,12 +209,19 @@ const mockBrowsers: MockBrowser[] = [
   { id: "vivaldi", name: "Vivaldi", family: "chromium", connected: false, askAtStart: true, lastSeen: null, registered: false },
   { id: "thorium", name: "Thorium Nightly", family: "unknown", connected: false, askAtStart: true, lastSeen: null, registered: false },
 ];
-const mockAutoTypeState = { enabled: false, preset: "ctrl-alt-a", pressEnter: true };
+const mockAutoTypeState = { enabled: false, preset: "ctrl-shift-u", pressEnter: true };
 const mockAutoLock = { minutes: 15, saved: false };
+/** "Allow screenshots of Nuvori" (screen_capture.rs); hidden from capture by default. */
+const mockScreenCapture = { allowed: false, thisRunOnly: false };
 const autoTypePresets = [{ id: "ctrl-alt-a", label: "Ctrl+Alt+A" }, { id: "ctrl-alt-k", label: "Ctrl+Alt+K" }, { id: "ctrl-shift-u", label: "Ctrl+Shift+U" }];
-const mockAutoType = () => ({ ...mockAutoTypeState, shortcut: autoTypePresets.find((p) => p.id === mockAutoTypeState.preset)?.label ?? "", state: mockAutoTypeState.enabled ? "active" : "off", presets: autoTypePresets });
+// Older versions also offered the Ctrl+Alt presets; the backend no longer does and moves a saved one to Ctrl+Shift+U (auto_type.rs).
+const mockAutoType = () => ({ ...mockAutoTypeState, shortcut: autoTypePresets.find((p) => p.id === mockAutoTypeState.preset)?.label ?? "", state: mockAutoTypeState.enabled ? "active" : "off", presets: autoTypePresets.filter((p) => !p.id.startsWith("ctrl-alt-")), movedFrom: mockMoved.autoType });
 let mockAutoTypeTarget: { title: string; app: string } | null = typeof location !== "undefined" && location.search.includes("autotype")
   ? { title: "Sign in to GitHub - GitHub Desktop", app: "GitHubDesktop.exe" } : null;
+/** When the last Windows Hello or master password check for card security codes passed (card_code.rs). */
+let mockCardCodeCheckedAt = 0;
+/** The item list never carries a card's security code, only whether it has one. */
+const withoutCardCode = (entry: VaultEntry): VaultEntry => entry.type === "CARD" ? { ...entry, fourthValue: "", hasSecurityCode: /\d/.test(entry.fourthValue) } : { ...entry };
 
 export async function mockInvoke(command: string, args: Record<string, unknown> = {}): Promise<unknown> {
   await delay(command.startsWith("list") || command.endsWith("status") || command === "app_snapshot" ? 30 : 250);
@@ -248,6 +260,15 @@ export async function mockInvoke(command: string, args: Record<string, unknown> 
       if (args.current === "wrong password") throw new Error("The current password is wrong.");
       log("success", "security", "Master password changed");
       return undefined;
+    // Like forgot_password.rs: the paired rule, the Windows Hello window, then the prompt ("cancel" cancels it).
+    case "set_master_password_with_hello":
+      requireUnlocked();
+      if (state.enrolled) throw new Error("Master password changes are unavailable on a paired PC. Paired devices keep your phone's master password: change it on your phone, and this PC asks for the new one.");
+      if (mockHelloUnlock() !== "ready") throw new Error("Windows Hello can't stand in for your master password now. It does only for a while after the master password was last entered.");
+      if (String(args.replacement ?? "").length < 12) throw new Error("Use a new master password with at least 12 characters.");
+      if (String(args.replacement).startsWith("cancel")) throw "Windows Hello was canceled";
+      log("success", "security", "Master password changed with Windows Hello");
+      return undefined;
     // Like AppState::start_fresh in lib.rs: no password, the typed word, and only while locked.
     case "start_fresh":
       if (args.confirmation !== "RESET") throw "Type RESET to confirm.";
@@ -259,17 +280,23 @@ export async function mockInvoke(command: string, args: Record<string, unknown> 
     case "auto_lock_status": return { minutes: mockAutoLock.minutes, saved: mockAutoLock.saved };
     case "set_auto_lock": mockAutoLock.minutes = Number(args.minutes) || 0; mockAutoLock.saved = true; return { minutes: mockAutoLock.minutes, saved: true };
     case "note_user_activity": return undefined;
+    case "screen_capture_status": return { ...mockScreenCapture };
+    case "set_screen_capture": mockScreenCapture.allowed = args.allowed === true; mockScreenCapture.thisRunOnly = false; log("info", "security", mockScreenCapture.allowed ? "Screenshots of Nuvori allowed" : "Nuvori hidden from screenshots again"); return { ...mockScreenCapture };
     case "quick_search_status": return quickSearch();
     case "set_quick_search":
       state.quickSearch = { enabled: args.enabled === true, preset: typeof args.preset === "string" ? args.preset : state.quickSearch.preset };
+      mockMoved.quickSearch = null;
       return quickSearch();
+    case "quick_search_notice_seen": mockMoved.quickSearch = null; return null;
     case "take_quick_search_request": return false;
     case "auto_type_status": return mockAutoType();
     case "set_auto_type":
       mockAutoTypeState.enabled = args.enabled === true;
       if (typeof args.preset === "string") mockAutoTypeState.preset = args.preset;
       if (typeof args.pressEnter === "boolean") mockAutoTypeState.pressEnter = args.pressEnter;
+      mockMoved.autoType = null;
       return mockAutoType();
+    case "auto_type_notice_seen": mockMoved.autoType = null; return null;
     // A recorded window, so the picker can be tried in the browser: add ?autotype to the URL.
     case "auto_type_pending": return mockAutoTypeTarget;
     case "auto_type_cancel": mockAutoTypeTarget = null; return null;
@@ -278,13 +305,28 @@ export async function mockInvoke(command: string, args: Record<string, unknown> 
     case "set_appearance": return setAppearance(args.accent, args.surface);
     case "hide_main_window": case "show_main_window": case "close_unlock_prompt": case "approve_card_code": case "decline_card_code": return null;
     case "pending_card_code": return { id: "preview", title: "Travel card", card: "Visa · •••• 1111 · 12/29", site: "shop.example", helloAvailable: false };
-    case "list_entries": requireUnlocked(); return state.entries.map((e) => ({ ...e }));
+    case "list_entries": requireUnlocked(); return state.entries.map(withoutCardCode);
     case "save_entry": {
       requireUnlocked();
-      const draft = args.entry as VaultEntry;
+      const { securityCodeChanged, hasSecurityCode: _has, ...draft } = args.entry as VaultEntry;
+      // As card_code.rs: a saved card keeps its code unless the editor changed it.
+      const before = state.entries.find((e) => e.id === draft.id);
+      if (before?.type === "CARD" && !securityCodeChanged) draft.fourthValue = before.fourthValue;
       const saved = { ...draft, id: draft.id ?? id(), createdAt: draft.createdAt ?? Date.now(), updatedAt: Date.now() };
       state.entries = [saved, ...state.entries.filter((e) => e.id !== saved.id)];
-      state.revision++; log("success", "items", "Item saved"); return saved;
+      state.revision++; log("success", "items", "Item saved"); return withoutCardCode(saved);
+    }
+    // CARD-1 (card_code.rs): a card's code needs a check within the last minute; any password but "wrong" passes.
+    case "check_for_card_code":
+      requireUnlocked();
+      if (args.password === "wrong") { log("warning", "security", "Card security code check failed"); throw "Wrong password or damaged vault key."; }
+      mockCardCodeCheckedAt = Date.now(); return null;
+    case "reveal_card_security_code": case "copy_card_security_code": {
+      requireUnlocked();
+      if (Date.now() - mockCardCodeCheckedAt > 60_000) return { status: "needsCheck" };
+      const code = (state.entries.find((e) => e.id === args.id && e.type === "CARD")?.fourthValue ?? "").replace(/\D/g, "");
+      if (!code) return { status: "noCode" };
+      return command === "copy_card_security_code" ? { status: "copied" } : { status: "shown", code };
     }
     case "delete_entry": {
       const gone = state.entries.find((e) => e.id === args.id);
@@ -335,6 +377,29 @@ export async function mockInvoke(command: string, args: Record<string, unknown> 
       log("success", "vault", `Encrypted backup saved with ${items} items and 0 photos`);
       return { fileName: `Nuvori backup ${String(args.today)}.pvault`, items, photos: 0 };
     }
+    case "restore_choose_file": requireUnlocked(); mockRestore.file = "Nuvori backup 2026-11-20.pvault"; mockRestore.opened = false; return mockRestore.file;
+    case "restore_open_backup": {
+      requireUnlocked();
+      if (!mockRestore.file) throw "Choose the backup file again.";
+      if (args.password === "wrong") { log("warning", "vault", "A backup couldn't be opened to restore"); throw "Wrong password, or the backup is damaged."; }
+      mockRestore.opened = true;
+      log("info", "vault", "Opened a backup to restore");
+      return { fileName: mockRestore.file, items: 3, codes: 1, folders: 1, photos: 0, passkeys: 0, sync: state.enrolled ? "member" : "none" };
+    }
+    case "restore_replace_vault": {
+      requireUnlocked();
+      if (!mockRestore.opened) throw "Open the backup again before replacing the vault.";
+      if (args.password === "wrong") { log("warning", "security", "Restore blocked: wrong password"); throw "Wrong password or damaged vault key."; }
+      mockRestore.file = null; mockRestore.opened = false;
+      state.entries = state.entries.slice(0, 2);
+      state.revision += 1;
+      state.notes = state.notes.slice(0, 1);
+      mockTrash.splice(0, mockTrash.length);
+      if (state.enrolled) { state.enrolled = false; log("warning", "pairing", "Left the sync group on this PC to restore a backup"); }
+      log("success", "vault", "Restored a backup with 3 items, 1 folders and 0 photos");
+      return snapshot();
+    }
+    case "restore_cancel": mockRestore.file = null; mockRestore.opened = false; return null;
     case "list_trash": requireUnlocked(); return mockTrash.map(({ data: _data, ...item }) => item);
     case "restore_trashed": {
       const item = mockTrash.find((t) => t.id === args.id);
@@ -370,6 +435,7 @@ export async function mockInvoke(command: string, args: Record<string, unknown> 
       state.notes = [saved, ...state.notes.filter((n) => n.id !== saved.id)]; state.revision++; log("success", "items", "Note saved"); return saved;
     }
     case "open_note_link": return null;
+    case "open_website": return null;
     case "duplicate_entry": {
       // As item_copy.rs: no password, card number, cardholder, security code or answer.
       requireUnlocked();
@@ -552,6 +618,8 @@ export async function mockInvoke(command: string, args: Record<string, unknown> 
     case "connect_browsers": return { browsers: ["chrome", "edge"], changed: true };
     case "build_status": return { version: "2.1.9", storeBuild: true, installerBuildInstalled: true, passkeyProvider: "off" } satisfies BuildStatus;
     case "open_windows_settings": return undefined;
+    case "start_at_sign_in_status": return { ...mockStartAtSignIn };
+    case "set_start_at_sign_in": mockStartAtSignIn.state = args.enabled === true ? "on" : "off"; return { ...mockStartAtSignIn };
     case "cloud_status": return { ...state.cloud };
     case "cloud_connect": state.cloud = { ...state.cloud, connected: true, account: "you@gmail.com", lastSync: new Date().toISOString() }; return { ...state.cloud };
     case "cloud_cancel_connect": return undefined;
@@ -560,3 +628,6 @@ export async function mockInvoke(command: string, args: Record<string, unknown> 
     default: throw `Command ${command} not found`;
   }
 }
+
+/** "Start Nuvori when you sign in to Windows" (start_at_sign_in.rs); off by default. */
+const mockStartAtSignIn: { state: "off" | "on" | "disabledByUser" | "disabledByPolicy" | "enabledByPolicy" } = { state: "off" };

@@ -2,6 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type { SignInsState } from "./signIns";
 import type { HelloUnlock } from "./helloWindow";
+import type { BackupReview } from "./backupFile";
 
 export type { SignIn, SignInsState } from "./signIns";
 
@@ -47,11 +48,17 @@ export type VaultEntry = {
   totpPeriod: number;
   /** A login's "Linked code": the id of an authenticator item in this vault, or "". */
   linkedAuthenticatorId: string;
+  /** A login's linked websites: exact https origins, one per line, that it also fills on. Android's "Fill and link" adds them; synced (lib/websites.ts). */
+  autofillOrigins?: string;
   notes: string;
   tags: string;
   favorite: boolean;
   /** Card color as opaque ARGB (0xFFRRGGBB); synced with the phone. */
   color?: number;
+  /** A card with a saved security code. The item list never carries the code itself (card_code.rs). */
+  hasSecurityCode?: boolean;
+  /** Set by the editor when it replaces or clears a card's saved security code; otherwise it stays. */
+  securityCodeChanged?: boolean;
   createdAt: number;
   updatedAt: number;
   groupIds: string[];
@@ -79,6 +86,7 @@ export type PreviousPassword = { password: string; replacedAt: number };
 
 /** An encrypted backup saved by export_backup: the file's name and what it holds. */
 export type BackupSaved = { fileName: string; items: number; photos: number };
+export type { BackupReview } from "./backupFile";
 
 /** Google Drive backup on this PC (`drive_backup.rs`). Times are Unix milliseconds. */
 export type DriveBackupStatus = {
@@ -278,6 +286,8 @@ export type AutoTypeStatus = {
   pressEnter: boolean;
   state: "off" | "active" | "inUse";
   presets: Array<{ id: string; label: string }>;
+  /** The removed Ctrl+Alt shortcut an update moved this one from, until Settings has shown that once. */
+  movedFrom: string | null;
 };
 
 /** The window the auto-type shortcut recorded. */
@@ -293,6 +303,8 @@ export type QuickSearchStatus = {
   /** "inUse" means another app already owns the key. */
   state: "off" | "active" | "inUse";
   presets: Array<{ id: string; label: string }>;
+  /** The removed Ctrl+Alt shortcut an update moved this one from, until Settings has shown that once. */
+  movedFrom: string | null;
 };
 
 export type CardCodeRequest = { id: string; title: string; card: string; site: string; helloAvailable: boolean };
@@ -388,6 +400,8 @@ export const api = {
   /** Wraps the vault key under a new master password on this PC. The vault stays unlocked. */
   changeMasterPassword: (current: string, replacement: string) => call<void>("change_master_password", { current, replacement }),
   switchMasterPassword: (password: string) => call<AppSnapshot>("switch_master_password", { password }),
+  /** Forgot it? Wraps the vault key under a new master password after a new Windows Hello prompt (forgot_password.rs). */
+  setMasterPasswordWithHello: (replacement: string) => call<void>("set_master_password_with_hello", { replacement }),
   /** Deletes this PC's locked vault without its password. `confirmation` is the typed word RESET. */
   startFresh: (confirmation: string) => call<AppSnapshot>("start_fresh", { confirmation }),
   showMainWindow: () => call<void>("show_main_window"),
@@ -401,10 +415,12 @@ export const api = {
   clearSecretClipboard: () => call<void>("clear_secret_clipboard"),
   quickSearchStatus: () => call<QuickSearchStatus>("quick_search_status"),
   setQuickSearch: (enabled: boolean, preset?: string) => call<QuickSearchStatus>("set_quick_search", { enabled, preset: preset ?? null }),
+  quickSearchNoticeSeen: () => call<void>("quick_search_notice_seen"),
   takeQuickSearchRequest: () => call<boolean>("take_quick_search_request"),
   autoTypeStatus: () => call<AutoTypeStatus>("auto_type_status"),
   setAutoType: (enabled: boolean, preset?: string, pressEnter?: boolean) =>
     call<AutoTypeStatus>("set_auto_type", { enabled, preset: preset ?? null, pressEnter: pressEnter ?? null }),
+  autoTypeNoticeSeen: () => call<void>("auto_type_notice_seen"),
   autoTypePending: () => call<AutoTypeTarget | null>("auto_type_pending"),
   autoTypeCancel: () => call<void>("auto_type_cancel"),
   /** Types the login into the recorded window. Nuvori minimizes itself first. */
@@ -442,6 +458,14 @@ export const api = {
   /** Stops backups on this PC and forgets its backup key. The files already in the Drive stay. */
   turnOffDriveBackup: () => call<DriveBackupStatus>("turn_off_drive_backup"),
   backUpToDriveNow: () => call<DriveBackupStatus>("back_up_to_drive_now"),
+  /** Restore, step 1: the Open dialog for a .pvault file. Its name, or `null` when cancelled. */
+  restoreChooseFile: () => call<string | null>("restore_choose_file"),
+  /** Step 2: opens the chosen backup with its password and checks all of it. Nothing changes yet. */
+  restoreOpenBackup: (password: string) => call<BackupReview>("restore_open_backup", { password }),
+  /** Step 3: checks the current master password, leaves the sync group if in one, and replaces the vault. */
+  restoreReplaceVault: (password: string) => call<AppSnapshot>("restore_replace_vault", { password }),
+  /** Forgets the chosen file and the opened backup. */
+  restoreCancel: () => call<void>("restore_cancel"),
   /** Sign-in methods the extension remembered ("Continue with GitHub" and the account). */
   signIns: () => call<SignInsState>("sign_ins"),
   setSignIns: (enabled: boolean) => call<SignInsState>("set_sign_ins", { enabled }),
@@ -516,6 +540,8 @@ export const api = {
   openWindowsSettings: (page: "passkeys" | "apps") => call<void>("open_windows_settings", { page }),
   /** Opens a web or mail link from a note, after the person confirmed it. */
   openNoteLink: (link: string) => call<void>("open_note_link", { link }),
+  /** "Open website" on a login: an http or https address, in the default browser (website_links.rs). */
+  openWebsite: (address: string) => call<void>("open_website", { address }),
   listConflicts: () => call<SyncConflict[]>("list_conflicts"),
   resolveConflict: (id: string, keep: "local" | "remote") => call<AppSnapshot>("resolve_conflict", { id, keep }),
   photoSyncStatus: () => call<PhotoSyncStatus>("photo_sync_status"),

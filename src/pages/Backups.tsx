@@ -6,6 +6,7 @@ import { Card, SettingsRow } from "../components/Display";
 import { PasswordField, Segmented } from "../components/Field";
 import { Spinner } from "../components/Spinner";
 import { StatusBanner, StatusChip } from "../components/Status";
+import { BackupHealthBanner } from "./BackupHealth";
 import { useConfirm } from "../app/confirm";
 import { usePolling } from "../app/hooks";
 import { useToast } from "../app/toast";
@@ -261,6 +262,7 @@ function DriveBackupCard() {
 export function BackupsPage() {
   return (
     <div className="page page-narrow">
+      <BackupHealthBanner onBackupsPage />
       <DriveBackupCard />
       <Card title={text.restoreTitle}>
         <p className="muted small">{text.restoreBody}</p>

@@ -25,8 +25,9 @@ Keep the version consistent in `package.json`, `package-lock.json`, `src-tauri/C
 ## Distribute a release
 
 1. Test installation on a separate Windows PC and test note and photo sync with a phone. Packaging and emulator tests do not cover that PC's firewall or network.
-2. Upload the setup EXE, checksum file, and release notes to your download location, such as a GitHub release or your website. The MSI is optional.
-3. Tell users to quit Nuvori from its tray icon, then run the new installer over their existing installation. They should not reset or erase their vault to install an update. Use the same package type as before (the setup EXE installs for the current user, the MSI for the whole PC), so the update replaces the existing copy instead of adding a second one.
+2. Uninstall check: on that PC, add an item, then uninstall the setup EXE build from Installed apps with **Delete cached files and window preferences (your vault is kept)** ticked. `%APPDATA%\com.nuvori.desktop` must still be there and `%LOCALAPPDATA%\com.nuvori.desktop` gone. Install again and unlock: the item is still there. The box is handled in `src-tauri/nsis/hooks.nsh`; after a Tauri CLI update, check that Tauri's `installer.nsi` still deletes app data only through `$DeleteAppDataCheckboxState`.
+3. Upload the setup EXE, checksum file, and release notes to your download location, such as a GitHub release or your website. The MSI is optional.
+4. Tell users to quit Nuvori from its tray icon, then run the new installer over their existing installation. They should not reset or erase their vault to install an update. Use the same package type as before (the setup EXE installs for the current user, the MSI for the whole PC), so the update replaces the existing copy instead of adding a second one.
 
 For local sync, keep both devices on a network that allows them to reach each other. Allow the installed Nuvori app through Windows Firewall on your trusted local network. A firewall rule for the development executable does not cover a separately installed executable.
 
@@ -92,13 +93,15 @@ The MSIX for the Microsoft Store is built without pinning, because the Store sig
 
 ### Signed update channel
 
-Nuvori does not check for updates by itself, so the release page is the update channel. To let people check a download against a key you control, as well as against the Authenticode signature:
+The release page is the update channel. The installer build never downloads or installs an update by itself. **Settings > About > Check for updates** asks GitHub's latest-release API for this repository (`api.github.com/repos/santoshkanumuri/vault_apk_windows/releases/latest`) and compares the release's tag, such as `v2.4.0`, with the running version. **Check for updates once a day** repeats that while Nuvori runs; it is off by default, because GitHub sees the PC's IP address. **Release page** opens the latest release in the browser. So tag each installer release `v<version>`, and don't mark it as a pre-release. The Store build updates through the Store and has neither setting.
+
+To let people check a download against a key you control, as well as against the Authenticode signature:
 
 1. Once, make a key pair: `npm run tauri -- signer generate -w "$env:USERPROFILE\.tauri\nuvori.key"`. Keep the private key and its password offline, and publish the public key in this file and on the release page.
 2. Before each release build, set `TAURI_SIGNING_PRIVATE_KEY` (the key or its path) and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
 3. `npm run package:windows` then writes `SHA256SUMS-<version>.txt.sig` next to the checksum list. Upload both.
 
-If Nuvori later gets the Tauri updater, the same key pair signs its update files, and its public key goes into `tauri.conf.json` under `plugins.updater.pubkey`. That adds a network check, so the privacy policy needs updating first.
+If Nuvori later gets the Tauri updater, the same key pair signs its update files, and its public key goes into `tauri.conf.json` under `plugins.updater.pubkey`. That downloads and installs updates, so the privacy policy needs updating first.
 
 SmartScreen warnings can still depend on reputation after signing. See [Tauri's Windows signing guide](https://v2.tauri.app/distribute/sign/windows/).
 
@@ -124,7 +127,7 @@ Both builds use the same vault folder, and one Nuvori runs at a time. From 2.1.9
 - When the installer build starts and that Store package is installed, it opens the Store build and closes. So the old Start menu entry, the browser extension and sign-in at startup all end up in the Store build.
 - When the Store build starts while an installer-build copy runs, it asks that copy to close and takes its place. The copy agrees only when the request comes from the recorded Store package. An installer build 2.1.8 or earlier does not know this request; quit it from the tray once.
 - The Store build points the browser registrations at its own browser host when it starts.
-- Nuvori's **Settings > About** names the build. A Store build also shows **Installer build also installed** with a link to Installed apps. You can keep the installer build or uninstall it. The vault stays either way.
+- Nuvori's **Settings > About** names the build. A Store build also shows **Installer build also installed** with a link to Installed apps. You can keep the installer build or uninstall it. Uninstalling it keeps the vault, with one exception: the uninstaller of setup EXE builds 2.3.3 and earlier offers **Delete the application data**, and ticking it deletes the vault folder both builds use. Later setup EXE builds relabel that box and keep the vault (`src-tauri/nsis/hooks.nsh`). The MSI uninstaller has no such box and leaves both app data folders alone.
 
 To return to the installer build, uninstall the MSIX. The installer build then deletes the stale `store-build.json`, runs itself, and connects the browsers to its own host.
 

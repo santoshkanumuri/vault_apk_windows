@@ -236,6 +236,8 @@ mark { background: transparent; color: var(--primary); font-weight: 650; }
 .password-import-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .password-import-status { color: var(--primary); font-size: 12px; font-weight: 600; }
 .password-import-item > .segmented { flex-basis: 100%; }
+.restore-save-first { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; min-width: 0; }
+.restore-save-first .field-hint { min-width: 0; overflow-wrap: anywhere; }
 /* Recently deleted (pages/TrashPage.tsx) */
 .trash-row { display: flex; align-items: center; gap: 12px; padding: 10px var(--s4); }
 .trash-row + .trash-row { border-top: 1px solid var(--hairline); }
@@ -385,6 +387,9 @@ mark { background: transparent; color: var(--primary); font-weight: 650; }
 .generator-option small { color: var(--muted); font-weight: 400; font-size: 12px; }
 .generator-count, .generator-label { font-size: 13px; font-weight: 600; }
 .generator-count { font-variant-numeric: tabular-nums; color: var(--muted); }
+/* Minimum numbers and symbols (components/GeneratorRuleOptions.tsx) */
+.generator-stepper { display: inline-flex; align-items: center; gap: 4px; }
+.generator-stepper output { min-width: 2ch; text-align: center; }
 .range { width: 100%; accent-color: var(--primary); }
 .password-tools { display: inline-flex; align-items: center; gap: 2px; }
 .strength { display: grid; gap: 6px; margin-top: -6px; }
@@ -472,6 +477,8 @@ mark { background: transparent; color: var(--primary); font-weight: 650; }
 .row-value { font-weight: 600; font-variant-numeric: tabular-nums; }
 .settings-row-extra { min-width: 0; }
 .site-icons-extra { padding: 0 var(--s4) 12px calc(var(--s4) + 44px); margin-top: -4px; }
+.shortcut-moved-notice { display: flex; align-items: flex-start; gap: 8px; padding: 0 var(--s4) 12px calc(var(--s4) + 44px); margin-top: -4px; color: var(--muted); font-size: 13px; }
+.shortcut-moved-notice svg { flex: 0 0 auto; width: 16px; height: 16px; margin-top: 1px; color: var(--primary); }
 .settings-detail { display: grid; gap: var(--s3); padding: var(--s3) var(--s4) var(--s4) 60px; }
 .settings-detail.guide { padding-top: var(--s3); }
 .settings-detail.guide summary { cursor: pointer; font-weight: 600; color: var(--primary); width: fit-content; }
@@ -689,7 +696,7 @@ mark { background: transparent; color: var(--primary); font-weight: 650; }
 .palette-title { font-weight: 600; }
 .palette-subtitle { color: var(--muted); font-size: 12.5px; }
 .palette-actions { display: flex; gap: 2px; opacity: 0; }
-.palette-item.is-active .palette-actions, .palette-item:hover .palette-actions { opacity: 1; }
+.palette-item.is-active .palette-actions, .palette-item:hover .palette-actions, .palette-actions:focus-within { opacity: 1; }
 .palette-enter { width: 16px; height: 16px; color: var(--subtle); }
 .palette-empty { padding: var(--s5) var(--s4); color: var(--muted); text-align: center; font-size: 13px; }
 .palette-footer { flex: 0 0 auto; display: flex; flex-wrap: wrap; gap: var(--s4); padding: 8px var(--s4); border-top: 1px solid var(--hairline); color: var(--muted); font-size: 12px; }
@@ -1077,6 +1084,8 @@ details[open]::details-content { block-size: auto; }
 .browser-ask { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 var(--s4) 10px 60px; font-size: 13px; color: var(--muted); }
 .browser-hint { margin: 0; padding: var(--s2) var(--s4) var(--s3); font-size: 12px; }
 @media (max-width: 720px) { .browser-ask { padding-left: var(--s4); } }
+.guide-stores { margin-top: var(--s2); }
+.guide-dev-note { margin: 0; font-size: 12px; }
 
 /* ---------- UI review fixes (layout and components) ---------- */
 /* W-M3: menus and the search palette show the shared focus ring, not only a faint fill. */

@@ -167,6 +167,7 @@
     card: [["rect", { width: "20", height: "14", x: "2", y: "5", rx: "2" }], ["path", { d: "M2 10h20" }]],
     user: [["circle", { cx: "12", cy: "8", r: "4" }], ["path", { d: "M4 21a8 8 0 0 1 16 0" }]],
     list: [["path", { d: "M8 6h13" }], ["path", { d: "M8 12h13" }], ["path", { d: "M8 18h13" }], ["path", { d: "M3 6h.01" }], ["path", { d: "M3 12h.01" }], ["path", { d: "M3 18h.01" }]],
+    wand: [["path", { d: "m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72" }], ["path", { d: "m14 7 3 3" }], ["path", { d: "M5 6v4" }], ["path", { d: "M19 14v4" }], ["path", { d: "M10 2v2" }], ["path", { d: "M7 8H3" }], ["path", { d: "M21 16h-4" }], ["path", { d: "M11 3H9" }]],
   };
   // What each list holds: icon, heading and the empty-list text.
   const KINDS = {
@@ -174,6 +175,7 @@
     card: { icon: "card", label: "Cards", empty: "No saved cards. Pay with a new card and Nuvori will offer to save it." },
     profile: { icon: "user", label: "Addresses", empty: "No saved addresses yet." },
     code: { icon: "clock", label: "Authenticator codes", empty: "No code matches this site." },
+    generate: { icon: "wand", label: "New password" },
   };
   const TONE_ICON = { success: "check", info: "info", progress: "loader", warning: "lock", error: "alert", neutral: "info" };
 
@@ -1116,8 +1118,11 @@
   async function openFor(field, { force = false } = {}) {
     if (suggestionsOff || filling || !field?.isConnected) return;
     dropdown.frameTarget = null;
-    const kind = F.suggestionKind(field, scopeInputs(field), CLASSIFY);
+    const inputs = scopeInputs(field);
+    const kind = F.suggestionKind(field, inputs, CLASSIFY);
     if (!kind) {
+      // A new-password field of a sign-up or change-password form: offer a strong password.
+      if (usable(field) && F.newPasswordFields(field, inputs, CLASSIFY)) { await openGenerate(field, { force }); return; }
       const detail = usable(field) ? F.detailKind(field, controlsFor(field), DETAILS) : null;
       if (detail) await openItems(field, detail, { force });
       return;
@@ -1374,6 +1379,100 @@
     }
   }
 
+  // ---------------------------------------------------------------------------
+  // Strong passwords on sign-up and change-password forms (never on a sign-in form). The
+  // background makes the password, fitted to the fields' passwordrules, maxlength and minlength,
+  // and keeps a sealed copy in Pending before this page gets it. It fills the form's new-password
+  // fields (new and confirm); after submit the save card saves the login as usual.
+
+  const GENERATE_TEXT = {
+    option: "Use a strong password",
+    detail: "Nuvori keeps a copy until you save it",
+    filled: "Strong password filled. Nuvori keeps a copy in Pending until you save the login.",
+    note: "Strong password filled. Nuvori couldn't follow all of this site's password rules, so check that the site accepts it.",
+    noField: "No visible password field to fill.",
+    lost: "The password field went away, so nothing was filled. The new password waits in Pending.",
+  };
+
+  /** The form's new-password fields that are visible and hit-testable (scrolled into view), or null. */
+  function generateTargets(field) {
+    const found = F.newPasswordFields(field, scopeInputs(field), CLASSIFY);
+    return found ? { ...found, fresh: found.fresh.filter((input) => fillable(input, { scroll: true })) } : null;
+  }
+
+  async function openGenerate(field, { force = false } = {}) {
+    // A field that already holds a password (typed, or filled by Nuvori) offers it again only on a click or the Down key.
+    if (!force && field.value) return;
+    dropdown.frameTarget = null;
+    dropdown.field = field;
+    const request = ++dropdown.requestId;
+    clearTimeout(dropdown.loadingTimer);
+    const response = await send({ action: "generate_offer" });
+    if (request !== dropdown.requestId || dropdown.field !== field) return;
+    if (!force && focusedField !== field) return;
+    if (["light", "dark", "system"].includes(response?.theme)) theme = response.theme;
+    if (response?.status === "disabled") { suggestionsOff = true; closeDropdown(); return; }
+    if (response?.status !== "ok") { closeDropdown(); return; }
+    dropdown.kind = "generate";
+    showDropdown(field, renderGenerate);
+  }
+
+  function renderGenerate() {
+    const option = el("li", { class: "option", role: "option", tabindex: "-1", "aria-selected": "false", id: "nuvori-option-0" },
+      el("span", { class: "avatar" }, icon("wand")),
+      el("span", { class: "text" },
+        el("span", { class: "title", text: GENERATE_TEXT.option }),
+        el("span", { class: "sub", text: GENERATE_TEXT.detail })));
+    on(option, "click", (event) => {
+      if (!dropdown.surface.canActivate(event, option)) return;
+      void useGenerated();
+    });
+    option.addEventListener("mousemove", () => highlight(0, false));
+    dropdown.every = false;
+    dropdown.search = null;
+    dropdown.accounts = [];
+    dropdown.options = [option];
+    dropdown.active = -1;
+    dropdown.body.replaceChildren(el("ul", { class: "list", role: "listbox", "aria-label": KINDS.generate.label }, option));
+  }
+
+  async function useGenerated() {
+    const field = dropdown.field;
+    if (!field?.isConnected) return;
+    closeDropdown(); // Remove our UI before checking what is visible on the page.
+    const before = generateTargets(field);
+    if (!before?.fresh.length) {
+      dropdown.kind = "generate";
+      showDropdown(field, () => renderState("error", GENERATE_TEXT.noField));
+      return;
+    }
+    const name = typeof before.username?.value === "string" ? before.username.value.trim() : "";
+    const response = await send({ action: "generate_password", kind: before.kind, rules: before.rules, username: name.length <= 1024 ? name : "", titleHint: siteName() });
+    if (["light", "dark", "system"].includes(response?.theme)) theme = response.theme;
+    if (response?.status !== "ok" || typeof response.password !== "string" || !response.password) {
+      if (response?.status === "disabled") { suggestionsOff = true; return; }
+      dropdown.kind = "generate";
+      showDropdown(field, () => renderResponse(response?.status === "ok" ? { status: "error" } : response));
+      return;
+    }
+    let password = response.password;
+    response.password = undefined;
+    let filled = 0;
+    filling = true;
+    try {
+      // Only the new-password fields of the same form, still visible after the wait.
+      for (const input of generateTargets(field)?.fresh || []) { setValue(input, password); filled++; }
+      if (field.isConnected) field.focus?.({ preventScroll: true });
+      dismissedField = focusedField;
+    } finally {
+      password = "";
+      filling = false;
+    }
+    notice(filled && !response.note ? "success" : "info", !filled ? GENERATE_TEXT.lost : response.note ? GENERATE_TEXT.note : GENERATE_TEXT.filled);
+    // Longer than other notices: it says where the copy is, or what to check.
+    if (!card.prompt) { clearTimeout(card.hideTimer); card.hideTimer = setTimeout(hideCard, 6000); }
+  }
+
   function onListKey(event) {
     if (!event.isTrusted) return;
     if (DOM.matches.call(eventTarget(event), ".reminder") && ["Enter", " "].includes(event.key)) return;
@@ -1400,6 +1499,7 @@
       case "Enter":
         if (dropdown.active >= 0 && dropdown.surface.canActivate(event, dropdown.options[dropdown.active])) {
           if (dropdown.every) pickFromSearch(dropdown.accounts[dropdown.active], dropdown.frameTarget?.host || location.host);
+          else if (dropdown.kind === "generate") void useGenerated();
           else if (dropdown.kind === "login") void choose(dropdown.accounts[dropdown.active]);
           else void chooseItem(dropdown.accounts[dropdown.active]);
         }
@@ -1557,7 +1657,8 @@
         el("span", { class: "dot" }),
         el("span", { class: "text" },
           el("span", { class: "title", text: choice.title || prompt.host }),
-          el("span", { class: "sub", text: choice.username || "No username" })));
+          // "same_site_logins": an account saved for another page of this site names that page.
+          el("span", { class: "sub", text: [choice.username || "No username", choice.related === true && choice.site ? choice.site : ""].filter(Boolean).join(" · ") })));
       const pick = (event) => {
         if (card.busy || !card.surface.canActivate(event, row)) return;
         card.choice = choice.id;
@@ -1636,13 +1737,18 @@
       const choices = Array.isArray(prompt.choices) ? prompt.choices : [];
       const many = choices.length > 1;
       const who = prompt.username || "No username";
+      const elsewhere = !many && choices[0]?.related === true && choices[0].site ? choices[0].site : "";
       nodes.push(el("h2", { text: many ? `Update a password on ${prompt.host}?` : `Update password for ${who}?` }),
-        el("p", { class: "desc", text: many ? "Choose which saved account to update." : `A different password is saved for this account on ${prompt.host}.` }));
+        el("p", { class: "desc", text: many ? "Choose which saved account to update."
+          : elsewhere ? `This account is saved for ${elsewhere} with a different password.`
+          : `A different password is saved for this account on ${prompt.host}.` }));
       if (many) nodes.push(choiceList(prompt));
+      if (prompt.keepsHistory === true) nodes.push(el("p", { class: "desc", text: "Nuvori keeps the old password under Previous passwords on this PC." }));
       const update = cardButton("Update", "update", "primary");
       if (many) update.setAttribute("aria-disabled", "true");
       card.updateButton = update;
-      nodes.push(el("div", { class: "actions" }, update, cardButton("Not now", "dismiss")));
+      // Only accounts saved for other pages of this site matched, so this may be another account.
+      nodes.push(el("div", { class: "actions" }, update, prompt.canSaveNew === true ? cardButton("Save as new", "save") : null, cardButton("Not now", "dismiss")));
     } else {
       nodes.push(el("h2", { text: `A different password is saved for ${prompt.host}` }),
         el("p", { class: "desc", text: "Open Nuvori to choose which account to update." }));
