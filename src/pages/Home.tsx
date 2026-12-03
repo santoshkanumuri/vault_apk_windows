@@ -11,6 +11,7 @@ import { BackupHealthBanner } from "./BackupHealth";
 import { useSyncOverview } from "../app/useSyncOverview";
 import { dismissHint, readDismissed, readRecent } from "../app/recent";
 import { useRouter } from "../app/router";
+import { isKeptForRecords } from "../app/cardPrefs";
 import { useOpenSearch } from "../app/search";
 import { useToast } from "../app/toast";
 import { useVault } from "../app/vault";
@@ -114,12 +115,12 @@ function AttentionStrip() {
   if (sync.data && waitingToApplyHere(sync.data) > 0) items.push({ key: "waiting", kind: "info", label: `${plural(waitingToApplyHere(sync.data), "change")} waiting`, detail: codeText.appliedOnALaterSync, onClick: () => void router.root({ page: "sync" }) });
   if (browser.data && extension.label === "Not listening") items.push({ key: "browser", kind: "warning", label: codeText.browserFillingIsOff, detail: codeText.nuvoriIsnTListeningForThe, onClick: () => void router.root({ page: "settings", section: "browser" }) });
   // Cards that have expired or expire within 90 days, the first three as on Android's Home.
-  entries.filter((entry) => entry.type === "CARD" && cardExpiryKind(entry.tertiaryValue, now)).slice(0, 3).forEach((entry) => {
+  entries.filter((entry) => entry.type === "CARD" && cardExpiryKind(entry.tertiaryValue, now) && !isKeptForRecords(entry)).slice(0, 3).forEach((entry) => {
     const kind = cardExpiryKind(entry.tertiaryValue, now) ?? "warning";
     const title = entry.title || "Untitled";
     const lastFour = cardLastFour(entry.primaryValue);
     items.push({ key: `card-${entry.id}`, kind, label: kind === "error" ? strings.cardHasExpired(title) : strings.cardExpiresSoon(title),
-      detail: lastFour ? strings.cardEnding(lastFour) : undefined, onClick: () => void router.navigate({ page: "item", id: entry.id }) });
+      detail: lastFour ? strings.cardEnding(lastFour) : undefined, onClick: () => void router.navigate({ page: "list", category: "cards", card: entry.id }) });
   });
   if (!snapshot.enrolled) items.push({ key: "pair", kind: "info", label: strings.pairWithYourPhone, detail: codeText.keepBothDevicesInSync, onClick: () => void router.root({ page: "sync" }), dismissible: true });
   if (hello && !snapshot.helloEnabled) items.push({ key: "hello", kind: "info", label: strings.turnOnWindowsHello, detail: codeText.unlockWithYourFaceFingerprintOr, onClick: () => void router.root({ page: "settings", section: "security" }), dismissible: true });

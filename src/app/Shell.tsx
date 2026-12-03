@@ -7,6 +7,7 @@ import { Kbd } from "../components/Display";
 import { BrandMark } from "../pages/Unlock";
 import { HomePage } from "../pages/Home";
 import { ItemsListPage } from "../pages/items/ItemsList";
+import { CardsPage } from "../pages/cards/CardsPage";
 import { ItemDetailPage } from "../pages/items/ItemDetail";
 import { ItemEditorPage } from "../pages/items/ItemEditor";
 import { CodesPage } from "../pages/codes/CodesPage";
@@ -279,7 +280,7 @@ export function Shell() {
 function PageFor({ route }: { route: Route }): ReactNode {
   switch (route.page) {
     case "home": return <HomePage />;
-    case "list": return <ItemsListPage category={route.category} />;
+    case "list": return route.category === "cards" ? <CardsPage card={route.card} /> : <ItemsListPage category={route.category} />;
     case "codes": return <CodesPage />;
     case "signins": return <SignInsPage />;
     case "item": return <ItemDetailPage id={route.id} />;
