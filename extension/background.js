@@ -115,7 +115,24 @@ function updateChoices(response) {
   if (response?.status !== "account_exists" || !Array.isArray(response.credentials)) return [];
   return response.credentials.filter((choice) => choice && typeof choice.id === "string" && choice.id && choice.id.length <= 256 &&
     typeof choice.selectionToken === "string" && choice.selectionToken).slice(0, MAX_CHOICES)
-    .map(({ id, title, username, selectionToken }) => ({ id, title: typeof title === "string" ? title : "", username: typeof username === "string" ? username : "", selectionToken }));
+    .map(({ id, title, username, selectionToken, related, site }) => ({ id, title: typeof title === "string" ? title : "", username: typeof username === "string" ? username : "", selectionToken,
+      // "same_site_logins": saved for another page of this site, which the card names.
+      ...(related === true ? { related: true, site: siteLabel(site) } : {}) }));
+}
+
+/** The host a same-site choice is saved for, as the app sends it: a short host name, else "". */
+function siteLabel(value) {
+  return typeof value === "string" && value.length <= 260 && /^[a-z0-9-]+(\.[a-z0-9-]+)+(:\d{1,5})?$/i.test(value) ? value.toLowerCase() : "";
+}
+
+/** Every update choice is saved for another page of this site, so the capture may be a new account. */
+const sameSiteOnly = (item) => choicesOf(item).length > 0 && choicesOf(item).every((choice) => choice.related === true);
+
+/** "same_site_logins": also find the account saved for another page of this site (a sign-in moved to accounts.example.com), so it is updated, not saved twice. */
+async function reviewLogin(origin, sealed) {
+  const details = { sealedLogin: sealed };
+  if ((await getFeatures()).includes("same_site_logins")) details.sameSite = true;
+  return native("review_login", origin, details);
 }
 
 /** Items stored by 0.4.0 carry a single `updateChoice`. */
@@ -130,7 +147,8 @@ function setChoices(item, choices) {
   else delete item.updateChoices;
 }
 
-const publicChoices = (item) => choicesOf(item).map(({ id, title, username }) => ({ id, title: title || "", username: username || "" }));
+const publicChoices = (item) => choicesOf(item).map(({ id, title, username, related, site }) => ({ id, title: title || "", username: username || "",
+  ...(related === true ? { related: true, site: site || "" } : {}) }));
 
 /** A login name: control characters removed, at most 256 characters, trimmed. Empty lets the host choose. */
 function cleanTitle(value) {
@@ -1369,7 +1387,7 @@ async function applyUpdate(items, item, credentialId) {
   }
   // A stale approval never retries the replacement automatically.
   if (["selection_expired", "account_exists"].includes(response?.status)) {
-    const review = await native("review_login", item.origin, { sealedLogin: item.sealed }).catch(() => ({ status: "offline" }));
+    const review = await reviewLogin(item.origin, item.sealed).catch(() => ({ status: "offline" }));
     if (review?.status === "already_saved") {
       items.splice(items.indexOf(item), 1);
       await savePending(items);
@@ -1411,6 +1429,10 @@ function promptView(prompt, item, features = []) {
     id: item.id, kind, host: hostOf(item.origin),
     username: kind === "update" && choices.length === 1 ? choices[0].username : prompt.username,
     choices: kind === "update" ? choices : [],
+    // "same_site_logins": the account is saved for another page of this site only, so it may be another account.
+    canSaveNew: kind === "update" && sameSiteOnly(item),
+    // An app this new keeps the replaced password in its Previous passwords (local to the PC).
+    keepsHistory: kind === "update" && features.includes("same_site_logins"),
     title: prompt.title || hostOf(item.origin).replace(/^www\./, ""),
     canTitle: kind === "save" && features.includes("login_title"),
     canEditUsername: kind === "save" && features.includes("login_edit"),
@@ -1681,7 +1703,7 @@ async function handleCapture(page, message) {
   try { sealed = await native("seal_login", page.origin, { username: username.trim(), password }); }
   catch { throw new Error("Open Nuvori on Windows to save this login."); }
   if (sealed?.status !== "sealed" || typeof sealed.sealedLogin !== "string") throw new Error("Open Nuvori on Windows to save this login.");
-  const review = await native("review_login", page.origin, { sealedLogin: sealed.sealedLogin }).catch(() => ({ status: "offline" }));
+  const review = await reviewLogin(page.origin, sealed.sealedLogin).catch(() => ({ status: "offline" }));
   if (review?.status === "already_saved") return { status: "already_saved" };
   const prompts = await readPrompts();
   let items = await readPending();
@@ -1724,7 +1746,9 @@ async function handleApprove(page, message) {
   if (!prompt) return { status: "missing", message: "This prompt expired. Open Nuvori to review pending logins." };
   const finish = async () => { delete prompts[page.tabId]; await writePrompts(prompts); };
   const allowed = { save: ["confirm"], never: ["confirm"], update: ["review"], dismiss: ["confirm", "review"] }[decision];
-  if (!allowed.includes(item.state)) return { status: "error", message: "This login changed. Open Nuvori to review it." };
+  // "Save as new": an account found only on another page of this site may be a different one.
+  const saveNew = decision === "save" && item.state === "review" && sameSiteOnly(item);
+  if (!allowed.includes(item.state) && !saveNew) return { status: "error", message: "This login changed. Open Nuvori to review it." };
 
   if (decision === "dismiss" || decision === "never") {
     items.splice(items.indexOf(item), 1);
@@ -2027,6 +2051,21 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       const items = await readPending();
       const item = { id: crypto.randomUUID(), origin, sealed, createdAt: Date.now(), approved: true };
       if (!roomToPersist(items, item)) throw new Error("Too many logins are waiting. Unlock Nuvori before saving more.");
+      // "same_site_logins": when the account is saved for another page of this site, Pending offers
+      // to update it there (or to save it as new) instead of saving a second copy.
+      if ((await getFeatures()).includes("same_site_logins")) {
+        const review = await reviewLogin(origin, sealed).catch(() => null);
+        const waiting = () => ({ pending: items.length, review: items.filter((entry) => entry.state === "review").length });
+        if (review?.status === "already_saved") return { status: "already_saved", ...waiting() };
+        const choices = updateChoices(review);
+        if (choices.some((choice) => choice.related === true)) {
+          item.state = "review";
+          setChoices(item, choices);
+          items.push(item);
+          await savePending(items);
+          return { status: "review", ...waiting() };
+        }
+      }
       items.push(item);
       await savePending(items);
       return await flushPending();
@@ -2039,7 +2078,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       : readPending().then((items) => ({ pending: items.length, review: items.filter((item) => item.state === "review").length,
         items: items.map((item) => {
           const choices = publicChoices(item);
-          return { id: item.id, origin: item.origin, state: item.state, createdAt: item.createdAt, title: choices[0]?.title, username: choices[0]?.username, choices, canUpdate: choices.length > 0 };
+          return { id: item.id, origin: item.origin, state: item.state, createdAt: item.createdAt, title: choices[0]?.title, username: choices[0]?.username, choices, canUpdate: choices.length > 0,
+            canSaveNew: item.state === "review" && sameSiteOnly(item) };
         }) }))
     ).then(sendResponse, () => sendResponse({ status: "error", message: "Could not read pending logins." }));
     return true;
@@ -2051,7 +2091,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       if (index < 0) return { status: "missing" };
       if (message.action === "retry_pending") {
         const item = items[index];
-        const response = await native("review_login", item.origin, { sealedLogin: item.sealed });
+        const response = await reviewLogin(item.origin, item.sealed);
         if (response?.status === "already_saved") items.splice(index, 1);
         else if (response?.status === "account_exists") { item.state = "review"; setChoices(item, updateChoices(response)); }
         else if (response?.status === "needs_save") { item.state = "confirm"; setChoices(item, []); }
@@ -2059,11 +2099,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         await savePending(items);
         return { status: "ok" };
       }
-      if (message.action === "approve_pending" && items[index].state !== "confirm") return { status: "error" };
+      if (message.action === "approve_pending" && items[index].state !== "confirm" && !(items[index].state === "review" && sameSiteOnly(items[index]))) return { status: "error" };
       if (message.action === "remove_pending") items.splice(index, 1);
       else {
         const item = items[index];
         if (item.transient && !roomToPersist(items, item)) return { status: "error", message: "Too many logins are waiting for this site." };
+        setChoices(item, []);
         delete item.state;
         delete item.transient;
         item.approved = true;

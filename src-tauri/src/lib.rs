@@ -37,6 +37,8 @@ pub mod join_match;
 pub mod keepass_import;
 pub mod password_import;
 pub mod local_recovery;
+pub mod login_match;
+mod browser_logins;
 pub mod master_password;
 pub mod merge_join;
 mod discovery;
@@ -115,23 +117,54 @@ impl BrowserCredentialProvider for VaultBrowserProvider {
             .lock()
             .map_err(|_| BrowserIpcError::InvalidRequest)?;
         let vault = app.unlocked.as_ref().ok_or(BrowserIpcError::VaultLocked)?;
+        // Saved for this origin, its "www." twin or linked to it (`login_match`). Logins saved for
+        // another origin of the site come only from `query_same_site_credentials`.
         let exact = vault.matching_logins(origin).map_err(|_| BrowserIpcError::InvalidRequest)?;
-        let related = vault.related_logins(origin).map_err(|_| BrowserIpcError::InvalidRequest)?;
-        let with_passkey = if exact.is_empty() && related.is_empty() {
+        let with_passkey = if exact.is_empty() {
             Default::default()
         } else {
             vault.logins_with_passkeys().map_err(|_| BrowserIpcError::InvalidRequest)?
         };
-        // Logins for this exact site first, then those saved for another page of the same site.
         Ok(exact
             .into_iter()
-            .map(|login| (login, false))
-            .chain(related.into_iter().map(|login| (login, true)))
-            .map(|((id, title, username), related)| {
+            .map(|(id, title, username)| {
                 let passkey = with_passkey.contains(&id);
-                LoginCandidate { id, title, username, related, passkey, color: None, site: None, preview: None }
+                LoginCandidate { id, title, username, related: false, passkey, color: None, site: None, preview: None }
             })
             .collect())
+    }
+
+    fn query_same_site_credentials(&self, origin: &str) -> Result<Vec<LoginCandidate>, BrowserIpcError> {
+        let app = self.state.lock().map_err(|_| BrowserIpcError::InvalidRequest)?;
+        let vault = app.unlocked.as_ref().ok_or(BrowserIpcError::VaultLocked)?;
+        browser_logins::same_site_candidates(vault, origin).map_err(|_| BrowserIpcError::InvalidRequest)
+    }
+
+    fn load_same_site_credential(&self, id: &str, origin: &str) -> Result<Option<SelectedCredential>, BrowserIpcError> {
+        let app = self.state.lock().map_err(|_| BrowserIpcError::InvalidRequest)?;
+        let vault = app.unlocked.as_ref().ok_or(BrowserIpcError::VaultLocked)?;
+        Ok(vault
+            .fillable_login(id, origin)
+            .map_err(|_| BrowserIpcError::InvalidRequest)?
+            .map(|(username, password)| SelectedCredential { id: id.to_owned(), username, password }))
+    }
+
+    fn review_login_on_site(&self, origin: &str, username: &str, password: &str) -> Result<bool, BrowserIpcError> {
+        let app = self.state.lock().map_err(|_| BrowserIpcError::SaveFailed)?;
+        let vault = app.unlocked.as_ref().ok_or(BrowserIpcError::VaultLocked)?;
+        browser_logins::review_on_site(vault, origin, username, password).map_err(|error| match error {
+            VaultError::BrowserLoginConflict => BrowserIpcError::LoginConflict,
+            _ => BrowserIpcError::SaveFailed,
+        })
+    }
+
+    fn update_same_site_login(&self, origin: &str, id: &str, username: &str, password: &str, expected_hash: &[u8; 32]) -> Result<(), BrowserIpcError> {
+        let mut app = self.state.lock().map_err(|_| BrowserIpcError::SaveFailed)?;
+        let vault = app.unlocked.as_mut().ok_or(BrowserIpcError::VaultLocked)?;
+        browser_logins::update_on_site(vault, origin, id, username, password, expected_hash).map_err(|error| match error {
+            VaultError::BrowserLoginConflict => BrowserIpcError::LoginConflict,
+            _ => BrowserIpcError::SaveFailed,
+        })
     }
 
     fn icon_wanted(&self, origin: &str) -> Result<bool, BrowserIpcError> {
@@ -202,8 +235,9 @@ impl BrowserCredentialProvider for VaultBrowserProvider {
             .lock()
             .map_err(|_| BrowserIpcError::InvalidRequest)?;
         let vault = app.unlocked.as_ref().ok_or(BrowserIpcError::VaultLocked)?;
+        // The page's own list: exact only (`query_credentials`).
         Ok(vault
-            .fillable_login(id, origin)
+            .selected_login(id, origin)
             .map_err(|_| BrowserIpcError::InvalidRequest)?
             .map(|(username, password)| SelectedCredential {
                 id: id.to_owned(),

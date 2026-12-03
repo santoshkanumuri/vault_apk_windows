@@ -74,6 +74,17 @@
           <p>Sign in on the page and Nuvori will offer to save it.</p>
         </div>
 
+        <div id="same-site-section" hidden>
+          <button id="same-site-show" class="text-btn" type="button" aria-expanded="false" aria-controls="same-site-results">Show logins from other pages of this site</button>
+          <div id="same-site-results" hidden>
+            <div class="section-head">
+              <h2 id="same-site-title">From other pages of this site</h2>
+            </div>
+            <ul id="same-site" class="card list" aria-labelledby="same-site-title"></ul>
+          </div>
+          <p id="same-site-status" class="search-status" role="status"></p>
+        </div>
+
         <div id="search-section" hidden>
           <div class="section-head">
             <h2><label for="login-search">Search all logins</label></h2>
@@ -274,6 +285,7 @@
     <script src="appearance-palette.js"></script>
     <script src="appearance.js"></script>
     <script src="signins.js"></script>
+    <script src="samesite.js"></script>
     <script src="loginsearch.js"></script>
     <script src="connect.js"></script>
     <script src="popup.js"></script>

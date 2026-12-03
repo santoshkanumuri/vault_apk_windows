@@ -2154,9 +2154,8 @@ impl UnlockedVault {
             .list_entries()?
             .into_iter()
             .filter_map(|entry| {
-                if entry["type"] != "PASSWORD"
-                    || !browser::login_url_matches_origin(entry["tertiaryValue"].as_str()?, origin)
-                {
+                // Its website, the "www." twin or a linked website (`login_match`).
+                if !crate::login_match::is_exact(&entry, origin) {
                     return None;
                 }
                 Some((
@@ -2168,9 +2167,9 @@ impl UnlockedVault {
             .collect())
     }
 
-    /// Logins saved for the other of a bare site and its "www." name ("related_logins", see
-    /// `browser::login_url_same_site`), for listing and filling
-    /// only. Saving and updating stay tied to the exact origin (`matching_logins`).
+    /// Logins saved for another origin of the same site, not for this one ("same_site_logins",
+    /// `login_match::LoginMatch::SameSite`). Only for the popup's labelled list and labelled
+    /// update choices, never for the page's own list.
     pub fn related_logins(&self, origin: &str) -> Result<Vec<(String, String, String)>, VaultError> {
         if browser::canonical_https_origin(origin).is_none() {
             return Ok(Vec::new());
@@ -2179,9 +2178,7 @@ impl UnlockedVault {
             .list_entries()?
             .into_iter()
             .filter_map(|entry| {
-                if entry["type"] != "PASSWORD" || !browser::login_url_same_site(entry["tertiaryValue"].as_str()?, origin) {
-                    return None;
-                }
+                crate::login_match::same_site_origin(&entry, origin)?;
                 Some((
                     entry["id"].as_str()?.to_owned(),
                     entry["title"].as_str()?.to_owned(),
@@ -2191,7 +2188,8 @@ impl UnlockedVault {
             .collect())
     }
 
-    /// A login the browser may fill on `origin`: saved for that origin or a related page of it.
+    /// A login saved for `origin` or for another origin of its site (`related_logins`), for a
+    /// login the user picked from the same-site list.
     pub fn fillable_login(&self, id: &str, origin: &str) -> Result<Option<(String, String)>, VaultError> {
         if let Some(login) = self.selected_login(id, origin)? {
             return Ok(Some(login));
@@ -2230,8 +2228,7 @@ impl UnlockedVault {
             return Ok(None);
         };
         let entry: serde_json::Value = serde_json::from_str(&stored)?;
-        if !browser::login_url_matches_origin(entry["tertiaryValue"].as_str().unwrap_or(""), origin)
-        {
+        if !crate::login_match::is_exact(&entry, origin) {
             return Ok(None);
         }
         Ok(Some((

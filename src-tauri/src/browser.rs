@@ -68,6 +68,23 @@ pub struct BrowserRequest {
     /// Only the host sets it, from the parent process; it replaces anything the extension sent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub browser: Option<String>,
+    /// "same_site_logins": on `query_credentials`, list only the logins saved for another origin
+    /// of this site (`login_match`), for the popup's labelled list; on `review_login`, also offer
+    /// them as update choices. The page's own list never asks for them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub same_site: Option<bool>,
+}
+
+/// Feature additions listed after `BROWSER_FEATURES` on `status` responses. "same_site_logins":
+/// the request's `sameSite` (see `BrowserRequest::same_site`).
+pub const LOGIN_MATCH_FEATURES: [&str; 1] = ["same_site_logins"];
+
+/// `same_site` belongs to a site's own login listing and to `review_login` only.
+pub fn valid_same_site_request(request: &BrowserRequest) -> bool {
+    request.same_site.is_none()
+        || (request.same_site == Some(true)
+            && ((matches!(request.action, BrowserAction::QueryCredentials) && request.all.is_none())
+                || matches!(request.action, BrowserAction::ReviewLogin)))
 }
 
 #[derive(Debug, Default, Deserialize, Serialize)]
@@ -200,7 +217,9 @@ pub struct CredentialChoice {
     pub title: String,
     pub username: String,
     pub selection_token: String,
-    /// "related_logins": saved for the other of a bare site and its "www." name (`login_url_same_site`).
+    /// "same_site_logins": saved for another origin of this site; `site` names where. Only in
+    /// answers that asked with `sameSite`. ("related_logins" apps before it set it for the "www."
+    /// twin, which now counts as the site itself.)
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub related: bool,
     /// "passkey_mark": a passkey for the same account is saved too. Older extensions ignore it.
@@ -209,7 +228,7 @@ pub struct CredentialChoice {
     /// A card's own color (opaque ARGB) for its suggestion row. Cards only; older extensions ignore it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub color: Option<u64>,
-    /// "all_logins": the site a login is saved for, so the user sees where it comes from.
+    /// "all_logins" and "same_site_logins": the site a login is saved for, so the user sees where it comes from.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub site: Option<String>,
     /// Addresses only: the values the profile fills, so each suggestion row can show the value
@@ -401,7 +420,7 @@ impl BrowserResponse {
 
     /// Adds the feature list; used on every `status` response.
     pub fn with_features(mut self) -> Self {
-        self.features = Some(BROWSER_FEATURES.iter().map(|feature| (*feature).to_owned()).collect());
+        self.features = Some(BROWSER_FEATURES.iter().chain(&LOGIN_MATCH_FEATURES).map(|feature| (*feature).to_owned()).collect());
         self
     }
 
@@ -929,7 +948,8 @@ mod protocol_addition_tests {
         let response = BrowserResponse::unavailable("r".into()).with_features();
         let json = serde_json::to_value(&response).unwrap();
         assert_eq!(json["features"], serde_json::json!(["status_no_origin", "login_title", "password_only", "multi_update", "unlock_prompt",
-            "cards", "profiles", "codes", "save_details", "login_edit", "related_logins", "all_logins", "startup_browsers"]));
+            "cards", "profiles", "codes", "save_details", "login_edit", "related_logins", "all_logins", "startup_browsers",
+            "same_site_logins"]));
         assert!(serde_json::to_value(BrowserResponse::unavailable("r".into())).unwrap().get("features").is_none());
     }
 

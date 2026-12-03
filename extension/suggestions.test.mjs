@@ -1327,3 +1327,34 @@ test("sign-in prompt: a page focus trap that pulls focus back is undone; the use
   await state.runTimers();
   assert.equal(state.doc.focused, state.username);
 });
+
+// --- "same_site_logins": an account found on another page of this site ----------------------
+
+test("same site: the update card names the page the account is saved for, keeps history, and offers Save as new", async () => {
+  const choice = { id: "www", title: "Example", username: "alice", related: true, site: "example.com" };
+  const prompt = { ...savePrompt, kind: "update", host: "accounts.example.com", username: "alice", choices: [choice], canSaveNew: true, keepsHistory: true };
+  const state = await page({ reply: (message) => message.action === "inline_pending" ? { status: "ok", prompt }
+    : message.action === "inline_approve" ? { status: "saved" } : { status: "none" } });
+  const [card] = state.hosts();
+  assert.match(textOf(card.closedRoot), /Update password for alice\?/);
+  assert.match(textOf(card.closedRoot), /This account is saved for example\.com with a different password\./);
+  assert.match(textOf(card.closedRoot), /Nuvori keeps the old password under Previous passwords on this PC\./);
+  const decisions = state.inside(card).filter((node) => node.attrs["data-decision"]).map((node) => [node.attrs["data-decision"], node.textContent]);
+  assert.deepEqual(decisions, [["update", "Update"], ["save", "Save as new"], ["dismiss", "Not now"]]);
+  state.clock.now += 450;
+  await state.click(state.find(card, (node) => node.attrs["data-decision"] === "save"));
+  const approve = state.requests.find((request) => request.action === "inline_approve");
+  assert.deepEqual({ decision: approve.decision, credentialId: approve.credentialId }, { decision: "save", credentialId: undefined });
+  assert.match(textOf(card.closedRoot), /Saved ✓/);
+});
+
+test("same site: several accounts show each one's page; a card without the new fields is unchanged", async () => {
+  const choices = [{ id: "own", title: "Accounts", username: "alice" }, { id: "www", title: "Example", username: "alice", related: true, site: "example.com" }];
+  const state = await page({ reply: (message) => message.action === "inline_pending" ? { status: "ok", prompt: { ...savePrompt, kind: "update", choices } } : { status: "none" } });
+  const [card] = state.hosts();
+  const rows = state.inside(card).filter((node) => node.attrs.role === "radio");
+  assert.equal(textOf(rows[0]).includes("·"), false);
+  assert.match(textOf(rows[1]), /alice · example\.com/);
+  assert.equal(state.find(card, (node) => node.attrs["data-decision"] === "save"), undefined);
+  assert.equal(/Previous passwords/.test(textOf(card.closedRoot)), false, "an older app may not keep history");
+});
