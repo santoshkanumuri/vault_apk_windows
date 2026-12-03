@@ -5,13 +5,27 @@
 //! The file is read in memory on this PC only and never stored. Comma, semicolon and tab CSV are
 //! detected from the header (Excel's `sep=` line too). Known exports map their columns by
 //! themselves; for any other header the user picks the website, username and password columns,
-//! shown with masked sample values. Rows without a password are skipped, as are Bitwarden items
-//! that aren't logins.
+//! shown with masked sample values.
+//!
+//! Nothing else a login carries is dropped (PWD-4), as the KeePass import already does:
+//! - a TOTP setup (`login_totp`, `totp`, `otpauth`, `OTPAuth`: an `otpauth://totp` link or a bare
+//!   Base32 key) becomes an authenticator code linked to the login; one Nuvori can't use (HOTP,
+//!   Steam, a broken key) goes into the notes instead, so it isn't lost;
+//! - a folder (`folder`, `grouping`, `group`, `vault`, Bitwarden folders and collections) becomes
+//!   a tag such as "Imported: Work", and a favorite stays a favorite;
+//! - further https websites become linked websites (the synced `autofillOrigins`, exact origins
+//!   one per line); other websites, Bitwarden custom fields and any other column go into the notes
+//!   as "Name: value" lines.
+//!
+//! A login without a password but with a code becomes a code of its own. Bitwarden cards (JSON
+//! `type 3`) become cards (CARD-4). Notes, identities, passkeys and other items aren't imported;
+//! the review counts them.
 //!
 //! The review compares each login with the saved ones by website and username (Android
 //! `sameImportedAccount`): new logins are added, identical ones skipped, and for a saved login whose
 //! password differs the user keeps the saved password or uses the imported one. A login that
-//! matches more than one saved login is left alone.
+//! matches more than one saved login is left alone. A card matches a saved card with the same
+//! number and expiry.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -87,6 +101,31 @@ pub struct ColumnPreview {
     pub sample_shape: String,
 }
 
+/// The most websites one login is linked to, to keep its list readable; more go into its notes.
+pub const MAX_LINKED_WEBSITES: usize = 50;
+
+/// A TOTP setup that came with a login, as Nuvori saves an authenticator code.
+#[derive(Clone, PartialEq, Eq)]
+pub struct Code {
+    /// Base32, upper case, without padding.
+    pub secret: String,
+    pub algorithm: String,
+    pub digits: u32,
+    pub period: u32,
+}
+
+impl std::fmt::Debug for Code {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("Code(redacted)")
+    }
+}
+
+impl Drop for Code {
+    fn drop(&mut self) {
+        self.secret.zeroize();
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ImportedLogin {
     pub title: String,
@@ -94,19 +133,108 @@ pub struct ImportedLogin {
     pub password: String,
     pub url: String,
     pub notes: String,
+    /// "Imported: Work, Imported: Shared", or "".
+    pub tags: String,
+    pub favorite: bool,
+    /// Further https websites as exact origins, for `autofillOrigins`.
+    pub websites: Vec<String>,
+    pub code: Option<Code>,
+    /// It came with a code Nuvori can't use (HOTP, Steam, a broken key), kept in its notes.
+    pub unusable_code: bool,
+}
+
+impl ImportedLogin {
+    pub fn new(title: &str, username: &str, password: &str, url: &str, notes: &str) -> Self {
+        Self {
+            title: title.to_owned(), username: username.to_owned(), password: password.to_owned(), url: url.to_owned(),
+            notes: notes.to_owned(), tags: String::new(), favorite: false, websites: Vec::new(), code: None, unusable_code: false,
+        }
+    }
 }
 
 impl Drop for ImportedLogin {
     fn drop(&mut self) {
         self.password.zeroize();
+        self.notes.zeroize();
     }
 }
 
-/// The logins of an export file, one per website and username, and how many rows it had.
-pub fn open(bytes: &[u8], mapping: Option<&ColumnMapping>) -> Result<(usize, Vec<ImportedLogin>), ImportError> {
+/// A Bitwarden card (CARD-4), as Nuvori saves a card.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ImportedCard {
+    pub title: String,
+    /// Digits only.
+    pub number: String,
+    pub holder: String,
+    /// "MM/YY", or "".
+    pub expiry: String,
+    pub security_code: String,
+    pub network: String,
+    pub notes: String,
+    pub tags: String,
+    pub favorite: bool,
+}
+
+impl ImportedCard {
+    /// "Visa •••• 1111 · 08/29": never more of the number than its last four digits.
+    pub fn label(&self) -> String {
+        let last4 = &self.number[self.number.len().saturating_sub(4)..];
+        let network = if self.network.trim().is_empty() { "Card" } else { self.network.as_str() };
+        [format!("{network} •••• {last4}"), self.expiry.clone()].into_iter().filter(|part| !part.is_empty()).collect::<Vec<_>>().join(" · ")
+    }
+}
+
+impl Drop for ImportedCard {
+    fn drop(&mut self) {
+        self.number.zeroize();
+        self.security_code.zeroize();
+        self.notes.zeroize();
+    }
+}
+
+/// A login without a password whose code is imported as a code of its own.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ImportedCode {
+    pub title: String,
+    pub account: String,
+    pub code: Code,
+    pub tags: String,
+}
+
+/// What an export holds that isn't imported, counted for the review.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NotImported {
+    pub notes: usize,
+    pub identities: usize,
+    /// Bitwarden SSH keys and item types this app doesn't know.
+    pub other: usize,
+    /// Logins with neither a password nor a code Nuvori can use.
+    pub without_password: usize,
+    pub passkeys: usize,
+    pub cards_without_number: usize,
+}
+
+/// Everything an export holds that the import can save.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Export {
+    /// One per website and username (`deduplicate`).
+    pub logins: Vec<ImportedLogin>,
+    /// One per number and expiry, a later one winning.
+    pub cards: Vec<ImportedCard>,
+    pub codes: Vec<ImportedCode>,
+    pub not_imported: NotImported,
+}
+
+/// The logins, cards and codes of an export file, and how many login rows it had before repeated
+/// logins were merged.
+pub fn open(bytes: &[u8], mapping: Option<&ColumnMapping>) -> Result<(usize, Export), ImportError> {
     let text = decode(bytes)?;
-    let logins = read(&text, mapping)?;
-    Ok((logins.len(), deduplicate(logins)))
+    let mut export = read_export(&text, mapping)?;
+    let rows = export.logins.len();
+    export.logins = deduplicate(std::mem::take(&mut export.logins));
+    export.cards = deduplicate_cards(std::mem::take(&mut export.cards));
+    Ok((rows, export))
 }
 
 /// Text of an export: UTF-8, or UTF-16 after its byte order mark, decoded strictly (Android).
@@ -141,10 +269,106 @@ pub fn decode(bytes: &[u8]) -> Result<Zeroizing<String>, ImportError> {
 
 /// The logins in an export. `mapping` is the user's choice of columns after `MappingRequired`.
 pub fn read(text: &str, mapping: Option<&ColumnMapping>) -> Result<Vec<ImportedLogin>, ImportError> {
+    read_export(text, mapping).map(|mut export| std::mem::take(&mut export.logins))
+}
+
+/// The logins, cards and codes in an export, before repeats are merged.
+pub fn read_export(text: &str, mapping: Option<&ColumnMapping>) -> Result<Export, ImportError> {
     let start = text.char_indices().find(|(_, c)| *c != '\u{FEFF}' && !c.is_whitespace()).map(|(index, _)| index);
     let Some(start) = start else { return Err(ImportError::Empty) };
     let content = &text[start..];
     if content.starts_with('{') { read_bitwarden_json(content) } else { read_csv(content, mapping) }
+}
+
+// ---- What a login carries besides its five fields ----
+
+/// The TOTP setup in a `totp` value: an `otpauth://totp` link or a bare Base32 key (as Bitwarden
+/// and LastPass store one). `Some(None)` when there is a value Nuvori can't use: HOTP, Steam, or a
+/// broken link or key. The value is never quoted in an error.
+fn code_of(value: &str) -> Option<Option<Code>> {
+    let value = value.trim();
+    if value.is_empty() {
+        return None;
+    }
+    let setup = if value.get(..10).is_some_and(|start| start.eq_ignore_ascii_case("otpauth://")) {
+        crate::authenticator_import::parse_otpauth(value).map(|setup| (setup.secret.to_string(), setup.algorithm.clone(), setup.digits, setup.period))
+    } else {
+        crate::authenticator_import::normalize_secret(value).map(|secret| (secret, "SHA1".to_owned(), 6, 30))
+    };
+    Some(setup.map(|(secret, algorithm, digits, period)| Code { secret, algorithm, digits, period }))
+}
+
+/// "Imported: Work" for a folder named "Work"; commas separate tags, so they become spaces.
+fn folder_tag(name: &str) -> Option<String> {
+    let name = name.trim().replace(',', " ");
+    let name = name.trim();
+    (!name.is_empty()).then(|| format!("Imported: {name}"))
+}
+
+fn join_tags(tags: Vec<String>) -> String {
+    let mut unique: Vec<String> = Vec::new();
+    for tag in tags {
+        if !unique.contains(&tag) {
+            unique.push(tag);
+        }
+    }
+    unique.join(", ")
+}
+
+/// A favorite mark: "1" (Bitwarden, LastPass), "true" or "yes".
+fn flag(value: &str) -> bool {
+    matches!(value.trim().to_ascii_lowercase().as_str(), "1" | "true" | "yes")
+}
+
+/// Sorts a login's further websites: an https one becomes a linked website (an exact origin, not
+/// the login's own website, at most `MAX_LINKED_WEBSITES`); any other goes into the notes.
+fn sort_websites(primary: &str, others: Vec<String>, websites: &mut Vec<String>, lines: &mut Vec<String>) {
+    let own = https_origin(primary.trim());
+    for other in others {
+        let other = other.trim();
+        if other.is_empty() {
+            continue;
+        }
+        match https_origin(other) {
+            Some(origin) if own.as_ref() == Some(&origin) || websites.contains(&origin) => {}
+            Some(origin) if websites.len() < MAX_LINKED_WEBSITES => websites.push(origin),
+            _ => lines.push(format!("Website: {other}")),
+        }
+    }
+}
+
+/// The notes with the other fields as "Name: value" lines after them, as the KeePass import does.
+fn with_lines(mut notes: String, mut lines: Vec<String>) -> String {
+    if !lines.is_empty() {
+        if !notes.trim().is_empty() {
+            notes.push_str("\n\n");
+        }
+        notes.push_str("Imported fields:\n");
+        notes.push_str(&lines.join("\n"));
+        lines.zeroize();
+    }
+    notes
+}
+
+/// A card's network as Nuvori names it: the export's brand, or the one its number shows.
+fn card_network(brand: &str, digits: &str) -> String {
+    match brand.trim() {
+        "" | "Other" => crate::browser::card_network(digits).to_owned(),
+        "Amex" => "American Express".to_owned(),
+        brand => brand.to_owned(),
+    }
+}
+
+/// One card per number and expiry, a later one winning, as logins are merged.
+pub fn deduplicate_cards(cards: Vec<ImportedCard>) -> Vec<ImportedCard> {
+    let mut unique: Vec<ImportedCard> = Vec::new();
+    for card in cards {
+        match unique.iter_mut().find(|known| known.number == card.number && known.expiry == card.expiry) {
+            Some(slot) => *slot = card,
+            None => unique.push(card),
+        }
+    }
+    unique
 }
 
 // ---- CSV, read as Apache Commons CSV reads RFC 4180 on Android ----
@@ -331,7 +555,7 @@ fn masked_shape(value: &str, password: bool) -> &'static str {
     }
 }
 
-fn read_csv(text: &str, mapping: Option<&ColumnMapping>) -> Result<Vec<ImportedLogin>, ImportError> {
+fn read_csv(text: &str, mapping: Option<&ColumnMapping>) -> Result<Export, ImportError> {
     let (body, delimiter) = prepare(text)?;
     let mut records = parse_csv(body, delimiter)?;
     let result = logins_of(&mut records, mapping);
@@ -339,7 +563,7 @@ fn read_csv(text: &str, mapping: Option<&ColumnMapping>) -> Result<Vec<ImportedL
     result
 }
 
-fn logins_of(records: &mut [Vec<String>], mapping: Option<&ColumnMapping>) -> Result<Vec<ImportedLogin>, ImportError> {
+fn logins_of(records: &mut [Vec<String>], mapping: Option<&ColumnMapping>) -> Result<Export, ImportError> {
     let Some((header_row, rows)) = records.split_first_mut() else { return Err(ImportError::NoHeader) };
     let header_row: &[String] = header_row;
     // Commons CSV refuses a blank or repeated header name, and Android one repeated once normalized.
@@ -386,9 +610,15 @@ fn logins_of(records: &mut [Vec<String>], mapping: Option<&ColumnMapping>) -> Re
     let index = |name: &Option<String>| name.as_ref().and_then(|name| header_row.iter().position(|header| header == name));
     let [title, website, username, password, notes] = chosen.fields().map(index);
     let (website, username, password) = (website.ok_or(ImportError::Unreadable)?, username.ok_or(ImportError::Unreadable)?, password.ok_or(ImportError::Unreadable)?);
-    let kind = matched.filter(|(provider, _)| *provider == "Bitwarden").and_then(|_| index(&header("type")));
+    let bitwarden = matched.as_ref().is_some_and(|(provider, _)| *provider == "Bitwarden");
+    let kind = if bitwarden { index(&header("type")) } else { None };
     let value = |row: &[String], index: Option<usize>| index.and_then(|index| row.get(index)).cloned().unwrap_or_default();
-    let mut logins = Vec::new();
+    // Every column that isn't one of the five fields: a code, a folder, a favorite, custom fields,
+    // bookkeeping that is left out, or anything else, which goes into the notes.
+    let used: Vec<usize> = [Some(website), Some(username), Some(password), title, notes].into_iter().flatten().collect();
+    let extras: Vec<(usize, Extra)> = header_row.iter().enumerate().filter(|(column, _)| !used.contains(column))
+        .map(|(column, name)| (column, Extra::of(&normalize_header(name), bitwarden))).collect();
+    let mut export = Export::default();
     for row in rows.iter() {
         if row.iter().skip(header_row.len()).any(|value| !value.is_empty()) {
             return Err(ImportError::RowMismatch);
@@ -397,30 +627,130 @@ fn logins_of(records: &mut [Vec<String>], mapping: Option<&ColumnMapping>) -> Re
             // Commons CSV can't read a value past the end of a row.
             let Some(kind) = row.get(kind) else { return Err(ImportError::Unreadable) };
             if !kind.eq_ignore_ascii_case("login") {
+                export.not_imported.count_kind(kind);
                 continue;
+            }
+        }
+        let (mut tags, mut favorite, mut code, mut lines, mut others, mut unusable_code) = (Vec::new(), false, None, Vec::new(), Vec::new(), false);
+        let mut other_kind = None;
+        for (column, extra) in &extras {
+            let found = row.get(*column).map(String::as_str).unwrap_or_default();
+            if found.trim().is_empty() {
+                continue;
+            }
+            match extra {
+                Extra::Folder => tags.extend(folder_tag(found)),
+                Extra::Favorite => favorite = flag(found),
+                Extra::Code => match code_of(found) {
+                    Some(Some(found)) if code.is_none() => code = Some(found),
+                    read => {
+                        unusable_code |= matches!(read, Some(None));
+                        lines.push(format!("{}: {found}", header_row[*column].trim()));
+                    }
+                },
+                Extra::Fields => lines.extend(found.lines().filter(|line| !line.trim().is_empty()).map(str::to_owned)),
+                Extra::Kind if found.eq_ignore_ascii_case("login") => {}
+                Extra::Ignored => {}
+                Extra::Kind | Extra::Other => {
+                    if matches!(extra, Extra::Kind) {
+                        other_kind = Some(found);
+                    }
+                    lines.push(format!("{}: {found}", header_row[*column].trim()));
+                }
             }
         }
         let secret = value(row, Some(password));
         if !usable_password(&secret) {
+            match code {
+                Some(code) if export.codes.len() < MAX_LOGINS => {
+                    let account = value(row, Some(username));
+                    let name = value(row, title);
+                    let name = Some(name.trim()).filter(|name| !name.is_empty()).map(str::to_owned)
+                        .or_else(|| Some(row.get(website).map(|url| url.trim().to_owned()).unwrap_or_default()).filter(|url| !url.is_empty()))
+                        .unwrap_or_else(|| "Imported code".to_owned());
+                    export.codes.push(ImportedCode { title: titled(name), account, code, tags: join_tags(tags) });
+                }
+                Some(_) => return Err(ImportError::Unreadable),
+                // A note, card or identity in a CSV with a `type` column, as Proton Pass writes.
+                None => match other_kind {
+                    Some(kind) => export.not_imported.count_kind(kind),
+                    None => export.not_imported.without_password += 1,
+                },
+            }
+            lines.zeroize();
             continue;
         }
         if row.len() <= website.max(username) {
             return Err(ImportError::RowMismatch);
         }
-        if logins.len() >= MAX_LOGINS {
+        if export.logins.len() >= MAX_LOGINS {
             return Err(ImportError::Unreadable);
         }
-        let url = row[website].clone();
+        // Bitwarden writes every website of a login into `login_uri`, separated by commas.
+        let mut url = row[website].clone();
+        if bitwarden && url.contains(',') {
+            let parts: Vec<String> = url.split(',').map(|part| part.trim().to_owned()).filter(|part| !part.is_empty()).collect();
+            if parts.len() > 1 && parts.iter().all(|part| part.contains("://")) {
+                url = parts[0].clone();
+                others = parts[1..].to_vec();
+            }
+        }
+        let mut websites = Vec::new();
+        sort_websites(&url, others, &mut websites, &mut lines);
         let mut title = value(row, title);
         if title.trim().is_empty() {
             title = if url.trim().is_empty() { "Imported login".to_owned() } else { url.clone() };
         }
-        logins.push(ImportedLogin { title: titled(title), username: row[username].clone(), password: secret, url, notes: value(row, notes) });
+        export.logins.push(ImportedLogin {
+            title: titled(title), username: row[username].clone(), password: secret, url,
+            notes: with_lines(value(row, notes), lines), tags: join_tags(tags), favorite, websites, code, unusable_code,
+        });
     }
-    if logins.is_empty() {
+    if export.logins.is_empty() && export.codes.is_empty() {
         return Err(ImportError::NoPasswords);
     }
-    Ok(logins)
+    Ok(export)
+}
+
+/// What a column that isn't one of the five fields holds.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Extra {
+    Code,
+    Folder,
+    Favorite,
+    /// Bitwarden's custom fields, already "Name: value" lines.
+    Fields,
+    /// An item type: "login" says nothing new, anything else goes into the notes.
+    Kind,
+    /// Bookkeeping such as Firefox's `guid` or a time of change: left out.
+    Ignored,
+    Other,
+}
+
+impl Extra {
+    fn of(normalized: &str, bitwarden: bool) -> Self {
+        match normalized {
+            "logintotp" | "totp" | "otpauth" | "otp" => Self::Code,
+            "folder" | "grouping" | "group" | "vault" => Self::Folder,
+            "favorite" | "favourite" | "fav" => Self::Favorite,
+            "fields" if bitwarden => Self::Fields,
+            "type" => Self::Kind,
+            "reprompt" | "httprealm" | "formactionorigin" | "guid" | "timecreated" | "timelastused" | "timepasswordchanged"
+            | "createtime" | "modifytime" | "created" | "lastmodified" | "icon" => Self::Ignored,
+            _ => Self::Other,
+        }
+    }
+}
+
+impl NotImported {
+    /// Counts an item of a type other than login (Bitwarden CSV `type`, Bitwarden JSON `type`).
+    fn count_kind(&mut self, kind: &str) {
+        match kind.trim().to_ascii_lowercase().as_str() {
+            "note" | "securenote" | "2" => self.notes += 1,
+            "identity" | "4" => self.identities += 1,
+            _ => self.other += 1,
+        }
+    }
 }
 
 // ---- Bitwarden JSON, read as Android reads it with Gson ----
@@ -444,46 +774,126 @@ fn int_of(value: Option<&serde_json::Value>) -> Option<i64> {
     }
 }
 
-fn read_bitwarden_json(text: &str) -> Result<Vec<ImportedLogin>, ImportError> {
+fn read_bitwarden_json(text: &str) -> Result<Export, ImportError> {
     let mut root: serde_json::Value = serde_json::from_str(text).map_err(|_| ImportError::Unreadable)?;
-    let result = bitwarden_logins(&root);
+    let result = bitwarden_items(&root);
     wipe(&mut root);
     result
 }
 
-fn bitwarden_logins(root: &serde_json::Value) -> Result<Vec<ImportedLogin>, ImportError> {
+/// Bitwarden's folders and collections by id, as tags.
+fn bitwarden_groups(root: &serde_json::Map<String, serde_json::Value>, key: &str) -> BTreeMap<String, String> {
+    root.get(key).and_then(serde_json::Value::as_array).into_iter().flatten()
+        .filter_map(|group| Some((text_of(group.get("id")), folder_tag(&text_of(group.get("name")))?)))
+        .filter(|(id, _)| !id.is_empty())
+        .collect()
+}
+
+fn bitwarden_items(root: &serde_json::Value) -> Result<Export, ImportError> {
     let root = root.as_object().ok_or(ImportError::Unreadable)?;
     if text_of(root.get("encrypted")).eq_ignore_ascii_case("true") {
         return Err(ImportError::Unreadable);
     }
     let items = root.get("items").and_then(serde_json::Value::as_array).ok_or(ImportError::Unreadable)?;
-    let mut logins = Vec::new();
+    let (folders, collections) = (bitwarden_groups(root, "folders"), bitwarden_groups(root, "collections"));
+    let mut export = Export::default();
     for item in items {
         let item = item.as_object().ok_or(ImportError::Unreadable)?;
-        if int_of(item.get("type")) != Some(1) {
+        let kind = int_of(item.get("type"));
+        if !matches!(kind, Some(1 | 3)) {
+            export.not_imported.count_kind(&kind.map(|kind| kind.to_string()).unwrap_or_default());
+            continue;
+        }
+        let mut tags: Vec<String> = folders.get(&text_of(item.get("folderId"))).cloned().into_iter().collect();
+        tags.extend(item.get("collectionIds").and_then(serde_json::Value::as_array).into_iter().flatten()
+            .filter_map(|id| collections.get(&text_of(Some(id))).cloned()));
+        let favorite = item.get("favorite").and_then(serde_json::Value::as_bool).unwrap_or(false);
+        // Custom fields: text, hidden (1) and true-or-false (2) values; a linked field (3) has none.
+        let mut lines: Vec<String> = item.get("fields").and_then(serde_json::Value::as_array).into_iter().flatten()
+            .filter(|field| int_of(field.get("type")) != Some(3))
+            .filter_map(|field| {
+                let (name, value) = (text_of(field.get("name")), text_of(field.get("value")));
+                (!name.trim().is_empty() || !value.trim().is_empty()).then(|| format!("{}: {value}", if name.trim().is_empty() { "Field" } else { name.trim() }))
+            })
+            .collect();
+        let name = text_of(item.get("name"));
+        if kind == Some(3) {
+            let card = item.get("card").and_then(serde_json::Value::as_object);
+            let field = |key: &str| text_of(card.and_then(|card| card.get(key))).trim().to_owned();
+            let number = crate::browser::card_digits(&Zeroizing::new(field("number")));
+            if number.is_empty() {
+                export.not_imported.cards_without_number += 1;
+                lines.zeroize();
+                continue;
+            }
+            if export.cards.len() >= MAX_LOGINS {
+                return Err(ImportError::Unreadable);
+            }
+            let (month, year) = (field("expMonth"), field("expYear"));
+            let typed = [month.as_str(), year.as_str()].into_iter().filter(|part| !part.is_empty()).collect::<Vec<_>>().join("/");
+            let expiry = crate::browser::normalize_expiry(&typed).unwrap_or_default();
+            if expiry.is_empty() && !typed.is_empty() {
+                lines.insert(0, format!("Expiry: {typed}"));
+            }
+            let network = card_network(&field("brand"), &number);
+            let title = Some(name.trim()).filter(|name| !name.is_empty()).map(str::to_owned)
+                .unwrap_or_else(|| format!("{} •••• {}", if network.is_empty() { "Card" } else { network.as_str() }, &number[number.len().saturating_sub(4)..]));
+            export.cards.push(ImportedCard {
+                title: titled(title), number, holder: field("cardholderName"), expiry, security_code: field("code"), network,
+                notes: with_lines(text_of(item.get("notes")), lines), tags: join_tags(tags), favorite,
+            });
             continue;
         }
         let login = item.get("login").and_then(serde_json::Value::as_object).ok_or(ImportError::Unreadable)?;
+        if let Some(passkeys) = login.get("fido2Credentials").and_then(serde_json::Value::as_array) {
+            export.not_imported.passkeys += passkeys.len();
+        }
+        let (mut code, mut unusable_code) = (None, false);
+        match code_of(&text_of(login.get("totp"))) {
+            Some(Some(found)) => code = Some(found),
+            Some(None) => {
+                unusable_code = true;
+                lines.insert(0, format!("TOTP: {}", text_of(login.get("totp")).trim()));
+            }
+            None => {}
+        }
         let password = text_of(login.get("password"));
         if !usable_password(&password) {
+            lines.zeroize();
+            match code {
+                Some(code) if export.codes.len() < MAX_LOGINS => {
+                    let account = text_of(login.get("username"));
+                    let title = if name.trim().is_empty() { "Imported code".to_owned() } else { name };
+                    export.codes.push(ImportedCode { title: titled(title), account, code, tags: join_tags(tags) });
+                }
+                Some(_) => return Err(ImportError::Unreadable),
+                None => export.not_imported.without_password += 1,
+            }
             continue;
         }
-        if logins.len() >= MAX_LOGINS {
+        if export.logins.len() >= MAX_LOGINS {
             return Err(ImportError::Unreadable);
         }
         // Android stops at `"uris": null`; Bitwarden writes it for a login without a website.
-        let url = login
+        let mut uris: Vec<String> = login
             .get("uris")
             .and_then(serde_json::Value::as_array)
-            .and_then(|uris| uris.iter().filter(|uri| uri.is_object()).map(|uri| text_of(uri.get("uri"))).find(|uri| !uri.trim().is_empty()))
+            .map(|uris| uris.iter().filter(|uri| uri.is_object()).map(|uri| text_of(uri.get("uri"))).filter(|uri| !uri.trim().is_empty()).collect())
             .unwrap_or_default();
-        let name = text_of(item.get("name"));
+        let url = if uris.is_empty() { String::new() } else { uris.remove(0) };
         if name.trim().is_empty() {
             return Err(ImportError::Unreadable);
         }
-        logins.push(ImportedLogin { title: titled(name), username: text_of(login.get("username")), password, url, notes: text_of(item.get("notes")) });
+        let mut websites = Vec::new();
+        let mut website_lines = Vec::new();
+        sort_websites(&url, uris, &mut websites, &mut website_lines);
+        website_lines.append(&mut lines);
+        export.logins.push(ImportedLogin {
+            title: titled(name), username: text_of(login.get("username")), password, url,
+            notes: with_lines(text_of(item.get("notes")), website_lines), tags: join_tags(tags), favorite, websites, code, unusable_code,
+        });
     }
-    if logins.is_empty() { Err(ImportError::Unreadable) } else { Ok(logins) }
+    if export.logins.is_empty() && export.cards.is_empty() && export.codes.is_empty() { Err(ImportError::Unreadable) } else { Ok(export) }
 }
 
 fn wipe(value: &mut serde_json::Value) {
@@ -607,6 +1017,8 @@ pub struct SavedLogin {
     pub password: Zeroizing<String>,
     pub url: String,
     pub updated_at: i64,
+    /// The id of its linked code, or "".
+    pub linked_code: String,
 }
 
 impl SavedLogin {
@@ -622,6 +1034,30 @@ impl SavedLogin {
             username: text("primaryValue"),
             password: Zeroizing::new(text("secondaryValue")),
             url: text("tertiaryValue"),
+            updated_at: entry["updatedAt"].as_i64().unwrap_or_default(),
+            linked_code: text("linkedAuthenticatorId"),
+        })
+    }
+}
+
+/// A saved card, as the review compares it: the digits of its number and its expiry.
+pub struct SavedCard {
+    pub id: String,
+    pub number: Zeroizing<String>,
+    pub expiry: String,
+    pub updated_at: i64,
+}
+
+impl SavedCard {
+    pub fn from_entry(entry: &serde_json::Value) -> Option<Self> {
+        if entry["type"] != "CARD" {
+            return None;
+        }
+        let expiry = entry["tertiaryValue"].as_str().unwrap_or_default();
+        Some(Self {
+            id: entry["id"].as_str()?.to_owned(),
+            number: Zeroizing::new(crate::browser::card_digits(entry["primaryValue"].as_str().unwrap_or_default())),
+            expiry: crate::browser::normalize_expiry(expiry).unwrap_or_else(|| expiry.trim().to_owned()),
             updated_at: entry["updatedAt"].as_i64().unwrap_or_default(),
         })
     }
@@ -646,16 +1082,37 @@ pub enum Status {
     Ambiguous,
 }
 
-/// What the import would do with each login, the saved login a changed password goes to, and a
-/// token of the saved logins it found, which changes when one of them is edited, deleted or synced.
-pub fn plan(logins: &[ImportedLogin], saved: &[SavedLogin]) -> (Vec<(Status, Option<String>)>, String) {
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum CardStatus {
+    New,
+    /// A saved card has the same number and expiry: left alone.
+    AlreadySaved,
+}
+
+/// What the import would do with each login and card of an export.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Planned {
+    /// Each login's step, and the saved login a changed password goes to.
+    pub logins: Vec<(Status, Option<String>)>,
+    /// For each login, the saved login that gets its code: the one login it matches, when that
+    /// login has no linked code yet. Nothing else of a saved login changes.
+    pub codes_for_saved: Vec<Option<String>>,
+    pub cards: Vec<CardStatus>,
+    /// Changes when the file or a saved login or card it matches changes.
+    pub token: String,
+}
+
+/// What the import would do, and a token of the saved logins and cards it found, which changes
+/// when one of them is edited, deleted or synced.
+pub fn plan(export: &Export, saved: &[SavedLogin], saved_cards: &[SavedCard]) -> Planned {
     let mut digest = <Hmac<Sha256> as Mac>::new_from_slice(token_key()).expect("HMAC takes a key of any length");
     let mut part = |text: &[u8]| {
         digest.update(&(text.len() as u64).to_be_bytes());
         digest.update(text);
     };
-    let mut planned = Vec::with_capacity(logins.len());
-    for login in logins {
+    let mut planned = Planned { logins: Vec::with_capacity(export.logins.len()), codes_for_saved: Vec::new(), cards: Vec::new(), token: String::new() };
+    for login in &export.logins {
         let mut matches: Vec<&SavedLogin> = saved.iter().filter(|saved| same_account(saved, login)).collect();
         matches.sort_by(|first, second| first.id.cmp(&second.id));
         let step = match matches.as_slice() {
@@ -664,8 +1121,22 @@ pub fn plan(logins: &[ImportedLogin], saved: &[SavedLogin]) -> (Vec<(Status, Opt
             [one] => (Status::PasswordDiffers, Some(one.id.clone())),
             _ => (Status::Ambiguous, None),
         };
-        for text in [&login.title, &login.username, &login.password, &login.url, &login.notes] {
+        let code_target = match matches.as_slice() {
+            [one] if login.code.is_some() && one.linked_code.is_empty() => Some(one.id.clone()),
+            _ => None,
+        };
+        for text in [&login.title, &login.username, &login.password, &login.url, &login.notes, &login.tags, &login.websites.join("\n")] {
             part(text.as_bytes());
+        }
+        part(&[u8::from(login.favorite)]);
+        match &login.code {
+            Some(code) => {
+                part(code.secret.as_bytes());
+                part(code.algorithm.as_bytes());
+                part(&code.digits.to_be_bytes());
+                part(&code.period.to_be_bytes());
+            }
+            None => part(&[]),
         }
         // Android `LoginImportMatch`: each match's id, last change and password fingerprint.
         part(&(matches.len() as u64).to_be_bytes());
@@ -673,10 +1144,36 @@ pub fn plan(logins: &[ImportedLogin], saved: &[SavedLogin]) -> (Vec<(Status, Opt
             part(found.id.as_bytes());
             part(&found.updated_at.to_be_bytes());
             part(found.password.as_bytes());
+            part(found.linked_code.as_bytes());
         }
-        planned.push(step);
+        planned.logins.push(step);
+        planned.codes_for_saved.push(code_target);
     }
-    (planned, hex::encode(digest.finalize().into_bytes()))
+    part(b"cards");
+    for card in &export.cards {
+        let mut matches: Vec<&SavedCard> = saved_cards.iter().filter(|saved| *saved.number == card.number && saved.expiry == card.expiry).collect();
+        matches.sort_by(|first, second| first.id.cmp(&second.id));
+        for text in [&card.title, &card.number, &card.holder, &card.expiry, &card.security_code, &card.network, &card.notes, &card.tags] {
+            part(text.as_bytes());
+        }
+        part(&[u8::from(card.favorite)]);
+        part(&(matches.len() as u64).to_be_bytes());
+        for found in &matches {
+            part(found.id.as_bytes());
+            part(&found.updated_at.to_be_bytes());
+        }
+        planned.cards.push(if matches.is_empty() { CardStatus::New } else { CardStatus::AlreadySaved });
+    }
+    part(b"codes");
+    for code in &export.codes {
+        for text in [&code.title, &code.account, &code.tags, &code.code.secret, &code.code.algorithm] {
+            part(text.as_bytes());
+        }
+        part(&code.code.digits.to_be_bytes());
+        part(&code.code.period.to_be_bytes());
+    }
+    planned.token = hex::encode(digest.finalize().into_bytes());
+    planned
 }
 
 /// The key of the review token, random for each run of the app. The token covers passwords, and
@@ -696,6 +1193,27 @@ fn token_key() -> &'static [u8; 32] {
     })
 }
 
+/// The saved codes an imported code may already be: same setup key and settings.
+struct SavedCodes(Vec<(String, Zeroizing<String>, String, u64, u64)>);
+
+impl SavedCodes {
+    fn of(entries: &[serde_json::Value]) -> Self {
+        Self(entries.iter().filter(|entry| entry["type"] == "AUTHENTICATOR").filter_map(|entry| Some((
+            entry["id"].as_str()?.to_owned(),
+            Zeroizing::new(crate::authenticator_import::compare_secret(entry["secondaryValue"].as_str().unwrap_or_default())),
+            entry["totpAlgorithm"].as_str().unwrap_or("SHA1").to_uppercase(),
+            entry["totpDigits"].as_u64().unwrap_or(6),
+            entry["totpPeriod"].as_u64().unwrap_or(30),
+        ))).collect())
+    }
+
+    fn find(&self, code: &Code) -> Option<&str> {
+        self.0.iter().find(|(_, secret, algorithm, digits, period)| {
+            **secret == code.secret && *algorithm == code.algorithm && *digits == u64::from(code.digits) && *period == u64::from(code.period)
+        }).map(|(id, ..)| id.as_str())
+    }
+}
+
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReviewItem {
@@ -704,6 +1222,21 @@ pub struct ReviewItem {
     pub title: String,
     pub username: String,
     pub status: Status,
+    /// It carries a code, which is imported and linked to it.
+    pub code: bool,
+    /// The further websites it will also fill on, as hosts ("login.example.com").
+    pub websites: Vec<String>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CardReviewItem {
+    /// The card's place in the file once repeated cards are merged.
+    pub row: usize,
+    pub title: String,
+    /// "Visa •••• 1111 · 08/29".
+    pub label: String,
+    pub status: CardStatus,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -718,6 +1251,23 @@ pub struct Review {
     pub items: Vec<ReviewItem>,
     /// The import is refused unless the file and the saved logins still give this token.
     pub token: String,
+    /// Codes the import adds with every new login ticked: linked to new logins, to saved logins
+    /// that have none, or (from items without a password) on their own.
+    pub codes: usize,
+    /// Of those, codes for logins already saved.
+    pub codes_for_saved_logins: usize,
+    /// Of those, codes from items without a password.
+    pub codes_on_their_own: usize,
+    /// Codes Nuvori can't use (HOTP, Steam, a broken key), kept in the login's notes.
+    pub codes_in_notes: usize,
+    /// Different folders, each becoming an "Imported: …" tag.
+    pub folders: usize,
+    pub favorites: usize,
+    pub linked_websites: usize,
+    pub cards: Vec<CardReviewItem>,
+    pub new_cards: usize,
+    pub cards_already_saved: usize,
+    pub not_imported: NotImported,
 }
 
 /// What the import dialog shows next: the columns to choose, or the review.
@@ -729,24 +1279,77 @@ pub enum Preview {
     Review(Review),
 }
 
-pub fn review(rows: usize, logins: &[ImportedLogin], saved: &[SavedLogin]) -> Review {
-    let (planned, token) = plan(logins, saved);
-    let count = |status| planned.iter().filter(|(found, _)| *found == status).count();
+/// The host of an origin, "login.example.com" for "https://login.example.com".
+fn origin_host(origin: &str) -> String {
+    origin.strip_prefix("https://").unwrap_or(origin).to_owned()
+}
+
+pub fn review(rows: usize, export: &Export, saved: &[SavedLogin], saved_cards: &[SavedCard], saved_codes: &[serde_json::Value]) -> Review {
+    let planned = plan(export, saved, saved_cards);
+    let count = |status| planned.logins.iter().filter(|(found, _)| *found == status).count();
+    let known = SavedCodes::of(saved_codes);
+    // Codes the logins bring count once: a code of its own with the same setup key is not saved again.
+    let mut seen: Vec<&Code> = export.logins.iter().zip(planned.logins.iter().zip(&planned.codes_for_saved))
+        .filter(|(_, ((status, _), target))| *status == Status::New || target.is_some())
+        .filter_map(|(login, _)| login.code.as_ref()).collect();
+    let own_codes: Vec<&ImportedCode> = export.codes.iter().filter(|code| {
+        let new = known.find(&code.code).is_none() && !seen.contains(&&code.code);
+        seen.push(&code.code);
+        new
+    }).collect();
+    let codes_on_their_own = own_codes.len();
+    let codes_for_saved_logins = planned.codes_for_saved.iter().filter(|target| target.is_some()).count();
+    // Only new logins and cards are saved with their tags, favorite, websites and notes, so only
+    // they are counted; a saved login keeps everything but, where chosen, its password and a code.
+    let new_logins: Vec<&ImportedLogin> = export.logins.iter().zip(&planned.logins)
+        .filter(|(_, (status, _))| *status == Status::New).map(|(login, _)| login).collect();
+    let new_cards: Vec<&ImportedCard> = export.cards.iter().zip(&planned.cards)
+        .filter(|(_, status)| **status == CardStatus::New).map(|(card, _)| card).collect();
+    let codes_for_new = new_logins.iter().filter(|login| login.code.is_some()).count();
+    let folders: BTreeSet<&str> = new_logins.iter().map(|login| login.tags.as_str())
+        .chain(new_cards.iter().map(|card| card.tags.as_str()))
+        .chain(own_codes.iter().map(|code| code.tags.as_str()))
+        .flat_map(|tags| tags.split(", ")).filter(|tag| !tag.is_empty()).collect();
     Review {
         rows,
-        duplicate_rows: rows - logins.len(),
+        duplicate_rows: rows - export.logins.len(),
         new: count(Status::New),
         already_saved: count(Status::AlreadySaved),
         password_differs: count(Status::PasswordDiffers),
         ambiguous: count(Status::Ambiguous),
-        items: logins
+        items: export.logins
             .iter()
-            .zip(&planned)
+            .zip(planned.logins.iter().zip(&planned.codes_for_saved))
             .enumerate()
-            .map(|(row, (login, (status, _)))| ReviewItem { row, title: login.title.clone(), username: login.username.clone(), status: *status })
+            .map(|(row, (login, ((status, _), target)))| ReviewItem {
+                row, title: login.title.clone(), username: login.username.clone(), status: *status,
+                code: login.code.is_some() && (*status == Status::New || target.is_some()),
+                websites: if *status == Status::New { login.websites.iter().map(|origin| origin_host(origin)).collect() } else { Vec::new() },
+            })
             .collect(),
-        token,
+        token: planned.token,
+        codes: codes_for_new + codes_for_saved_logins + codes_on_their_own,
+        codes_for_saved_logins,
+        codes_on_their_own,
+        codes_in_notes: new_logins.iter().filter(|login| login.unusable_code).count(),
+        folders: folders.len(),
+        favorites: new_logins.iter().filter(|login| login.favorite).count() + new_cards.iter().filter(|card| card.favorite).count(),
+        linked_websites: new_logins.iter().map(|login| login.websites.len()).sum(),
+        cards: export.cards.iter().zip(&planned.cards).enumerate()
+            .map(|(row, (card, status))| CardReviewItem { row, title: card.title.clone(), label: card.label(), status: *status })
+            .collect(),
+        new_cards: planned.cards.iter().filter(|status| **status == CardStatus::New).count(),
+        cards_already_saved: planned.cards.iter().filter(|status| **status == CardStatus::AlreadySaved).count(),
+        not_imported: export.not_imported.clone(),
     }
+}
+
+/// The review of an export against what the vault holds now.
+pub fn review_in(vault: &crate::vault::UnlockedVault, rows: usize, export: &Export) -> Result<Review, crate::vault::VaultError> {
+    let entries = vault.list_entries()?;
+    let saved: Vec<SavedLogin> = entries.iter().filter_map(SavedLogin::from_entry).collect();
+    let cards: Vec<SavedCard> = entries.iter().filter_map(SavedCard::from_entry).collect();
+    Ok(review(rows, export, &saved, &cards, &entries))
 }
 
 /// The user's choices in the review.
@@ -760,9 +1363,12 @@ pub struct Choices {
     /// Changed logins whose imported password replaces the saved one; the rest keep the saved one.
     #[serde(default)]
     pub use_imported: Vec<usize>,
+    /// New cards the user unticked.
+    #[serde(default)]
+    pub skip_cards: Vec<usize>,
 }
 
-/// Android `LoginImportResult`, with the repeated rows the review merged.
+/// Android `LoginImportResult`, with the repeated rows the review merged, and the codes and cards.
 #[derive(Clone, Debug, Default, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct Summary {
@@ -772,6 +1378,115 @@ pub struct Summary {
     /// Kept saved passwords and logins that matched more than one saved login.
     pub skipped_conflicts: usize,
     pub duplicate_rows: usize,
+    /// Codes saved, or found already saved, and linked to a login; and codes saved on their own.
+    pub codes: usize,
+    /// Codes that couldn't be saved; their login was saved without one.
+    pub codes_skipped: usize,
+    pub cards: usize,
+    pub cards_already_saved: usize,
+}
+
+/// Saves a reviewed import as Android's `importLogins` does: the new logins the user kept are
+/// added, and a saved login's password is replaced only where the user chose the imported one.
+/// A login's code is saved as an authenticator code (or a saved one with the same setup key is
+/// used) and linked to it; a saved login that matches and has no linked code gets it too, and
+/// nothing else of it changes. New cards the user kept and codes of their own are added. Each is an
+/// ordinary change that syncs. Nothing is saved when the file or the saved logins or cards it
+/// matches changed since the review.
+pub fn save(vault: &mut crate::vault::UnlockedVault, rows: usize, export: &Export, choices: &Choices) -> Result<Summary, crate::vault::VaultError> {
+    use crate::vault::VaultError;
+    let entries = vault.list_entries()?;
+    let saved: Vec<SavedLogin> = entries.iter().filter_map(SavedLogin::from_entry).collect();
+    let saved_cards: Vec<SavedCard> = entries.iter().filter_map(SavedCard::from_entry).collect();
+    let planned = plan(export, &saved, &saved_cards);
+    if planned.token != choices.token {
+        return Err(VaultError::ImportChanged);
+    }
+    let mut known = SavedCodes::of(&entries);
+    drop(entries);
+    let mut summary = Summary { duplicate_rows: rows.saturating_sub(export.logins.len()), ..Default::default() };
+    for (row, ((login, (status, matched)), code_target)) in export.logins.iter().zip(planned.logins).zip(planned.codes_for_saved).enumerate() {
+        match (status, matched) {
+            (Status::New, _) if choices.skip_new.contains(&row) => {}
+            (Status::New, _) => {
+                let linked = match &login.code {
+                    Some(code) => link_code(vault, &mut known, code, &login.title, &login.username, &login.tags, &mut summary),
+                    None => String::new(),
+                };
+                vault.save_entry(serde_json::json!({
+                    "type": "PASSWORD", "title": login.title, "primaryValue": login.username,
+                    "secondaryValue": login.password, "tertiaryValue": login.url, "notes": login.notes,
+                    "tags": login.tags, "favorite": login.favorite, "autofillOrigins": login.websites.join("\n"),
+                    "linkedAuthenticatorId": linked,
+                }))?;
+                summary.added += 1;
+            }
+            (Status::AlreadySaved, _) => summary.skipped_exact += 1,
+            (Status::PasswordDiffers, Some(id)) if choices.use_imported.contains(&row) => {
+                vault.save_entry(serde_json::json!({"id": id, "secondaryValue": login.password}))?;
+                summary.updated += 1;
+            }
+            _ => summary.skipped_conflicts += 1,
+        }
+        if let (Some(id), Some(code)) = (code_target, &login.code) {
+            let linked = link_code(vault, &mut known, code, &login.title, &login.username, &login.tags, &mut summary);
+            if !linked.is_empty() {
+                vault.save_entry(serde_json::json!({"id": id, "linkedAuthenticatorId": linked}))?;
+            }
+        }
+    }
+    for (row, (card, status)) in export.cards.iter().zip(planned.cards).enumerate() {
+        match status {
+            CardStatus::AlreadySaved => summary.cards_already_saved += 1,
+            CardStatus::New if choices.skip_cards.contains(&row) => {}
+            CardStatus::New => {
+                vault.save_entry(serde_json::json!({
+                    "type": "CARD", "title": card.title, "primaryValue": card.number, "secondaryValue": card.holder,
+                    "tertiaryValue": card.expiry, "fourthValue": card.security_code, "network": card.network,
+                    "notes": card.notes, "tags": card.tags, "favorite": card.favorite,
+                }))?;
+                summary.cards += 1;
+            }
+        }
+    }
+    for code in &export.codes {
+        if known.find(&code.code).is_none() {
+            link_code(vault, &mut known, &code.code, &code.title, &code.account, &code.tags, &mut summary);
+        }
+    }
+    Ok(summary)
+}
+
+/// The id of a saved code with this setup key, or of a new one saved now; "" when it couldn't be
+/// saved, and the login is then saved without a code (as the KeePass import does).
+fn link_code(
+    vault: &mut crate::vault::UnlockedVault,
+    known: &mut SavedCodes,
+    code: &Code,
+    title: &str,
+    account: &str,
+    tags: &str,
+    summary: &mut Summary,
+) -> String {
+    if let Some(id) = known.find(code) {
+        summary.codes += 1;
+        return id.to_owned();
+    }
+    let saved = vault.save_entry(serde_json::json!({
+        "type": "AUTHENTICATOR", "title": title, "primaryValue": account, "secondaryValue": code.secret,
+        "totpAlgorithm": code.algorithm, "totpDigits": code.digits, "totpPeriod": code.period, "tags": tags,
+    }));
+    match saved.ok().and_then(|entry| entry["id"].as_str().map(str::to_owned)) {
+        Some(id) => {
+            known.0.push((id.clone(), Zeroizing::new(code.secret.clone()), code.algorithm.clone(), code.digits.into(), code.period.into()));
+            summary.codes += 1;
+            id
+        }
+        None => {
+            summary.codes_skipped += 1;
+            String::new()
+        }
+    }
 }
 
 #[cfg(test)]
@@ -783,7 +1498,21 @@ mod tests {
     }
 
     fn login(url: &str, username: &str, password: &str) -> ImportedLogin {
-        ImportedLogin { title: "t".into(), username: username.into(), password: password.into(), url: url.into(), notes: String::new() }
+        ImportedLogin::new("t", username, password, url, "")
+    }
+
+    fn logins_only(logins: &[ImportedLogin]) -> Export {
+        Export { logins: logins.to_vec(), ..Default::default() }
+    }
+
+    /// The steps and token of an import of these logins alone.
+    fn plan(logins: &[ImportedLogin], saved: &[SavedLogin]) -> (Vec<(Status, Option<String>)>, String) {
+        let planned = super::plan(&logins_only(logins), saved, &[]);
+        (planned.logins, planned.token)
+    }
+
+    fn review(rows: usize, logins: &[ImportedLogin], saved: &[SavedLogin]) -> Review {
+        super::review(rows, &logins_only(logins), saved, &[], &[])
     }
 
     fn saved(id: &str, url: &str, username: &str, password: &str) -> SavedLogin {
@@ -873,7 +1602,7 @@ mod tests {
         assert_eq!(read_text("url,URL,password\na,b,c\n"), Err(ImportError::Unreadable), "headers repeated once normalized");
         assert_eq!(read_text("url, ,password\na,b,c\n"), Err(ImportError::Unreadable), "a blank header");
         assert_eq!(read_text("type,name,login_uri,login_username,login_password\nlogin,a,https://a.example,me,pw\n\n"), Ok(vec![
-            ImportedLogin { title: "a".into(), username: "me".into(), password: "pw".into(), url: "https://a.example".into(), notes: String::new() }]));
+            ImportedLogin::new("a", "me", "pw", "https://a.example", "")]));
         assert!(read_text(&format!("url,username,password\n{}", "https://a.example,me,pw\n".repeat(MAX_LOGINS))).is_ok());
         assert_eq!(read_text(&format!("url,username,password\n{}", "https://a.example,me,pw\n".repeat(MAX_LOGINS + 1))), Err(ImportError::Unreadable));
         let message = ImportError::Unreadable.to_string();
@@ -914,8 +1643,8 @@ mod tests {
         assert_eq!(decode(&[0xFF, 0xFE, 0x00, 0xD8]), Err(ImportError::Unreadable), "half a surrogate pair");
         assert_eq!(decode(&vec![b'a'; MAX_CHARS]).map(|text| text.len()), Ok(MAX_CHARS));
         assert_eq!(decode(&vec![b'a'; MAX_CHARS + 1]), Err(ImportError::TooLarge));
-        let (rows, logins) = open(&little, None).unwrap();
-        assert_eq!((rows, logins[0].username.as_str()), (1, "mé"));
+        let (rows, export) = open(&little, None).unwrap();
+        assert_eq!((rows, export.logins[0].username.as_str()), (1, "mé"));
     }
 
     #[test]
@@ -992,6 +1721,242 @@ mod tests {
         let mut stored = saved("s1", "", "me", "old");
         stored.title = "Router".into();
         assert_eq!(plan(&[imported], &[stored]).0, [(Status::PasswordDiffers, Some("s1".to_owned()))]);
+    }
+
+    const KEY: &str = "JBSWY3DPEHPK3PXP";
+
+    #[test]
+    fn bitwarden_csv_keeps_codes_folders_favorites_websites_and_fields() {
+        let csv = format!("folder,favorite,type,name,notes,fields,reprompt,login_uri,login_username,login_password,login_totp\n\
+            Work,1,login,Site,n,\"PIN: 1234\nColor: blue\",0,\"https://site.example/login,https://accounts.site.example,androidapp://com.site,http://old.site.example\",me,pw,{key}\n\
+            ,,login,Hotp,,,0,https://h.example,me,pw,otpauth://hotp/H:me?secret={KEY}&counter=1\n\
+            Work,,login,Only code,,,0,https://c.example,me,,otpauth://totp/C:me?secret=GEZDGNBVGY3TQOJQ&issuer=C&digits=8\n\
+            ,,login,Nothing,,,0,https://n.example,me,,\n\
+            ,,note,Secure note,body,,0,,,,\n", key = KEY.to_lowercase());
+        let export = read_export(&csv, None).unwrap();
+        assert_eq!(export.logins.len(), 2);
+        let site = &export.logins[0];
+        assert_eq!((site.url.as_str(), site.tags.as_str(), site.favorite), ("https://site.example/login", "Imported: Work", true));
+        assert_eq!(site.websites, ["https://accounts.site.example"]);
+        assert_eq!(site.code, Some(Code { secret: KEY.into(), algorithm: "SHA1".into(), digits: 6, period: 30 }), "a bare key, any case");
+        assert_eq!(site.notes, "n\n\nImported fields:\nPIN: 1234\nColor: blue\nWebsite: androidapp://com.site\nWebsite: http://old.site.example");
+        assert!(!site.unusable_code);
+        let hotp = &export.logins[1];
+        assert_eq!((hotp.code.is_none(), hotp.unusable_code), (true, true));
+        assert!(hotp.notes.ends_with(&format!("login_totp: otpauth://hotp/H:me?secret={KEY}&counter=1")), "a code Nuvori can't use stays in the notes");
+        assert_eq!(export.codes.len(), 1, "a login without a password but with a code becomes a code");
+        let code = &export.codes[0];
+        assert_eq!((code.title.as_str(), code.account.as_str(), code.tags.as_str(), code.code.digits), ("Only code", "me", "Imported: Work", 8));
+        assert_eq!(export.not_imported, NotImported { notes: 1, without_password: 1, ..Default::default() });
+        // A single website with a comma in it stays whole.
+        let one = read_text("type,name,login_uri,login_username,login_password\nlogin,a,https://a.example/?q=1,2,me,pw\n");
+        assert!(one.is_err(), "an unquoted comma is a column");
+        let quoted = read_text("type,name,login_uri,login_username,login_password\nlogin,a,\"https://a.example/?q=1,2\",me,pw\n").unwrap();
+        assert_eq!((quoted[0].url.as_str(), quoted[0].websites.len()), ("https://a.example/?q=1,2", 0));
+    }
+
+    #[test]
+    fn other_csv_columns_go_into_the_notes_and_bookkeeping_is_left_out() {
+        let lastpass = read_text("url,username,password,totp,extra,name,grouping,fav,Security question\nhttps://lp.example,me,pw,JBSW Y3DP EHPK 3PXP,x,LP,Shared/Bank,1,First pet\n").unwrap();
+        assert_eq!((lastpass[0].tags.as_str(), lastpass[0].favorite, lastpass[0].code.is_some()), ("Imported: Shared/Bank", true, true));
+        assert_eq!(lastpass[0].notes, "x\n\nImported fields:\nSecurity question: First pet");
+        let keepassxc = read_text("\"Group\",\"Title\",\"Username\",\"Password\",\"URL\",\"Notes\",\"TOTP\",\"Icon\",\"Last Modified\",\"Created\"\n\
+            \"Root/Work, old\",\"Mail\",\"me\",\"pw\",\"https://mail.example\",\"\",\"otpauth://totp/Mail:me?secret=JBSWY3DPEHPK3PXP&period=60\",\"0\",\"2026-01-01\",\"2025-01-01\"\n").unwrap();
+        assert_eq!((keepassxc[0].tags.as_str(), keepassxc[0].notes.as_str()), ("Imported: Root/Work  old", ""), "commas separate tags");
+        assert_eq!(keepassxc[0].code.as_ref().map(|code| code.period), Some(60));
+        // Proton Pass has Chrome's columns, so its username column is used; its email goes into the notes.
+        let proton = format!("type,name,url,email,username,password,note,totp,createTime,modifyTime,vault\n\
+            login,Shop,https://shop.example,me@example.com,shopper,pw,,otpauth://totp/Shop:shopper?secret={KEY},1700000000,1700000001,Personal\n");
+        let logins = read_text(&proton).unwrap();
+        assert_eq!((logins[0].username.as_str(), logins[0].notes.as_str(), logins[0].tags.as_str()), ("shopper", "Imported fields:\nemail: me@example.com", "Imported: Personal"));
+        assert!(logins[0].code.is_some());
+        let firefox = read_text("url,username,password,httpRealm,formActionOrigin,guid,timeCreated,timeLastUsed,timePasswordChanged\nhttps://f.example,a,pw,,https://f.example,{x},1,1,1\n").unwrap();
+        assert_eq!(firefox[0].notes, "", "Firefox's bookkeeping columns are left out");
+        let typed = read_text("url,username,password,type\nhttps://a.example,me,pw,login\nhttps://b.example,me,pw,wifi\n").unwrap();
+        assert_eq!((typed[0].notes.as_str(), typed[1].notes.as_str()), ("", "Imported fields:\ntype: wifi"));
+        // Proton Pass notes and cards have no password: they are counted by kind, not as logins.
+        let export = read_csv(&format!("{proton}note,Memo,,,,,text,,1,1,Personal\ncreditCard,Visa,,,,,,,1,1,Personal\nlogin,Bare,https://b.example,,me,,,,1,1,\n"), None).unwrap();
+        let counts = &export.not_imported;
+        assert_eq!((export.logins.len(), counts.notes, counts.other, counts.without_password), (1, 1, 1, 1));
+    }
+
+    #[test]
+    fn linked_websites_are_exact_https_origins_up_to_a_limit() {
+        let mut websites = Vec::new();
+        let mut lines = Vec::new();
+        let others = ["https://Login.Example.com/a", "https://example.com/other", "https://login.example.com/b", "http://plain.example", "example.org", "https://user@x.example"]
+            .map(str::to_owned).to_vec();
+        sort_websites("https://example.com/sign-in", others, &mut websites, &mut lines);
+        assert_eq!(websites, ["https://login.example.com"], "the login's own origin and repeats are left out");
+        assert_eq!(lines, ["Website: http://plain.example", "Website: example.org", "Website: https://user@x.example"]);
+        let many: Vec<String> = (0..MAX_LINKED_WEBSITES + 2).map(|index| format!("https://s{index}.example")).collect();
+        let (mut websites, mut lines) = (Vec::new(), Vec::new());
+        sort_websites("", many, &mut websites, &mut lines);
+        assert_eq!((websites.len(), lines.len()), (MAX_LINKED_WEBSITES, 2));
+    }
+
+    #[test]
+    fn bitwarden_json_keeps_codes_folders_cards_and_counts_the_rest() {
+        let json = format!(r#"{{"encrypted": false,
+            "folders": [{{"id": "f1", "name": "Work"}}, {{"id": "f2", "name": " "}}],
+            "collections": [{{"id": "c1", "name": "Family, shared"}}],
+            "items": [
+              {{"type": 1, "name": "Site", "notes": null, "favorite": true, "folderId": "f1", "collectionIds": ["c1", "nope"],
+                "fields": [{{"name": "PIN", "value": "1234", "type": 1}}, {{"name": "Remember", "value": "true", "type": 2}}, {{"name": "Linked", "value": null, "type": 3, "linkedId": 100}}],
+                "login": {{"username": "me", "password": "pw", "totp": "otpauth://totp/Site:me?secret={KEY}&issuer=Site&algorithm=SHA256",
+                  "uris": [{{"uri": "https://site.example"}}, {{"uri": "https://www.site.example/login"}}, {{"uri": "androidapp://com.site"}}],
+                  "fido2Credentials": [{{"credentialId": "x"}}]}}}},
+              {{"type": 1, "name": "Steam", "login": {{"username": "me", "password": "pw2", "totp": "steam://{KEY}", "uris": null}}}},
+              {{"type": 1, "name": "Code only", "folderId": "f2", "login": {{"username": "me", "password": null, "totp": "{KEY}"}}}},
+              {{"type": 1, "name": "Empty", "login": {{"username": "me", "password": ""}}}},
+              {{"type": 3, "name": "Travel", "favorite": true, "folderId": "f1", "notes": "Lounge access",
+                "card": {{"cardholderName": "Sam Doe", "brand": "Amex", "number": "3782 822463 10005", "expMonth": "8", "expYear": "2029", "code": "1234"}}}},
+              {{"type": 3, "name": "", "card": {{"cardholderName": null, "brand": null, "number": "4111111111111111", "expMonth": "13", "expYear": "29", "code": null}}}},
+              {{"type": 3, "name": "No number", "card": {{"number": ""}}}},
+              {{"type": 2, "name": "Note", "secureNote": {{"type": 0}}}},
+              {{"type": 4, "name": "Me", "identity": {{}}}},
+              {{"type": 5, "name": "Key", "sshKey": {{}}}}
+            ]}}"#);
+        let export = read_export(&json, None).unwrap();
+        assert_eq!(export.logins.len(), 2);
+        let site = &export.logins[0];
+        assert_eq!((site.tags.as_str(), site.favorite, site.url.as_str()), ("Imported: Work, Imported: Family  shared", true, "https://site.example"));
+        assert_eq!(site.websites, ["https://www.site.example"]);
+        assert_eq!(site.code.as_ref().map(|code| (code.secret.as_str(), code.algorithm.as_str())), Some((KEY, "SHA256")));
+        assert_eq!(site.notes, "Imported fields:\nWebsite: androidapp://com.site\nPIN: 1234\nRemember: true");
+        let steam = &export.logins[1];
+        assert_eq!((steam.code.is_none(), steam.unusable_code, steam.notes.as_str()), (true, true, format!("Imported fields:\nTOTP: steam://{KEY}").as_str()));
+        assert_eq!(export.codes.iter().map(|code| (code.title.as_str(), code.tags.as_str())).collect::<Vec<_>>(), [("Code only", "")]);
+        assert_eq!(export.cards.len(), 2);
+        let travel = &export.cards[0];
+        assert_eq!((travel.number.as_str(), travel.holder.as_str(), travel.expiry.as_str(), travel.security_code.as_str(), travel.network.as_str()),
+            ("378282246310005", "Sam Doe", "08/29", "1234", "American Express"));
+        assert_eq!((travel.tags.as_str(), travel.favorite, travel.notes.as_str()), ("Imported: Work", true, "Lounge access"));
+        assert_eq!(travel.label(), "American Express •••• 0005 · 08/29");
+        let unnamed = &export.cards[1];
+        assert_eq!((unnamed.title.as_str(), unnamed.expiry.as_str(), unnamed.notes.as_str()), ("Visa •••• 1111", "", "Imported fields:\nExpiry: 13/29"));
+        assert_eq!(export.not_imported, NotImported { notes: 1, identities: 1, other: 1, without_password: 1, passkeys: 1, cards_without_number: 1 });
+        let cards_only = read_export(r#"{"items": [{"type": 3, "name": "C", "card": {"number": "4111111111111111"}}]}"#, None).unwrap();
+        assert_eq!((cards_only.logins.len(), cards_only.cards.len()), (0, 1), "a file of cards alone is fine");
+        assert_eq!(read_export(r#"{"items": [{"type": 2, "name": "Note"}]}"#, None), Err(ImportError::Unreadable));
+    }
+
+    fn card(number: &str, expiry: &str) -> ImportedCard {
+        ImportedCard { title: "Card".into(), number: number.into(), holder: String::new(), expiry: expiry.into(), security_code: String::new(),
+            network: "Visa".into(), notes: String::new(), tags: String::new(), favorite: false }
+    }
+
+    #[test]
+    fn cards_match_by_number_and_expiry_and_show_only_the_last_four_digits() {
+        let unique = deduplicate_cards(vec![card("4111111111111111", "08/29"), card("4111111111111111", "09/30"), card("4111111111111111", "08/29")]);
+        assert_eq!(unique.iter().map(|card| card.expiry.as_str()).collect::<Vec<_>>(), ["08/29", "09/30"]);
+        let saved = SavedCard::from_entry(&serde_json::json!({"id": "c1", "type": "CARD", "primaryValue": "4111 1111 1111 1111", "tertiaryValue": "8/2029", "updatedAt": 3})).unwrap();
+        assert_eq!((saved.number.as_str(), saved.expiry.as_str()), ("4111111111111111", "08/29"));
+        let export = Export { cards: unique, ..Default::default() };
+        let review = super::review(0, &export, &[], &[saved], &[]);
+        assert_eq!(review.cards.iter().map(|item| (item.label.as_str(), item.status)).collect::<Vec<_>>(),
+            [("Visa •••• 1111 · 08/29", CardStatus::AlreadySaved), ("Visa •••• 1111 · 09/30", CardStatus::New)]);
+        assert_eq!((review.new_cards, review.cards_already_saved), (1, 1));
+        let value = serde_json::to_string(&review).unwrap();
+        assert!(!value.contains("4111111111111111") && !value.contains("411111"), "the review never holds a card number");
+        assert!(SavedCard::from_entry(&serde_json::json!({"id": "p", "type": "PASSWORD"})).is_none());
+    }
+
+    #[test]
+    fn the_review_counts_each_kind_and_the_token_covers_them() {
+        let mut coded = login("https://a.example", "me", "pw");
+        coded.code = Some(Code { secret: KEY.into(), algorithm: "SHA1".into(), digits: 6, period: 30 });
+        coded.tags = "Imported: Work".into();
+        coded.favorite = true;
+        coded.websites = vec!["https://login.a.example".into()];
+        let mut saved_one = login("https://b.example", "me", "pw");
+        saved_one.code = Some(Code { secret: "GEZDGNBVGY3TQOJQ".into(), algorithm: "SHA1".into(), digits: 6, period: 30 });
+        (saved_one.tags, saved_one.favorite, saved_one.websites) = ("Imported: Old".into(), true, vec!["https://login.b.example".into()]);
+        let mut unusable = login("https://c.example", "me", "pw");
+        unusable.unusable_code = true;
+        let mut travel = card("4111111111111111", "08/29");
+        travel.tags = "Imported: Travel".into();
+        let export = Export {
+            logins: vec![coded.clone(), saved_one.clone(), unusable],
+            cards: vec![travel],
+            codes: vec![ImportedCode { title: "Mail".into(), account: "me".into(), code: Code { secret: "MFRGGZDFMZTWQ2LK".into(), algorithm: "SHA1".into(), digits: 6, period: 30 }, tags: "Imported: Work".into() }],
+            not_imported: NotImported { notes: 2, ..Default::default() },
+        };
+        let vault = [saved("s1", "https://b.example", "me", "pw")];
+        let review = super::review(3, &export, &vault, &[], &[]);
+        assert_eq!((review.new, review.already_saved, review.codes, review.codes_for_saved_logins, review.codes_on_their_own, review.codes_in_notes), (2, 1, 3, 1, 1, 1));
+        assert_eq!((review.folders, review.favorites, review.linked_websites, review.new_cards, review.not_imported.notes), (2, 1, 1, 1, 2));
+        assert_eq!((review.items[0].code, review.items[0].websites.as_slice()), (true, &["login.a.example".to_owned()][..]));
+        assert_eq!((review.items[1].code, review.items[1].websites.len()), (true, 0), "a saved login gets only the code");
+        let token = review.token.clone();
+        let changed = |edit: &dyn Fn(&mut Export)| {
+            let mut copy = export.clone();
+            edit(&mut copy);
+            super::plan(&copy, &vault, &[]).token
+        };
+        assert_eq!(changed(&|_| {}), token);
+        assert_ne!(changed(&|export| export.logins[0].tags.clear()), token);
+        assert_ne!(changed(&|export| export.logins[0].code = None), token);
+        assert_ne!(changed(&|export| export.logins[0].websites.clear()), token);
+        assert_ne!(changed(&|export| export.cards[0].security_code = "999".into()), token);
+        assert_ne!(changed(&|export| export.codes.clear()), token);
+        // A saved login that already has a code keeps it.
+        let mut linked = saved("s1", "https://b.example", "me", "pw");
+        linked.linked_code = "code".into();
+        let again = super::review(3, &export, &[linked], &[], &[]);
+        assert_eq!((again.codes_for_saved_logins, again.items[1].code), (0, false));
+        // Cards already saved add nothing: not their tags, nor a favorite.
+        let mut starred = export.clone();
+        starred.cards[0].favorite = true;
+        let saved_card = SavedCard { id: "c1".into(), number: Zeroizing::new("4111111111111111".into()), expiry: "08/29".into(), updated_at: 0 };
+        let review = super::review(3, &starred, &vault, &[saved_card], &[]);
+        assert_eq!((review.folders, review.favorites, review.new_cards, review.cards_already_saved), (1, 1, 0, 1));
+    }
+
+    #[test]
+    fn the_import_saves_linked_codes_tags_websites_and_cards() {
+        let unique = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
+        let directory = std::env::temp_dir().join(format!("nuvori-import-everything-{}-{unique}", std::process::id()));
+        let mut vault = crate::vault::VaultStore::new(&directory).create("synthetic-test-password").unwrap();
+        let existing_code = vault.save_entry(serde_json::json!({"type": "AUTHENTICATOR", "title": "Old", "secondaryValue": "gezd gnbv gy3t qojq"})).unwrap();
+        let saved_login = vault.save_entry(serde_json::json!({"type": "PASSWORD", "title": "Saved", "primaryValue": "me", "secondaryValue": "pw",
+            "tertiaryValue": "https://saved.example", "notes": "mine"})).unwrap();
+        let csv = format!("folder,favorite,type,name,notes,fields,reprompt,login_uri,login_username,login_password,login_totp\n\
+            Work,1,login,New,,,0,\"https://new.example,https://login.new.example\",me,pw,{KEY}\n\
+            ,,login,Reuses,,,0,https://reuse.example,me,pw,GEZDGNBVGY3TQOJQ\n\
+            ,,login,Saved,,,0,https://saved.example,me,pw,MFRGGZDFMZTWQ2LK\n\
+            ,,login,Unticked,,,0,https://unticked.example,me,pw,NBSWY3DPEB3W64TMMQ\n\
+            ,,login,Only code,,,0,,me,,{KEY}\n");
+        let (rows, mut export) = open(csv.as_bytes(), None).unwrap();
+        export.cards = vec![card("4111111111111111", "08/29"), card("5555555555554444", "")];
+        let review = review_in(&vault, rows, &export).unwrap();
+        assert_eq!((review.codes, review.codes_for_saved_logins, review.codes_on_their_own), (4, 1, 0), "the code of its own is the new login's code");
+        let choices = Choices { token: review.token.clone(), skip_new: vec![3], skip_cards: vec![1], ..Default::default() };
+        let summary = save(&mut vault, rows, &export, &choices).unwrap();
+        assert_eq!((summary.added, summary.skipped_exact, summary.codes, summary.codes_skipped, summary.cards), (2, 1, 3, 0, 1));
+        let entries = vault.list_entries().unwrap();
+        let find = |title: &str| entries.iter().find(|entry| entry["title"] == title && entry["type"] == "PASSWORD").unwrap();
+        let new = find("New");
+        assert_eq!((new["tags"].as_str(), new["favorite"].as_bool(), new["autofillOrigins"].as_str()), (Some("Imported: Work"), Some(true), Some("https://login.new.example")));
+        let code = entries.iter().find(|entry| entry["id"] == new["linkedAuthenticatorId"]).unwrap();
+        assert_eq!((code["type"].as_str(), code["title"].as_str(), code["primaryValue"].as_str(), code["secondaryValue"].as_str(), code["tags"].as_str()),
+            (Some("AUTHENTICATOR"), Some("New"), Some("me"), Some(KEY), Some("Imported: Work")));
+        assert_eq!(find("Reuses")["linkedAuthenticatorId"], existing_code["id"], "a code already saved is linked, not saved twice");
+        let saved_now = entries.iter().find(|entry| entry["id"] == saved_login["id"]).unwrap();
+        assert_eq!((saved_now["notes"].as_str(), saved_now["linkedAuthenticatorId"].as_str().is_some_and(|id| !id.is_empty())), (Some("mine"), true),
+            "a saved login without a code gets the imported one, and nothing else changes");
+        assert!(!entries.iter().any(|entry| entry["title"] == "Unticked"));
+        assert_eq!(entries.iter().filter(|entry| entry["type"] == "AUTHENTICATOR").count(), 3, "the old code, New's code and Saved's code; Only code repeats New's");
+        let saved_card = entries.iter().find(|entry| entry["type"] == "CARD").unwrap();
+        assert_eq!((saved_card["primaryValue"].as_str(), saved_card["tertiaryValue"].as_str(), saved_card["network"].as_str()), (Some("4111111111111111"), Some("08/29"), Some("Visa")));
+        assert_eq!(entries.iter().filter(|entry| entry["type"] == "CARD").count(), 1, "the unticked card isn't saved");
+        // The same file again: nothing new, and the card is already saved.
+        let again = review_in(&vault, rows, &export).unwrap();
+        assert_eq!((again.new, again.codes, again.codes_for_saved_logins, again.cards_already_saved), (1, 1, 0, 1),
+            "only the unticked login, with its code, is still new");
+        assert!(matches!(save(&mut vault, rows, &export, &choices), Err(crate::vault::VaultError::ImportChanged)), "an old review is refused");
+        drop(vault);
+        let _ = std::fs::remove_dir_all(&directory);
     }
 
     #[test]
