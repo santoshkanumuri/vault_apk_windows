@@ -618,6 +618,8 @@ export async function mockInvoke(command: string, args: Record<string, unknown> 
     case "connect_browsers": return { browsers: ["chrome", "edge"], changed: true };
     case "build_status": return { version: "2.1.9", storeBuild: true, installerBuildInstalled: true, passkeyProvider: "off" } satisfies BuildStatus;
     case "open_windows_settings": return undefined;
+    case "start_at_sign_in_status": return { ...mockStartAtSignIn };
+    case "set_start_at_sign_in": mockStartAtSignIn.state = args.enabled === true ? "on" : "off"; return { ...mockStartAtSignIn };
     case "cloud_status": return { ...state.cloud };
     case "cloud_connect": state.cloud = { ...state.cloud, connected: true, account: "you@gmail.com", lastSync: new Date().toISOString() }; return { ...state.cloud };
     case "cloud_cancel_connect": return undefined;
@@ -626,3 +628,6 @@ export async function mockInvoke(command: string, args: Record<string, unknown> 
     default: throw `Command ${command} not found`;
   }
 }
+
+/** "Start Nuvori when you sign in to Windows" (start_at_sign_in.rs); off by default. */
+const mockStartAtSignIn: { state: "off" | "on" | "disabledByUser" | "disabledByPolicy" | "enabledByPolicy" } = { state: "off" };

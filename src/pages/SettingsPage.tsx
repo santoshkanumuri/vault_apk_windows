@@ -15,6 +15,7 @@ import { useConfirm } from "../app/confirm";
 import { OnlyShortcutInUse, ShortcutMovedNotice } from "./ShortcutNotice";
 import { useBrowserStatus, useBuildStatus, useCloudStatus, useLastSync, useLock, useMembership, useSyncStatus } from "../app/hooks";
 import { PendingLeaveChip, useLeaveGroup } from "./sync/Membership";
+import { StartAtSignInRow } from "./StartAtSignInRow";
 import { DuplicatePasswordsSection } from "./DuplicatePasswords";
 import { useRouter } from "../app/router";
 import { ScreenCaptureRow } from "./ScreenCaptureRow";
@@ -118,6 +119,7 @@ export function SettingsPage({ section }: { section?: string }) {
           )}
         </div>
         <SiteIconsRow />
+        <StartAtSignInRow />
         <SettingsRow icon={Activity} title={strings.activityLog} description={strings.recentUnlocksSavesSyncsAndBrowser} onClick={() => void router.navigate({ page: "activity" })} />
       </SettingsGroup>
 

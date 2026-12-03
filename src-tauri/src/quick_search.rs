@@ -269,6 +269,14 @@ impl QuickSearch {
     }
 }
 
+/// The tray menu's "Quick search", on the main thread: opens the search as the shortcut does,
+/// after the unlock screen when the vault is locked, whether or not the shortcut is on.
+pub fn open(app: &AppHandle) {
+    app.state::<QuickSearch>().mark_requested();
+    desktop::show_main(app);
+    let _ = app.emit_to(desktop::MAIN_WINDOW, EVENT, false);
+}
+
 /// The key press. Runs off the main thread, so window work goes to the main thread.
 fn pressed(app: &AppHandle) {
     app.state::<QuickSearch>().mark_requested();

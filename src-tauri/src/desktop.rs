@@ -242,19 +242,21 @@ fn toast_xml(title: &str, body: &str) -> String {
     )
 }
 
-/// Tray icon: left click opens Nuvori; the menu opens, locks, or quits.
+/// Tray icon: left click opens Nuvori; the menu opens it or its search, locks, or quits.
 pub fn create_tray(app: &AppHandle, lock: fn(&AppHandle)) -> tauri::Result<()> {
     let open = MenuItem::with_id(app, "open", "Open Nuvori", true, None::<&str>)?;
+    let search = MenuItem::with_id(app, "search", "Quick search", true, None::<&str>)?;
     let lock_item = MenuItem::with_id(app, "lock", "Lock vault", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Quit Nuvori", true, None::<&str>)?;
     let separator = PredefinedMenuItem::separator(app)?;
-    let menu = Menu::with_items(app, &[&open, &lock_item, &separator, &quit])?;
+    let menu = Menu::with_items(app, &[&open, &search, &lock_item, &separator, &quit])?;
     let mut builder = TrayIconBuilder::with_id(TRAY_ID)
         .tooltip("Nuvori")
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(move |app, event| match event.id().as_ref() {
             "open" => show_main(app),
+            "search" => crate::quick_search::open(app),
             "lock" => lock(app),
             "quit" => app.exit(0),
             _ => {}
