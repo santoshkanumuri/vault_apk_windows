@@ -32,6 +32,7 @@ import { browserIndicator, syncIndicator } from "../lib/syncState";
 import { accountText, strings } from "../strings";
 import { passwordStrength } from "../lib/strength";
 import { uninstallText } from "../text/uninstall";
+import { PasswordHealthSettingsGroup } from "./PasswordHealth";
 
 
 export function SettingsPage({ section }: { section?: string }) {
@@ -133,6 +134,7 @@ export function SettingsPage({ section }: { section?: string }) {
         </div>
       </SettingsGroup>
 
+      <PasswordHealthSettingsGroup />
       <DuplicatePasswordsSection />
 
       <DangerZone />

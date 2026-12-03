@@ -47,6 +47,7 @@ mod passkey_plugin;
 pub mod passkey_requests;
 pub mod passkeys;
 pub mod payload;
+mod password_health;
 pub mod photo_blobs;
 pub mod portable_backup;
 pub mod progress;
@@ -3773,6 +3774,9 @@ pub fn run() {
             cancel_pairing,
             duplicate_passwords,
             delete_duplicate_passwords,
+            password_health::password_health,
+            password_health::password_reuse_count,
+            password_health::open_login_website,
             create_vault,
             unlock_vault,
             hello_available,

@@ -13,6 +13,7 @@ import { buildIndex, fold, highlight, searchDocs, tokenize, type SearchDoc } fro
 import { useEntryActions, type QuickAction } from "./items/actions";
 import { strings } from "../strings";
 import { CloudUpload } from "lucide-react";
+import { passwordHealthCommand } from "./PasswordHealth";
 
 type Command = { id: string; title: string; hint: string; icon: LucideIcon; keywords: string; run: () => void };
 type Result =
@@ -81,7 +82,7 @@ export function SearchPalette({ open, onClose }: { open: boolean; onClose: () =>
       bucket.push({ kind: "doc", key: `${doc.kind}:${doc.id}`, doc, actions: doc.kind === "entry" ? actionsFor(doc.entry) : [] });
       byGroup.set(group, bucket);
     }
-    const matchingCommands = commands.filter((command) => tokens.every((token) => fold(`${command.title} ${command.keywords}`).includes(token))).slice(0, 5);
+    const matchingCommands = [...commands, passwordHealthCommand(() => goRoot({ page: "health" }))].filter((command) => tokens.every((token) => fold(`${command.title} ${command.keywords}`).includes(token))).slice(0, 5);
     if (matchingCommands.length) byGroup.set("COMMAND", matchingCommands.map((command) => ({ kind: "command", key: `cmd:${command.id}`, command })));
     // Order groups by their best result so the strongest match is on top.
     const orderOf = (group: EntryType | "NOTE" | "COMMAND") => {
