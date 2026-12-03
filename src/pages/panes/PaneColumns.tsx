@@ -1,5 +1,5 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MutableRefObject, type ReactNode } from "react";
-import { FileText, Plus, SearchX } from "lucide-react";
+import { Clock3, FileText, Plus, SearchX } from "lucide-react";
 import { Button } from "../../components/Button";
 import { Avatar, CountdownRing, EmptyState } from "../../components/Display";
 import { Spinner } from "../../components/Spinner";
@@ -11,8 +11,7 @@ import { categories, foldersFor, sortItems, type SortMode } from "../../lib/entr
 import { groupCode, plural, relativeTime } from "../../lib/format";
 import { buildIndex, matchesFilter } from "../../lib/search";
 import { iconHints } from "../../lib/siteIcons";
-import { strings } from "../../strings";
-import { twoPaneText } from "../../text/two-pane";
+import { codeText, strings } from "../../strings";
 import { Passkeys } from "../codes/CodesPage";
 import { useTotpCodes } from "../codes/useTotp";
 import { FolderDialog } from "../FolderDialog";
@@ -88,7 +87,7 @@ export function EntriesColumn({ category, listKey, controller, apiRef }: ColumnP
     const matched = docs.filter((doc) => doc.kind === "entry" && (!folderId || doc.entry.groupIds?.includes(folderId)) && matchesFilter(doc, filter));
     const subtitles = new Map(matched.map((doc) => [doc.id, doc.subtitle]));
     return sortItems(matched.map((doc) => doc.kind === "entry" ? doc.entry : null).filter((entry) => entry !== null), sort).map((entry) => ({
-      id: entry.id, title: entry.title || twoPaneText.untitled, subtitle: subtitles.get(entry.id) ?? "", favorite: entry.favorite,
+      id: entry.id, title: entry.title || codeText.untitled, subtitle: subtitles.get(entry.id) ?? "", favorite: entry.favorite,
       passkey: entry.type === "PASSWORD" && passkeyIds.has(entry.id), entry,
       avatar: <Avatar title={entry.title || info.label} {...iconHints(entry, entries)} />
     }));
@@ -98,23 +97,23 @@ export function EntriesColumn({ category, listKey, controller, apiRef }: ColumnP
   const add = () => void navigate({ page: "edit", category }, { above: listKey });
 
   const toolbar = <>
-    <FilterInput value={filter} onChange={setFilter} placeholder={twoPaneText.filter(info.label)} />
+    <FilterInput value={filter} onChange={setFilter} placeholder={codeText.filter(info.label.toLowerCase())} />
     <div className="toolbar-group">
-      <FolderPicker folders={folders} value={folderId} onChange={setFolderId} allLabel={twoPaneText.allFolders}
+      <FolderPicker folders={folders} value={folderId} onChange={setFolderId} allLabel={codeText.allFolders}
         onNew={() => setFolderDialog({ folder: null })}
         onEdit={() => setFolderDialog({ folder: folders.find((folder) => folder.id === folderId) ?? null })} />
       <SortPicker value={sort} onChange={setSort} />
-      <AddButton label={twoPaneText.add(info.singular)} onClick={add} />
+      <AddButton label={codeText.add(info.singular)} onClick={add} />
     </div>
   </>;
 
   return (
     <PaneColumn listKey={listKey} apiRef={apiRef} toolbar={toolbar}>
       {!loaded ? <div className="card card-padded center"><Spinner label={strings.loading} /></div>
-        : ofType.length === 0 ? <div className="card"><EmptyState icon={info.icon} title={twoPaneText.noneYet(info.label)} body={twoPaneText.addFirst(info.singular)} action={<Button variant="primary" icon={Plus} onClick={add}>{twoPaneText.add(info.singular)}</Button>} /></div>
-        : rows.length === 0 ? <div className="card"><EmptyState icon={SearchX} title={strings.noMatches} body={twoPaneText.noMatchesBody} action={<Button onClick={() => { setFilter(""); setFolderId(""); }}>{strings.clearFilters}</Button>} /></div>
+        : ofType.length === 0 ? <div className="card"><EmptyState icon={info.icon} title={codeText.noYet(info.label.toLowerCase())} body={codeText.addYourFirstToKeepIt(info.singular)} action={<Button variant="primary" icon={Plus} onClick={add}>{codeText.add(info.singular)}</Button>} /></div>
+        : rows.length === 0 ? <div className="card"><EmptyState icon={SearchX} title={strings.noMatches} body={codeText.tryAnotherWordOrClearThe} action={<Button onClick={() => { setFilter(""); setFolderId(""); }}>{strings.clearFilters}</Button>} /></div>
         : <>
-          <p className="list-count">{twoPaneText.count(plural(rows.length, info.singular), rows.length !== ofType.length ? ofType.length : null)}</p>
+          <p className="list-count">{plural(rows.length, info.singular)}{rows.length !== ofType.length ? codeText.of(ofType.length) : ""}</p>
           <PaneListbox rows={rows} label={info.label} listKey={listKey} controller={controller} apiRef={apiRef} />
         </>}
       <FolderDialog open={folderDialog !== null} folder={folderDialog?.folder} onClose={() => setFolderDialog(null)} scope={info.type} scopeLabel={info.label}
@@ -141,7 +140,7 @@ export function NotesColumn({ listKey, controller, apiRef }: ColumnProps) {
   const rows = useMemo<PaneRow[]>(() => {
     const ids = new Set(docs.filter((doc) => matchesFilter(doc, filter)).map((doc) => doc.id));
     return sortItems(notes.filter((note) => ids.has(note.id) && (!folderId || note.groupIds?.includes(folderId))), sort).map((note) => ({
-      id: note.id, title: note.title || twoPaneText.untitled, subtitle: `${relativeTime(note.updatedAt)} · ${firstLine(note.body)}`, note,
+      id: note.id, title: note.title || codeText.untitled, subtitle: `${relativeTime(note.updatedAt)} · ${firstLine(note.body)}`, note,
       avatar: <Avatar title={note.title || strings.note} icon={FileText} />
     }));
   }, [docs, notes, filter, folderId, sort]);
@@ -150,7 +149,7 @@ export function NotesColumn({ listKey, controller, apiRef }: ColumnProps) {
   const toolbar = <>
     <FilterInput value={filter} onChange={setFilter} placeholder={strings.filterNotes} />
     <div className="toolbar-group">
-      <FolderPicker folders={folders} value={folderId} onChange={setFolderId} allLabel={twoPaneText.allFolders} onNew={() => setFolderDialog({ folder: null })} onEdit={() => setFolderDialog({ folder: folders.find((folder) => folder.id === folderId) ?? null })} />
+      <FolderPicker folders={folders} value={folderId} onChange={setFolderId} allLabel={codeText.allFolders} onNew={() => setFolderDialog({ folder: null })} onEdit={() => setFolderDialog({ folder: folders.find((folder) => folder.id === folderId) ?? null })} />
       <SortPicker value={sort} onChange={setSort} withFavorites={false} />
       <AddButton label={strings.addNote} onClick={add} />
     </div>
@@ -159,7 +158,7 @@ export function NotesColumn({ listKey, controller, apiRef }: ColumnProps) {
   return (
     <PaneColumn listKey={listKey} apiRef={apiRef} toolbar={toolbar}>
       {!loaded ? <div className="card card-padded center"><Spinner label={strings.loading} /></div>
-        : notes.length === 0 ? <div className="card"><EmptyState icon={FileText} title={strings.noNotesYet} body={twoPaneText.notesEmpty} action={<Button variant="primary" icon={Plus} onClick={add}>{strings.addNote}</Button>} /></div>
+        : notes.length === 0 ? <div className="card"><EmptyState icon={FileText} title={strings.noNotesYet} body={codeText.keepPrivateNotesLikeWiFi} action={<Button variant="primary" icon={Plus} onClick={add}>{strings.addNote}</Button>} /></div>
         : rows.length === 0 ? <div className="card"><EmptyState icon={SearchX} title={strings.noMatches} action={<Button onClick={() => { setFilter(""); setFolderId(""); }}>{strings.clearFilters}</Button>} /></div>
         : <>
           <p className="list-count">{plural(rows.length, "note")}</p>
@@ -188,7 +187,7 @@ export function CodesColumn({ listKey, controller, apiRef }: ColumnProps) {
   const rows: PaneRow[] = visible.map((entry) => {
     const code = live.get(entry.id);
     return {
-      id: entry.id, title: entry.title || twoPaneText.untitled, subtitle: entry.primaryValue, favorite: entry.favorite, entry, urgent: code ? code.seconds <= 5 : false,
+      id: entry.id, title: entry.title || codeText.untitled, subtitle: entry.primaryValue, favorite: entry.favorite, entry, urgent: code ? code.seconds <= 5 : false,
       avatar: <Avatar title={entry.title} {...iconHints(entry, entries)} />,
       trailing: <span className="pane-code" aria-hidden="true">
         <span className="pane-code-value">{code?.value ? groupCode(code.value) : "––– –––"}</span>
@@ -205,7 +204,7 @@ export function CodesColumn({ listKey, controller, apiRef }: ColumnProps) {
 
   return (
     <PaneColumn listKey={listKey} apiRef={apiRef} toolbar={toolbar}>
-      {codes.length === 0 ? <div className="card"><EmptyState icon={categories.codes.icon} title={strings.noCodesYet} body={twoPaneText.codesEmpty} action={<Button variant="primary" icon={Plus} onClick={add}>{strings.addCode}</Button>} /></div>
+      {codes.length === 0 ? <div className="card"><EmptyState icon={Clock3} title={strings.noCodesYet} body={codeText.addTheSetupKeyFromA} action={<Button variant="primary" icon={Plus} onClick={add}>{strings.addCode}</Button>} /></div>
         : rows.length === 0 ? <div className="card"><EmptyState icon={SearchX} title={strings.noMatches} action={<Button onClick={() => setFilter("")}>{strings.clearFilter}</Button>} /></div>
         : <PaneListbox rows={rows} label={strings.authenticatorCodes} listKey={listKey} controller={controller} apiRef={apiRef} />}
       <Passkeys list={passkeys.data} error={passkeys.error} reload={passkeys.reload} />

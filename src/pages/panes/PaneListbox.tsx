@@ -9,8 +9,10 @@ import { useToast } from "../../app/toast";
 import { useVault } from "../../app/vault";
 import type { VaultEntry } from "../../lib/api";
 import { cx } from "../../lib/format";
-import { isMenuKey, nextRowIndex, rowCopyKey, rowCopyTarget, tabStopIndex, type RowCopy } from "../../lib/twoPane";
+import { paletteCopyFor, paletteCopyTarget, type PaletteCopy } from "../../lib/paletteKeys";
+import { isMenuKey, nextRowIndex, tabStopIndex } from "../../lib/twoPane";
 import { strings } from "../../strings";
+import { quickSearchKeysText } from "../../text/quick-search-keys";
 import { twoPaneText } from "../../text/two-pane";
 import { useEntryActions } from "../items/actions";
 import { useRowMenu, type PaneController, type PaneRow } from "./rowActions";
@@ -110,10 +112,11 @@ export function PaneListbox({ rows, label, listKey, controller, apiRef }: { rows
     }, FOLLOW_MS);
   };
 
-  const copyFrom = (copy: RowCopy, entry: VaultEntry) => {
-    const target = rowCopyTarget(copy, entry, entries);
+  // The same keys and targets as quick search (lib/paletteKeys.ts).
+  const copyFrom = (copy: PaletteCopy, entry: VaultEntry) => {
+    const target = paletteCopyTarget(copy, entry, entries);
     const action = target ? actionsFor(target.entry).find((item) => item.key === target.action) : undefined;
-    if (!action) { toast.warning(twoPaneText.nothingToCopy[copy]); return; }
+    if (!action) { toast.warning(quickSearchKeysText.nothingToCopy[copy]); return; }
     markUsed(entry.id);
     void action.run();
   };
@@ -137,7 +140,7 @@ export function PaneListbox({ rows, label, listKey, controller, apiRef }: { rows
       return;
     }
     if (row.entry) {
-      const copy = rowCopyKey(event, textSelected());
+      const copy = paletteCopyFor(event, textSelected());
       if (copy) { event.preventDefault(); copyFrom(copy, row.entry); return; }
     }
     if (event.ctrlKey || event.metaKey || event.altKey) return;
@@ -209,7 +212,7 @@ export function PaneListbox({ rows, label, listKey, controller, apiRef }: { rows
               {actions.length > 0 && (
                 <span className={cx("list-row-actions", controller.kind === "codes" && "always")}>
                   {actions.map((action) => (
-                    <IconButton key={action.key} label={twoPaneText.actionFor(action.label, row.title)} icon={action.icon} size="sm" tabIndex={-1}
+                    <IconButton key={action.key} label={quickSearchKeysText.actionFor(action.label, row.title)} icon={action.icon} size="sm" tabIndex={-1}
                       // A click copies without taking the focus from the row the keyboard is on.
                       onMouseDown={(event) => event.preventDefault()}
                       onClick={(event) => { event.stopPropagation(); if (row.entry) markUsed(row.entry.id); void action.run(); }} />

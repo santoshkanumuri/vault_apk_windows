@@ -7,8 +7,7 @@
  * list route with the item's detail or editor routes on top, so Back, Esc and a resize keep working
  * as they do with one page at a time. Cards keep their own wallet page.
  */
-import type { VaultEntry } from "./api";
-import { linkedCode } from "./linkedCode.ts";
+import type { KeyPress } from "./paletteKeys.ts";
 
 /** The window width where the sidebar shows (styles.css). From here up, lists show beside the item. */
 export const TWO_PANE_MIN_WIDTH = 1100;
@@ -119,52 +118,6 @@ export function tabStopIndex(ids: string[], focused: { id: string; index: number
   if (selected >= 0) return selected;
   if (focused) return Math.min(Math.max(focused.index, 0), ids.length - 1);
   return 0;
-}
-
-export type RowCopy = "username" | "password" | "code";
-
-/** The parts of a keydown event the copy and menu keys read. */
-export type KeyPress = { key: string; code: string; ctrlKey: boolean; metaKey?: boolean; shiftKey: boolean; altKey: boolean };
-
-/**
- * True when the key is `letter`, by the character it types, or by its place on the keyboard when
- * the layout types no Latin letter there (Cyrillic, Greek), as Windows does for Ctrl+C.
- */
-function isLetter(press: KeyPress, letter: string): boolean {
-  const key = press.key.toLowerCase();
-  if (/^[a-z]$/.test(key)) return key === letter;
-  return press.code === `Key${letter.toUpperCase()}`;
-}
-
-/**
- * The copy a key asks for on the focused row, the same keys as quick search: Ctrl+C the username,
- * Ctrl+Shift+C the password, Ctrl+T the one-time code. Ctrl+Alt is AltGr on many layouts (AltGr+C
- * types "ć" in Polish), so a press with Alt is never a copy key. Ctrl+C with text selected anywhere
- * is left alone, so it copies that text as usual.
- */
-export function rowCopyKey(press: KeyPress, textSelected: boolean): RowCopy | null {
-  if (!(press.ctrlKey || press.metaKey) || press.altKey) return null;
-  if (isLetter(press, "c")) {
-    if (press.shiftKey) return "password";
-    return textSelected ? null : "username";
-  }
-  if (isLetter(press, "t") && !press.shiftKey) return "code";
-  return null;
-}
-
-/**
- * The item and copy action (its key in items/actions.tsx) a copy key runs, or null when the item
- * has nothing of the kind: Ctrl+C and Ctrl+Shift+C are for logins, Ctrl+T for a code item or a
- * login's linked code.
- */
-export function rowCopyTarget(copy: RowCopy, entry: VaultEntry, entries: VaultEntry[]): { entry: VaultEntry; action: string } | null {
-  if (copy === "code") {
-    if (entry.type === "AUTHENTICATOR") return { entry, action: "code" };
-    const code = linkedCode(entry, entries);
-    return code ? { entry: code, action: "code" } : null;
-  }
-  if (entry.type !== "PASSWORD") return null;
-  return { entry, action: copy };
 }
 
 /** Shift+F10 or the Menu key: the focused row's menu. */

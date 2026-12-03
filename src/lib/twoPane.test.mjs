@@ -1,7 +1,7 @@
 // Run with `npm test`. Node strips the TypeScript types of twoPane.ts on load.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isEditorRoute, isMenuKey, listKindOf, menuPosition, nextRowIndex, paneLayout, rowCopyKey, rowCopyTarget, tabStopIndex, TWO_PANE_MIN_WIDTH, twoPaneQuery } from "./twoPane.ts";
+import { isEditorRoute, isMenuKey, listKindOf, menuPosition, nextRowIndex, paneLayout, tabStopIndex, TWO_PANE_MIN_WIDTH, twoPaneQuery } from "./twoPane.ts";
 
 const types = { p1: "PASSWORD", p2: "PASSWORD", c1: "AUTHENTICATOR", q1: "QUESTION", a1: "AUTOFILL", k1: "CARD" };
 const typeOf = (id) => types[id];
@@ -106,64 +106,6 @@ test("the tab stop stays on the row last focused, near it when it went, then on 
 });
 
 const press = (key, code, modifiers = {}) => ({ key, code, ctrlKey: false, metaKey: false, shiftKey: false, altKey: false, ...modifiers });
-const ctrl = (key, code, more = {}) => press(key, code, { ctrlKey: true, ...more });
-
-test("the copy keys match quick search: Ctrl+C username, Ctrl+Shift+C password, Ctrl+T code", () => {
-  assert.equal(rowCopyKey(ctrl("c", "KeyC"), false), "username");
-  assert.equal(rowCopyKey(ctrl("C", "KeyC", { shiftKey: true }), false), "password");
-  assert.equal(rowCopyKey(ctrl("t", "KeyT"), false), "code");
-  // Caps Lock on.
-  assert.equal(rowCopyKey(ctrl("C", "KeyC"), false), "username");
-});
-
-test("Ctrl+C with text selected copies that text instead", () => {
-  assert.equal(rowCopyKey(ctrl("c", "KeyC"), true), null);
-  // The password key doesn't copy selected text, so it still copies the password.
-  assert.equal(rowCopyKey(ctrl("C", "KeyC", { shiftKey: true }), true), "password");
-  assert.equal(rowCopyKey(ctrl("t", "KeyT"), true), "code");
-});
-
-test("AltGr (Ctrl+Alt) and other keys are never copy keys", () => {
-  // AltGr+C types "ć" on a Polish keyboard.
-  assert.equal(rowCopyKey(ctrl("ć", "KeyC", { altKey: true }), false), null);
-  assert.equal(rowCopyKey(ctrl("c", "KeyC", { altKey: true }), false), null);
-  assert.equal(rowCopyKey(ctrl("c", "KeyC", { altKey: true, shiftKey: true }), false), null);
-  assert.equal(rowCopyKey(ctrl("t", "KeyT", { altKey: true }), false), null);
-  assert.equal(rowCopyKey(press("c", "KeyC"), false), null);
-  assert.equal(rowCopyKey(press("C", "KeyC", { shiftKey: true }), false), null);
-  assert.equal(rowCopyKey(ctrl("T", "KeyT", { shiftKey: true }), false), null);
-  assert.equal(rowCopyKey(ctrl("v", "KeyV"), false), null);
-  assert.equal(rowCopyKey(ctrl("a", "KeyA"), false), null);
-});
-
-test("the copy keys follow the letter the layout types, and the key's place on non-Latin layouts", () => {
-  // Dvorak: the letter C is where QWERTY has I.
-  assert.equal(rowCopyKey(ctrl("c", "KeyI"), false), "username");
-  assert.equal(rowCopyKey(ctrl("y", "KeyT"), false), null);
-  // Russian: the C key types "с" (Cyrillic) and the T key "е".
-  assert.equal(rowCopyKey(ctrl("с", "KeyC"), false), "username");
-  assert.equal(rowCopyKey(ctrl("е", "KeyT"), false), "code");
-});
-
-const entry = (draft) => ({ id: "x", type: "PASSWORD", title: "", primaryValue: "", linkedAuthenticatorId: "", favorite: false, ...draft });
-
-test("a copy key copies from the row's login, its linked code, or a code item", () => {
-  const code = entry({ id: "c1", type: "AUTHENTICATOR", title: "GitHub" });
-  const login = entry({ id: "p1", title: "GitHub", primaryValue: "octocat", linkedAuthenticatorId: "c1" });
-  const plain = entry({ id: "p2", title: "Mail" });
-  const question = entry({ id: "q1", type: "QUESTION" });
-  const entries = [code, login, plain, question];
-  assert.deepEqual(rowCopyTarget("username", login, entries), { entry: login, action: "username" });
-  assert.deepEqual(rowCopyTarget("password", login, entries), { entry: login, action: "password" });
-  assert.deepEqual(rowCopyTarget("code", login, entries), { entry: code, action: "code" });
-  assert.deepEqual(rowCopyTarget("code", code, entries), { entry: code, action: "code" });
-  // Nothing of the kind: a login with no linked code, and the login keys on other items.
-  assert.equal(rowCopyTarget("code", plain, entries), null);
-  assert.equal(rowCopyTarget("username", question, entries), null);
-  assert.equal(rowCopyTarget("password", code, entries), null);
-  assert.equal(rowCopyTarget("code", question, entries), null);
-});
-
 test("Shift+F10 and the Menu key open the row's menu", () => {
   assert.equal(isMenuKey(press("F10", "F10", { shiftKey: true })), true);
   assert.equal(isMenuKey(press("ContextMenu", "ContextMenu")), true);

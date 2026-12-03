@@ -11,7 +11,7 @@ import { typeLabel } from "../../lib/entries";
 import { linkedCode } from "../../lib/linkedCode";
 import { deleteMessage, restoreDeleted } from "../../lib/trash";
 import type { PaneKind } from "../../lib/twoPane";
-import { strings } from "../../strings";
+import { codeText, strings } from "../../strings";
 import { twoPaneText } from "../../text/two-pane";
 import { useEntryActions } from "../items/actions";
 
@@ -73,17 +73,17 @@ export function useRowMenu(controller: PaneController) {
       // A login's linked code, as Ctrl+T copies it.
       const code = linkedCode(entry, entries);
       const codeAction = code ? actionsFor(code).find((action) => action.key === "code") : undefined;
-      if (codeAction) items.push({ key: "copy-linked-code", label: twoPaneText.copyCode, icon: codeAction.icon, hint: twoPaneText.hintCode, onSelect: () => { markUsed(entry.id); void codeAction.run(); } });
+      if (codeAction) items.push({ key: "copy-linked-code", label: strings.copyCode, icon: codeAction.icon, hint: twoPaneText.hintCode, onSelect: () => { markUsed(entry.id); void codeAction.run(); } });
     }
     const note = row.note;
     if (note) items.push({ key: "copy-note", label: twoPaneText.copyNote, icon: Copy, onSelect: () => void copy(note.body, { label: strings.note }) });
-    items.push({ key: "open", label: twoPaneText.open, icon: PanelRightOpen, hint: twoPaneText.hintOpen, onSelect: () => void controller.select(row.id, true) });
-    items.push({ key: "edit", label: twoPaneText.edit, icon: Pencil, onSelect: () => void controller.edit(row.id) });
+    items.push({ key: "open", label: strings.open, icon: PanelRightOpen, hint: strings.enter, onSelect: () => void controller.select(row.id, true) });
+    items.push({ key: "edit", label: strings.edit, icon: Pencil, onSelect: () => void controller.edit(row.id) });
     // The item's editor has its own Favorite box; a change here would be undone by saving it.
     if (entry && !(controller.editing && controller.selectedId === entry.id)) {
-      items.push({ key: "favorite", label: entry.favorite ? twoPaneText.removeFavorite : twoPaneText.addFavorite, icon: Star, onSelect: () => void toggleFavorite(entry) });
+      items.push({ key: "favorite", label: entry.favorite ? codeText.removeFromFavorites : codeText.addToFavorites, icon: Star, onSelect: () => void toggleFavorite(entry) });
     }
-    items.push({ key: "delete", label: twoPaneText.delete, icon: Trash2, danger: true, onSelect: () => void remove(row) });
+    items.push({ key: "delete", label: strings.delete, icon: Trash2, danger: true, onSelect: () => void remove(row) });
     return items;
   }, [actionsFor, entries, copy, controller, toggleFavorite, remove]);
 }
@@ -99,10 +99,10 @@ function useToggleFavorite() {
     try {
       const saved = await api.saveEntry({ ...entry, favorite: !entry.favorite });
       upsertEntry(saved);
-      toast.success(saved.favorite ? twoPaneText.addedToFavorites : twoPaneText.removedFromFavorites);
+      toast.success(saved.favorite ? codeText.addedToFavorites : codeText.removedFromFavorites);
       void refresh();
     } catch (failure) {
-      toast.error(failure, twoPaneText.favoritesFailed);
+      toast.error(failure, codeText.couldnTUpdateFavorites);
     } finally {
       busy.current.delete(entry.id);
     }
@@ -123,9 +123,9 @@ function useDeleteRow(onDeleted: (id: string) => void) {
     // Recently deleted keeps the item's fields, folders and previous passwords, not its photos.
     const photoCount = await api.listEntryPhotos(entry.id).then((list) => list.length).catch(() => -1);
     const ok = await confirm({
-      title: twoPaneText.deleteTitle(entry.title),
+      title: codeText.delete2(entry.title),
       message: `${deleteMessage}${photoCount > 0 ? twoPaneText.photosDeleted(photoCount) : ""}`,
-      confirmLabel: twoPaneText.deleteLabel, danger: true
+      confirmLabel: strings.delete, danger: true
     });
     if (!ok) return;
     const copy = { ...entry };
@@ -133,41 +133,41 @@ function useDeleteRow(onDeleted: (id: string) => void) {
       await api.deleteEntry(entry.id);
       removeEntry(entry.id);
       const undo = {
-        label: twoPaneText.undo,
+        label: codeText.undo,
         run: async () => {
           try {
             await restoreDeleted(copy.id);
-            toast.success(twoPaneText.restored(typeLabel(copy.type)));
+            toast.success(codeText.restored2(typeLabel(copy.type)));
             void refresh();
           } catch (failure) {
-            toast.error(failure, twoPaneText.restoreFailed);
+            toast.error(failure, codeText.couldnTRestoreTheItemOpen);
           }
         }
       };
-      toast.success(twoPaneText.deleted(typeLabel(entry.type)), { action: undo });
+      toast.success(codeText.deleted(typeLabel(entry.type)), { action: undo });
       onDeleted(entry.id);
       void refresh();
     } catch (failure) {
-      toast.error(failure, twoPaneText.deleteFailed);
+      toast.error(failure, codeText.couldnTDeleteThisItem);
     }
   }, [confirm, removeEntry, refresh, toast, onDeleted]);
 
   const deleteNote = useCallback(async (note: LocalNote) => {
-    if (!(await confirm({ title: twoPaneText.deleteTitle(note.title), message: deleteMessage, confirmLabel: twoPaneText.deleteLabel, danger: true }))) return;
+    if (!(await confirm({ title: codeText.delete2(note.title), message: deleteMessage, confirmLabel: strings.delete, danger: true }))) return;
     const copy = { ...note };
     try {
       await api.deleteNote(note.id);
       removeNote(note.id);
-      toast.success(twoPaneText.noteDeleted, {
+      toast.success(codeText.noteDeleted, {
         action: {
-          label: twoPaneText.undo,
+          label: codeText.undo,
           run: async () => {
             try {
               await restoreDeleted(copy.id);
-              toast.success(twoPaneText.noteRestored);
+              toast.success(codeText.noteRestored);
               void refresh();
             } catch (failure) {
-              toast.error(failure, twoPaneText.noteRestoreFailed);
+              toast.error(failure, codeText.couldnTRestoreTheNote);
             }
           }
         }
@@ -175,7 +175,7 @@ function useDeleteRow(onDeleted: (id: string) => void) {
       onDeleted(note.id);
       void refresh();
     } catch (failure) {
-      toast.error(failure, twoPaneText.noteDeleteFailed);
+      toast.error(failure, codeText.couldnTDeleteTheNote);
     }
   }, [confirm, removeNote, refresh, toast, onDeleted]);
 

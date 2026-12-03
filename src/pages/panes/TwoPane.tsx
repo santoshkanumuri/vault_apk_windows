@@ -6,6 +6,7 @@ import { categories } from "../../lib/entries";
 import { cx } from "../../lib/format";
 import type { PaneKind, PaneLayout } from "../../lib/twoPane";
 import { strings } from "../../strings";
+import { quickSearchKeysText } from "../../text/quick-search-keys";
 import { twoPaneText } from "../../text/two-pane";
 import { CodesColumn, EntriesColumn, NotesColumn } from "./PaneColumns";
 import type { ListApi } from "./PaneListbox";
@@ -136,10 +137,10 @@ function EmptyPane({ kind }: { kind: PaneKind }) {
     [<Kbd>{strings.esc}</Kbd>, twoPaneText.keyBack],
     ...(kind === "logins" ? [
       [<><Kbd>{strings.ctrl}</Kbd><Kbd>C</Kbd></>, twoPaneText.keyUsername],
-      [<><Kbd>{strings.ctrl}</Kbd><Kbd>{twoPaneText.shift}</Kbd><Kbd>C</Kbd></>, twoPaneText.keyPassword]
+      [<><Kbd>{strings.ctrl}</Kbd><Kbd>{quickSearchKeysText.shift}</Kbd><Kbd>C</Kbd></>, twoPaneText.keyPassword]
     ] as Array<[ReactNode, string]> : []),
     ...(kind === "logins" || kind === "codes" ? [[<><Kbd>{strings.ctrl}</Kbd><Kbd>T</Kbd></>, twoPaneText.keyCode]] as Array<[ReactNode, string]> : []),
-    [<><Kbd>{twoPaneText.shift}</Kbd><Kbd>F10</Kbd></>, twoPaneText.keyMenu]
+    [<><Kbd>{quickSearchKeysText.shift}</Kbd><Kbd>F10</Kbd></>, twoPaneText.keyMenu]
   ];
   return (
     <div className="pane-empty">
