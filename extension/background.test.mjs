@@ -862,6 +862,18 @@ test("passkey_mark: a login with a passkey for the same account keeps the mark, 
     { id: "b", title: "Example login", username: "bob", related: true }]));
 });
 
+test("Most used: a login the app marks keeps the mark in the page's list, and only a true value counts", async () => {
+  const state = await worker((request) => request.action === "query_credentials" ? { status: "ok", credentials: [
+    { id: "a", title: "Example", username: "alice", selectionToken: "t1", mostUsed: true },
+    { id: "b", title: "Example login", username: "bob", selectionToken: "t2", mostUsed: "yes" },
+    { id: "c", title: "Old app", username: "carol", selectionToken: "t3" }] } : { status: "ok" });
+  const result = await state.send({ action: "inline_query" }, page());
+  assert.equal(JSON.stringify(result.accounts), JSON.stringify([
+    { id: "a", title: "Example", username: "alice", mostUsed: true },
+    { id: "b", title: "Example login", username: "bob" },
+    { id: "c", title: "Old app", username: "carol" }]));
+});
+
 test("two-step sign-in: the account from the first page leads the list and names a password-only save", async () => {
   const state = await worker((request) => request.action === "status" ? { status: "ok", features: ALL_FEATURES }
     : request.action === "query_credentials" ? { status: "ok", credentials: [

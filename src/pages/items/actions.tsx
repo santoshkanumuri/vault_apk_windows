@@ -8,6 +8,7 @@ import type { VaultEntry } from "../../lib/api";
 import { profileFrom } from "../../lib/entries";
 import { totpAt } from "../../lib/totp";
 import { markUsed } from "../../app/recent";
+import { recordLoginUse } from "../../app/mostUsed";
 import { codeText, strings } from "../../strings";
 
 export type QuickAction = { key: string; label: string; icon: typeof Copy; run: () => Promise<boolean> };
@@ -19,7 +20,7 @@ function useListedEntryActions() {
     switch (entry.type) {
       case "PASSWORD": return [
         ...(entry.primaryValue ? [{ key: "username", label: codeText.copyUsername, icon: UserRound, run: () => copy(entry.primaryValue, { label: strings.username }) }] : []),
-        { key: "password", label: codeText.copyPassword, icon: KeyRound, run: () => copy(() => entry.secondaryValue, { label: strings.password, secret: true }) }
+        { key: "password", label: codeText.copyPassword, icon: KeyRound, run: () => copy(() => entry.secondaryValue, { label: strings.password, secret: true }).then((copied) => { if (copied) recordLoginUse(entry.id); return copied; }) }
       ];
       case "CARD": return [
         { key: "number", label: codeText.copyCardNumber, icon: CreditCard, run: () => copy(() => entry.primaryValue.replace(/\D/g, ""), { label: strings.cardNumber, secret: true }) },

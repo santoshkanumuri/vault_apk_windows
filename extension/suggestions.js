@@ -167,6 +167,7 @@
     card: [["rect", { width: "20", height: "14", x: "2", y: "5", rx: "2" }], ["path", { d: "M2 10h20" }]],
     user: [["circle", { cx: "12", cy: "8", r: "4" }], ["path", { d: "M4 21a8 8 0 0 1 16 0" }]],
     list: [["path", { d: "M8 6h13" }], ["path", { d: "M8 12h13" }], ["path", { d: "M8 18h13" }], ["path", { d: "M3 6h.01" }], ["path", { d: "M3 12h.01" }], ["path", { d: "M3 18h.01" }]],
+    flame: [["path", { d: "M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" }]],
     wand: [["path", { d: "m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72" }], ["path", { d: "m14 7 3 3" }], ["path", { d: "M5 6v4" }], ["path", { d: "M19 14v4" }], ["path", { d: "M10 2v2" }], ["path", { d: "M7 8H3" }], ["path", { d: "M21 16h-4" }], ["path", { d: "M11 3H9" }]],
   };
   // What each list holds: icon, heading and the empty-list text.
@@ -258,6 +259,8 @@
 .text{display:grid;gap:2px;min-width:0}
 .tag{margin-inline-start:auto;flex:none}.tag+.tag{margin-inline-start:-6px}
 .kind.passkey{background:var(--pc);color:var(--opc)}
+.title-line{display:flex;align-items:center;gap:6px;min-width:0}.title-line .title{min-width:0}
+.most-used{display:inline-flex;flex:none;color:#EA580C}.most-used svg{width:13px;height:13px;fill:currentColor}
 .title,.sub{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .title{font-size:13px;font-weight:600}.sub{font-size:12px;color:var(--muted)}
 .state{display:flex;gap:10px;align-items:flex-start;margin:8px;padding:10px 12px;border-radius:8px;background:var(--c);color:var(--t);font-size:13px;line-height:1.4}
@@ -827,7 +830,7 @@
       const option = el("li", { class: "option", role: "option", tabindex: "-1", "aria-selected": "false", id: `nuvori-option-${index}` },
         el("span", { class: "avatar" }, icon("key")),
         el("span", { class: "text" },
-          el("span", { class: "title", text: account.title || account.username || "Saved login" }),
+          titleLine(account.title || account.username || "Saved login", account.mostUsed === true),
           el("span", { class: "sub", text: account.username || "No username" })));
       // The account name used on the previous page of this sign-in.
       if (account.recent) option.append(el("span", { class: "kind tag", text: "Continue" }));
@@ -844,6 +847,17 @@
     });
     dropdown.active = -1;
     dropdown.body.replaceChildren(list);
+  }
+
+  /**
+   * A login's title, with the "Most used" flame after it when the app marks the login as one this PC
+   * uses most (as in the Windows app's Passwords list). The flame is an image named "Most used".
+   */
+  function titleLine(text, mostUsed) {
+    const title = el("span", { class: "title", text });
+    if (!mostUsed) return title;
+    const mark = el("span", { class: "most-used", role: "img", "aria-label": "Most used", title: "One of the logins you use most on this PC" }, icon("flame"));
+    return el("span", { class: "title-line" }, title, mark);
   }
 
   /** "passkey_mark": Nuvori also has a passkey for this account. The browser's own passkey prompt uses it. */

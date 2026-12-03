@@ -19,6 +19,7 @@ import { FilterInput, FolderPicker, LoginSourcePicker, SortPicker } from "../ite
 import { isAndroidAppLogin, matchesLoginSource, type LoginSource } from "../../lib/appLogins";
 import { PaneListbox, type ListApi } from "./PaneListbox";
 import type { PaneController, PaneRow } from "./rowActions";
+import { useMostUsedLogins } from "../../app/mostUsed";
 
 type ColumnProps = { listKey: string; controller: PaneController; apiRef: MutableRefObject<ListApi | null> };
 
@@ -75,6 +76,7 @@ function AddButton({ label, onClick }: { label: string; onClick: () => void }) {
 export function EntriesColumn({ category, listKey, controller, apiRef }: ColumnProps & { category: "logins" | "questions" | "autofill" }) {
   const info = categories[category];
   const { entries, groups, passkeyIds, loaded } = useVault();
+  const mostUsed = useMostUsedLogins(category === "logins");
   const { navigate } = useRouter();
   const [filter, setFilter] = useListState(listKey, "filter", "");
   const [folderId, setFolderId] = useListState(listKey, "folder", "");
@@ -94,10 +96,10 @@ export function EntriesColumn({ category, listKey, controller, apiRef }: ColumnP
     const subtitles = new Map(matched.map((doc) => [doc.id, doc.subtitle]));
     return sortItems(matched.map((doc) => doc.kind === "entry" ? doc.entry : null).filter((entry) => entry !== null), sort).map((entry) => ({
       id: entry.id, title: entry.title || codeText.untitled, subtitle: subtitles.get(entry.id) ?? "", favorite: entry.favorite,
-      passkey: entry.type === "PASSWORD" && passkeyIds.has(entry.id), entry,
+      passkey: entry.type === "PASSWORD" && passkeyIds.has(entry.id), mostUsed: entry.type === "PASSWORD" && mostUsed.has(entry.id), entry,
       avatar: <Avatar title={entry.title || info.label} {...iconHints(entry, entries)} />
     }));
-  }, [docs, folderId, filter, sort, passkeyIds, entries, info.label, bySource]);
+  }, [docs, folderId, filter, sort, passkeyIds, mostUsed, entries, info.label, bySource]);
 
   // A new item replaces what the pane shows (asking first about unsaved changes there).
   const add = () => void navigate({ page: "edit", category }, { above: listKey });
