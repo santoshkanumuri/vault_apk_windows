@@ -48,8 +48,10 @@ const report = {
   old: [{ id: "f", changedAt: 1, changed: false }, { id: "b", changedAt: 2, changed: true }],
 };
 
+const vault = report.logins.map(({ id, title }) => ({ id, title })).concat([{ id: "g", title: "Calm" }]);
+
 test("with nothing ignored, every list is shown as the vault made it", () => {
-  const view = healthView(report, new Set());
+  const view = healthView(report, new Set(), vault);
   assert.deepEqual(view.reused, [
     { id: "a", total: 3, ignored: 0, logins: ["c", "a", "b"] },
     { id: "d", total: 2, ignored: 0, logins: ["d", "e"] },
@@ -58,23 +60,29 @@ test("with nothing ignored, every list is shown as the vault made it", () => {
   assert.deepEqual(view.old.map((login) => login.id), ["f", "b"]);
   assert.deepEqual(view.ignored, []);
   assert.deepEqual(view.counts, { reused: 5, weak: 2, old: 2 });
+  assert.equal(view.attention, 6);
 });
 
 test("an ignored login leaves every list, and its group still says how many share the password", () => {
-  const view = healthView(report, new Set(["d", "b", "unknown"]));
+  const view = healthView(report, new Set(["d", "b", "g", "deleted"]), vault);
   assert.deepEqual(view.reused, [
     { id: "a", total: 3, ignored: 1, logins: ["c", "a"] },
     { id: "d", total: 2, ignored: 1, logins: ["e"] },
   ]);
   assert.deepEqual(view.weak, ["f"]);
   assert.deepEqual(view.old.map((login) => login.id), ["f"]);
-  // By title; an id the report doesn't name (a deleted or fixed login) isn't listed.
-  assert.deepEqual(view.ignored, [{ id: "d", reasons: ["reused", "weak"] }, { id: "b", reasons: ["reused", "old"] }]);
+  // Every ignored login still in the vault, by title, with what would list it; a deleted one is skipped.
+  assert.deepEqual(view.ignored, [
+    { id: "g", reasons: [] },
+    { id: "d", reasons: ["reused", "weak"] },
+    { id: "b", reasons: ["reused", "old"] },
+  ]);
   assert.deepEqual(view.counts, { reused: 3, weak: 1, old: 1 });
+  assert.equal(view.attention, 4);
 });
 
 test("a group whose logins are all ignored is left out", () => {
-  const view = healthView(report, new Set(["d", "e"]));
+  const view = healthView(report, new Set(["d", "e"]), vault);
   assert.deepEqual(view.reused.map((group) => group.id), ["a"]);
   assert.deepEqual(view.ignored.map((row) => row.id), ["e", "d"]);
 });

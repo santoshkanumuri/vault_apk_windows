@@ -123,25 +123,19 @@ fn display_site(website: &str) -> String {
         .unwrap_or_default()
 }
 
-/// What "different sites" compares. A login without a website is told apart by its title, so a
+/// What "different sites" compares, as on Android (`loginSiteKey`): the registrable domain of the
+/// website, or the login's name when the website has none (no website, an IP address, a word). So a
 /// copy of one login is not counted as reuse, but two services with no website are.
 fn site_key(entry: &serde_json::Value) -> String {
-    let website = text(entry, "tertiaryValue").trim();
-    if !website.is_empty() {
-        if let Some(site) = crate::sign_ins::site_of_login_url(website) {
-            return format!("site:{site}");
-        }
-        if let Some(host) = host_of(website) {
-            return format!("host:{host}");
-        }
-        return format!("text:{}", website.to_lowercase());
+    match crate::sign_ins::site_of_login_url(text(entry, "tertiaryValue")) {
+        Some(site) => format!("site:{site}"),
+        None => format!("name:{}", name_key(entry)),
     }
-    let title = text(entry, "title").trim().to_lowercase();
-    if title.is_empty() {
-        format!("id:{}", text(entry, "id"))
-    } else {
-        format!("title:{title}")
-    }
+}
+
+/// A login's name for sorting and for [site_key]: trimmed, in lower case.
+fn name_key(entry: &serde_json::Value) -> String {
+    text(entry, "title").trim().to_lowercase()
 }
 
 /// The address "Change password" opens for a login's saved website, or `None` when it isn't a web
@@ -224,7 +218,7 @@ fn logins(entries: &[serde_json::Value]) -> impl Iterator<Item = &serde_json::Va
 
 /// Orders login ids by title, then id, so every list reads the same way each time.
 fn by_title(ids: &mut [&serde_json::Value]) {
-    ids.sort_by_cached_key(|entry| (text(entry, "title").to_lowercase(), text(entry, "id").to_owned()));
+    ids.sort_by_cached_key(|entry| (name_key(entry), text(entry, "id").to_owned()));
 }
 
 /// The three lists for `entries` (as `list_entries` returns them). `newest_replaced` holds, per
@@ -243,7 +237,7 @@ pub fn report(entries: &[serde_json::Value], newest_replaced: &HashMap<String, i
             continue;
         }
         by_title(&mut members);
-        let first_title = text(members[0], "title").to_lowercase();
+        let first_title = name_key(members[0]);
         let id = members.iter().map(|entry| text(entry, "id")).min().unwrap_or_default().to_owned();
         reused.push((
             members.len(),
@@ -452,22 +446,30 @@ mod tests {
             login("a", "Router", "", "synthetic-shared-3"),
             login("b", "Printer", "", "synthetic-shared-3"),
             login("c", "", "", "synthetic-shared-4"),
-            login("d", "", "", "synthetic-shared-4"),
+            login("d", " ", "", "synthetic-shared-4"),
         ];
         let reused = report(&entries, &none(), NOW).reused;
-        assert_eq!(reused.iter().map(|group| group.logins.len()).collect::<Vec<_>>(), vec![2, 2]);
+        assert_eq!(reused, vec![ReusedGroup { id: "a".into(), logins: vec!["b".into(), "a".into()], sites: 2 }]);
     }
 
     #[test]
-    fn addresses_without_a_registrable_domain_compare_by_host() {
+    fn a_website_without_a_registrable_domain_counts_as_the_name() {
+        for website in ["http://192.168.1.1", "localhost", "Home router", "android://com.example.app"] {
+            let entries = vec![
+                login("a", "Router", website, "synthetic-shared-5"),
+                login("b", " router", "", "synthetic-shared-5"),
+            ];
+            assert_eq!(report(&entries, &none(), NOW).reused, Vec::new(), "{website}");
+            let entries = vec![
+                login("a", "Router", website, "synthetic-shared-5"),
+                login("b", "NAS", website, "synthetic-shared-5"),
+            ];
+            assert_eq!(report(&entries, &none(), NOW).reused.len(), 1, "{website}");
+        }
+        // A real site and a name are two sites.
         let entries = vec![
-            login("a", "Router", "http://192.168.1.1", "synthetic-shared-5"),
-            login("b", "Router admin", "192.168.1.1/admin", "synthetic-shared-5"),
-        ];
-        assert_eq!(report(&entries, &none(), NOW).reused, Vec::new());
-        let entries = vec![
-            login("a", "Router", "http://192.168.1.1", "synthetic-shared-5"),
-            login("b", "NAS", "https://192.168.1.20", "synthetic-shared-5"),
+            login("a", "example.com", "", "synthetic-shared-5"),
+            login("b", "Example", "https://example.com", "synthetic-shared-5"),
         ];
         assert_eq!(report(&entries, &none(), NOW).reused.len(), 1);
     }

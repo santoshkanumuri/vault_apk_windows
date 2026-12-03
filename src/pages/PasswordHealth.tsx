@@ -10,7 +10,7 @@ import { useToast } from "../app/toast";
 import { useVault } from "../app/vault";
 import { call, type VaultEntry } from "../lib/api";
 import { humanError } from "../lib/errors";
-import { relativeTime } from "../lib/format";
+import { hostFromUrl, relativeTime } from "../lib/format";
 import { healthView, IGNORED_KEY, parseIgnored, setIgnored, type HealthLogin, type HealthReason, type HealthReport, type OldLogin } from "../lib/passwordHealth";
 import { passwordHealthText as text } from "../text/password-health";
 import "./PasswordHealth.css";
@@ -73,7 +73,8 @@ export function PasswordHealthPage() {
   }, [unlocked, snapshot.revision, attempt]);
 
   const ignoredSet = useMemo(() => new Set(ignored), [ignored]);
-  const view = useMemo(() => report ? healthView(report, ignoredSet) : null, [report, ignoredSet]);
+  const vaultLogins = useMemo(() => entries.filter((entry) => entry.type === "PASSWORD"), [entries]);
+  const view = useMemo(() => report ? healthView(report, ignoredSet, vaultLogins) : null, [report, ignoredSet, vaultLogins]);
   const named = useMemo(() => new Map((report?.logins ?? []).map((login) => [login.id, login] as const)), [report]);
   const known = useMemo(() => new Map(entries.map((entry) => [entry.id, entry] as const)), [entries]);
 
@@ -124,9 +125,11 @@ export function PasswordHealthPage() {
         <StatusBanner kind="error" action={<Button size="sm" onClick={() => setAttempt((count) => count + 1)}>{text.tryAgain}</Button>}>{error}</StatusBanner>
       )}
       {!report ? (!error && <div className="card card-padded center"><Spinner label={text.checking} /></div>)
-        : report.checked === 0 ? <div className="card"><EmptyState icon={ShieldCheck} title={text.noLoginsTitle} body={text.noLoginsBody} /></div>
+        : report.checked === 0 && view?.ignored.length === 0 ? <div className="card"><EmptyState icon={ShieldCheck} title={text.noLogins} /></div>
         : view && <>
-          {allClear ? <div className="card"><EmptyState icon={ShieldCheck} title={text.allGoodTitle} body={text.allGoodBody(report.checked, view.ignored.length)} /></div> : <>
+          {allClear ? <div className="card"><EmptyState icon={ShieldCheck} title={text.allGoodTitle}
+            body={view.ignored.some((row) => row.reasons.length > 0) ? text.allGoodButIgnored : text.allGoodBody} /></div> : <>
+            <StatusBanner kind="warning" title={text.attention(view.attention)}>{text.attentionBody}</StatusBanner>
             <HealthSection id="health-reused" title={text.reusedTitle} about={text.reusedAbout} count={view.counts.reused} none={none("reused", text.noneReused)}>
               {view.reused.map((group) => (
                 <div key={group.id} className="card health-group">
@@ -150,10 +153,12 @@ export function PasswordHealthPage() {
             <HealthSection id="health-ignored" title={text.ignoredTitle} about={text.ignoredAbout} count={view.ignored.length} none="" quiet>
               <ul className="card list" aria-label={text.ignoredTitle}>
                 {view.ignored.map(({ id, reasons }) => {
-                  const login = named.get(id);
+                  const entry = known.get(id);
+                  // A login with nothing to fix isn't in the report: draw it from the vault's list.
+                  const login = named.get(id) ?? (entry && { id, title: entry.title, site: hostFromUrl(entry.tertiaryValue), canOpen: false });
                   if (!login) return null;
                   return (
-                    <HealthRow key={id} login={login} entry={known.get(id)} extra={reasonsText(reasons)} subtitleExtraOnly
+                    <HealthRow key={id} login={login} entry={entry} extra={reasons.length ? reasonsText(reasons) : text.noIssues} subtitleExtraOnly
                       onOpen={() => void router.navigate({ page: "item", id })}
                       actions={<Button size="sm" variant="ghost" icon={Eye} aria-label={text.stopIgnoringLabel(login.title || text.untitled)}
                         title={text.stopIgnoringLabel(login.title || text.untitled)} onClick={() => stopIgnoring(id)}>{text.stopIgnoring}</Button>} />
@@ -170,7 +175,7 @@ export function PasswordHealthPage() {
 
 function age(login: OldLogin): string {
   const when = relativeTime(login.changedAt);
-  return login.changed ? text.changedOn(when) : text.savedOn(when);
+  return login.changed ? text.changedOn(when) : text.addedOn(when);
 }
 
 function reasonsText(reasons: HealthReason[]): string {
