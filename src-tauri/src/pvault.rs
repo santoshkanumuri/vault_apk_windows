@@ -18,6 +18,13 @@
 //! The writer makes backups (Settings, Export encrypted backup); the reader ([`read`]) opens them
 //! for a restore (backup_restore.rs). The tests read the files back and open a backup that Nuvori
 //! for Android made with Tink itself (`fixtures/android-backup-v2.pvault`).
+//!
+//! The reader also opens two other headers before the same body. `PVLT0001` (Android 2.3.1 and
+//! earlier) has no settings: Argon2id is 64 MiB, 3 passes, 1 lane, and the associated data is the
+//! magic. `PVLT0003` (Recovery Kit spec, section 4) is a list of up to four slots that each open
+//! the same keyset: a password slot, which is a v2 header without its magic and opens as one, and
+//! a recovery slot, the keyset sealed to a Recovery Kit (recovery_kit.rs). Unknown slot types are
+//! skipped. This app writes only `PVLT0002` so far: the release that makes kits writes v3.
 
 use std::{
     collections::{HashMap, HashSet},
@@ -39,15 +46,27 @@ use zeroize::Zeroizing;
 pub const EXTENSION: &str = "pvault";
 
 const MAGIC: &[u8; 8] = b"PVLT0002";
+const MAGIC_V3: &[u8; 8] = b"PVLT0003";
 const ASSOCIATED_DATA: &[u8] = b"private-vault-backup-v1";
 const SALT_BYTES: usize = 16;
 const NONCE_BYTES: usize = 12;
 const MAX_WRAPPED_KEY: usize = 128 * 1024;
 /// Magic, settings, salt, nonce and the length of the wrapped keyset: the header before it.
 const HEADER_PREFIX_BYTES: usize = MAGIC.len() + 3 * 4 + SALT_BYTES + NONCE_BYTES + 4;
-/// A wrapped keyset is a few hundred bytes. A saved key with a larger header than this did not
-/// come from this app (`BackupKey::from_parts`).
-const MAX_STORED_HEADER: usize = HEADER_PREFIX_BYTES + 128 * 1024;
+/// A `PVLT0003` slot: its type (u8), then its length (u32, big-endian) and body.
+pub const SLOT_PASSWORD: u8 = 0x01;
+pub const SLOT_RECOVERY: u8 = 0x02;
+const MAX_SLOTS: usize = 4;
+const MAX_SLOT_BODY: usize = MAX_WRAPPED_KEY + 128;
+/// Settings, salt, nonce and the wrapped keyset's length: a v2 header after its magic.
+const PASSWORD_SLOT_FIXED: usize = HEADER_PREFIX_BYTES - MAGIC.len();
+/// The kit ID, then at least a sealed byte: E, nonce, one byte and the tag.
+const RECOVERY_SLOT_MIN: usize = crate::recovery_kit::KIT_ID_BYTES + 32 + NONCE_BYTES + 1 + 16;
+/// The largest `PVLT0003` header: four slots of the largest size.
+const MAX_V3_HEADER: usize = MAGIC_V3.len() + 1 + MAX_SLOTS * (5 + MAX_SLOT_BODY);
+/// A wrapped keyset is a few hundred bytes, and a v3 header holds at most four slots. A saved key
+/// with a larger header than this did not come from Nuvori (`BackupKey::from_parts`).
+const MAX_STORED_HEADER: usize = MAX_V3_HEADER;
 
 // Tink `AES128_GCM_HKDF_1MB`: 16-byte key material and derived AES-128 key, HKDF-SHA256, 1 MiB
 // ciphertext segments with a 16-byte tag. A stream starts with its header length, a salt for HKDF
@@ -89,6 +108,20 @@ pub enum BackupError {
     Unsupported,
     #[error("Wrong password, or the backup is damaged")]
     WrongPasswordOrDamaged,
+    /// A `PVLT0003` header that breaks its own rules: an older format gives `Unsupported`, as
+    /// before.
+    #[error("This file isn't a Nuvori backup, or it's damaged")]
+    Invalid,
+    #[error("This backup opens only with its Recovery Kit")]
+    NoPasswordSlot,
+    #[error("This backup was made without a Recovery Kit")]
+    NoKitSlot,
+    /// The ID of the kit the file wants. It is public (it is in the file's header), but it stays
+    /// out of this message, which may be logged.
+    #[error("This backup needs another Recovery Kit")]
+    DifferentKit { kit_id: [u8; crate::recovery_kit::KIT_ID_BYTES] },
+    #[error("The Recovery Kit didn't open this backup, or the backup is damaged")]
+    WrongKitOrDamaged,
 }
 
 /// Argon2id settings: Android's `KdfParams`, and the vault's own (`vault.rs`).
@@ -117,6 +150,12 @@ impl Kdf {
             prefix.extend_from_slice(&value.to_be_bytes());
         }
         prefix
+    }
+
+    /// Settings as a header stores them: memory KiB, passes, lanes (3 x u32, big-endian).
+    fn from_bytes(settings: &[u8; 12]) -> Self {
+        let value = |at: usize| u32::from_be_bytes(settings[at..at + 4].try_into().expect("4 bytes"));
+        Self { memory_kib: value(0), iterations: value(4), parallelism: value(8) }
     }
 }
 
@@ -153,7 +192,8 @@ impl BackupKey {
     }
 
     /// A key that [`BackupKey::parts`] saved. Only the password its header was wrapped with opens
-    /// the backups this key writes, whatever the vault's password is now.
+    /// the backups this key writes, whatever the vault's password is now. The header goes into
+    /// each file as it is, so a `PVLT0003` header (with a recovery slot) is kept too.
     pub fn from_parts(header: Vec<u8>, material: &[u8]) -> Result<Self, BackupError> {
         let material: [u8; KEY_BYTES] = material.try_into().map_err(|_| BackupError::InvalidSettings)?;
         if header.len() <= HEADER_PREFIX_BYTES || header.len() > MAX_STORED_HEADER {
@@ -165,21 +205,52 @@ impl BackupKey {
 
 /// `prefix | salt | nonce | length | AES-256-GCM(Argon2id(password, salt), keyset, aad = prefix)`.
 fn wrap_keyset(keyset: &[u8], password: &str, kdf: Kdf) -> Result<Vec<u8>, BackupError> {
+    wrap_keyset_from(keyset, password, kdf, &random()?, &random()?)
+}
+
+/// [`wrap_keyset`] with a given salt and nonce, which the tests fix for the shared vectors.
+fn wrap_keyset_from(keyset: &[u8], password: &str, kdf: Kdf, salt: &[u8; SALT_BYTES], nonce: &[u8; NONCE_BYTES]) -> Result<Vec<u8>, BackupError> {
     let prefix = kdf.prefix();
-    let salt: [u8; SALT_BYTES] = random()?;
-    let nonce: [u8; NONCE_BYTES] = random()?;
-    let wrapping_key = derive(password, &salt, kdf)?;
+    let wrapping_key = derive(password, salt, kdf)?;
     let wrapped = Aes256Gcm::new_from_slice(&*wrapping_key)
         .map_err(|_| BackupError::Encryption)?
-        .encrypt(Nonce::from_slice(&nonce), Payload { msg: keyset, aad: &prefix })
+        .encrypt(Nonce::from_slice(nonce), Payload { msg: keyset, aad: &prefix })
         .map_err(|_| BackupError::Encryption)?;
     let length = u32::try_from(wrapped.len()).map_err(|_| BackupError::Encryption)?;
     let mut header = prefix;
-    header.extend_from_slice(&salt);
-    header.extend_from_slice(&nonce);
+    header.extend_from_slice(salt);
+    header.extend_from_slice(nonce);
     header.extend_from_slice(&length.to_be_bytes());
     header.extend_from_slice(&wrapped);
     Ok(header)
+}
+
+/// A `PVLT0003` header from slot bodies (Recovery Kit spec, section 4.2): the magic, the number
+/// of slots, then each slot's type, length (u32, big-endian) and body. Keys that the release that
+/// makes kits writes have a password slot ([`SLOT_PASSWORD`]: a v2 header without its magic) and
+/// then a recovery slot ([`SLOT_RECOVERY`]: the kit ID and the keyset sealed to the kit). A header
+/// that this app's own reader would refuse is refused here.
+pub fn v3_header(slots: &[(u8, &[u8])]) -> Result<Vec<u8>, BackupError> {
+    if !(1..=MAX_SLOTS).contains(&slots.len()) {
+        return Err(BackupError::Invalid);
+    }
+    let mut header = MAGIC_V3.to_vec();
+    header.push(slots.len() as u8);
+    for (slot_type, body) in slots {
+        if !(1..=MAX_SLOT_BODY).contains(&body.len()) {
+            return Err(BackupError::Invalid);
+        }
+        header.push(*slot_type);
+        header.extend_from_slice(&(body.len() as u32).to_be_bytes());
+        header.extend_from_slice(body);
+    }
+    read::read_slots(&mut header.as_slice())?;
+    Ok(header)
+}
+
+/// The associated data of a recovery slot: `"PVLT0003" | 0x02 | kit ID`.
+fn recovery_slot_ad(kit_id: &[u8; crate::recovery_kit::KIT_ID_BYTES]) -> Vec<u8> {
+    [MAGIC_V3.as_slice(), &[SLOT_RECOVERY], kit_id.as_slice()].concat()
 }
 
 /// Argon2id with the password's UTF-8 bytes, as `PasswordCrypto.derive` on Android and the vault
@@ -625,10 +696,16 @@ pub(crate) mod read {
     //! Opens a `.pvault`: what Android's `BackupCipher.decrypt` does. The body comes out as it is
     //! authenticated, one 1 MiB segment at a time; a reader that stops early has not checked the
     //! rest, so a restore reads to the end (backup_restore.rs).
+    //!
+    //! The whole header is read and checked before any secret is used (spec 4.5). `PVLT0001` and
+    //! `PVLT0002` give the same results as before `PVLT0003` existed: settings or a length out of
+    //! range are `Unsupported`, and a file that ends early is an I/O error. In a `PVLT0003` header
+    //! both are `Invalid`.
 
     use std::io::{self, Read};
 
     use super::*;
+    use crate::recovery_kit::{self, KIT_ID_BYTES, Purpose};
 
     const MAGIC_V1: &[u8; 8] = b"PVLT0001";
 
@@ -649,41 +726,154 @@ pub(crate) mod read {
         Ok(bytes)
     }
 
-    /// Reads the header, opens the keyset with `password`, and returns the decrypted body.
-    pub fn open<R: Read>(mut input: R, password: &str) -> Result<DecryptingReader<R>, BackupError> {
-        let magic: [u8; 8] = read_array(&mut input)?;
-        let (prefix, kdf) = if &magic == MAGIC_V1 {
+    /// The keyset wrapped with a password: a v1 or v2 header, or a v3 password slot.
+    struct PasswordWrap {
+        /// The associated data: the v1 magic, or the v2 magic and the settings (also in v3).
+        aad: Vec<u8>,
+        kdf: Kdf,
+        salt: [u8; SALT_BYTES],
+        nonce: [u8; NONCE_BYTES],
+        wrapped: Vec<u8>,
+    }
+
+    /// The ways a header opens its keyset, once all of it has passed its checks.
+    #[derive(Default)]
+    pub(super) struct Slots {
+        password: Option<PasswordWrap>,
+        /// A v3 recovery slot: the kit ID, and the keyset sealed to that kit.
+        recovery: Option<([u8; KIT_ID_BYTES], Vec<u8>)>,
+    }
+
+    /// Reads the header up to the stream: v1 and v2 exactly as before, v3 by spec 4.5.
+    pub(super) fn read_slots(input: &mut impl Read) -> Result<Slots, BackupError> {
+        let magic: [u8; 8] = read_array(input)?;
+        let (aad, kdf) = if &magic == MAGIC_V1 {
             (magic.to_vec(), Kdf::LEGACY)
         } else if &magic == MAGIC {
-            let settings: [u8; 12] = read_array(&mut input)?;
-            let value = |at: usize| u32::from_be_bytes(settings[at..at + 4].try_into().expect("4 bytes"));
-            let kdf = Kdf { memory_kib: value(0), iterations: value(4), parallelism: value(8) };
+            let settings: [u8; 12] = read_array(input)?;
+            let kdf = Kdf::from_bytes(&settings);
             if !kdf.valid() {
                 return Err(BackupError::Unsupported);
             }
             ([&magic[..], &settings[..]].concat(), kdf)
+        } else if &magic == MAGIC_V3 {
+            return read_v3_slots(input);
         } else {
             return Err(BackupError::Unsupported);
         };
-        let salt: [u8; SALT_BYTES] = read_array(&mut input)?;
-        let nonce: [u8; NONCE_BYTES] = read_array(&mut input)?;
-        let length = u32::from_be_bytes(read_array(&mut input)?) as usize;
+        let salt: [u8; SALT_BYTES] = read_array(input)?;
+        let nonce: [u8; NONCE_BYTES] = read_array(input)?;
+        let length = u32::from_be_bytes(read_array(input)?) as usize;
         if !(1..=MAX_WRAPPED_KEY).contains(&length) {
             return Err(BackupError::Unsupported);
         }
         let mut wrapped = vec![0; length];
         input.read_exact(&mut wrapped)?;
-        let wrapping_key = derive(password, &salt, kdf)?;
-        let keyset = Zeroizing::new(
+        Ok(Slots { password: Some(PasswordWrap { aad, kdf, salt, nonce, wrapped }), recovery: None })
+    }
+
+    /// In a v3 header, a file that ends early is `Invalid`.
+    fn short(error: io::Error) -> BackupError {
+        if error.kind() == io::ErrorKind::UnexpectedEof { BackupError::Invalid } else { error.into() }
+    }
+
+    /// The slots after `PVLT0003`: a count of 1 to 4, then each slot's type, length and body. At
+    /// most one password and one recovery slot; other types are skipped, in any order.
+    fn read_v3_slots(input: &mut impl Read) -> Result<Slots, BackupError> {
+        let [count] = read_array(input).map_err(short)?;
+        if !(1..=MAX_SLOTS).contains(&usize::from(count)) {
+            return Err(BackupError::Invalid);
+        }
+        let mut slots = Slots::default();
+        for _ in 0..count {
+            let [slot_type, length @ ..] = read_array::<5>(input).map_err(short)?;
+            let length = u32::from_be_bytes(length) as usize;
+            if !(1..=MAX_SLOT_BODY).contains(&length) {
+                return Err(BackupError::Invalid);
+            }
+            let mut body = vec![0; length];
+            input.read_exact(&mut body).map_err(short)?;
+            match slot_type {
+                SLOT_PASSWORD if slots.password.is_none() => slots.password = Some(password_slot(&body)?),
+                SLOT_RECOVERY if slots.recovery.is_none() => {
+                    if length < RECOVERY_SLOT_MIN {
+                        return Err(BackupError::Invalid);
+                    }
+                    let (kit_id, sealed) = body.split_at(KIT_ID_BYTES);
+                    slots.recovery = Some((kit_id.try_into().expect("5 bytes"), sealed.to_vec()));
+                }
+                SLOT_PASSWORD | SLOT_RECOVERY => return Err(BackupError::Invalid),
+                _ => {}
+            }
+        }
+        Ok(slots)
+    }
+
+    /// A password slot: settings Android opens, a wrapped keyset of 1 to 128 KiB, and nothing
+    /// after it. It opens with the v2 associated data, as a v2 header.
+    fn password_slot(body: &[u8]) -> Result<PasswordWrap, BackupError> {
+        if body.len() <= PASSWORD_SLOT_FIXED {
+            return Err(BackupError::Invalid);
+        }
+        let settings: [u8; 12] = body[..12].try_into().expect("12 bytes");
+        let kdf = Kdf::from_bytes(&settings);
+        let length = u32::from_be_bytes(body[40..44].try_into().expect("4 bytes")) as usize;
+        if !kdf.valid() || !(1..=MAX_WRAPPED_KEY).contains(&length) || body.len() != PASSWORD_SLOT_FIXED + length {
+            return Err(BackupError::Invalid);
+        }
+        Ok(PasswordWrap {
+            aad: [&MAGIC[..], &settings[..]].concat(),
+            kdf,
+            salt: body[12..28].try_into().expect("16 bytes"),
+            nonce: body[28..40].try_into().expect("12 bytes"),
+            wrapped: body[PASSWORD_SLOT_FIXED..].to_vec(),
+        })
+    }
+
+    /// The keyset that `password` unwraps (one Argon2id run).
+    pub(super) fn password_keyset(slots: &Slots, password: &str) -> Result<Zeroizing<Vec<u8>>, BackupError> {
+        let wrap = slots.password.as_ref().ok_or(BackupError::NoPasswordSlot)?;
+        let wrapping_key = derive(password, &wrap.salt, wrap.kdf)?;
+        Ok(Zeroizing::new(
             Aes256Gcm::new_from_slice(&*wrapping_key)
                 .expect("32-byte key")
-                .decrypt(Nonce::from_slice(&nonce), Payload { msg: &wrapped, aad: &prefix })
+                .decrypt(Nonce::from_slice(&wrap.nonce), Payload { msg: &wrap.wrapped, aad: &wrap.aad })
                 .map_err(|_| BackupError::WrongPasswordOrDamaged)?,
-        );
-        let material = key_material(&keyset).ok_or(BackupError::Unsupported)?;
+        ))
+    }
+
+    /// The keyset that the Recovery Kit with recovery key `key` opens from the recovery slot.
+    pub(super) fn kit_keyset(slots: &Slots, key: &[u8; recovery_kit::KEY_BYTES]) -> Result<Zeroizing<Vec<u8>>, BackupError> {
+        let (kit_id, sealed) = slots.recovery.as_ref().ok_or(BackupError::NoKitSlot)?;
+        let kit = recovery_kit::derive(key);
+        if kit.id != *kit_id {
+            return Err(BackupError::DifferentKit { kit_id: *kit_id });
+        }
+        recovery_kit::open(&kit.private, Purpose::Backup, sealed, &recovery_slot_ad(kit_id)).ok_or(BackupError::WrongKitOrDamaged)
+    }
+
+    /// Reads the header, opens the keyset with `password`, and returns the decrypted body.
+    pub fn open<R: Read>(mut input: R, password: &str) -> Result<DecryptingReader<R>, BackupError> {
+        let slots = read_slots(&mut input)?;
+        let keyset = password_keyset(&slots, password)?;
+        stream(input, &keyset, BackupError::WrongPasswordOrDamaged)
+    }
+
+    /// Reads the header, opens the keyset with a Recovery Kit's key (the 16 bytes that
+    /// `recovery_kit::parse` gives), and returns the decrypted body. No Argon2id run.
+    pub fn open_with_kit<R: Read>(mut input: R, key: &[u8; recovery_kit::KEY_BYTES]) -> Result<DecryptingReader<R>, BackupError> {
+        let slots = read_slots(&mut input)?;
+        let keyset = kit_keyset(&slots, key)?;
+        stream(input, &keyset, BackupError::WrongKitOrDamaged)
+    }
+
+    /// The body after the header, with the keyset's stream key. `wrong` is the error for a stream
+    /// header that the opened key can't be for.
+    fn stream<R: Read>(mut input: R, keyset: &[u8], wrong: BackupError) -> Result<DecryptingReader<R>, BackupError> {
+        let material = key_material(keyset).ok_or(BackupError::Unsupported)?;
         let header: [u8; STREAM_HEADER_BYTES] = read_array(&mut input)?;
         if usize::from(header[0]) != STREAM_HEADER_BYTES {
-            return Err(BackupError::WrongPasswordOrDamaged);
+            return Err(wrong);
         }
         let stream_key = hkdf_key(&*material, &header[1..1 + KEY_BYTES], ASSOCIATED_DATA);
         Ok(DecryptingReader {
@@ -863,9 +1053,10 @@ pub(crate) mod read {
 
 #[cfg(test)]
 mod tests {
-    use std::io::Read;
+    use std::io::{self, Read};
 
     use super::{read::*, *};
+    use crate::recovery_kit::{self, KEY_BYTES as KIT_KEY_BYTES, Purpose};
 
     const PASSWORD: &str = "correct horse battery staple";
 
@@ -1209,5 +1400,283 @@ mod tests {
         let body = decrypt(file, "synthetic fixture password").unwrap();
         assert_eq!(body, include_bytes!("../fixtures/android-backup-v2.zip"));
         assert!(matches!(decrypt(file, PASSWORD), Err(BackupError::WrongPasswordOrDamaged)));
+    }
+
+    // Recovery Kit spec, section 4: `PVLT0003`, with the shared vectors (`fixtures/recovery-kit-v1.json`).
+
+    fn kit_vectors() -> Value {
+        serde_json::from_str(include_str!("../fixtures/recovery-kit-v1.json")).unwrap()
+    }
+
+    fn hex_of(value: &Value) -> Vec<u8> {
+        hex::decode(value.as_str().unwrap()).unwrap()
+    }
+
+    fn kit_key(vectors: &Value, name: &str) -> [u8; KIT_KEY_BYTES] {
+        let key = vectors["keys"].as_array().unwrap().iter().find(|key| key["name"] == name).unwrap();
+        hex_of(&key["keyHex"]).try_into().unwrap()
+    }
+
+    /// A result as the word the vectors use (spec 4.6). This PC keeps `Unsupported` and a short
+    /// read for a damaged v1 or v2 header, as before; both are "invalid" in the spec's words.
+    fn word<R: Read>(result: Result<DecryptingReader<R>, BackupError>) -> &'static str {
+        match result {
+            Ok(_) => "ok",
+            Err(BackupError::Unsupported) => "unsupported",
+            Err(BackupError::Invalid) => "invalid",
+            Err(BackupError::Io(error)) if error.kind() == io::ErrorKind::UnexpectedEof => "invalid",
+            Err(BackupError::NoPasswordSlot) => "no-password-slot",
+            Err(BackupError::NoKitSlot) => "no-kit-slot",
+            Err(BackupError::DifferentKit { .. }) => "different-kit",
+            Err(BackupError::WrongPasswordOrDamaged | BackupError::WrongKitOrDamaged) => "wrong-secret-or-damaged",
+            Err(other) => panic!("unexpected {other:?}"),
+        }
+    }
+
+    fn read_all<R: Read>(result: Result<DecryptingReader<R>, BackupError>) -> Vec<u8> {
+        let mut body = Vec::new();
+        result.unwrap().read_to_end(&mut body).unwrap();
+        body
+    }
+
+    /// `kit ID | seal(kitPublic, "backup", keyset)`, as the release that makes kits writes it.
+    fn recovery_body(keyset: &[u8], key: &[u8; KIT_KEY_BYTES], ephemeral: Option<(&[u8; 32], &[u8; 12])>) -> Vec<u8> {
+        let kit = recovery_kit::derive(key);
+        let ad = recovery_slot_ad(&kit.id);
+        let sealed = match ephemeral {
+            Some((ephemeral, nonce)) => recovery_kit::seal_with(&kit.public, Purpose::Backup, keyset, &ad, ephemeral, nonce),
+            None => recovery_kit::seal(&kit.public, Purpose::Backup, keyset, &ad),
+        };
+        [kit.id.as_slice(), &sealed.unwrap()].concat()
+    }
+
+    #[test]
+    fn the_limits_are_the_specs() {
+        let limits = &kit_vectors()["limits"];
+        assert_eq!(limits["maxSlots"].as_u64(), Some(MAX_SLOTS as u64));
+        assert_eq!(limits["maxSlotBody"].as_u64(), Some(MAX_SLOT_BODY as u64));
+        assert_eq!(limits["maxWrappedKey"].as_u64(), Some(MAX_WRAPPED_KEY as u64));
+        assert_eq!(limits["maxV3Header"].as_u64(), Some(MAX_V3_HEADER as u64));
+        assert_eq!((MAX_V3_HEADER, MAX_STORED_HEADER, PASSWORD_SLOT_FIXED, RECOVERY_SLOT_MIN), (524_829, 524_829, 44, 66));
+    }
+
+    #[test]
+    fn the_vectors_slots_and_header_are_built_from_their_inputs() {
+        let vectors = kit_vectors();
+        let backup = &vectors["backup"];
+        let material: [u8; KEY_BYTES] = hex_of(&backup["keysetMaterialHex"]).try_into().unwrap();
+        let keyset = keyset_bytes(&material, backup["keysetKeyId"].as_u64().unwrap() as u32);
+        assert_eq!(keyset.as_slice(), hex_of(&backup["keysetHex"]), "this PC writes the vectors' keyset");
+        assert_eq!(*key_material(&keyset).unwrap(), material);
+
+        let kdf = Kdf {
+            memory_kib: backup["kdf"]["memoryKib"].as_u64().unwrap() as u32,
+            iterations: backup["kdf"]["iterations"].as_u64().unwrap() as u32,
+            parallelism: backup["kdf"]["parallelism"].as_u64().unwrap() as u32,
+        };
+        assert_eq!(kdf, Kdf::LEGACY);
+        let password = backup["password"].as_str().unwrap();
+        let salt: [u8; SALT_BYTES] = hex_of(&backup["passwordSaltHex"]).try_into().unwrap();
+        let nonce: [u8; NONCE_BYTES] = hex_of(&backup["passwordNonceHex"]).try_into().unwrap();
+        assert_eq!(derive(password, &salt, kdf).unwrap().as_slice(), hex_of(&backup["argon2KeyHex"]));
+        assert_eq!(kdf.prefix(), hex_of(&backup["passwordAssociatedDataHex"]));
+        // The password slot is the v2 header this PC writes today, without its magic.
+        let v2_header = wrap_keyset_from(&keyset, password, kdf, &salt, &nonce).unwrap();
+        assert_eq!(v2_header, hex_of(&backup["headerV2EquivalentHex"]));
+        let password_body = &v2_header[MAGIC.len()..];
+        assert_eq!(password_body, hex_of(&backup["passwordSlotBodyHex"]));
+
+        let key = kit_key(&vectors, backup["key"].as_str().unwrap());
+        let kit = recovery_kit::derive(&key);
+        assert_eq!(recovery_slot_ad(&kit.id), hex_of(&backup["recoveryAssociatedDataHex"]));
+        let ephemeral: [u8; 32] = hex_of(&backup["recoveryEphemeralPrivateHex"]).try_into().unwrap();
+        let recovery_nonce: [u8; 12] = hex_of(&backup["recoveryNonceHex"]).try_into().unwrap();
+        let recovery = recovery_body(&keyset, &key, Some((&ephemeral, &recovery_nonce)));
+        assert_eq!(recovery, hex_of(&backup["recoverySlotBodyHex"]));
+
+        let header = v3_header(&[(SLOT_PASSWORD, password_body), (SLOT_RECOVERY, &recovery)]).unwrap();
+        assert_eq!(header, hex_of(&backup["headerV3Hex"]));
+        assert_eq!(backup["headerV3Length"].as_u64(), Some(header.len() as u64));
+        // Both files are those headers before the same stream.
+        let (file_v3, file_v2) = (hex_of(&backup["fileV3Hex"]), hex_of(&backup["fileV2Hex"]));
+        assert_eq!((&file_v3[..header.len()], &file_v2[..v2_header.len()]), (header.as_slice(), v2_header.as_slice()));
+        assert_eq!(file_v3[header.len()..], file_v2[v2_header.len()..]);
+    }
+
+    #[test]
+    fn the_vectors_file_opens_with_its_password_and_with_its_kit() {
+        let vectors = kit_vectors();
+        let backup = &vectors["backup"];
+        let password = backup["password"].as_str().unwrap();
+        let key = kit_key(&vectors, backup["key"].as_str().unwrap());
+        let (file_v3, file_v2) = (hex_of(&backup["fileV3Hex"]), hex_of(&backup["fileV2Hex"]));
+        let (keyset, zip) = (hex_of(&backup["keysetHex"]), hex_of(&backup["zipHex"]));
+
+        let slots = read_slots(&mut file_v3.as_slice()).unwrap();
+        assert_eq!(read::password_keyset(&slots, password).unwrap().as_slice(), keyset);
+        assert_eq!(read::kit_keyset(&slots, &key).unwrap().as_slice(), keyset);
+        assert_eq!(read_all(open(file_v3.as_slice(), password)), zip);
+        assert_eq!(read_all(open_with_kit(file_v3.as_slice(), &key)), zip);
+        let members = stored_members(&zip);
+        assert_eq!(members, [("vault.json".to_owned(), backup["vaultJson"].as_str().unwrap().as_bytes().to_vec())]);
+
+        assert_eq!(read_all(open(file_v2.as_slice(), password)), zip);
+        assert_eq!(word(open_with_kit(file_v2.as_slice(), &key)), "no-kit-slot");
+        assert_eq!(word(open(file_v3.as_slice(), PASSWORD)), "wrong-secret-or-damaged");
+        assert!(matches!(open(file_v3.as_slice(), PASSWORD).err(), Some(BackupError::WrongPasswordOrDamaged)));
+        // The body is checked as before: a changed last byte fails as the stream is read.
+        let mut changed = file_v3.clone();
+        *changed.last_mut().unwrap() ^= 1;
+        let mut body = Vec::new();
+        assert!(open_with_kit(changed.as_slice(), &key).unwrap().read_to_end(&mut body).is_err());
+    }
+
+    #[test]
+    fn every_header_case_gives_the_vectors_words() {
+        let vectors = kit_vectors();
+        let password = vectors["backup"]["password"].as_str().unwrap();
+        let key = kit_key(&vectors, "main");
+        let other_kit_id = hex_of(&vectors["keys"].as_array().unwrap().iter().find(|key| key["name"] == "other").unwrap()["kitIdHex"]);
+        let zip = hex_of(&vectors["backup"]["zipHex"]);
+        let cases = vectors["headerCases"].as_array().unwrap();
+        assert_eq!(cases.len(), 17);
+        for case in cases {
+            let note = case["note"].as_str().unwrap();
+            let file = hex_of(&case["fileHex"]);
+            let (with_password, with_kit) = (case["withPassword"].as_str().unwrap(), case["withMainKit"].as_str().unwrap());
+            if matches!(with_password, "invalid" | "unsupported") {
+                // Refused while the header is read, before any Argon2id run.
+                assert_eq!(with_password, with_kit, "{note}");
+                let refused = read_slots(&mut file.as_slice()).err().unwrap();
+                assert_eq!(word::<&[u8]>(Err(refused)), with_password, "{note}");
+            }
+            assert_eq!(word(open(file.as_slice(), password)), with_password, "{note}, with the password");
+            assert_eq!(word(open_with_kit(file.as_slice(), &key)), with_kit, "{note}, with the kit");
+            if with_password == "ok" {
+                assert_eq!(read_all(open(file.as_slice(), password)), zip, "{note}");
+            }
+            if with_kit == "ok" {
+                assert_eq!(read_all(open_with_kit(file.as_slice(), &key)), zip, "{note}");
+            }
+            if with_kit == "different-kit" {
+                // The file's kit ID, which the restore screen names.
+                let Some(BackupError::DifferentKit { kit_id }) = open_with_kit(file.as_slice(), &key).err() else { unreachable!() };
+                assert_eq!(kit_id.as_slice(), other_kit_id, "{note}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_saved_v3_key_writes_backups_that_open_with_its_password_and_its_kit() {
+        let vectors = kit_vectors();
+        let (key, other) = (kit_key(&vectors, "main"), kit_key(&vectors, "other"));
+        let material = [9; KEY_BYTES];
+        let keyset = keyset_bytes(&material, 77);
+        let password_body = wrap_keyset(&keyset, PASSWORD, Kdf::LEGACY).unwrap()[MAGIC.len()..].to_vec();
+        let recovery = recovery_body(&keyset, &key, None);
+        for slots in [
+            vec![(SLOT_PASSWORD, password_body.as_slice()), (SLOT_RECOVERY, recovery.as_slice())],
+            vec![(SLOT_RECOVERY, recovery.as_slice()), (0x7f, b"a later kind".as_slice()), (SLOT_PASSWORD, password_body.as_slice())],
+        ] {
+            let header = v3_header(&slots).unwrap();
+            let saved = BackupKey::from_parts(header.clone(), &material).unwrap();
+            assert_eq!(saved.parts().0, header);
+            let mut writer = EncryptingWriter::new(Vec::new(), &saved).unwrap();
+            writer.write_all(b"a scheduled backup").unwrap();
+            let file = writer.finish().unwrap();
+            assert_eq!(&file[..header.len()], header.as_slice());
+            assert_eq!(decrypt(&file, PASSWORD).unwrap(), b"a scheduled backup");
+            assert_eq!(read_all(open_with_kit(file.as_slice(), &key)), b"a scheduled backup");
+            assert!(matches!(decrypt(&file, "another password here"), Err(BackupError::WrongPasswordOrDamaged)));
+            let Some(BackupError::DifferentKit { kit_id }) = open_with_kit(file.as_slice(), &other).err() else { unreachable!() };
+            assert_eq!(kit_id, recovery_kit::derive(&key).id);
+        }
+        // A stored header may now be as large as the largest v3 header.
+        assert!(BackupKey::from_parts(vec![0; MAX_V3_HEADER], &material).is_ok());
+        assert!(matches!(BackupKey::from_parts(vec![0; MAX_V3_HEADER + 1], &material), Err(BackupError::InvalidSettings)));
+    }
+
+    #[test]
+    fn the_header_builder_refuses_what_the_reader_refuses() {
+        let keyset = keyset_bytes(&[3; KEY_BYTES], 5);
+        let password_body = wrap_keyset(&keyset, PASSWORD, Kdf::LEGACY).unwrap()[MAGIC.len()..].to_vec();
+        let key = kit_key(&kit_vectors(), "main");
+        let recovery = recovery_body(&keyset, &key, None);
+        let (password, recovery) = ((SLOT_PASSWORD, password_body.as_slice()), (SLOT_RECOVERY, recovery.as_slice()));
+        let mut heavy = password_body.clone();
+        heavy[..4].copy_from_slice(&(1u32 << 20).to_be_bytes());
+        let large = vec![0; MAX_SLOT_BODY + 1];
+        for (what, slots) in [
+            ("no slots", vec![]),
+            ("five slots", vec![password, recovery, (0x7f, b"x".as_slice()), (0x7e, b"y".as_slice()), (0x7d, b"z".as_slice())]),
+            ("an empty slot", vec![password, (0x7f, b"".as_slice())]),
+            ("a slot over 131,200 bytes", vec![password, (0x7f, large.as_slice())]),
+            ("two password slots", vec![password, password]),
+            ("two recovery slots", vec![recovery, recovery]),
+            ("Argon2id settings out of range", vec![(SLOT_PASSWORD, heavy.as_slice())]),
+            ("a cut password slot", vec![(SLOT_PASSWORD, &password_body[..password_body.len() - 1])]),
+            ("a recovery slot too short to hold a sealed byte", vec![(SLOT_RECOVERY, &recovery.1[..65])]),
+        ] {
+            assert!(matches!(v3_header(&slots), Err(BackupError::Invalid)), "{what}");
+        }
+        assert!(v3_header(&[(SLOT_RECOVERY, &recovery.1[..66])]).is_ok(), "the shortest recovery slot");
+        let only_later = v3_header(&[(0x7f, b"a later kind")]).unwrap();
+        assert_eq!(word(open(only_later.as_slice(), PASSWORD)), "no-password-slot");
+        assert_eq!(word(open_with_kit(only_later.as_slice(), &key)), "no-kit-slot");
+    }
+
+    /// A `PVLT0001` file, as Android 2.3.1 and earlier wrote: no settings, and the magic alone as
+    /// the associated data.
+    fn v1_file(plain: &[u8], aad: &[u8]) -> Vec<u8> {
+        let material = [4; KEY_BYTES];
+        let keyset = keyset_bytes(&material, 11);
+        let (salt, nonce) = ([5; SALT_BYTES], [6; NONCE_BYTES]);
+        let wrapping_key = derive(PASSWORD, &salt, Kdf::LEGACY).unwrap();
+        let wrapped = Aes256Gcm::new_from_slice(&*wrapping_key).unwrap().encrypt(Nonce::from_slice(&nonce), Payload { msg: &keyset, aad }).unwrap();
+        let header = [b"PVLT0001".as_slice(), &salt, &nonce, &(wrapped.len() as u32).to_be_bytes(), &wrapped].concat();
+        let mut writer = EncryptingWriter::new(Vec::new(), &BackupKey::from_parts(header, &material).unwrap()).unwrap();
+        writer.write_all(plain).unwrap();
+        writer.finish().unwrap()
+    }
+
+    #[test]
+    fn version_one_and_two_headers_read_as_before() {
+        let file = v1_file(b"an older backup", b"PVLT0001");
+        assert_eq!(decrypt(&file, PASSWORD).unwrap(), b"an older backup");
+        assert!(matches!(decrypt(&file, "another password here"), Err(BackupError::WrongPasswordOrDamaged)));
+        assert_eq!(word(open_with_kit(file.as_slice(), &[0; KIT_KEY_BYTES])), "no-kit-slot");
+        // Version 1 never had the settings in its associated data.
+        let v2_data = v1_file(b"x", &Kdf::LEGACY.prefix());
+        assert!(matches!(decrypt(&v2_data, PASSWORD), Err(BackupError::WrongPasswordOrDamaged)));
+
+        // A cut or out-of-range v1 or v2 header gives what it always gave: an I/O error or
+        // `Unsupported`, never `Invalid`, which is new with v3.
+        let v2 = encrypt(b"body", 4);
+        let v1_end = 40 + u32::from_be_bytes(file[36..40].try_into().unwrap()) as usize + STREAM_HEADER_BYTES;
+        for (file, end) in [(&file, v1_end), (&v2, body_offset(&v2))] {
+            for cut in [0, 7, 8, 19, 20, 47, 51, end - 1] {
+                assert!(matches!(decrypt(&file[..cut], PASSWORD), Err(BackupError::Io(error)) if error.kind() == io::ErrorKind::UnexpectedEof), "{cut}");
+            }
+        }
+        for length in [0u32, MAX_WRAPPED_KEY as u32 + 1, u32::MAX] {
+            let mut changed = v2.clone();
+            changed[48..52].copy_from_slice(&length.to_be_bytes());
+            assert!(matches!(decrypt(&changed, PASSWORD), Err(BackupError::Unsupported)), "{length}");
+            assert!(matches!(open_with_kit(changed.as_slice(), &[0; KIT_KEY_BYTES]).err(), Some(BackupError::Unsupported)), "{length}");
+        }
+        for magic in [b"PVLT0000", b"PVLT0004", b"PK\x03\x04abcd"] {
+            let mut changed = v2.clone();
+            changed[..8].copy_from_slice(magic);
+            assert!(matches!(decrypt(&changed, PASSWORD), Err(BackupError::Unsupported)));
+        }
+        // A cut v3 header is `Invalid`.
+        let vectors = kit_vectors();
+        let header = hex_of(&vectors["backup"]["headerV3Hex"]);
+        for cut in [8, 9, 13, 14, 100, header.len() - 1] {
+            assert_eq!(word(open(&header[..cut], PASSWORD)), "invalid", "{cut}");
+            assert!(matches!(open_with_kit(&header[..cut], &[0; KIT_KEY_BYTES]).err(), Some(BackupError::Invalid)), "{cut}");
+        }
+        // The whole header and no stream: the same I/O error as a cut v2 file.
+        assert!(matches!(open(header.as_slice(), vectors["backup"]["password"].as_str().unwrap()).err(), Some(BackupError::Io(_))));
     }
 }

@@ -15,6 +15,10 @@
 //! Replacing (`UnlockedVault::replace_with_backup`) keeps the items' IDs, as Android does, and
 //! gives the vault a new vault ID. A PC in a sync group leaves it first
 //! (`UnlockedVault::leave_group_before_restore`), so the old items can't sync back.
+//!
+//! A backup made with a Recovery Kit (recovery_kit.rs) also opens with that kit instead of its
+//! password ([`open_file_with_kit`]). Nothing calls that yet: the restore screen's switch comes with
+//! the release that makes kits.
 
 use std::{
     collections::{HashMap, HashSet},
@@ -30,7 +34,7 @@ use serde_json::{Map, Value, json};
 use thiserror::Error;
 use zeroize::Zeroizing;
 
-use crate::{passkeys::VaultPasskey, pvault};
+use crate::{passkeys::VaultPasskey, pvault, recovery_kit};
 
 /// The largest backup file opened: the largest contents below, encrypted, with room to spare.
 const MAX_FILE: u64 = 640 * 1024 * 1024;
@@ -68,6 +72,15 @@ pub enum RestoreError {
     Unsupported,
     #[error("Wrong password, or the backup is damaged.")]
     WrongPasswordOrDamaged,
+    #[error("This backup opens only with its Recovery Kit.")]
+    NoPasswordSlot,
+    #[error("This backup was made without a Recovery Kit. Use the master password it was made with.")]
+    NoKitSlot,
+    /// The kit ID (`XXXX-XXXX`) that the backup needs. It is public, and stays out of the log.
+    #[error("This backup needs the Recovery Kit with kit ID {0}.")]
+    DifferentKit(String),
+    #[error("Your kit didn't open this backup. The file may be damaged.")]
+    WrongKitOrDamaged,
     #[error("The backup is damaged or incomplete.")]
     Damaged,
     #[error("The backup is too large to restore on this PC.")]
@@ -93,7 +106,12 @@ impl From<pvault::BackupError> for RestoreError {
         match error {
             pvault::BackupError::Unsupported => Self::Unsupported,
             pvault::BackupError::WrongPasswordOrDamaged => Self::WrongPasswordOrDamaged,
+            pvault::BackupError::NoPasswordSlot => Self::NoPasswordSlot,
+            pvault::BackupError::NoKitSlot => Self::NoKitSlot,
+            pvault::BackupError::DifferentKit { kit_id } => Self::DifferentKit(recovery_kit::kit_id_text(&kit_id)),
+            pvault::BackupError::WrongKitOrDamaged => Self::WrongKitOrDamaged,
             pvault::BackupError::Io(error) => error.into(),
+            // `Invalid`: a version 3 header that breaks its own rules.
             _ => Self::Damaged,
         }
     }
@@ -312,18 +330,40 @@ pub fn forget() {
 /// Opens the backup at `path` with `password` and checks all of it. Slow on purpose (one Argon2id
 /// run, then the whole file): call it off the UI thread.
 pub fn open_file(path: &Path, password: &str) -> Result<Plan, RestoreError> {
+    // Only ciphertext passes through this buffer.
+    read(io::BufReader::new(backup_file(path)?), password)
+}
+
+/// Opens the backup at `path` with a Recovery Kit's key (the 16 bytes that
+/// `recovery_kit::parse` gives) and checks all of it, as [`open_file`] does. No Argon2id run,
+/// but the whole file is read: call it off the UI thread. The restore command that calls it comes
+/// with the release that makes kits (Recovery Kit spec, section 5.3).
+#[cfg_attr(not(test), allow(dead_code))]
+pub fn open_file_with_kit(path: &Path, key: &[u8; recovery_kit::KEY_BYTES]) -> Result<Plan, RestoreError> {
+    read_with_kit(io::BufReader::new(backup_file(path)?), key)
+}
+
+fn backup_file(path: &Path) -> Result<File, RestoreError> {
     let file = File::open(path)?;
     if file.metadata()?.len() > MAX_FILE {
         return Err(RestoreError::TooLarge);
     }
-    // Only ciphertext passes through this buffer.
-    read(io::BufReader::new(file), password)
+    Ok(file)
 }
 
 /// Reads a whole backup: `vault.json` first, then exactly the photos it lists, then the rest of
 /// the file, so its last segment is authenticated too (ZIP stops at its directory before that).
 pub fn read(input: impl Read, password: &str) -> Result<Plan, RestoreError> {
-    let mut body = SecretReader::new(pvault::read::open(input, password)?);
+    read_body(pvault::read::open(input, password)?)
+}
+
+/// [`read`] with a Recovery Kit's key instead of the password.
+pub fn read_with_kit(input: impl Read, key: &[u8; recovery_kit::KEY_BYTES]) -> Result<Plan, RestoreError> {
+    read_body(pvault::read::open_with_kit(input, key)?)
+}
+
+fn read_body(body: impl Read) -> Result<Plan, RestoreError> {
+    let mut body = SecretReader::new(body);
     let first = next_member(&mut body)?.ok_or(RestoreError::Damaged)?;
     if first.name != "vault.json" {
         return Err(RestoreError::Invalid("its vault data doesn't come first"));
@@ -1071,6 +1111,59 @@ mod tests {
         assert_eq!(plan.summary(), Summary { items: 3, codes: 1, folders: 1, photos: 1, passkeys: 0 });
         assert_eq!(plan.appearance(), Some(("blue", "slate")));
         plan.insert(&database()).unwrap();
+    }
+
+    fn kit_vectors() -> Value {
+        serde_json::from_str(include_str!("../fixtures/recovery-kit-v1.json")).unwrap()
+    }
+
+    fn kit_key(vectors: &Value, name: &str) -> [u8; recovery_kit::KEY_BYTES] {
+        let key = vectors["keys"].as_array().unwrap().iter().find(|key| key["name"] == name).unwrap();
+        hex::decode(key["keyHex"].as_str().unwrap()).unwrap().try_into().unwrap()
+    }
+
+    /// The Recovery Kit vectors' backup: one login, with a password slot and a slot for the main kit.
+    #[test]
+    fn opens_a_backup_with_its_recovery_kit_as_with_its_password() {
+        let vectors = kit_vectors();
+        let backup = &vectors["backup"];
+        let file = hex::decode(backup["fileV3Hex"].as_str().unwrap()).unwrap();
+        let key = kit_key(&vectors, "main");
+        let with_kit = read_with_kit(Cursor::new(&file), &key).unwrap();
+        let with_password = read(Cursor::new(&file), backup["password"].as_str().unwrap()).unwrap();
+        assert_eq!(with_kit.summary(), Summary { items: 1, codes: 0, folders: 0, photos: 0, passkeys: 0 });
+        assert_eq!(with_kit.summary(), with_password.summary());
+        assert_eq!(*with_kit.entries[0].data_json, *with_password.entries[0].data_json);
+        assert!(with_kit.entries[0].data_json.contains("correct-horse"));
+
+        // Each way it doesn't open says why, in words the restore screen can show.
+        let other = kit_key(&vectors, "other");
+        let other_id = vectors["keys"].as_array().unwrap().iter().find(|key| key["name"] == "other").unwrap()["kitIdText"].as_str().unwrap();
+        let refused = read_with_kit(Cursor::new(&file), &other).err().unwrap();
+        assert!(matches!(&refused, RestoreError::DifferentKit(id) if id == other_id), "{refused:?}");
+        assert_eq!(refused.to_string(), format!("This backup needs the Recovery Kit with kit ID {other_id}."));
+        let v2 = hex::decode(backup["fileV2Hex"].as_str().unwrap()).unwrap();
+        assert!(matches!(read_with_kit(Cursor::new(&v2), &key), Err(RestoreError::NoKitSlot)));
+        let mut changed = file.clone();
+        let header = backup["headerV3Length"].as_u64().unwrap() as usize;
+        changed[header - 1] ^= 1;
+        assert!(matches!(read_with_kit(Cursor::new(&changed), &key), Err(RestoreError::WrongKitOrDamaged)));
+        assert!(matches!(read(Cursor::new(&changed), backup["password"].as_str().unwrap()), Ok(_)), "the password slot still opens it");
+        let cut = &file[..header - 1];
+        assert!(matches!(read_with_kit(Cursor::new(cut), &key), Err(RestoreError::Damaged)));
+        let recovery_only = vectors["headerCases"].as_array().unwrap().iter().find(|case| case["withPassword"] == "no-password-slot").unwrap();
+        let recovery_only = hex::decode(recovery_only["fileHex"].as_str().unwrap()).unwrap();
+        assert!(matches!(read(Cursor::new(&recovery_only), PASSWORD), Err(RestoreError::NoPasswordSlot)));
+        assert_eq!(read_with_kit(Cursor::new(&recovery_only), &key).unwrap().summary().items, 1);
+        // A file this PC writes today has no kit slot.
+        let windows = windows_file(&vault_json(), &[("photo-1", JPEG)]);
+        assert!(matches!(read_with_kit(Cursor::new(&windows), &key), Err(RestoreError::NoKitSlot)));
+
+        let path = std::env::temp_dir().join(format!("nuvori-kit-restore-{}.pvault", uuid::Uuid::new_v4()));
+        std::fs::write(&path, &file).unwrap();
+        assert_eq!(open_file_with_kit(&path, &key).unwrap().summary().items, 1);
+        assert!(matches!(open_file_with_kit(&path, &other), Err(RestoreError::DifferentKit(_))));
+        std::fs::remove_file(&path).unwrap();
     }
 
     #[test]
