@@ -2,8 +2,11 @@ import { codeText } from "../strings.ts";
 // Password and passphrase generator. The Android app has the same rules and limits
 // (security/PasswordGenerator.kt): keep the two in step.
 //
-// This file has no imports, so `node --test` can load it directly (src/lib/generator.test.mjs).
+// Its one import, generatorRules.ts (symbol sets, minimum counts, the password builder), has none, so
+// `node --test` can load it directly (src/lib/generator.test.mjs).
 // The word list comes from the caller: the EFF large word list, 7,776 words (wordlist.ts).
+
+import { buildPassword, countBits, DEFAULT_SYMBOLS, fitMinimums, MINIMUM_RANGE, normalizeSymbols, type CharacterGroup } from "./generatorRules.ts";
 
 export type GeneratorMode = "password" | "passphrase";
 export type Separator = "-" | "." | "_" | " ";
@@ -24,6 +27,11 @@ export type GeneratorSettings = {
   capitalize: boolean;
   /** Adds one digit to the end of one random word. */
   includeNumber: boolean;
+  /** Password mode: the symbols used when `symbols` is on (generatorRules.ts). Never empty: "none" is `symbols` off. */
+  symbolSet: string;
+  /** Password mode: at least this many digits and symbols, when those sets are on. */
+  minDigits: number;
+  minSymbols: number;
 };
 
 export const LENGTH_RANGE = { min: 8, max: 64 } as const;
@@ -42,12 +50,14 @@ export const DEFAULT_SETTINGS: GeneratorSettings = {
   separator: "-",
   capitalize: true,
   includeNumber: true,
+  symbolSet: DEFAULT_SYMBOLS,
+  minDigits: 1,
+  minSymbols: 1,
 };
 
 const LOWER = "abcdefghijklmnopqrstuvwxyz";
 const UPPER = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 const DIGITS = "0123456789";
-const SYMBOLS = "!@#$%^&*-_=+?";
 const SIMILAR = "lIO01";
 
 /** Fills `count` random 32-bit values. Tests pass a fixed source. */
@@ -73,7 +83,10 @@ function clampInt(value: unknown, min: number, max: number, fallback: number): n
   return typeof value === "number" && Number.isFinite(value) ? Math.min(max, Math.max(min, Math.round(value))) : fallback;
 }
 
-/** Settings from storage or the UI, with every value inside its limits. At least one character set stays on. */
+/**
+ * Settings from storage or the UI, with every value inside its limits. At least one character set stays on, and the
+ * minimums fit in the length with the other chosen sets: the larger one gives way first (fitMinimums).
+ */
 export function normalizeSettings(value: unknown): GeneratorSettings {
   const raw = (typeof value === "object" && value !== null ? value : {}) as Partial<Record<keyof GeneratorSettings, unknown>>;
   const flag = (key: keyof GeneratorSettings) => (typeof raw[key] === "boolean" ? raw[key] as boolean : DEFAULT_SETTINGS[key] as boolean);
@@ -89,37 +102,41 @@ export function normalizeSettings(value: unknown): GeneratorSettings {
     separator: SEPARATORS.includes(raw.separator as Separator) ? raw.separator as Separator : DEFAULT_SETTINGS.separator,
     capitalize: flag("capitalize"),
     includeNumber: flag("includeNumber"),
+    symbolSet: normalizeSymbols(raw.symbolSet) || DEFAULT_SYMBOLS,
+    minDigits: clampInt(raw.minDigits, MINIMUM_RANGE.min, MINIMUM_RANGE.max, DEFAULT_SETTINGS.minDigits),
+    minSymbols: clampInt(raw.minSymbols, MINIMUM_RANGE.min, MINIMUM_RANGE.max, DEFAULT_SETTINGS.minSymbols),
   };
   if (!settings.uppercase && !settings.lowercase && !settings.digits && !settings.symbols) settings.lowercase = true;
+  const fitted = fitMinimums([settings.lowercase ? 1 : 0, settings.uppercase ? 1 : 0,
+    settings.digits ? settings.minDigits : 0, settings.symbols ? settings.minSymbols : 0], settings.length);
+  if (settings.digits) settings.minDigits = Math.max(1, fitted[2]);
+  if (settings.symbols) settings.minSymbols = Math.max(1, fitted[3]);
   return settings;
 }
 
-function characterSets(settings: GeneratorSettings): string[] {
+/** Characters the chosen sets and minimums ask for: the "at least" counts can grow until this is the length. */
+export function requiredCount(settings: GeneratorSettings): number {
+  return (settings.lowercase ? 1 : 0) + (settings.uppercase ? 1 : 0) + (settings.digits ? settings.minDigits : 0) + (settings.symbols ? settings.minSymbols : 0);
+}
+
+/** The chosen sets with their minimums: one of each letter case, and the chosen number of digits and symbols. */
+function characterGroups(settings: GeneratorSettings): CharacterGroup[] {
   const strip = (set: string) => (settings.avoidSimilar ? [...set].filter((c) => !SIMILAR.includes(c)).join("") : set);
   return [
-    settings.lowercase && strip(LOWER),
-    settings.uppercase && strip(UPPER),
-    settings.digits && strip(DIGITS),
-    settings.symbols && SYMBOLS,
-  ].filter((set): set is string => Boolean(set));
+    settings.lowercase && { chars: strip(LOWER), min: 1 },
+    settings.uppercase && { chars: strip(UPPER), min: 1 },
+    settings.digits && { chars: strip(DIGITS), min: settings.minDigits },
+    settings.symbols && { chars: settings.symbolSet, min: settings.minSymbols },
+  ].filter((group): group is CharacterGroup => Boolean(group));
 }
 
-function shuffle<T>(items: T[], random: RandomSource) {
-  for (let i = items.length - 1; i > 0; i--) {
-    const j = randomBelow(i + 1, random);
-    [items[i], items[j]] = [items[j], items[i]];
-  }
-}
-
-/** A random password: at least one character from each chosen set, then a shuffle. */
+/**
+ * A random password: the chosen minimum from each set (one of each letter case), the rest from all chosen sets,
+ * then a shuffle so the required characters land at random places.
+ */
 export function generatePasswordWith(input: GeneratorSettings, random: RandomSource = secureRandom): string {
   const settings = normalizeSettings({ ...input, mode: "password" });
-  const sets = characterSets(settings);
-  const all = sets.join("");
-  const chars = sets.map((set) => set[randomBelow(set.length, random)]);
-  while (chars.length < settings.length) chars.push(all[randomBelow(all.length, random)]);
-  shuffle(chars, random);
-  return chars.join("");
+  return buildPassword(characterGroups(settings), settings.length, (bound) => randomBelow(bound, random));
 }
 
 /** Words picked at random from `wordList`, joined by the separator. */
@@ -142,8 +159,8 @@ export function generate(settings: GeneratorSettings, wordList: readonly string[
 }
 
 /**
- * Bits of randomness in a result, rounded down. A password counts every position from the full
- * pool (the guaranteed characters remove a little; this ignores that). A passphrase counts its
+ * Bits of randomness in a result, rounded down. A password counts the passwords that meet the chosen
+ * sets and minimums (countBits), so a higher minimum lowers the estimate. A passphrase counts its
  * words, plus the digit and its position.
  */
 export function entropyBits(input: GeneratorSettings, wordCount: number): number {
@@ -152,7 +169,10 @@ export function entropyBits(input: GeneratorSettings, wordCount: number): number
     const number = settings.includeNumber ? Math.log2(10) + Math.log2(settings.words) : 0;
     return Math.floor(settings.words * Math.log2(wordCount) + number);
   }
-  return Math.floor(settings.length * Math.log2(characterSets(settings).join("").length));
+  const groups = characterGroups(settings);
+  const bits = countBits(groups.map((group) => group.chars.length), fitMinimums(groups.map((group) => group.min), settings.length), settings.length);
+  // The small margin keeps an exact whole number (5 bits a character from 32 symbols, say) from rounding down.
+  return Math.floor(bits + 1e-9);
 }
 
 /** A label for `bits`: below 50 is weak for a website password, 80 and above resists any offline attack. */
