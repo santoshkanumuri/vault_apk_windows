@@ -22,7 +22,8 @@
         "center": true,
         "resizable": true,
         "fullscreen": false,
-        "decorations": true
+        "decorations": true,
+        "contentProtected": true
       }
     ],
     "security": {
@@ -37,7 +38,11 @@
     "longDescription": "A local-first Windows companion for the Nuvori vault.",
     "windows": {
       "wix": { "language": "en-US" },
-      "nsis": { "installMode": "currentUser" }
+      "nsis": {
+        "installMode": "currentUser",
+        "installerHooks": "nsis/hooks.nsh",
+        "customLanguageFiles": { "English": "nsis/English.nsh" }
+      }
     }
   }
 }

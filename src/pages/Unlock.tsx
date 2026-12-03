@@ -4,17 +4,19 @@ import { Button, IconButton } from "../components/Button";
 import { Dialog } from "../components/Dialog";
 import { PasswordField, TextField } from "../components/Field";
 import { StatusBanner } from "../components/Status";
-import { useRouter } from "../app/router";
 import { useTheme } from "../app/theme";
 import { useToast } from "../app/toast";
 import { useVault } from "../app/vault";
+import { useForgotOnLockScreen } from "./ForgotPassword";
 import { api, usingDevMock, type AppSnapshot } from "../lib/api";
 import { humanError } from "../lib/errors";
 import { cx } from "../lib/format";
 import { helloLockScreen } from "../lib/helloWindow";
 import { lastUsedText, lockedView, startFreshConfirmed, type LockedChoice } from "../lib/startFresh";
+import { firstRunView, type FirstRunPath } from "../lib/firstRun";
+import { BackToSetupChoice, FirstRunSetup } from "./FirstRun";
 import { passwordStrength } from "../lib/strength";
-import { strings } from "../strings";
+import { authenticatorImportText, codeText, driveBackupText, strings } from "../strings";
 
 export function BrandMark({ size = "md" }: { size?: "md" | "lg" }) {
   return <span className={cx("brand-mark", size === "lg" && "brand-mark-lg")} aria-hidden="true"><ShieldCheck /></span>;
@@ -22,13 +24,14 @@ export function BrandMark({ size = "md" }: { size?: "md" | "lg" }) {
 
 export function UnlockPage() {
   const { snapshot, setSnapshot } = useVault();
-  const router = useRouter();
   // "Welcome back" for a vault from an earlier install; the same choices behind the
   // "Forgot the password or starting over?" link (lib/startFresh.ts).
   const [chosen, setChosen] = useState<LockedChoice>("");
   const [freshOpen, setFreshOpen] = useState(false);
-  const [startedFresh, setStartedFresh] = useState(false);
   const view = lockedView(snapshot, chosen);
+  // No vault yet: "I use Nuvori on my phone" or "I'm new to Nuvori" first (FirstRun.tsx).
+  const [path, setPath] = useState<FirstRunPath>("");
+  const setup = firstRunView(snapshot, path);
   const configured = snapshot.vaultState === "locked";
   const toast = useToast();
   const { resolved, toggle } = useTheme();
@@ -59,7 +62,7 @@ export function UnlockPage() {
     const field = passwordRef.current;
     const active = document.activeElement;
     if (field && ((active === field && !field.value) || !active || active === document.body)) helloRef.current?.focus();
-  }, [helloReady, configured, view]);
+  }, [helloReady, configured, view, path]); // path: the create form opens after "I'm new to Nuvori".
 
   // Typing while Windows Hello has the focus goes to the password field, so no keystroke is lost.
   const typeIntoPassword = (event: KeyboardEvent<HTMLButtonElement>) => {
@@ -75,10 +78,10 @@ export function UnlockPage() {
     setBusy("hello"); setError("");
     try {
       const next = await api.unlockHello();
-      finish("Vault unlocked");
+      finish(codeText.vaultUnlocked);
       setSnapshot(next);
     } catch (failure) {
-      setError(humanError(failure, "Windows Hello didn't unlock the vault."));
+      setError(humanError(failure, codeText.windowsHelloDidnTUnlockThe));
       // Past the master password window the button goes away (hello_window.rs).
       api.snapshot().then(setSnapshot).catch(() => {});
     } finally {
@@ -88,21 +91,21 @@ export function UnlockPage() {
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!password) { setError("Enter your master password."); passwordRef.current?.focus(); return; }
+    if (!password) { setError(driveBackupText.enterPassword); passwordRef.current?.focus(); return; }
     if (!configured) {
-      if (password.length < 12) { setError("Use at least 12 characters."); passwordRef.current?.focus(); return; }
-      if (password !== confirm) { setError("The passwords don't match."); confirmRef.current?.focus(); return; }
+      if (password.length < 12) { setError(codeText.useAtLeast12Characters); passwordRef.current?.focus(); return; }
+      if (password !== confirm) { setError(codeText.thePasswordsDonTMatch); confirmRef.current?.focus(); return; }
     }
     setBusy("password"); setError("");
     try {
       const next = configured ? await api.unlockVault(password) : await api.createVault(password);
-      finish(configured ? "Vault unlocked" : "Vault created");
+      finish(configured ? codeText.vaultUnlocked : codeText.vaultCreated);
       // After "Start fresh" the next step is pairing with the phone.
-      if (!configured && startedFresh) await router.root({ page: "sync" });
+      // That is first run's "I use Nuvori on my phone" now (FirstRun.tsx); "I'm new" opens Home.
       setSnapshot(next);
     } catch (failure) {
       setPassword("");
-      setError(humanError(failure, configured ? "That password didn't work." : "Couldn't create the vault."));
+      setError(humanError(failure, configured ? codeText.thatPasswordDidnTWork : codeText.couldnTCreateTheVault));
       window.setTimeout(() => passwordRef.current?.focus(), 0);
     } finally {
       setBusy("");
@@ -114,7 +117,7 @@ export function UnlockPage() {
   const freshDone = (next: AppSnapshot) => {
     setFreshOpen(false);
     setChosen("");
-    setStartedFresh(true);
+    setPath("");
     setPassword(""); setConfirm(""); setError("");
     toast.success(strings.thisPcSVaultWasDeleted);
     setSnapshot(next);
@@ -123,7 +126,7 @@ export function UnlockPage() {
   return (
     <div className="auth-screen">
       <div className="auth-corner">
-        <IconButton label={resolved === "dark" ? "Switch to light theme" : "Switch to dark theme"} icon={resolved === "dark" ? Sun : Moon} onClick={() => toggle()} />
+        <IconButton label={resolved === "dark" ? codeText.switchToLightTheme : codeText.switchToDarkTheme} icon={resolved === "dark" ? Sun : Moon} onClick={() => toggle()} />
       </div>
       <main className="auth-card" aria-labelledby="auth-title">
         <div className="auth-brand">
@@ -133,15 +136,16 @@ export function UnlockPage() {
             <span>{strings.yoursByDesign}</span>
           </div>
         </div>
-        {(view === "welcome" || view === "choices") ? (
+        {setup === "choose" || setup === "phone" ? (
+          <FirstRunSetup view={setup} onPick={setPath} />
+        ) : (view === "welcome" || view === "choices") ? (
           <LockedChoices welcome={view === "welcome"} lastUsedAt={snapshot.lastUsedAt} onUnlock={() => setChosen("unlock")} onStartFresh={() => setFreshOpen(true)} />
         ) : <>
         <div className="auth-heading">
-          <h1 id="auth-title">{configured ? "Welcome back" : "Create your vault"}</h1>
-          <p>{configured ? "Unlock to use your saved items and browser filling." : "Your vault is encrypted on this PC. Pick a master password you'll remember. It can differ from your phone's."}</p>
+          <h1 id="auth-title">{configured ? strings.welcomeBack : codeText.createYourVault}</h1>
+          <p>{configured ? codeText.unlockToUseYourSavedItems : codeText.yourVaultIsEncryptedOnThis}</p>
         </div>
 
-        {!configured && startedFresh && <StatusBanner kind="info">{strings.createANewVaultThenPair}</StatusBanner>}
         {error && <StatusBanner kind="error">{error}</StatusBanner>}
         {!error && hello.notice && <StatusBanner kind="info">{hello.notice === "password" ? strings.enterYourMasterPasswordWindowsHello : strings.nuvoriAsksForYourMasterPassword}</StatusBanner>}
 
@@ -181,18 +185,19 @@ export function UnlockPage() {
               value={confirm}
               onValue={(value) => { setConfirm(value); if (error) setError(""); }}
               disabled={busy !== ""}
-              error={confirm && confirm !== password && confirm.length >= password.length ? "Doesn't match yet" : undefined}
-              hint={confirm && confirm === password ? "Passwords match" : undefined}
+              error={confirm && confirm !== password && confirm.length >= password.length ? codeText.doesnTMatchYet : undefined}
+              hint={confirm && confirm === password ? codeText.passwordsMatch : undefined}
               required
             />
           )}
           <Button type="submit" variant={helloReady ? "secondary" : "primary"} size="lg" block icon={LockKeyhole} busy={busy === "password"} disabled={busy !== ""}>
-            {configured ? "Unlock" : "Create vault"}
+            {configured ? authenticatorImportText.unlock : codeText.createVault}
           </Button>
         </form>
         {configured && <button type="button" className="link-button auth-link" disabled={busy !== ""} onClick={() => { setError(""); setPassword(""); setChosen("choices"); }}>{strings.forgotThePasswordOrStartingOver}</button>}
+        {!configured && <BackToSetupChoice disabled={busy !== ""} onBack={() => { setPassword(""); setConfirm(""); setError(""); setPath(""); }} />}
         <p className="auth-footnote">
-          {configured ? "Nuvori can't recover a forgotten master password. Your phone keeps its own copy of the vault." : "There's no password recovery. If you forget it, you'll need to set up this PC again from your phone."}
+          {configured ? codeText.nuvoriCanTRecoverAForgotten : codeText.thereSNoPasswordRecoveryIf}
         </p>
         </>}
         {usingDevMock && <p className="auth-footnote">{strings.previewModeWithSampleDataAny}</p>}
@@ -206,27 +211,40 @@ export function UnlockPage() {
 function LockedChoices({ welcome, lastUsedAt, onUnlock, onStartFresh }: { welcome: boolean; lastUsedAt?: number; onUnlock: () => void; onStartFresh: () => void }) {
   const lastUsed = lastUsedText(lastUsedAt);
   const firstRef = useRef<HTMLButtonElement>(null);
-  useEffect(() => { firstRef.current?.focus(); }, [welcome]);
+  // Behind the link: whether Windows Hello still opens the vault, to set a new password (ForgotPassword.tsx).
+  const forgot = useForgotOnLockScreen(!welcome);
+  const helloChoice = !welcome && forgot.choice !== null;
+  // The first choice takes the focus. The Windows Hello choice appears once Windows answers, so it
+  // takes over only from the focus given here, never from where the person has moved it.
+  useEffect(() => {
+    const active = document.activeElement;
+    const untouched = !active || active === document.body || active === firstRef.current;
+    if (helloChoice && untouched) forgot.choiceRef.current?.focus();
+    else if (!helloChoice) firstRef.current?.focus();
+  }, [welcome, helloChoice, forgot.choiceRef]);
+  const waiting = !welcome && forgot.busy;
   return (
     <>
       <div className="auth-heading">
         <h1 id="auth-title">{welcome ? strings.welcomeBack : strings.forgotThePassword}</h1>
-        <p>{welcome ? strings.nuvoriFoundAVaultFromAnEarlierInstall : strings.nuvoriCanTRecoverAMasterPassword}</p>
+        <p>{welcome ? strings.nuvoriFoundAVaultFromAnEarlierInstall : forgot.intro}</p>
         {lastUsed && <p className="auth-meta"><Clock aria-hidden="true" />{lastUsed}</p>}
       </div>
+      {!welcome && forgot.error && <StatusBanner kind="error">{forgot.error}</StatusBanner>}
       <div className="locked-choices" role="group" aria-label={strings.whatToDoWithThisVault}>
-        <button ref={firstRef} type="button" className="locked-choice" onClick={onUnlock}>
+        {!welcome && forgot.choice}
+        <button ref={firstRef} type="button" className="locked-choice" disabled={waiting} onClick={onUnlock}>
           <span className="row-icon"><LockKeyhole aria-hidden="true" /></span>
           <span className="row-text"><span className="row-title">{strings.unlockIt}</span><span className="row-description">{strings.useItsMasterPasswordEverythingIsKept}</span></span>
           <ChevronRight aria-hidden="true" className="row-chevron" />
         </button>
-        <button type="button" className="locked-choice" onClick={onStartFresh}>
+        <button type="button" className="locked-choice" disabled={waiting} onClick={onStartFresh}>
           <span className="row-icon is-danger"><RotateCcw aria-hidden="true" /></span>
           <span className="row-text"><span className="row-title">{strings.startFreshOnThisPc}</span><span className="row-description">{strings.deleteThisPcSVaultAndSetUpANewOne}</span></span>
           <ChevronRight aria-hidden="true" className="row-chevron" />
         </button>
       </div>
-      <p className="auth-footnote">{strings.neitherChoiceChangesYourPhone}</p>
+      <p className="auth-footnote">{(!welcome && forgot.footnote) || strings.neitherChoiceChangesYourPhone}</p>
     </>
   );
 }
@@ -240,14 +258,14 @@ function StartFreshDialog({ open, onClose, onDone }: { open: boolean; onClose: (
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!startFreshConfirmed(typed)) { setError("Type RESET exactly to confirm."); return; }
+    if (!startFreshConfirmed(typed)) { setError(codeText.typeResetExactlyToConfirm); return; }
     setBusy(true); setError("");
     try {
       const next = await api.startFresh(typed);
       setTyped("");
       onDone(next);
     } catch (failure) {
-      setError(humanError(failure, "Couldn't delete this PC's vault."));
+      setError(humanError(failure, codeText.couldnTDeleteThisPcS));
     } finally {
       setBusy(false);
     }

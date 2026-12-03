@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Welcome to Nuvori Password Fill</title>
+    <link rel="stylesheet" href="popup.css" />
+    <link rel="stylesheet" href="welcome.css" />
+  </head>
+  <body class="welcome">
+    <main class="app welcome-main">
+      <header class="top">
+        <span class="mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg>
+        </span>
+        <div class="top-text">
+          <h1>Nuvori Password Fill</h1>
+          <p class="welcome-sub">Fills and saves logins from Nuvori for Windows, right on the page.</p>
+        </div>
+        <button id="theme" class="icon-btn" type="button" aria-label="Theme: system. Switch to light" title="Theme">
+          <svg class="t-system" viewBox="0 0 24 24" aria-hidden="true"><rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg>
+          <svg class="t-light" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+          <svg class="t-dark" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+        </button>
+      </header>
+
+      <section id="state" class="card welcome-card" aria-labelledby="state-title">
+        <span id="state-chip" class="chip" data-state="checking" role="status" aria-live="polite">
+          <svg class="s-ready" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>
+          <svg class="s-locked" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          <svg class="s-offline" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg>
+          <svg class="s-checking spin" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>
+          <svg class="s-unsupported" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+          <span id="state-chip-text">Checking…</span>
+        </span>
+        <h2 id="state-title">Looking for Nuvori for Windows…</h2>
+        <p id="state-lead">This takes a moment.</p>
+        <ol id="state-steps" class="welcome-steps"></ol>
+        <div class="actions welcome-actions">
+          <a id="get-app" class="btn primary" href="https://apps.microsoft.com/detail/9MWN4TC0RWQK" target="_blank" rel="noopener noreferrer" hidden>Get it from the Microsoft Store</a>
+          <button id="start-app" class="btn primary" type="button" hidden>Start Nuvori</button>
+          <button id="check-again" class="btn" type="button" hidden>Check again</button>
+        </div>
+        <p id="state-note" class="row-sub welcome-note" hidden></p>
+        <p id="check-message" class="message" role="status" aria-live="polite"></p>
+      </section>
+
+      <section class="card group welcome-about" aria-labelledby="about-title">
+        <h3 id="about-title">How it works</h3>
+        <ul class="welcome-points">
+          <li>Your vault stays in Nuvori for Windows. The extension never sees your master password or the whole vault: it gets one login at a time, after you choose it.</li>
+          <li>Nuvori for Windows needs to be running and unlocked on the same PC. You unlock it in its own window, never in the browser.</li>
+          <li>It works in Chrome, Edge, Brave and Firefox on Windows.</li>
+        </ul>
+      </section>
+    </main>
+    <script src="appearance-palette.js"></script>
+    <script src="appearance.js"></script>
+    <script src="connect.js"></script>
+    <script src="welcome.js"></script>
+  </body>
+</html>

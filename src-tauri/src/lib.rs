@@ -1,6 +1,7 @@
 pub mod activity;
 mod auto_lock;
 mod auto_type;
+mod backup_health;
 pub mod appearance;
 pub mod authenticator_import;
 pub mod browser;
@@ -9,9 +10,11 @@ mod browser_setup;
 mod browsers;
 mod backup_export;
 mod drive_backup;
+mod backup_restore;
 mod clipboard;
 pub mod change_store;
 pub mod checkpoint;
+mod card_code;
 pub mod compaction;
 pub mod conflicts;
 pub mod drive_refill;
@@ -23,6 +26,7 @@ pub mod epoch_keys;
 pub mod duplicates;
 pub mod hello;
 pub mod hello_window;
+mod forgot_password;
 pub mod identity;
 pub mod incoming;
 pub mod incoming_apply;
@@ -33,6 +37,8 @@ pub mod join_match;
 pub mod keepass_import;
 pub mod password_import;
 pub mod local_recovery;
+pub mod login_match;
+mod browser_logins;
 pub mod master_password;
 pub mod merge_join;
 mod discovery;
@@ -55,6 +61,7 @@ pub mod protocol;
 pub mod pvault;
 pub mod quick_search;
 pub mod refusal;
+mod screen_capture;
 pub mod site_icon_sync;
 pub mod sign_in_sync;
 pub mod sign_ins;
@@ -62,12 +69,15 @@ pub mod site_icons;
 pub mod signer;
 pub mod snapshot;
 pub mod snapshot_import;
+mod start_at_sign_in;
 mod store_build;
 pub mod store_launch;
 pub mod sync;
 mod totp;
 pub mod unlock_throttle;
+mod update_check;
 pub mod vault;
+mod website_links;
 pub mod wire;
 
 use std::{
@@ -109,23 +119,54 @@ impl BrowserCredentialProvider for VaultBrowserProvider {
             .lock()
             .map_err(|_| BrowserIpcError::InvalidRequest)?;
         let vault = app.unlocked.as_ref().ok_or(BrowserIpcError::VaultLocked)?;
+        // Saved for this origin, its "www." twin or linked to it (`login_match`). Logins saved for
+        // another origin of the site come only from `query_same_site_credentials`.
         let exact = vault.matching_logins(origin).map_err(|_| BrowserIpcError::InvalidRequest)?;
-        let related = vault.related_logins(origin).map_err(|_| BrowserIpcError::InvalidRequest)?;
-        let with_passkey = if exact.is_empty() && related.is_empty() {
+        let with_passkey = if exact.is_empty() {
             Default::default()
         } else {
             vault.logins_with_passkeys().map_err(|_| BrowserIpcError::InvalidRequest)?
         };
-        // Logins for this exact site first, then those saved for another page of the same site.
         Ok(exact
             .into_iter()
-            .map(|login| (login, false))
-            .chain(related.into_iter().map(|login| (login, true)))
-            .map(|((id, title, username), related)| {
+            .map(|(id, title, username)| {
                 let passkey = with_passkey.contains(&id);
-                LoginCandidate { id, title, username, related, passkey, color: None, site: None, preview: None }
+                LoginCandidate { id, title, username, related: false, passkey, color: None, site: None, preview: None }
             })
             .collect())
+    }
+
+    fn query_same_site_credentials(&self, origin: &str) -> Result<Vec<LoginCandidate>, BrowserIpcError> {
+        let app = self.state.lock().map_err(|_| BrowserIpcError::InvalidRequest)?;
+        let vault = app.unlocked.as_ref().ok_or(BrowserIpcError::VaultLocked)?;
+        browser_logins::same_site_candidates(vault, origin).map_err(|_| BrowserIpcError::InvalidRequest)
+    }
+
+    fn load_same_site_credential(&self, id: &str, origin: &str) -> Result<Option<SelectedCredential>, BrowserIpcError> {
+        let app = self.state.lock().map_err(|_| BrowserIpcError::InvalidRequest)?;
+        let vault = app.unlocked.as_ref().ok_or(BrowserIpcError::VaultLocked)?;
+        Ok(vault
+            .fillable_login(id, origin)
+            .map_err(|_| BrowserIpcError::InvalidRequest)?
+            .map(|(username, password)| SelectedCredential { id: id.to_owned(), username, password }))
+    }
+
+    fn review_login_on_site(&self, origin: &str, username: &str, password: &str) -> Result<bool, BrowserIpcError> {
+        let app = self.state.lock().map_err(|_| BrowserIpcError::SaveFailed)?;
+        let vault = app.unlocked.as_ref().ok_or(BrowserIpcError::VaultLocked)?;
+        browser_logins::review_on_site(vault, origin, username, password).map_err(|error| match error {
+            VaultError::BrowserLoginConflict => BrowserIpcError::LoginConflict,
+            _ => BrowserIpcError::SaveFailed,
+        })
+    }
+
+    fn update_same_site_login(&self, origin: &str, id: &str, username: &str, password: &str, expected_hash: &[u8; 32]) -> Result<(), BrowserIpcError> {
+        let mut app = self.state.lock().map_err(|_| BrowserIpcError::SaveFailed)?;
+        let vault = app.unlocked.as_mut().ok_or(BrowserIpcError::VaultLocked)?;
+        browser_logins::update_on_site(vault, origin, id, username, password, expected_hash).map_err(|error| match error {
+            VaultError::BrowserLoginConflict => BrowserIpcError::LoginConflict,
+            _ => BrowserIpcError::SaveFailed,
+        })
     }
 
     fn icon_wanted(&self, origin: &str) -> Result<bool, BrowserIpcError> {
@@ -196,8 +237,9 @@ impl BrowserCredentialProvider for VaultBrowserProvider {
             .lock()
             .map_err(|_| BrowserIpcError::InvalidRequest)?;
         let vault = app.unlocked.as_ref().ok_or(BrowserIpcError::VaultLocked)?;
+        // The page's own list: exact only (`query_credentials`).
         Ok(vault
-            .fillable_login(id, origin)
+            .selected_login(id, origin)
             .map_err(|_| BrowserIpcError::InvalidRequest)?
             .map(|(username, password)| SelectedCredential {
                 id: id.to_owned(),
@@ -958,9 +1000,11 @@ async fn build_status(app: AppHandle) -> Result<BuildStatus, String> {
     .map_err(|_| "Build status is unavailable".to_owned())
 }
 
-/// The Windows Settings pages Nuvori links to. Only these two can be opened.
+/// The Windows Settings pages Nuvori links to. Only these can be opened.
 fn windows_settings_uri(page: &str) -> Option<&'static str> {
     match page {
+        // Settings > Apps > Startup, where the user can turn Nuvori's start at sign-in back on.
+        "startup" => Some("ms-settings:startupapps"),
         // Settings > Accounts > Passkeys > Advanced options, where passkey managers are turned on.
         "passkeys" => Some("ms-settings:passkeys-advancedoptions"),
         // Settings > Apps > Installed apps.
@@ -2287,6 +2331,8 @@ fn lock(state: &ManagedState, browser: &BrowserIpcServer, pairing: &PairingContr
     pairing.cancel()?;
     let mut app = state.lock().map_err(|_| "Vault state is unavailable")?;
     let was_unlocked = app.unlocked.take().is_some();
+    // A backup opened to restore goes with the vault.
+    backup_restore::forget();
     let snapshot = app.snapshot();
     drop(app);
     browser.set_provider(None);
@@ -2414,10 +2460,13 @@ fn lock_from_tray(app: &AppHandle) {
 /// Tells every window that the vault opened or closed. An unlock from any window also closes the
 /// small unlock window.
 fn vault_changed(app: &AppHandle, unlocked: bool) {
+    // CARD-1: an unlock counts as a check for card security codes; a lock forgets it.
+    card_code::vault_changed(unlocked);
     if unlocked {
         // This install has now opened the vault: no "Welcome back" on the next start.
         install_marker::record_current();
         desktop::close_unlock_prompt(app);
+        backup_health::after_unlock();
     }
     let _ = app.emit("vault-changed", ());
 }
@@ -2576,6 +2625,7 @@ async fn reset_vault(
             public_vault_error(error)
         })?;
         app.unlocked = None;
+        backup_restore::forget();
         browser.set_provider(None);
         app.store.reset_files().map_err(public_vault_error)?;
         activity::log(Level::Warning, Category::Security, "Vault reset on this PC");
@@ -2802,7 +2852,7 @@ fn duplicate_entry(id: String, state: State<'_, ManagedState>) -> Result<serde_j
         .duplicate_entry(&id)
         .map_err(public_vault_error)?;
     log_entry_saved(&saved, true);
-    Ok(saved)
+    Ok(card_code::redact(saved))
 }
 
 /// "Duplicate" on a note: a new note with the same text, formatting and folders.
@@ -2838,24 +2888,27 @@ fn list_entries(state: State<'_, ManagedState>) -> Result<Vec<serde_json::Value>
         .as_ref()
         .ok_or("Unlock the vault first".to_owned())?
         .list_entries()
+        .map(card_code::redact_all)
         .map_err(public_vault_error)
 }
 
 #[tauri::command]
 fn save_entry(
-    entry: serde_json::Value,
+    mut entry: serde_json::Value,
     state: State<'_, ManagedState>,
 ) -> Result<serde_json::Value, String> {
     let created = entry.get("id").is_none_or(|id| id.is_null() || id.as_str() == Some(""));
     let mut app = state.lock().map_err(|_| "Vault state is unavailable")?;
-    let saved = app
-        .unlocked
-        .as_mut()
-        .ok_or("Unlock the vault first".to_owned())?
-        .save_entry(entry)
-        .map_err(public_vault_error)?;
+    let vault = app.unlocked.as_mut().ok_or("Unlock the vault first".to_owned())?;
+    // The window never has a saved card's security code (card_code.rs): keep it unless replaced.
+    let saved_type = match entry.get("id").and_then(serde_json::Value::as_str).filter(|id| !id.is_empty()) {
+        Some(id) => vault.entry_type(id).map_err(public_vault_error)?,
+        None => None,
+    };
+    card_code::keep_saved_code(&mut entry, saved_type.as_deref());
+    let saved = vault.save_entry(entry).map_err(public_vault_error)?;
     log_entry_saved(&saved, created);
-    Ok(saved)
+    Ok(card_code::redact(saved))
 }
 
 /// Logs an item save by type only. The entry's title, usernames and secrets never leave it.
@@ -3268,6 +3321,175 @@ fn backup_error(error: VaultError) -> String {
     }
 }
 
+// Restore from a backup (backup_restore.rs): choose a file, open and check all of it, then
+// replace the vault. The opened backup waits in memory between the steps and goes when the vault
+// locks or the dialog closes.
+
+#[tauri::command]
+async fn restore_choose_file(window: tauri::WebviewWindow, state: State<'_, ManagedState>) -> Result<Option<String>, String> {
+    let owner = window.hwnd().map_err(|_| "The restore needs an app window")?.0 as isize;
+    if state.lock().map_err(|_| "Vault state is unavailable")?.unlocked.is_none() {
+        return Err("Unlock the vault first".to_owned());
+    }
+    let state = state.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let Some(path) = backup_export::choose_file(owner, "Restore from backup")? else {
+            return Ok(None);
+        };
+        // Under the vault lock, so a lock while the dialog was open can't leave a file chosen.
+        let app = state.lock().map_err(|_| "Vault state is unavailable")?;
+        if app.unlocked.is_none() {
+            return Err("The vault locked. Unlock it and try again.".to_owned());
+        }
+        let name = backup_restore::file_name(&path);
+        backup_restore::choose(path);
+        Ok(Some(name))
+    })
+    .await
+    .map_err(|_| "Choosing the backup stopped unexpectedly.".to_owned())?
+}
+
+#[tauri::command]
+async fn restore_open_backup(password: String, state: State<'_, ManagedState>) -> Result<backup_restore::Review, String> {
+    let state = state.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let password = Zeroizing::new(password);
+        let path = backup_restore::chosen().ok_or("Choose the backup file again.")?;
+        let sync = {
+            let app = state.lock().map_err(|_| "Vault state is unavailable")?;
+            app.unlocked.as_ref().ok_or("Unlock the vault first")?.restore_role().map_err(public_vault_error)?
+        };
+        // No vault lock while the key is derived (Argon2id) and the whole file is read.
+        let plan = backup_restore::open_file(&path, &password).map_err(restore_error)?;
+        drop(password);
+        let summary = plan.summary();
+        let app = state.lock().map_err(|_| "Vault state is unavailable")?;
+        if app.unlocked.is_none() {
+            return Err("The vault locked before the backup opened. Unlock it and try again.".to_owned());
+        }
+        if !backup_restore::hold(&path, plan) {
+            return Err("Choose the backup file again.".to_owned());
+        }
+        drop(app);
+        activity::log(Level::Info, Category::Vault, "Opened a backup to restore");
+        Ok(backup_restore::Review { file_name: backup_restore::file_name(&path), summary, sync })
+    })
+    .await
+    .map_err(|_| "Opening the backup stopped unexpectedly.".to_owned())?
+}
+
+#[tauri::command]
+async fn restore_replace_vault(
+    password: String,
+    app_handle: AppHandle,
+    state: State<'_, ManagedState>,
+    browser: State<'_, Arc<BrowserIpcServer>>,
+    pairing: State<'_, Arc<PairingController>>,
+    sync: State<'_, Arc<SyncController>>,
+) -> Result<AppSnapshot, String> {
+    if pairing.is_active()? {
+        return Err("Finish or cancel pairing before restoring a backup.".to_owned());
+    }
+    pairing.cancel()?;
+    let state = state.inner().clone();
+    let browser = browser.inner().clone();
+    let pairing = pairing.inner().clone();
+    let sync = sync.inner().clone();
+    let snapshot = tauri::async_runtime::spawn_blocking(move || -> Result<AppSnapshot, String> {
+        let password = Zeroizing::new(password);
+        // No sync session runs while the vault is replaced.
+        let _gate = sync.gate.lock().map_err(|_| "Sync status unavailable")?;
+        let mut app = state.lock().map_err(|_| "Vault state is unavailable")?;
+        if app.unlocked.is_none() {
+            return Err("Unlock the vault first".to_owned());
+        }
+        if !backup_restore::has_plan() {
+            return Err("Open the backup again before replacing the vault.".to_owned());
+        }
+        app.store.verify_password(&password).map_err(|error| {
+            activity::log(Level::Warning, Category::Security, "Restore blocked: wrong password");
+            public_vault_error(error)
+        })?;
+        drop(password);
+        let vault = app.unlocked.as_mut().ok_or("Unlock the vault first")?;
+        if vault.restore_role().map_err(public_vault_error)? == backup_restore::SyncRole::Manager {
+            return Err("This PC manages its sync group, so it can't restore a backup.".to_owned());
+        }
+        let plan = backup_restore::take().ok_or("Open the backup again before replacing the vault.")?;
+        let left = match vault.leave_group_before_restore() {
+            Ok(left) => left,
+            Err(error) => {
+                backup_restore::put_back(plan);
+                activity::log(Level::Warning, Category::Vault, "Restore stopped: couldn't leave the sync group");
+                return Err(public_vault_error(error));
+            }
+        };
+        let replaced = vault.replace_with_backup(&plan);
+        let snapshot = app.snapshot();
+        drop(app);
+        if left {
+            activity::log(Level::Warning, Category::Pairing, "Left the sync group on this PC to restore a backup");
+            let background = state.clone();
+            thread::spawn(move || {
+                let _ = lan_sync::deliver_leave(&background, 0);
+            });
+        }
+        let complete = match replaced {
+            Ok(complete) => complete,
+            Err(error) => {
+                // Under the vault lock again, so a lock since then can't leave the backup behind.
+                if let Ok(app) = state.lock()
+                    && app.unlocked.is_some()
+                {
+                    backup_restore::put_back(plan);
+                }
+                activity::diagnostic(Category::Vault, "Restoring a backup failed", &error);
+                activity::log(Level::Warning, Category::Vault, "Restoring a backup failed");
+                return Err(if left {
+                    "Couldn't restore the backup. This PC left its sync group, and its items are as they were."
+                } else {
+                    "Couldn't restore the backup. Nothing changed."
+                }
+                .to_owned());
+            }
+        };
+        // The backup's accent and background, as Android applies them. Not under the vault lock.
+        if let Some((accent, surface)) = plan.appearance() {
+            let _ = appearance::set_from_ui(&state, accent, surface);
+        }
+        let summary = plan.summary();
+        drop(plan);
+        activity::log(
+            Level::Success,
+            Category::Vault,
+            format!("Restored a backup with {} items, {} folders and {} photos", summary.items, summary.folders, summary.photos),
+        );
+        if !complete {
+            // The next unlock finishes the history the vault needs before it syncs again.
+            return lock(&state, &browser, &pairing);
+        }
+        snapshot
+    })
+    .await
+    .map_err(|_| "Restoring the backup stopped unexpectedly.".to_owned())??;
+    // Other windows read the new counts, or that the vault locked to finish.
+    let _ = app_handle.emit("vault-changed", ());
+    Ok(snapshot)
+}
+
+#[tauri::command]
+fn restore_cancel() {
+    backup_restore::forget();
+}
+
+fn restore_error(error: backup_restore::RestoreError) -> String {
+    if let backup_restore::RestoreError::Io(_) = error {
+        activity::diagnostic(Category::Vault, "Opening a backup failed", &error);
+    }
+    activity::log(Level::Warning, Category::Vault, "A backup couldn't be opened to restore");
+    error.to_string()
+}
+
 #[tauri::command]
 fn list_entry_photos(
     entry_id: String,
@@ -3528,6 +3750,12 @@ fn auto_type_cancel(auto_type: State<'_, auto_type::AutoType>) {
     auto_type.cancel();
 }
 
+/// Settings showed the line saying the shortcut moved off a Ctrl+Alt preset; don't show it again.
+#[tauri::command]
+fn auto_type_notice_seen(auto_type: State<'_, auto_type::AutoType>) {
+    auto_type.notice_seen();
+}
+
 /// Types the login's username and password into the recorded window. The vault lock is
 /// released before typing starts; the copies are wiped afterwards.
 #[tauri::command]
@@ -3570,6 +3798,12 @@ fn set_quick_search(
     search.change(&app, enabled, preset.as_deref())
 }
 
+/// Settings showed the line saying the shortcut moved off a Ctrl+Alt preset; don't show it again.
+#[tauri::command]
+fn quick_search_notice_seen(search: State<'_, quick_search::QuickSearch>) {
+    search.notice_seen();
+}
+
 /// The unlocked main window asks whether the shortcut was pressed recently. Answers yes once.
 #[tauri::command]
 fn take_quick_search_request(search: State<'_, quick_search::QuickSearch>) -> bool {
@@ -3587,9 +3821,10 @@ fn hide_main_window(app: AppHandle) {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let background = desktop::background_launch();
+    let at_sign_in = start_at_sign_in::launched_at_sign_in();
     // Store and installer builds on one PC: the Store build runs (store_build.rs).
     store_build::record();
-    if store_build::open_store_build_instead(background) {
+    if store_build::open_store_build_instead(background, at_sign_in) {
         return;
     }
     // One Nuvori per Windows session: a second launch brings the first one forward. A Store
@@ -3600,7 +3835,10 @@ pub fn run() {
             .flatten()
     });
     let Some(_instance) = instance else {
-        desktop::hand_over_to_running_app(background);
+        // Started at sign-in while Nuvori already runs (the browser started it): nothing to show.
+        if !at_sign_in {
+            desktop::hand_over_to_running_app(background);
+        }
         return;
     };
     let app = tauri::Builder::default()
@@ -3675,6 +3913,8 @@ pub fn run() {
                 move |reason| auto_lock_vault(&lock_handle, reason),
             );
             app.manage(Arc::new(SyncController::default()));
+            // Before any window opens: every window is created hidden from screen capture unless allowed.
+            app.manage(screen_capture::ScreenCapture::new(&directory));
             app.manage(quick_search::QuickSearch::new(directory.clone()));
             app.state::<quick_search::QuickSearch>().apply(app.handle());
             let icons_handle = app.handle().clone();
@@ -3687,6 +3927,9 @@ pub fn run() {
             });
             app.manage(auto_type::AutoType::new(directory.clone()));
             app.state::<auto_type::AutoType>().apply(app.handle());
+            // Installer build: "Check for updates once a day", when the user turned it on.
+            app.manage(update_check::UpdateCheck::new(&directory));
+            update_check::start(app.handle().clone());
             let handle = app.handle().clone();
             appearance::install(appearance::AppearanceStore::with_notify(&directory, move |view| {
                 let _ = handle.emit(appearance::EVENT, view);
@@ -3712,6 +3955,7 @@ pub fn run() {
                     if show_app { desktop::show_main(&app) } else { desktop::show_unlock_prompt(&app) }
                 });
             });
+            browser_ipc::set_copy_handler(clipboard::copy_ticket, clipboard::copy_for_browser);
             let handle = app.handle().clone();
             browser_ipc::set_hand_over_handler(store_build::hand_over_allowed, move || {
                 activity::diagnostic(Category::Vault, "Closed for the Microsoft Store build", "it asked to run instead");
@@ -3726,8 +3970,11 @@ pub fn run() {
                 .set(Box::new(move |needed| desktop::show_sign_in_needed(&handle, needed)));
             passkey_plugin::start(app.state::<ManagedState>().inner().clone(), app.handle().clone());
             drive_backup::start(app.state::<ManagedState>().inner().clone());
+            start_at_sign_in::refresh();
             if desktop::plugin_launch() {
                 // Windows started Nuvori for a passkey request. The request opens the unlock window if needed.
+            } else if at_sign_in {
+                // Started when the user signed in to Windows: the tray only, with the vault locked.
             } else if background && vault_configured(app.handle()) {
                 desktop::show_unlock_prompt(app.handle());
             } else {
@@ -3748,6 +3995,7 @@ pub fn run() {
             set_auto_type,
             auto_type_pending,
             auto_type_cancel,
+            auto_type_notice_seen,
             auto_type_login,
             keepass_preview,
             keepass_import,
@@ -3762,6 +4010,10 @@ pub fn run() {
             forget_trashed,
             empty_trash,
             export_backup,
+            restore_choose_file,
+            restore_open_backup,
+            restore_replace_vault,
+            restore_cancel,
             sync_now,
             sync_status,
             configure_sync,
@@ -3786,6 +4038,7 @@ pub fn run() {
             reset_vault,
             change_master_password,
             switch_master_password,
+            forgot_password::set_master_password_with_hello,
             start_fresh,
             list_notes,
             save_note,
@@ -3814,8 +4067,14 @@ pub fn run() {
             list_browsers,
             set_browser,
             build_status,
+            update_check::update_check_status,
+            update_check::check_for_updates,
+            update_check::set_daily_update_check,
+            update_check::take_update_notice,
+            update_check::open_release_page,
             open_windows_settings,
             open_note_link,
+            website_links::open_website,
             cloud_status,
             cloud_connect,
             cloud_cancel_connect,
@@ -3829,24 +4088,34 @@ pub fn run() {
             leave_group,
             dismiss_removed_notice,
             show_main_window,
+            start_at_sign_in::start_at_sign_in_status,
+            start_at_sign_in::set_start_at_sign_in,
             quick_search_status,
             set_quick_search,
+            quick_search_notice_seen,
             auto_lock_status,
             set_auto_lock,
             note_user_activity,
             copy_secret,
             clear_secret_clipboard,
+            clipboard::set_browser_clipboard_seconds,
             take_quick_search_request,
             get_appearance,
             set_appearance,
             hide_main_window,
+            screen_capture::screen_capture_status,
+            screen_capture::set_screen_capture,
             close_unlock_prompt,
             pending_card_code,
             approve_card_code,
             decline_card_code,
+            card_code::check_for_card_code,
+            card_code::reveal_card_security_code,
+            card_code::copy_card_security_code,
             drive_backup::drive_backup_status,
             drive_backup::set_drive_backup,
             drive_backup::set_drive_backup_interval,
+            backup_health::drive_backup_health,
             drive_backup::turn_off_drive_backup,
             drive_backup::back_up_to_drive_now
         ])
