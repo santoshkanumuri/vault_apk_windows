@@ -1,0 +1,78 @@
+/* Setup and sync page: page-only parts. The shared look comes from ../mock.css. */
+
+/* Two devices side by side (phone and PC, or two phones), stacked on narrow screens. */
+.ss-duo { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; align-items: start; }
+.ss-duo > div { min-width: 0; }
+.ss-duo__label { margin: 0 0 10px; color: var(--muted); font-size: .9375rem; font-weight: 700; text-align: center; }
+@media (min-width: 900px) {
+  .ss-duo { grid-template-columns: minmax(300px, 360px) minmax(0, 1fr); }
+  .ss-duo--phones { grid-template-columns: repeat(2, minmax(0, 340px)); justify-content: center; }
+}
+
+/* How your devices fit together: a small diagram per case. */
+.ss-diagram { display: block; width: 100%; max-width: 40rem; height: auto; margin-inline: auto; color: var(--text); }
+.ss-diagram text { fill: currentColor; font: 600 15px var(--font); }
+.ss-diagram .ss-dev { fill: var(--surface); stroke: var(--stone-strong); stroke-width: 1.5; }
+.ss-diagram .ss-dev--lead { stroke: var(--leaf); stroke-width: 2.5; }
+.ss-diagram .ss-wifi { stroke: var(--leaf); stroke-width: 3; fill: none; }
+.ss-diagram .ss-off { stroke: var(--stone-strong); stroke-width: 2; stroke-dasharray: 4 6; fill: none; }
+.ss-diagram .ss-drive { stroke: var(--leaf); stroke-width: 2; stroke-dasharray: 8 5; fill: none; }
+.ss-diagram .ss-cloud { fill: var(--surface); stroke: var(--leaf); stroke-width: 2; }
+.ss-diagram .ss-cloud--off { stroke: var(--stone-strong); }
+.ss-diagram .ss-small { font-weight: 400; font-size: 13px; fill: var(--muted); }
+.ss-diagram-cap { max-width: 40rem; margin: 14px auto 0; }
+
+/* Welcome and setup screens */
+.ss-brand { display: flex; align-items: center; gap: 12px; }
+.ss-brand img { border-radius: 10px; }
+.ss-brand strong { display: block; font-size: .75rem; letter-spacing: .12em; }
+.ss-brand small { display: block; color: var(--mk-muted); font-size: .8125rem; }
+.ss-title { font-size: 1.375rem; font-weight: 600; line-height: 1.25; }
+.ss-cards { display: grid; gap: 8px; }
+.ss-cards .mk-choice { min-height: 56px; border: 1px solid var(--mk-hairline); border-radius: 14px; background: var(--mk-surface); }
+.ss-cards .mk-choice[aria-checked="true"] { border-color: var(--mk-primary); background: var(--mk-pc); color: var(--mk-opc); }
+.ss-choice { display: grid; gap: 2px; min-width: 0; }
+.ss-choice__title { font-weight: 600; }
+.ss-choice__sub { color: var(--mk-muted); font-size: .8125rem; }
+.mk-choice[aria-checked="true"] .ss-choice__sub { color: inherit; opacity: .8; }
+.ss-actions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
+.ss-box { padding: 12px 14px; border: 1px solid var(--mk-hairline); border-radius: 14px; background: var(--mk-surface); }
+.ss-box > * + * { margin-top: 8px; }
+.ss-steps { margin: 0; padding-left: 1.4em !important; list-style: decimal !important; }
+.ss-steps li + li { margin-top: 6px; }
+.ss-msg { min-height: 1.3em; font-size: .8125rem; }
+.ss-msg.is-ok { color: var(--mk-ok); }
+
+/* Strength meter (Windows create vault) */
+.ss-meter { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.ss-meter span { height: 4px; border-radius: 2px; background: var(--mk-hairline); }
+[data-ss-level="1"] .ss-meter span:nth-child(-n+1) { background: var(--mk-warn); }
+[data-ss-level="2"] .ss-meter span:nth-child(-n+2),
+[data-ss-level="3"] .ss-meter span { background: var(--mk-ok); }
+
+/* Windows screens without the sidebar (first run, lock screen) */
+.ss-auth { width: min(100%, 26rem); margin: auto; padding: 20px 4px; }
+.ss-auth > * + * { margin-top: 14px; }
+.ss-auth__logo { display: block; margin-inline: auto; border-radius: 12px; }
+.ss-auth h4, .ss-auth .ss-title { text-align: center; }
+.ss-auth__lead { color: var(--mk-muted); text-align: center; }
+.ss-auth .ss-cards .mk-choice { border-radius: 8px; }
+
+/* Finish setting up */
+.ss-card { padding: 14px; border: 1px solid var(--mk-hairline); border-radius: 16px; background: var(--mk-surface); }
+.ss-card > * + * { margin-top: 10px; }
+.ss-card__head { display: flex; align-items: start; gap: 8px; }
+.ss-card__head > div { flex: 1 1 auto; min-width: 0; }
+.ss-card__head h5 { font-size: 1rem; font-weight: 600; }
+.ss-task { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; padding: 10px 0; border-top: 1px solid var(--mk-hairline); }
+.ss-task__text { display: grid; gap: 2px; min-width: 0; }
+.ss-task__title { font-weight: 600; font-size: .875rem; }
+.ss-task__sub { color: var(--mk-muted); font-size: .75rem; }
+.ss-task .mk-tag { justify-self: start; grid-column: 1; }
+.ss-task .mk-btn { grid-column: 2; grid-row: 1 / span 2; }
+
+/* What stays on each device */
+.ss-split { display: grid; gap: 24px; margin-top: 20px; }
+@media (min-width: 760px) { .ss-split { grid-template-columns: 1fr 1fr; gap: 48px; } }
+.ss-split h3 { font-size: 1.25rem; }
+.ss-split ul { margin-top: 10px; }

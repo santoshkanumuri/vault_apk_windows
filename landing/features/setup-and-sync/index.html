@@ -1,0 +1,1164 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Setup and sync, step by step · Nuvori</title>
+  <meta name="description" content="Set up Nuvori on a phone or PC, pair your devices, sync over Wi-Fi or your own Google Drive, back up, restore and handle a lost phone.">
+  <link rel="canonical" href="https://nuvori.santoshkanumuri.com/features/setup-and-sync/">
+  <meta name="theme-color" content="#101b15" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f3f5f1" media="(prefers-color-scheme: light)">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="Nuvori">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:title" content="Nuvori setup and sync, step by step">
+  <meta property="og:description" content="Try first run, pairing, Wi-Fi and Google Drive sync, backups, restoring and lost phones on sample data, with each screen explained.">
+  <meta property="og:url" content="https://nuvori.santoshkanumuri.com/features/setup-and-sync/">
+  <meta property="og:image" content="https://nuvori.santoshkanumuri.com/assets/og-image.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="The Nuvori padlock logo and the words: Nuvori, your offline password vault for Windows.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Nuvori setup and sync, step by step">
+  <meta name="twitter:description" content="Try first run, pairing, Wi-Fi and Google Drive sync, backups, restoring and lost phones on sample data, with each screen explained.">
+  <meta name="twitter:image" content="https://nuvori.santoshkanumuri.com/assets/og-image.jpg">
+  <meta name="twitter:image:alt" content="The Nuvori padlock logo and the words: Nuvori, your offline password vault for Windows.">
+  <link rel="icon" href="../../favicon.ico" sizes="48x48">
+  <link rel="icon" type="image/png" sizes="32x32" href="../../assets/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="48x48" href="../../assets/favicon-48.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="../../assets/logo-192.png">
+  <link rel="apple-touch-icon" href="../../assets/apple-touch-icon.png">
+  <link rel="manifest" href="../../site.webmanifest">
+  <link rel="preload" href="../../assets/fonts/atkinson-hyperlegible-next.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../site.css?v=20261203">
+  <link rel="stylesheet" href="../mock.css?v=20261203">
+  <link rel="stylesheet" href="setup-and-sync.css?v=20261203">
+  <script>
+    document.documentElement.classList.add("js");
+    try { var t = localStorage.getItem("nuvori.site.theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {}
+  </script>
+  <script type="application/ld+json">
+  { "@context": "https://schema.org", "@graph": [
+    { "@type": "WebPage", "@id": "https://nuvori.santoshkanumuri.com/features/setup-and-sync/#webpage",
+      "url": "https://nuvori.santoshkanumuri.com/features/setup-and-sync/", "name": "Setup and sync, step by step · Nuvori",
+      "description": "Set up Nuvori on a phone or PC, pair your devices, sync over Wi-Fi or your own Google Drive, back up, restore and handle a lost phone.",
+      "inLanguage": "en", "isPartOf": { "@id": "https://nuvori.santoshkanumuri.com/#website" },
+      "breadcrumb": { "@id": "https://nuvori.santoshkanumuri.com/features/setup-and-sync/#breadcrumb" },
+      "about": [ { "@id": "https://nuvori.santoshkanumuri.com/#android" }, { "@id": "https://nuvori.santoshkanumuri.com/#windows" } ] },
+    { "@type": "BreadcrumbList", "@id": "https://nuvori.santoshkanumuri.com/features/setup-and-sync/#breadcrumb",
+      "itemListElement": [
+        { "@type": "ListItem", "position": 1, "name": "Nuvori", "item": "https://nuvori.santoshkanumuri.com/" },
+        { "@type": "ListItem", "position": 2, "name": "Features", "item": "https://nuvori.santoshkanumuri.com/features/" },
+        { "@type": "ListItem", "position": 3, "name": "Setup and sync", "item": "https://nuvori.santoshkanumuri.com/features/setup-and-sync/" } ] } ] }
+  </script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="top">
+    <div class="wrap top__inner">
+      <a class="brand" href="../../"><img src="../../assets/logo-96.webp" alt="" width="30" height="30">Nuvori</a>
+      <nav class="top__nav" aria-label="Site">
+        <a href="../../features/">Features</a>
+        <a href="../../browsers/">Browsers</a>
+        <a href="../../import-passwords/">Import</a>
+        <a href="../../android/">Android</a>
+        <a href="../../faq/">FAQ</a>
+      </nav>
+      <button class="theme" id="theme" type="button" aria-label="Use dark theme"><svg class="i i--sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2m-7.07-17.07 1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg><svg class="i i--moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></button>
+      <a class="btn btn--sm" href="../../#download">Get Nuvori</a>
+    </div>
+  </header>
+
+  <main id="main">
+    <div class="fp">
+      <header class="fp-head">
+        <ol class="crumbs" aria-label="Breadcrumb">
+          <li><a href="../../">Nuvori</a></li>
+          <li><a href="../">Features</a></li>
+          <li aria-current="page">Setup and sync</li>
+        </ol>
+        <h1>Setup and sync, step by step</h1>
+        <p class="fp-lead">How to start Nuvori on a phone or a PC, pair your devices, keep them in step over Wi-Fi or your own Google Drive, keep backups you can restore, and what to do when a phone is lost, replaced or forgotten. The examples use sample data, and nothing you type leaves this page.</p>
+      </header>
+
+      <nav class="fp-toc" aria-labelledby="toc-h">
+        <h2 id="toc-h">On this page</h2>
+        <ul>
+          <li><a href="#group">How your devices fit together</a></li>
+          <li><a href="#phone-start">Starting on a phone</a></li>
+          <li><a href="#pc-setup">Starting on a PC</a></li>
+          <li><a href="#master-password">Your master password</a></li>
+          <li><a href="#pairing">Pairing a PC or another phone</a></li>
+          <li><a href="#devices-sync">Devices &amp; sync</a></li>
+          <li><a href="#drive-sync">Google Drive sync</a></li>
+          <li><a href="#conflicts">Conflicts</a></li>
+          <li><a href="#managing-device">The managing device</a></li>
+          <li><a href="#backups">Backups</a></li>
+          <li><a href="#restore">Restoring a backup</a></li>
+          <li><a href="#forgot">Forgot your master password</a></li>
+          <li><a href="#lost-phone">A lost or replaced phone</a></li>
+          <li><a href="#leave">Leaving a group</a></li>
+          <li><a href="#per-device">What stays on each device</a></li>
+        </ul>
+      </nav>
+
+      <!-- ============================== How your devices fit together ============================== -->
+      <section class="fp-section" id="group" aria-labelledby="group-h">
+        <h2 id="group-h">How your devices fit together</h2>
+        <p class="fp-section__lead">Nuvori has no account and no server of its own. Each phone, tablet and PC you pair keeps a full, encrypted copy of your vault, and they send each other their changes, over your Wi-Fi when they can reach each other, or through your own Google Drive when they can't.</p>
+
+        <div class="fp-demo fp-demo--wide" id="group-diagram">
+          <div class="fp-demo__intro">
+            <h3>Your sync group</h3>
+            <p>The devices that share one vault form a sync group: up to 6 phones or tablets and 2 Windows PCs. One Android phone or tablet is the <strong>managing device</strong>. It invites new devices, removes old ones and sets the shared master password. Every device can save, edit and delete items, and every device keeps working on its own when the others are out of reach.</p>
+            <p class="fp-try">Try it: pick how the devices are connected and see what Devices &amp; sync says.</p>
+          </div>
+          <div class="fp-demo__mock fp-switcher">
+            <fieldset class="fp-switch">
+              <legend>Show the devices</legend>
+              <div class="fp-switch__opts">
+                <input type="radio" name="ss-net" id="ss-net-wifi" checked><label for="ss-net-wifi">On the same Wi-Fi</label>
+                <input type="radio" name="ss-net" id="ss-net-drive"><label for="ss-net-drive">Apart, with Google Drive</label>
+                <input type="radio" name="ss-net" id="ss-net-none"><label for="ss-net-none">Apart, no Google Drive</label>
+              </div>
+            </fieldset>
+            <div class="fp-switch__panels">
+              <div>
+                <svg class="ss-diagram" viewBox="0 0 640 300" role="img" aria-label="Ada's phone, the managing device, the Living room tablet and Ada's PC are on the same Wi-Fi and reach each other directly. Google Drive isn't needed.">
+                  <rect class="ss-cloud ss-cloud--off" x="240" y="20" width="160" height="64" rx="32"/><text x="320" y="49" text-anchor="middle">Google Drive</text><text class="ss-small" x="320" y="70" text-anchor="middle">not needed</text>
+                  <path class="ss-wifi" d="M190 185h55M395 185h55M115 220q205 80 410 0"/>
+                  <rect class="ss-dev ss-dev--lead" x="40" y="150" width="150" height="70" rx="14"/><text x="115" y="181" text-anchor="middle">Ada's phone</text><text class="ss-small" x="115" y="202" text-anchor="middle">Managing device</text>
+                  <rect class="ss-dev" x="245" y="150" width="150" height="70" rx="14"/><text x="320" y="181" text-anchor="middle">Living room tablet</text><text class="ss-small" x="320" y="202" text-anchor="middle">Wi-Fi</text>
+                  <rect class="ss-dev" x="450" y="150" width="150" height="70" rx="14"/><text x="525" y="181" text-anchor="middle">Ada's PC</text><text class="ss-small" x="525" y="202" text-anchor="middle">Wi-Fi</text>
+                </svg>
+                <p class="ss-diagram-cap"><strong>Up to date.</strong> Every device has your latest changes.</p>
+              </div>
+              <div>
+                <svg class="ss-diagram" viewBox="0 0 640 300" role="img" aria-label="Ada's PC is on another network. Ada's phone and the tablet reach each other on Wi-Fi, and every device sends and fetches its changes through Ada's own Google Drive.">
+                  <rect class="ss-cloud" x="240" y="20" width="160" height="64" rx="32"/><text x="320" y="49" text-anchor="middle">Google Drive</text><text class="ss-small" x="320" y="70" text-anchor="middle">Ada's own account</text>
+                  <path class="ss-drive" d="M115 150 280 84M320 150V84M525 150 360 84"/>
+                  <path class="ss-wifi" d="M190 185h55"/><path class="ss-off" d="M395 185h55"/>
+                  <rect class="ss-dev ss-dev--lead" x="40" y="150" width="150" height="70" rx="14"/><text x="115" y="181" text-anchor="middle">Ada's phone</text><text class="ss-small" x="115" y="202" text-anchor="middle">Managing device</text>
+                  <rect class="ss-dev" x="245" y="150" width="150" height="70" rx="14"/><text x="320" y="181" text-anchor="middle">Living room tablet</text><text class="ss-small" x="320" y="202" text-anchor="middle">Wi-Fi and Drive</text>
+                  <rect class="ss-dev" x="450" y="150" width="150" height="70" rx="14"/><text x="525" y="181" text-anchor="middle">Ada's PC</text><text class="ss-small" x="525" y="202" text-anchor="middle">At the office</text>
+                </svg>
+                <p class="ss-diagram-cap"><strong>Up to date.</strong> Wi-Fi couldn't reach Ada's PC. Google Drive kept it in sync.</p>
+              </div>
+              <div>
+                <svg class="ss-diagram" viewBox="0 0 640 300" role="img" aria-label="Ada's PC is on another network and Google Drive isn't connected. Ada's phone and the tablet still sync on Wi-Fi; the PC's changes wait until it can reach them.">
+                  <rect class="ss-cloud ss-cloud--off" x="240" y="20" width="160" height="64" rx="32"/><text x="320" y="49" text-anchor="middle">Google Drive</text><text class="ss-small" x="320" y="70" text-anchor="middle">not connected</text>
+                  <path class="ss-wifi" d="M190 185h55"/><path class="ss-off" d="M395 185h55M115 220q205 80 410 0"/>
+                  <rect class="ss-dev ss-dev--lead" x="40" y="150" width="150" height="70" rx="14"/><text x="115" y="181" text-anchor="middle">Ada's phone</text><text class="ss-small" x="115" y="202" text-anchor="middle">Managing device</text>
+                  <rect class="ss-dev" x="245" y="150" width="150" height="70" rx="14"/><text x="320" y="181" text-anchor="middle">Living room tablet</text><text class="ss-small" x="320" y="202" text-anchor="middle">Wi-Fi</text>
+                  <rect class="ss-dev" x="450" y="150" width="150" height="70" rx="14"/><text x="525" y="181" text-anchor="middle">Ada's PC</text><text class="ss-small" x="525" y="202" text-anchor="middle">At the office</text>
+                </svg>
+                <p class="ss-diagram-cap"><strong>Waiting for Ada's PC.</strong> Wi-Fi couldn't reach Ada's PC. Your changes wait until it connects. Nothing is lost: each device keeps its changes and sends them the next time they meet.</p>
+              </div>
+            </div>
+          </div>
+          <div class="fp-demo__parts">
+            <h4>What each part means</h4>
+            <dl class="fp-parts">
+              <div><dt>Wi-Fi sync</dt><dd>Devices on the same network find each other and swap changes directly, encrypted. Nothing passes through the internet.</dd></div>
+              <div><dt>Google Drive sync</dt><dd>Optional. Each device uploads its encrypted changes to a hidden Nuvori folder in your own Google Drive, and the others fetch them from there. Google can't read them.</dd></div>
+              <div><dt>Managing device</dt><dd>The one Android phone or tablet that adds and removes devices and changes the shared master password. A PC can't take this role.</dd></div>
+              <div><dt>Up to 6 mobile devices and 2 Windows PCs</dt><dd>The size of one group. Each keeps its own copy and catches up when connected.</dd></div>
+            </dl>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================== Starting on a phone ============================== -->
+      <section class="fp-section" id="phone-start" aria-labelledby="phone-start-h">
+        <h2 id="phone-start-h">Starting on a phone</h2>
+        <p class="fp-section__lead">The first screen asks how you want to start. Every path ends with an encrypted vault on the phone, protected by a master password that only you know.</p>
+
+        <div class="fp-demo" id="phone-setup">
+          <div class="fp-demo__intro">
+            <h3>How do you want to start?</h3>
+            <p>Pick <strong>New vault</strong> for a fresh start, <strong>Join an existing vault</strong> to copy your vault from another phone or tablet, <strong>Restore a backup</strong> or <strong>Import passwords</strong> to bring your items in, or <strong>My old phone is gone</strong> when the phone you used before was lost, stolen or reset.</p>
+            <p>Each path asks for a master password next. It encrypts the vault on this phone, and it's the one password you need to remember.</p>
+            <p class="fp-try">Try it: pick a way to start, press Continue, and type a master password to see how Nuvori checks it.</p>
+            <p class="fp-where">In the app: the first screen after you install Nuvori for Android.</p>
+          </div>
+          <div class="fp-demo__mock">
+            <figure class="mk" data-mk id="ss-a1" data-state="start=new; gone=device" aria-label="Interactive example of Nuvori for Android, not the real app">
+              <div class="mk-phone">
+                <div class="mk-app mk-android">
+                  <div class="mk-statusbar" aria-hidden="true"><span>10:24</span><span class="mk-statusbar__icons"><span class="mi mi-signal" aria-hidden="true"></span><span class="mi mi-wifi" aria-hidden="true"></span><span class="mi mi-battery" aria-hidden="true"></span></span></div>
+                  <div class="mk-viewport">
+                    <div class="mk-screen" data-screen="a1-welcome">
+                      <div class="mk-body">
+                        <div class="ss-brand"><img src="../../assets/logo-96.webp" alt="" width="40" height="40"><span><strong>NUVORI</strong><small>Yours, by design</small></span></div>
+                        <h4 class="ss-title">Your essentials, private by design</h4>
+                        <p class="mk-small mk-muted">Keep logins, passkeys, cards, authenticator codes and notes in one encrypted vault. It works offline, with no Nuvori account. Your master password protects it, and you can unlock with fingerprint or face.</p>
+                        <h5 class="mk-section-title" id="a1-choose">How do you want to start?</h5>
+                        <div class="ss-cards" role="radiogroup" aria-labelledby="a1-choose">
+                          <button class="mk-choice" type="button" role="radio" aria-checked="true" data-set="start=new"><span class="ss-choice"><span class="ss-choice__title">New vault</span><span class="ss-choice__sub">Start with an empty vault</span></span></button>
+                          <button class="mk-choice" type="button" role="radio" aria-checked="false" data-set="start=join"><span class="ss-choice"><span class="ss-choice__title">Join an existing vault</span><span class="ss-choice__sub">Copy your vault from another phone or tablet</span></span></button>
+                          <button class="mk-choice" type="button" role="radio" aria-checked="false" data-set="start=restore"><span class="ss-choice"><span class="ss-choice__title">Restore a backup</span><span class="ss-choice__sub">From Google Drive or a .pvault file</span></span></button>
+                          <button class="mk-choice" type="button" role="radio" aria-checked="false" data-set="start=import"><span class="ss-choice"><span class="ss-choice__title">Import passwords</span><span class="ss-choice__sub">From a browser or password manager export</span></span></button>
+                          <button class="mk-choice" type="button" role="radio" aria-checked="false" data-set="start=gone"><span class="ss-choice"><span class="ss-choice__title">My old phone is gone</span><span class="ss-choice__sub">Lost, stolen or reset. Bring your vault back</span></span></button>
+                        </div>
+                        <div class="ss-actions">
+                          <a class="mk-btn mk-btn--text" href="../../privacy/">Privacy policy</a>
+                          <button class="mk-btn mk-btn--primary" type="button" data-when="start=new" data-go="a1-create">Continue</button>
+                          <button class="mk-btn mk-btn--primary" type="button" data-when="start=join" data-go="a1-join" hidden>Continue</button>
+                          <button class="mk-btn mk-btn--primary" type="button" data-when="start=restore" data-go="a1-create" hidden>Continue</button>
+                          <button class="mk-btn mk-btn--primary" type="button" data-when="start=import" data-go="a1-create" hidden>Continue</button>
+                          <button class="mk-btn mk-btn--primary" type="button" data-when="start=gone" data-go="a1-gone" hidden>Continue</button>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div class="mk-screen" data-screen="a1-create" hidden>
+                      <div class="mk-appbar mk-appbar--back"><button class="mk-iconbtn" type="button" data-back="a1-welcome" aria-label="Back"><span class="mi mi-back" aria-hidden="true"></span></button><h4 class="mk-appbar__title">Create your private vault</h4></div>
+                      <div class="mk-body">
+                        <p class="mk-small" data-when="start=new">Your master password cannot be recovered. To pair this empty device with an existing vault, use that vault's master password.</p>
+                        <p class="mk-small" data-when="start=restore" hidden>Create a password for this phone. You will enter the backup's original password next.</p>
+                        <p class="mk-small" data-when="start=import" hidden>Create your encrypted vault first. Then choose a password export from your browser or password manager.</p>
+                        <p class="mk-small" data-when="start=frompc" hidden>Use the master password you used before. Next, you'll pair your PC from Devices &amp; sync.</p>
+                        <div class="mk-input-group"><label for="a1-pw">Master password</label><input class="mk-input" id="a1-pw" type="password" autocomplete="off" data-ss-strength="pw" data-ss-lang="android"></div>
+                        <div class="mk-input-group"><label for="a1-pw2">Confirm password</label><input class="mk-input" id="a1-pw2" type="password" autocomplete="off" data-ss-confirm="pw"></div>
+                        <p class="ss-msg" data-text="pw.msg" aria-live="polite"></p>
+                        <p class="mk-small mk-muted">Use at least 12 characters that are hard to guess, such as four or more random words. Nuvori checks it on this phone. If you forget it, Nuvori can't reset it.</p>
+                        <div data-when="pw.ok" hidden>
+                          <button class="mk-btn mk-btn--primary mk-btn--block" type="button" data-when="start=new" data-go="a1-home">Create vault</button>
+                          <button class="mk-btn mk-btn--primary mk-btn--block" type="button" data-when="start=restore" data-go="a1-backup" hidden>Create vault</button>
+                          <button class="mk-btn mk-btn--primary mk-btn--block" type="button" data-when="start=import" data-go="a1-import" hidden>Create vault</button>
+                          <button class="mk-btn mk-btn--primary mk-btn--block" type="button" data-when="start=frompc" data-go="a1-devices" hidden>Create and continue</button>
+                        </div>
+                        <div data-unless="pw.ok">
+                          <button class="mk-btn mk-btn--primary mk-btn--block" type="button" data-unless="start=frompc" data-ss-refuse="pw" data-ss-refuse-text="Use at least 12 characters.">Create vault</button>
+                          <button class="mk-btn mk-btn--primary mk-btn--block" type="button" data-when="start=frompc" data-ss-refuse="pw" data-ss-refuse-text="Use at least 12 characters." hidden>Create and continue</button>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div class="mk-screen" data-screen="a1-join" hidden>
+                      <div class="mk-appbar mk-appbar--back"><button class="mk-iconbtn" type="button" data-back="a1-welcome" aria-label="Back"><span class="mi mi-back" aria-hidden="true"></span></button><h4 class="mk-appbar__title">Join your vault</h4></div>
+                      <div class="mk-body">
+                        <p class="mk-small">Enter the master password you use on your other phone or tablet. Next, scan the QR code on that device. Pairing checks this password and uses it for this phone.</p>
+                        <div class="mk-input-group"><label for="a1-join-pw">Master password from your other device</label><input class="mk-input" id="a1-join-pw" type="password" autocomplete="off" data-ss-min="join" data-ss-min-msg="Nuvori master passwords have at least 12 characters."></div>
+                        <p class="ss-msg" data-text="join.msg" aria-live="polite"></p>
+                        <button class="mk-btn mk-btn--primary mk-btn--block" type="button" data-when="join.ok" data-go="a1-devices" hidden>Continue to pairing</button>
+                        <button class="mk-btn mk-btn--primary mk-btn--block" type="button" data-unless="join.ok" data-ss-refuse="join" data-ss-refuse-text="Nuvori master passwords have at least 12 characters.">Continue to pairing</button>
+                      </div>
+                    </div>
+
+                    <div class="mk-screen" data-screen="a1-gone" hidden>
+                      <div class="mk-appbar mk-appbar--back"><button class="mk-iconbtn" type="button" data-back="a1-welcome" aria-label="Back"><span class="mi mi-back" aria-hidden="true"></span></button><h4 class="mk-appbar__title">My old phone is gone</h4></div>
+                      <div class="mk-body">
+                        <p class="mk-small">Your vault comes back from what you still have. Only changes that reached another device or a backup can come back.</p>
+                        <h5 class="mk-section-title" id="a1-gone-ask">What do you still have?</h5>
+                        <div class="ss-cards" role="radiogroup" aria-labelledby="a1-gone-ask">
+                          <button class="mk-choice" type="button" role="radio" aria-checked="true" data-set="gone=device"><span class="ss-choice"><span class="ss-choice__title">Another phone or tablet</span><span class="ss-choice__sub">With Nuvori and your vault on it</span></span></button>
+                          <button class="mk-choice" type="button" role="radio" aria-checked="false" data-set="gone=pc"><span class="ss-choice"><span class="ss-choice__title">Only a Windows PC</span><span class="ss-choice__sub">With Nuvori and your vault on it</span></span></button>
+                          <button class="mk-choice" type="button" role="radio" aria-checked="false" data-set="gone=none"><span class="ss-choice"><span class="ss-choice__title">No other device</span><span class="ss-choice__sub">A Google Drive backup or a .pvault file</span></span></button>
+                        </div>
+                        <div class="ss-box">
+                          <h5 class="mk-section-title">What to do</h5>
+                          <ol class="ss-steps mk-small" data-when="gone=device">
+                            <li>On that phone or tablet, open Devices &amp; sync.</li>
+                            <li>If your old phone managed your devices, tap Mark [old phone] as lost and confirm, then tap Make this the managing device and Start new group. If it didn't, tap Remove on the old phone's card on the managing device.</li>
+                            <li>Tap Create QR there. Here, enter the same master password, then tap Scan QR within 2 minutes and confirm the matching code on both.</li>
+                          </ol>
+                          <p class="mk-small mk-muted" data-when="gone=device">Each device keeps its items, with no duplicates.</p>
+                          <ol class="ss-steps mk-small" data-when="gone=pc" hidden>
+                            <li>Here, create a vault with the master password you used before.</li>
+                            <li>On the PC, open Devices &amp; sync and choose Mark as lost next to Lost [old phone]?</li>
+                            <li>Here, tap Create QR. Within 2 minutes, on the PC choose Scan phone's QR, scan the code and enter this phone's master password. Confirm the matching code on both.</li>
+                          </ol>
+                          <p class="mk-small mk-muted" data-when="gone=pc" hidden>The PC keeps its items, and they sync to this phone.</p>
+                          <ol class="ss-steps mk-small" data-when="gone=none" hidden>
+                            <li>Create a master password for this phone. Your old one is simplest.</li>
+                            <li>Tap Find backups in Google Drive and sign in with the old phone's Google account, or restore a .pvault file.</li>
+                            <li>Enter the master password the backup was made with, tap Check backup, then Replace vault.</li>
+                          </ol>
+                          <p class="mk-small mk-muted" data-when="gone=none" hidden>Changes made after that backup can't come back.</p>
+                        </div>
+                        <button class="mk-btn mk-btn--primary mk-btn--block" type="button" data-when="gone=device" data-set="start=join" data-go="a1-join">Continue</button>
+                        <button class="mk-btn mk-btn--primary mk-btn--block" type="button" data-when="gone=pc" data-set="start=frompc" data-go="a1-create" hidden>Continue</button>
+                        <button class="mk-btn mk-btn--primary mk-btn--block" type="button" data-when="gone=none" data-set="start=restore" data-go="a1-create" hidden>Continue</button>
+                      </div>
+                    </div>
+
+                    <div class="mk-screen" data-screen="a1-home" hidden>
+                      <div class="mk-appbar"><img class="mk-logo" src="../../assets/logo-96.webp" alt="" width="32" height="32"><h4 class="mk-appbar__title">Nuvori</h4></div>
+                      <div class="mk-body">
+                        <p class="mk-status mk-tone-ok"><span class="mk-dot"></span>Unlocked. Stored on this device only.</p>
+                        <div class="ss-card">
+                          <div class="ss-card__head"><div><h5>Finish setting up</h5><p class="mk-small mk-muted">0 of 5 done</p></div></div>
+                          <ul class="mk-list">
+                            <li class="mk-row"><span class="mk-row__text"><span class="mk-row__title">Fill passwords in apps</span><span class="mk-row__sub">Not set up yet</span></span></li>
+                            <li class="mk-row"><span class="mk-row__text"><span class="mk-row__title">Unlock with fingerprint or face</span><span class="mk-row__sub">Not set up yet</span></span></li>
+                            <li class="mk-row"><span class="mk-row__text"><span class="mk-row__title">Keep a backup</span><span class="mk-row__sub">Not set up yet</span></span></li>
+                          </ul>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div class="mk-screen" data-screen="a1-backup" hidden>
+                      <div class="mk-appbar"><h4 class="mk-appbar__title">Backup and import</h4></div>
+                      <div class="mk-body">
+                        <h5 class="mk-section-title">Restore from Google Drive</h5>
+                        <button class="mk-btn mk-btn--tonal mk-btn--block" type="button" data-toast="Looking in Google Drive…" data-toast-tone="info"><span class="mi mi-cloud" aria-hidden="true"></span>Find backups in Google Drive</button>
+                        <h5 class="mk-section-title">Encrypted backup</h5>
+                        <button class="mk-btn mk-btn--outline mk-btn--block" type="button" data-open="a1-restore-file"><span class="mi mi-restore" aria-hidden="true"></span>Restore encrypted backup</button>
+                        <p class="mk-small mk-muted">A .pvault file from Nuvori for Android or Windows.</p>
+                      </div>
+                    </div>
+
+                    <div class="mk-screen" data-screen="a1-import" hidden>
+                      <div class="mk-appbar"><h4 class="mk-appbar__title">Backup and import</h4></div>
+                      <div class="mk-body">
+                        <h5 class="mk-section-title">Import passwords</h5>
+                        <p class="mk-small">From a browser or password manager export.</p>
+                        <button class="mk-btn mk-btn--primary mk-btn--block" type="button" data-toast="Opens your phone's file picker for the export file." data-toast-tone="neutral"><span class="mi mi-import" aria-hidden="true"></span>Choose password export</button>
+                        <button class="mk-btn mk-btn--outline mk-btn--block" type="button" data-toast="Opens the list of managers Nuvori imports from." data-toast-tone="neutral">Import from another manager</button>
+                      </div>
+                    </div>
+
+                    <div class="mk-screen" data-screen="a1-devices" hidden>
+                      <div class="mk-appbar"><h4 class="mk-appbar__title">Devices &amp; sync</h4></div>
+                      <div class="mk-body">
+                        <div class="mk-banner mk-tone-info" data-when="start=frompc" hidden><span class="mi mi-info" aria-hidden="true"></span><div class="mk-banner__body"><strong>Pair your PC</strong><span>On the PC, open Devices &amp; sync and choose Mark as lost next to Lost [old phone]? Then tap Create QR here. Within 2 minutes, on the PC choose Scan phone's QR, scan the code and enter this phone's master password. The PC keeps its items.</span></div></div>
+                        <div class="ss-box">
+                          <h5 class="mk-section-title">Add a device</h5>
+                          <ol class="ss-steps mk-small">
+                            <li>Create a QR on the managing device</li>
+                            <li>Scan it here</li>
+                            <li>Compare the codes</li>
+                          </ol>
+                          <p class="mk-small mk-muted">Keep both devices unlocked during setup. A device that already has items keeps them. Items that differ show up for review.</p>
+                          <div class="mk-row-line">
+                            <button class="mk-btn mk-btn--primary mk-btn--sm" type="button" data-toast="The next steps are in Pairing, further down this page." data-toast-tone="info"><span class="mi mi-qr" aria-hidden="true"></span>Create QR</button>
+                            <button class="mk-btn mk-btn--tonal mk-btn--sm" type="button" data-toast="The next steps are in Pairing, further down this page." data-toast-tone="info"><span class="mi mi-scan" aria-hidden="true"></span>Scan QR</button>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="mk-dialog" data-overlay="a1-restore-file" aria-labelledby="a1-restore-file-h" hidden>
+                    <h4 class="mk-dialog__title" id="a1-restore-file-h">Restore a backup</h4>
+                    <p>Enter the password the backup was made with. You'll see what it holds before anything is replaced.</p>
+                    <div class="mk-input-group"><label for="a1-restore-pw">Backup password</label><input class="mk-input" id="a1-restore-pw" type="password" autocomplete="off" data-autofocus></div>
+                    <div class="mk-dialog__actions">
+                      <button class="mk-btn mk-btn--text" type="button" data-close>Cancel</button>
+                      <button class="mk-btn mk-btn--primary" type="button" data-close>Choose backup</button>
+                    </div>
+                  </div>
+                  <div class="mk-gesture" aria-hidden="true"></div>
+                </div>
+              </div>
+              <figcaption class="mk-cap">
+                <span>Nuvori for Android, with sample data.</span>
+                <button class="mk-reset" type="button" data-reset><span class="mi mi-start-over mi--sm" aria-hidden="true"></span>Start over</button>
+              </figcaption>
+            </figure>
+          </div>
+          <div class="fp-demo__parts">
+            <h4>What each part means</h4>
+            <dl class="fp-parts">
+              <div><dt>New vault</dt><dd>An empty vault on this phone. You can pair other devices to it later.</dd></div>
+              <div><dt>Join an existing vault</dt><dd>Copies your vault from another phone or tablet. You type the master password you use there, then scan the QR code it shows. See <a href="#pairing">Pairing</a>.</dd></div>
+              <div><dt>Restore a backup</dt><dd>Creates a vault, then opens Backup and import so you can pick a Google Drive backup or a .pvault file. See <a href="#restore">Restoring a backup</a>.</dd></div>
+              <div><dt>Import passwords</dt><dd>Creates a vault, then lets you choose an export from a browser or another password manager. See the <a href="../../import-passwords/">import guide</a>.</dd></div>
+              <div><dt>Master password</dt><dd>At least 12 characters that are hard to guess, such as four or more random words. Nuvori checks it on the phone, and nothing is sent anywhere.</dd></div>
+              <div><dt>Create vault</dt><dd>Makes the encrypted vault. On the Join and PC paths it reads Create and continue, and you pair next.</dd></div>
+              <div><dt>Privacy policy</dt><dd>Opens <a href="../../privacy/">the privacy policy</a>.</dd></div>
+            </dl>
+            <p class="fp-note">The check on this page is a small stand-in. The app uses a full password strength checker with large word lists, so it catches more easy guesses than this example does.</p>
+          </div>
+        </div>
+
+        <div class="fp-demo fp-demo--wide" id="phone-gone">
+          <div class="fp-demo__intro">
+            <h3>My old phone is gone</h3>
+            <p>When the phone you used Nuvori on was lost, stolen or reset, the new phone asks what you still have, and shows the steps for that case. Your vault comes back from another device that has it, or from a backup. Only changes that reached another device or a backup can come back.</p>
+            <p class="fp-try">Try it: in the example above, choose My old phone is gone, then each answer.</p>
+          </div>
+          <div class="fp-demo__parts">
+            <h4>What each part means</h4>
+            <dl class="fp-parts">
+              <div><dt>Another phone or tablet</dt><dd>That device copies the vault to this phone. If the old phone was the managing device, that device takes over first, as in <a href="#lost-phone">A lost or replaced phone</a>. Each device keeps its items, with no duplicates.</dd></div>
+              <div><dt>Only a Windows PC</dt><dd>This phone starts a vault with the master password you used before. On the PC you mark the old phone as lost, then pair the PC with this phone. The PC keeps its items, and they sync to this phone.</dd></div>
+              <div><dt>No other device</dt><dd>Restore the newest Google Drive backup or a .pvault file. Changes made after that backup can't come back.</dd></div>
+              <div><dt>Pair your PC</dt><dd>A reminder on Devices &amp; sync with the PC steps, until the PC is paired.</dd></div>
+            </dl>
+          </div>
+        </div>
+
+        <div class="fp-demo" id="finish-setup">
+          <div class="fp-demo__intro">
+            <h3>Finish setting up</h3>
+            <p>After the first run, Home shows a short list of the setup that makes Nuvori useful every day. Each row says Done or Not set up yet, and you can hide the card when you're finished with it.</p>
+            <p class="fp-try">Try it: turn on each item and watch the count, or dismiss the card.</p>
+            <p class="fp-where">In the app: Home, until you dismiss it.</p>
+          </div>
+          <div class="fp-demo__mock">
+            <figure class="mk" data-mk id="ss-fs" data-ss-count="fs.autofill fs.passkeys fs.fp fs.tile fs.backup" data-ss-count-into="fs.done" data-ss-count-text="{n} of {total} done" aria-label="Interactive example of Nuvori for Android, not the real app">
+              <div class="mk-phone">
+                <div class="mk-app mk-android">
+                  <div class="mk-statusbar" aria-hidden="true"><span>10:24</span><span class="mk-statusbar__icons"><span class="mi mi-signal" aria-hidden="true"></span><span class="mi mi-wifi" aria-hidden="true"></span><span class="mi mi-battery" aria-hidden="true"></span></span></div>
+                  <div class="mk-viewport">
+                    <div class="mk-screen" data-screen="fs-home">
+                      <div class="mk-appbar"><img class="mk-logo" src="../../assets/logo-96.webp" alt="" width="32" height="32"><h4 class="mk-appbar__title">Nuvori</h4></div>
+                      <div class="mk-body">
+                        <p class="mk-status mk-tone-ok"><span class="mk-dot"></span>Unlocked. Stored on this device only.</p>
+                        <div class="ss-card" data-unless="fs.dismissed">
+                          <div class="ss-card__head">
+                            <div><h5>Finish setting up</h5><p class="mk-small mk-muted" data-text="fs.done">0 of 5 done</p></div>
+                            <button class="mk-iconbtn mk-iconbtn--sm" type="button" data-set="fs.dismissed" data-toast="You can set these up any time in Settings." aria-label="Dismiss Finish setting up"><span class="mi mi-close" aria-hidden="true"></span></button>
+                          </div>
+                          <div class="ss-task">
+                            <span class="ss-task__text"><span class="ss-task__title">Fill passwords in apps</span><span class="ss-task__sub">Choose Nuvori as the Autofill service.</span></span>
+                            <span class="mk-tag mk-tone-ok" data-when="fs.autofill" hidden><span class="mi mi-success" aria-hidden="true"></span>Done</span><span class="mk-tag mk-tone-neutral" data-unless="fs.autofill">Not set up yet</span>
+                            <button class="mk-btn mk-btn--tonal mk-btn--sm" type="button" data-unless="fs.autofill" data-set="fs.autofill">Choose Nuvori</button>
+                          </div>
+                          <div class="ss-task">
+                            <span class="ss-task__text"><span class="ss-task__title">Use passkeys</span><span class="ss-task__sub">Turn on Nuvori for passwords and passkeys.</span></span>
+                            <span class="mk-tag mk-tone-ok" data-when="fs.passkeys" hidden><span class="mi mi-success" aria-hidden="true"></span>Done</span><span class="mk-tag mk-tone-neutral" data-unless="fs.passkeys">Not set up yet</span>
+                            <button class="mk-btn mk-btn--tonal mk-btn--sm" type="button" data-unless="fs.passkeys" data-set="fs.passkeys">Turn on</button>
+                          </div>
+                          <div class="ss-task">
+                            <span class="ss-task__text"><span class="ss-task__title">Unlock with fingerprint or face</span><span class="ss-task__sub">Confirm your master password, then your fingerprint or face.</span></span>
+                            <span class="mk-tag mk-tone-ok" data-when="fs.fp" hidden><span class="mi mi-success" aria-hidden="true"></span>Done</span><span class="mk-tag mk-tone-neutral" data-unless="fs.fp">Not set up yet</span>
+                            <button class="mk-btn mk-btn--tonal mk-btn--sm" type="button" data-unless="fs.fp" data-open="fs-fp">Turn on</button>
+                          </div>
+                          <div class="ss-task">
+                            <span class="ss-task__text"><span class="ss-task__title">Add the Quick copy tile</span><span class="ss-task__sub">Copy a login or code from Quick Settings.</span></span>
+                            <span class="mk-tag mk-tone-ok" data-when="fs.tile" hidden><span class="mi mi-success" aria-hidden="true"></span>Done</span><span class="mk-tag mk-tone-neutral" data-unless="fs.tile">Not set up yet</span>
+                            <button class="mk-btn mk-btn--tonal mk-btn--sm" type="button" data-unless="fs.tile" data-set="fs.tile">Add tile</button>
+                          </div>
+                          <div class="ss-task">
+                            <span class="ss-task__text"><span class="ss-task__title">Keep a backup</span><span class="ss-task__sub">Turn on Google Drive backup or pair a computer, so a lost phone doesn't mean a lost vault.</span></span>
+                            <span class="mk-tag mk-tone-ok" data-when="fs.backup" hidden><span class="mi mi-success" aria-hidden="true"></span>Done</span><span class="mk-tag mk-tone-neutral" data-unless="fs.backup">Not set up yet</span>
+                            <button class="mk-btn mk-btn--tonal mk-btn--sm" type="button" data-unless="fs.backup" data-set="fs.backup">Turn on backup</button>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="mk-dialog" data-overlay="fs-fp" aria-labelledby="fs-fp-h" hidden>
+                    <h4 class="mk-dialog__title" id="fs-fp-h">Turn on fingerprint or face unlock</h4>
+                    <p>Enter your master password. Then confirm with your fingerprint or face.</p>
+                    <div class="mk-input-group"><label for="fs-fp-pw">Master password</label><input class="mk-input" id="fs-fp-pw" type="password" autocomplete="off" data-autofocus></div>
+                    <div class="mk-dialog__actions">
+                      <button class="mk-btn mk-btn--text" type="button" data-close>Cancel</button>
+                      <button class="mk-btn mk-btn--primary" type="button" data-close data-set="fs.fp">Continue</button>
+                    </div>
+                  </div>
+                  <div class="mk-gesture" aria-hidden="true"></div>
+                </div>
+              </div>
+              <figcaption class="mk-cap">
+                <span>Nuvori for Android, with sample data.</span>
+                <button class="mk-reset" type="button" data-reset><span class="mi mi-start-over mi--sm" aria-hidden="true"></span>Start over</button>
+              </figcaption>
+            </figure>
+          </div>
+          <div class="fp-demo__parts">
+            <h4>What each part means</h4>
+            <dl class="fp-parts">
+              <div><dt>Fill passwords in apps</dt><dd>Choose Nuvori opens Android's Autofill service setting. With Nuvori chosen, apps and browsers on the phone offer your logins.</dd></div>
+              <div><dt>Use passkeys</dt><dd>On Android 14 and newer, Turn on lets Nuvori save and offer passkeys.</dd></div>
+              <div><dt>Unlock with fingerprint or face</dt><dd>Confirms your master password, then your fingerprint or face. If the phone has none set up yet, the button reads Add fingerprint and opens Android's security settings.</dd></div>
+              <div><dt>Add the Quick copy tile</dt><dd>A Quick Settings tile that copies a login or code without opening the app. On Android 12 and older, Show how lists the steps instead.</dd></div>
+              <div><dt>Keep a backup</dt><dd>Opens backup settings. A Google Drive backup or a paired PC means a lost phone doesn't mean a lost vault. See <a href="#backups">Backups</a>.</dd></div>
+              <div><dt>Dismiss Finish setting up</dt><dd>Hides the card. Everything on it stays in Settings.</dd></div>
+            </dl>
+            <p class="fp-note">In the app, most buttons here open Android's own settings and the row turns to Done when you come back. In this example they turn to Done at once.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================== Starting on a PC ============================== -->
+      <section class="fp-section" id="pc-setup" aria-labelledby="pc-setup-h">
+        <h2 id="pc-setup-h">Starting on a PC</h2>
+        <p class="fp-section__lead">Nuvori for Windows asks one question first: do you already use Nuvori on your phone? A PC that will copy your phone's vault uses the phone's master password from the start, so pairing can check it.</p>
+
+        <div class="fp-demo fp-demo--wide" id="pc-first-run">
+          <div class="fp-demo__intro">
+            <h3>Set up Nuvori on this PC</h3>
+            <p><strong>I use Nuvori on my phone</strong> creates the vault with your phone's master password, then opens Devices &amp; sync with that password filled in, ready to pair. <strong>I'm new to Nuvori</strong> creates a vault for this PC alone, with a new master password.</p>
+            <p class="fp-try">Try it: choose each path. A master password needs at least 12 characters.</p>
+            <p class="fp-where">In the app: the first window after you install Nuvori for Windows.</p>
+          </div>
+          <div class="fp-demo__mock">
+            <figure class="mk" data-mk id="ss-w1" data-state="pc=phone" aria-label="Interactive example of Nuvori for Windows, not the real app">
+              <div class="mk-window">
+                <div class="mk-window__frame mk-app mk-win">
+                  <div class="mk-titlebar" aria-hidden="true"><img src="../../assets/logo-96.webp" alt="" width="16" height="16"><span class="mk-titlebar__name">Nuvori</span><span class="mk-titlebar__controls"><span><span class="mi mi-minus" aria-hidden="true"></span></span><span><span class="mi mi-square" aria-hidden="true"></span></span><span><span class="mi mi-close" aria-hidden="true"></span></span></span></div>
+                  <div class="mk-viewport">
+                    <div class="mk-screen" data-screen="w1-choice">
+                      <div class="mk-body">
+                        <div class="ss-auth">
+                          <img class="ss-auth__logo" src="../../assets/logo-96.webp" alt="" width="48" height="48">
+                          <h4 class="ss-title">Set up Nuvori on this PC</h4>
+                          <p class="ss-auth__lead">Your vault is encrypted on this PC. Do you already use Nuvori on your phone?</p>
+                          <div class="ss-cards" role="radiogroup" aria-label="How to set up this PC">
+                            <button class="mk-choice" type="button" role="radio" aria-checked="true" data-set="pc=phone"><span class="ss-choice"><span class="ss-choice__title">I use Nuvori on my phone</span><span class="ss-choice__sub">Enter your phone's master password, then pair to copy your vault to this PC.</span></span></button>
+                            <button class="mk-choice" type="button" role="radio" aria-checked="false" data-set="pc=new"><span class="ss-choice"><span class="ss-choice__title">I'm new to Nuvori</span><span class="ss-choice__sub">Create a vault on this PC with a new master password.</span></span></button>
+                          </div>
+                          <button class="mk-btn mk-btn--primary mk-btn--block" type="button" data-when="pc=phone" data-go="w1-phone">Continue</button>
+                          <button class="mk-btn mk-btn--primary mk-btn--block" type="button" data-when="pc=new" data-go="w1-create" hidden>Continue</button>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div class="mk-screen" data-screen="w1-phone" hidden>
+                      <div class="mk-body">
+                        <div class="ss-auth">
+                          <button class="mk-btn mk-btn--text mk-btn--sm" type="button" data-back="w1-choice"><span class="mi mi-back" aria-hidden="true"></span>Back</button>
+                          <h4 class="ss-title">Use your phone's master password</h4>
+                          <p class="ss-auth__lead">This PC opens with the same master password as your phone. Next, pair with your phone to copy your vault here.</p>
+                          <div class="mk-input-group"><label for="w1-phone-pw">Your phone's master password</label><input class="mk-input" id="w1-phone-pw" type="password" autocomplete="off" data-ss-min="phonepw" data-ss-min-msg="Your phone's master password has at least 12 characters."><span class="mk-hint">The one you unlock Nuvori with on your phone. Pairing uses it too, so you enter it only once.</span></div>
+                          <p class="ss-msg" data-text="phonepw.msg" aria-live="polite"></p>
+                          <button class="mk-btn mk-btn--primary mk-btn--block" type="button" data-when="phonepw.ok" data-go="w1-pair" data-toast="Now pair with your phone" hidden>Continue</button>
+                          <button class="mk-btn mk-btn--primary mk-btn--block" type="button" data-unless="phonepw.ok" data-ss-refuse="phonepw" data-ss-refuse-text="Enter your phone's master password.">Continue</button>
+                          <p class="mk-small mk-muted">Pairing checks it with your phone. Nothing changes on your phone.</p>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div class="mk-screen" data-screen="w1-create" hidden>
+                      <div class="mk-body">
+                        <div class="ss-auth">
+                          <button class="mk-btn mk-btn--text mk-btn--sm" type="button" data-back="w1-choice"><span class="mi mi-back" aria-hidden="true"></span>Back</button>
+                          <h4 class="ss-title">Create your vault</h4>
+                          <p class="ss-auth__lead">Your vault is encrypted on this PC. Pick a master password you'll remember. It can differ from your phone's.</p>
+                          <div class="mk-input-group"><label for="w1-pw">Master password</label><input class="mk-input" id="w1-pw" type="password" autocomplete="off" data-ss-strength="wpw" data-ss-lang="windows"></div>
+                          <div class="ss-meter" data-ss-meter="wpw" aria-hidden="true"><span></span><span></span><span></span></div>
+                          <p class="ss-msg" data-text="wpw.msg" aria-live="polite"></p>
+                          <div class="mk-input-group"><label for="w1-pw2">Confirm master password</label><input class="mk-input" id="w1-pw2" type="password" autocomplete="off" data-ss-confirm="wpw"></div>
+                          <button class="mk-btn mk-btn--primary mk-btn--block" type="button" data-when="wpw.ok" data-go="w1-home" hidden>Create vault</button>
+                          <button class="mk-btn mk-btn--primary mk-btn--block" type="button" data-unless="wpw.ok" data-ss-refuse="wpw" data-ss-refuse-text="Use at least 12 characters.">Create vault</button>
+                          <p class="mk-small mk-muted">There's no password recovery. If you forget it, you'll need to set up this PC again from your phone.</p>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div class="mk-screen" data-screen="w1-pair" hidden>
+                      <div class="mk-topbar"><h4 class="mk-topbar__title">Devices &amp; sync</h4></div>
+                      <div class="mk-body">
+                        <h5 class="mk-section-title">Add this PC to your vault</h5>
+                        <ol class="ss-steps mk-small"><li>Connect.</li><li>Confirm the code.</li><li>Import.</li></ol>
+                        <div class="ss-box">
+                          <h5 class="mk-section-title">Pair with your phone</h5>
+                          <p class="mk-small mk-muted">Both devices confirm the same code before this PC receives a copy of your vault.</p>
+                          <div class="mk-segmented" role="radiogroup" aria-label="How to connect">
+                            <button type="button" role="radio" aria-checked="true" data-set="w1.way=scan">Scan phone's QR</button>
+                            <button type="button" role="radio" aria-checked="false" data-set="w1.way=show">Show QR to phone</button>
+                          </div>
+                          <div class="mk-input-group"><label for="w1-pair-pw">Phone's master password</label><input class="mk-input" id="w1-pair-pw" type="password" autocomplete="off" value="sample-password-on-this-page"><span class="mk-hint">Filled in with the master password you entered when setting up this PC.</span></div>
+                          <button class="mk-btn mk-btn--primary" type="button" data-toast="The next steps are in Pairing, further down this page." data-toast-tone="info"><span class="mi mi-camera" aria-hidden="true"></span>Use camera</button>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div class="mk-screen" data-screen="w1-home" hidden>
+                      <div class="mk-topbar"><h4 class="mk-topbar__title">Home</h4></div>
+                      <div class="mk-body">
+                        <p class="mk-status mk-tone-ok"><span class="mk-dot"></span>Your vault is ready</p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <figcaption class="mk-cap">
+                <span>Nuvori for Windows, with sample data.</span>
+                <button class="mk-reset" type="button" data-reset><span class="mi mi-start-over mi--sm" aria-hidden="true"></span>Start over</button>
+              </figcaption>
+            </figure>
+          </div>
+          <div class="fp-demo__parts">
+            <h4>What each part means</h4>
+            <dl class="fp-parts">
+              <div><dt>I use Nuvori on my phone</dt><dd>The PC's vault opens with your phone's master password. Pairing then copies your vault from the phone. Nothing changes on the phone.</dd></div>
+              <div><dt>Your phone's master password</dt><dd>Typed once. The PC keeps it in memory for a minute so the pairing page can use it, and fills it in there for you.</dd></div>
+              <div><dt>I'm new to Nuvori</dt><dd>A vault for this PC alone. Its password can differ from a phone's, but if you later pair this PC with a phone, both must use the same master password.</dd></div>
+              <div><dt>Create vault</dt><dd>Needs a master password that's hard to guess, checked on the PC the same way the phone checks it.</dd></div>
+              <div><dt>There's no password recovery</dt><dd>A PC can't reset a forgotten password on its own. A paired PC gets a new password from the managing phone, and Windows Hello can stand in for it. See <a href="#forgot">Forgot your master password</a>.</dd></div>
+            </dl>
+            <p class="fp-note">The browser extension has its own first run: see <a href="../extension/">the extension page</a>.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================== Your master password ============================== -->
+      <section class="fp-section" id="master-password" aria-labelledby="master-password-h">
+        <h2 id="master-password-h">Your master password</h2>
+        <p class="fp-section__lead">The master password encrypts your vault and every backup. Nuvori never sees it and can't reset it. Paired devices share one master password, so it's the same on every device in your group.</p>
+
+        <div class="fp-demo fp-demo--wide" id="password-rule">
+          <div class="fp-demo__intro">
+            <h3>What makes a good master password</h3>
+            <p>Both apps use the same rule: at least 12 characters that are hard to guess. Four or more random words are strong and easy to remember. When a password is easy to guess, the app says why and refuses it. The check runs on the device, and the password isn't saved or sent anywhere.</p>
+            <p>If you already use a password that's easy to guess, Nuvori tells you once after you unlock, then leaves it alone for 30 days.</p>
+            <p class="fp-try">Try it: type passwords into the Create your private vault screen in <a href="#phone-setup">the phone example</a> or Create your vault in <a href="#pc-first-run">the PC example</a>.</p>
+          </div>
+          <div class="fp-demo__parts">
+            <h4>What each part means</h4>
+            <dl class="fp-parts">
+              <div><dt>Strength: Strong. / Strength: Very strong.</dt><dd>The password is accepted. On Windows the meter fills and reads Strong or Very strong.</dd></div>
+              <div><dt>Try four or more random words.</dt><dd>Follows the reason a password is easy to guess: your name or email, a common password (even with a capital or @ for a), a word plus a year or numbers, a single word, names, keyboard patterns like qwerty, repeats, sequences like abc or 6543, dates, or simply too short or simple.</dd></div>
+              <div><dt>Your master password is easy to guess</dt><dd>Shown once after an unlock with such a password, with Change password and Not now. Not now hides it for 30 days. It explains that anyone with a copy of your vault, such as a backup, can keep guessing offline.</dd></div>
+            </dl>
+          </div>
+        </div>
+
+        <div class="fp-demo fp-demo--wide" id="password-change">
+          <div class="fp-demo__intro">
+            <h3>Changing it on a paired device</h3>
+            <p>Only the managing device changes the shared master password. The new password reaches the other devices through sync, and each one asks for it the next time it opens and syncs. Until you type it on a device, that device still opens with its old password, and its sync waits.</p>
+            <p>On any other phone, Settings tells you which device can change it. On a PC, the change happens on the phone; to give a PC a password of its own instead, you leave the sync group.</p>
+            <p class="fp-try">Try it: change the master password on Ada's phone, then enter the new one on Ada's PC.</p>
+            <p class="fp-where">In the app: Settings &gt; Security &gt; Master password, on the managing phone.</p>
+          </div>
+          <div class="fp-demo__mock">
+            <div class="ss-duo">
+              <div>
+                <p class="ss-duo__label">Ada's phone, the managing device</p>
+                <figure class="mk" data-mk id="ss-mpa" data-ss-link="mp" data-ss-keys="mp.changed" aria-label="Interactive example of Nuvori for Android, not the real app">
+                  <div class="mk-phone">
+                    <div class="mk-app mk-android">
+                      <div class="mk-statusbar" aria-hidden="true"><span>10:24</span><span class="mk-statusbar__icons"><span class="mi mi-signal" aria-hidden="true"></span><span class="mi mi-wifi" aria-hidden="true"></span><span class="mi mi-battery" aria-hidden="true"></span></span></div>
+                      <div class="mk-viewport">
+                        <div class="mk-screen" data-screen="mpa-security">
+                          <div class="mk-appbar mk-appbar--back"><span class="mk-iconbtn" aria-hidden="true"><span class="mi mi-back" aria-hidden="true"></span></span><h4 class="mk-appbar__title">Security</h4></div>
+                          <div class="mk-body">
+                            <h5 class="mk-section-title">Master password</h5>
+                            <p class="mk-small mk-muted">Existing backup files keep their original passwords.</p>
+                            <div class="mk-banner mk-tone-info"><span class="mi mi-info" aria-hidden="true"></span><div class="mk-banner__body"><span>This phone manages your sync group, so a new master password set here applies to every paired device. Each asks for it the next time it opens and syncs.</span></div></div>
+                            <button class="mk-btn mk-btn--outline mk-btn--block" type="button" data-open="mpa-change"><span class="mi mi-key" aria-hidden="true"></span>Change master password</button>
+                            <p class="mk-small mk-muted">Your managing device can still set a new one with fingerprint or face, without removing paired devices. That changes the master password on every paired device, and each asks for the new one when it next opens and syncs.</p>
+                          </div>
+                        </div>
+                      </div>
+                      <div class="mk-dialog" data-overlay="mpa-change" aria-labelledby="mpa-change-h" hidden>
+                        <h4 class="mk-dialog__title" id="mpa-change-h">Change master password</h4>
+                        <div class="mk-input-group"><label for="mpa-cur">Current password</label><input class="mk-input" id="mpa-cur" type="password" autocomplete="off" data-autofocus></div>
+                        <div class="mk-input-group"><label for="mpa-new">New password</label><input class="mk-input" id="mpa-new" type="password" autocomplete="off" data-ss-strength="cp" data-ss-lang="android"></div>
+                        <div class="mk-input-group"><label for="mpa-new2">Confirm new password</label><input class="mk-input" id="mpa-new2" type="password" autocomplete="off" data-ss-confirm="cp"></div>
+                        <p class="ss-msg" data-text="cp.msg" aria-live="polite"></p>
+                        <div class="mk-dialog__actions">
+                          <button class="mk-btn mk-btn--text" type="button" data-close>Cancel</button>
+                          <button class="mk-btn mk-btn--primary" type="button" data-when="cp.ok" data-close data-set="mp.changed" data-toast="Master password changed. Backup files you saved yourself keep their original password. Your other devices ask for the new password the next time they open and sync." hidden>Change password</button>
+                          <button class="mk-btn mk-btn--primary" type="button" data-unless="cp.ok" data-ss-refuse="cp" data-ss-refuse-text="Use at least 12 characters.">Change password</button>
+                        </div>
+                      </div>
+                      <div class="mk-gesture" aria-hidden="true"></div>
+                    </div>
+                  </div>
+                  <figcaption class="mk-cap">
+                    <span>Nuvori for Android, with sample data.</span>
+                    <button class="mk-reset" type="button" data-reset><span class="mi mi-start-over mi--sm" aria-hidden="true"></span>Start over</button>
+                  </figcaption>
+                </figure>
+              </div>
+              <div>
+                <p class="ss-duo__label">Ada's PC</p>
+                <figure class="mk" data-mk id="ss-mpw" data-ss-link="mp" data-ss-keys="mp.changed" aria-label="Interactive example of Nuvori for Windows, not the real app">
+                  <div class="mk-window">
+                    <div class="mk-window__frame mk-app mk-win">
+                      <div class="mk-titlebar" aria-hidden="true"><img src="../../assets/logo-96.webp" alt="" width="16" height="16"><span class="mk-titlebar__name">Nuvori</span><span class="mk-titlebar__controls"><span><span class="mi mi-minus" aria-hidden="true"></span></span><span><span class="mi mi-square" aria-hidden="true"></span></span><span><span class="mi mi-close" aria-hidden="true"></span></span></span></div>
+                      <div class="mk-viewport">
+                        <div class="mk-screen" data-screen="mpw-sync">
+                          <div class="mk-topbar"><h4 class="mk-topbar__title">Devices &amp; sync</h4></div>
+                          <div class="mk-body">
+                            <div class="mk-banner mk-tone-warn" data-when="mp.changed" hidden><span class="mi mi-warning" aria-hidden="true"></span><div class="mk-banner__body" data-unless="mp.pc"><strong>Sync is paused</strong><span>Your phone's master password changed. Enter the new one to resume sync.</span><button class="mk-btn mk-btn--tonal mk-btn--sm" type="button" data-open="mpw-switch">Enter password</button></div></div>
+                            <div class="ss-box">
+                              <h5 class="mk-section-title">Your devices</h5>
+                              <span class="mk-tag mk-tone-ok" data-unless="mp.changed"><span class="mi mi-success" aria-hidden="true"></span>Up to date</span>
+                              <span class="mk-tag mk-tone-warn" data-when="mp.changed" hidden><span class="mi mi-warning" aria-hidden="true"></span>Sync is paused</span>
+                              <dl class="mk-facts"><div><dt>Last synced</dt><dd>Just now</dd></div><div><dt>Auto-sync</dt><dd>On</dd></div></dl>
+                            </div>
+                            <p class="mk-small mk-muted">Paired devices keep the same master password, so the change happens on Ada's phone, under Settings &gt; Security. To give this PC a password of its own instead, leave the sync group under Danger zone.</p>
+                          </div>
+                        </div>
+                      </div>
+                      <div class="mk-dialog" data-overlay="mpw-switch" aria-labelledby="mpw-switch-h" hidden>
+                        <h4 class="mk-dialog__title" id="mpw-switch-h">Enter your phone's new master password</h4>
+                        <p>Ada's phone changed your vault's master password. Paired devices keep the same master password, so enter the new one to keep syncing this PC.</p>
+                        <p class="mk-small mk-muted">Sync is paused until then. This PC still opens with its current password.</p>
+                        <div class="mk-input-group"><label for="mpw-new">New master password</label><input class="mk-input" id="mpw-new" type="password" autocomplete="off" data-autofocus></div>
+                        <div class="mk-dialog__actions">
+                          <button class="mk-btn mk-btn--text" type="button" data-close>Not now</button>
+                          <button class="mk-btn mk-btn--primary" type="button" data-close data-set="mp.pc; mp.changed=false" data-toast="This PC now uses the new master password">Use new password</button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <figcaption class="mk-cap">
+                    <span>Nuvori for Windows, with sample data.</span>
+                    <button class="mk-reset" type="button" data-reset><span class="mi mi-start-over mi--sm" aria-hidden="true"></span>Start over</button>
+                  </figcaption>
+                </figure>
+              </div>
+            </div>
+          </div>
+          <div class="fp-demo__parts">
+            <h4>What each part means</h4>
+            <dl class="fp-parts">
+              <div><dt>Change master password</dt><dd>On when the phone isn't paired, or on the managing phone of a group. Asks for the current password, then the new one twice.</dd></div>
+              <div><dt>Existing backup files keep their original passwords.</dt><dd>A .pvault file you saved before opens with the password it was made with. Google Drive backups move to the new password: Nuvori makes a new one and then deletes this phone's Drive backups that use the old one.</dd></div>
+              <div><dt>New master password (phone) / Sync is paused (PC)</dt><dd>What the other devices show until you type the new password there. Enter password opens Enter the new master password on a phone, or Enter your phone's new master password on a PC.</dd></div>
+              <div><dt>Not now</dt><dd>Keeps the old password on that device for now. It still opens, but doesn't sync until you switch.</dd></div>
+            </dl>
+            <p class="fp-note">On a PC that isn't paired, Change master password is in Settings &gt; Security, with Don't remember it? for a forgotten one.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================== Pairing ============================== -->
+      <section class="fp-section" id="pairing" aria-labelledby="pairing-h">
+        <h2 id="pairing-h">Pairing a PC or another phone</h2>
+        <p class="fp-section__lead">Pairing copies your vault to a new device and adds it to your group. The managing phone shows a QR code, the new device reads it, both show the same code for you to compare, and the vault copies over Wi-Fi, encrypted. Both devices must use the same master password.</p>
+
+        <div class="fp-demo fp-demo--wide" id="pair-devices">
+          <div class="fp-demo__intro">
+            <h3>Add a device</h3>
+            <p>On the managing phone, Devices &amp; sync &gt; Add a device &gt; Create QR asks for the master password, then shows a QR code that works once, for two minutes. On a new phone, tap Scan QR. On a PC, choose Scan phone's QR and use the camera, a picture of the QR, or the setup link. Then both devices show the same code. If they match, confirm on both, and the vault copies.</p>
+            <p>A device that already has items keeps them. Items that differ show up for review.</p>
+            <p class="fp-where">In the app: Devices &amp; sync, on Home or in the navigation rail (Android), or in the sidebar (Windows).</p>
+          </div>
+          <div class="fp-demo__parts">
+            <h4>What each part means</h4>
+            <dl class="fp-parts">
+              <div><dt>Create QR</dt><dd>On the managing device only. Reads Reconnect when the group is full. Another phone says which device to start pairing from.</dd></div>
+              <div><dt>Verify before connecting</dt><dd>Enter this vault's master password. The new device must use the same password before it can receive a copy.</dd></div>
+              <div><dt>Scan QR / Scan phone's QR</dt><dd>Reads the invitation on the new device. On a PC you can also use Read QR image, or paste the Setup link, which starts with nuvori-pair://v3/ and holds a one-time secret.</dd></div>
+              <div><dt>Check this device's password</dt><dd>A new phone that was set up with a different password can switch its empty vault to the group's password here, with Change and pair. Nothing is copied until they match.</dd></div>
+              <div><dt>Compare the code on both devices</dt><dd>Eight characters, such as 3F9A C21B. The same code on both screens means nothing sits between them. Press Codes match on both within two minutes.</dd></div>
+              <div><dt>Copying the vault</dt><dd>The vault travels encrypted over your Wi-Fi. A device that had items saves a backup of them first.</dd></div>
+              <div><dt>Scan Windows QR if the PC cannot reach this phone</dt><dd>The other way round: the PC shows a QR (Show QR to phone) and the phone reads it. Useful when a PC's firewall or network blocks the phone.</dd></div>
+              <div><dt>Use setup link instead</dt><dd>Paste the link from the other device when scanning isn't possible.</dd></div>
+            </dl>
+          </div>
+        </div>
+
+        <div class="fp-demo fp-demo--wide" id="pair-problems">
+          <div class="fp-demo__intro">
+            <h3>When pairing doesn't finish</h3>
+            <p>Each failure says what to change. The most common cause is a network that keeps devices apart, such as guest, hotel or office Wi-Fi. A phone's hotspot gets around it: turn it on, connect the other device to it, and try again with a new QR.</p>
+          </div>
+          <div class="fp-demo__parts">
+            <h4>What each message means</h4>
+            <dl class="fp-parts">
+              <div><dt>The master passwords do not match.</dt><dd>Use the same password on both devices.</dd></div>
+              <div><dt>QR read, but this phone cannot reach the other phone.</dt><dd>Put both on the same Wi-Fi network, not a guest network.</dd></div>
+              <div><dt>Windows did not answer.</dt><dd>Keep the PC's QR open and allow Nuvori through the PC's firewall on this local network.</dd></div>
+              <div><dt>Matching-code confirmation expired</dt><dd>Codes match wasn't pressed on both devices within two minutes. Start again.</dd></div>
+              <div><dt>Try a phone's hotspot</dt><dd>Shown on the phone when the other device couldn't be reached. Open hotspot settings opens your phone's hotspot settings.</dd></div>
+              <div><dt>Some Wi-Fi networks keep devices apart</dt><dd>The same advice on the PC, with Open Wi-Fi settings.</dd></div>
+              <div><dt>This QR isn't a Nuvori pairing invitation.</dt><dd>The PC read a QR code from something else.</dd></div>
+            </dl>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================== Devices & sync ============================== -->
+      <section class="fp-section" id="devices-sync" aria-labelledby="devices-sync-h">
+        <h2 id="devices-sync-h">Devices &amp; sync</h2>
+        <p class="fp-section__lead">Once paired, devices check for each other on their own. Devices &amp; sync says whether every device has your latest changes, lists the devices in your group, and holds the sync settings.</p>
+
+        <div class="fp-demo fp-demo--wide" id="sync-status">
+          <div class="fp-demo__intro">
+            <h3>Is everything in sync?</h3>
+            <p>The card at the top gives one answer, such as Up to date or Waiting for Ada's PC, with a line on why. Sync now checks at once. Wi-Fi and Google Drive count as two ways to carry the same changes: a success on either is a success. Home shows the same answer in one calm line, and raises only what needs you.</p>
+          </div>
+          <div class="fp-demo__parts">
+            <h4>What each state means</h4>
+            <dl class="fp-parts">
+              <div><dt>Up to date</dt><dd>Every device has your latest changes.</dd></div>
+              <div><dt>Syncing changes</dt><dd>A sync is running. The trail under it shows Find, Verify, Sync and Done.</dd></div>
+              <div><dt>Waiting for Ada's PC</dt><dd>That device hasn't confirmed your latest changes yet. It gets them when it's next on the same Wi-Fi, or through Google Drive.</dd></div>
+              <div><dt>Changes still waiting</dt><dd>Changes arrived and are waiting to apply on this device.</dd></div>
+              <div><dt>Conflicts to review</dt><dd>An item changed on two devices before they synced. See <a href="#conflicts">Conflicts</a>.</dd></div>
+              <div><dt>Waiting for new sync keys</dt><dd>After a device is removed, the group moves to new keys. Changes made here stay on this device until they arrive.</dd></div>
+              <div><dt>Sync needs attention</dt><dd>Wi-Fi or Google Drive (or both) couldn't finish, Drive needs you to sign in again, or a device needs a newer Nuvori. The line under it says which.</dd></div>
+              <div><dt>Devices haven't synced in N days</dt><dd>Open Nuvori on the other device, on the same Wi-Fi or with Google Drive connected.</dd></div>
+              <div><dt>Not synced yet</dt><dd>Waiting for the first sync with your devices.</dd></div>
+            </dl>
+          </div>
+        </div>
+
+        <div class="fp-demo fp-demo--wide" id="device-list">
+          <div class="fp-demo__intro">
+            <h3>Devices in this vault</h3>
+            <p>Each device has a card with its state, when it was last seen, and which one manages the group. Open a card's details for when it last connected and synced, what's waiting to go each way, and connection help with the device's Wi-Fi address. Your own device is listed as This device, and you can rename it.</p>
+          </div>
+          <div class="fp-demo__parts">
+            <h4>What each part means</h4>
+            <dl class="fp-parts">
+              <div><dt>Up to date, Waiting, Changes waiting, Not syncing, Needs attention</dt><dd>That device's own state, as seen from here.</dd></div>
+              <div><dt>Managing device</dt><dd>The device that adds and removes devices. See <a href="#managing-device">The managing device</a>.</dd></div>
+              <div><dt>Rename</dt><dd>The name other devices show for this one, up to 40 characters.</dd></div>
+              <div><dt>Connection help</dt><dd>The device's Wi-Fi address, and Try this address when it isn't found on its own.</dd></div>
+              <div><dt>Remove</dt><dd>On the managing device only. On a PC, Devices says which phone can remove a device.</dd></div>
+            </dl>
+          </div>
+        </div>
+
+        <div class="fp-demo fp-demo--wide" id="auto-sync">
+          <div class="fp-demo__intro">
+            <h3>Automatic sync</h3>
+            <p>Nuvori checks your paired devices while it can reach them on Wi-Fi. You choose how often, and whether it checks as soon as Nuvori opens. Paused, it still checks once when you save a change or press Sync now.</p>
+          </div>
+          <div class="fp-demo__parts">
+            <h4>What each part means</h4>
+            <dl class="fp-parts">
+              <div><dt>Automatic sync</dt><dd>On: checks every 30 seconds, 1, 5 or 15 minutes. On Windows: Sync automatically.</dd></div>
+              <div><dt>Sync when Nuvori opens</dt><dd>Checks once each time you open the app.</dd></div>
+              <div><dt>Add Auto sync tile</dt><dd>A Quick Settings tile to pause and resume automatic sync (Android).</dd></div>
+              <div><dt>Optional device address</dt><dd>On Windows: an address to try when the phone isn't found on its own.</dd></div>
+              <div><dt>Recent sync activity</dt><dd>On Windows: what synced while you were away.</dd></div>
+            </dl>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================== Google Drive sync ============================== -->
+      <section class="fp-section" id="drive-sync" aria-labelledby="drive-sync-h">
+        <h2 id="drive-sync-h">Google Drive sync</h2>
+        <p class="fp-section__lead">Wi-Fi sync needs your devices on the same network. To sync when they're apart, connect your own Google Drive on each device. It's optional and uses no Nuvori server.</p>
+
+        <div class="fp-demo fp-demo--wide" id="drive-sync-card">
+          <div class="fp-demo__intro">
+            <h3>Sync when your devices are apart</h3>
+            <p>Each device encrypts its changes before they leave it and puts them in a hidden Nuvori folder in your Drive. The others fetch them from there. Nuvori can't see your other Drive files, and Google can't read what Nuvori stores. Connect the same Google account on each device.</p>
+            <p class="fp-where">In the app: Devices &amp; sync, under Automatic sync (Android) or below Your devices (Windows).</p>
+          </div>
+          <div class="fp-demo__parts">
+            <h4>What each part means</h4>
+            <dl class="fp-parts">
+              <div><dt>Connect Google Drive</dt><dd>Signs in with Google. On a phone it reads Waiting for Google… while you sign in; on a PC, Finish signing in in your browser.</dd></div>
+              <div><dt>Works anywhere, Google can't read it, Only a hidden Nuvori folder, One account for all devices</dt><dd>What Drive sync does and doesn't do, shown before you connect.</dd></div>
+              <div><dt>On, Syncing, Sign in again, Needs attention</dt><dd>Drive's state on this device. Sign in again means Google ended the sign-in; changes don't go through Drive until you do.</dd></div>
+              <div><dt>Check Google Drive every</dt><dd>15 seconds, 1 minute, 5 minutes, or Sync now only.</dd></div>
+              <div><dt>Stored in your Drive: Encrypted changes only</dt><dd>On Windows: what Drive holds for sync. Backups are separate. See <a href="#backups">Backups</a>.</dd></div>
+              <div><dt>Disconnect</dt><dd>Stops Drive sync on this device only. Wi-Fi sync carries on.</dd></div>
+            </dl>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================== Conflicts ============================== -->
+      <section class="fp-section" id="conflicts" aria-labelledby="conflicts-h">
+        <h2 id="conflicts-h">Conflicts</h2>
+        <p class="fp-section__lead">When the same item changes on two devices before they sync, Nuvori keeps both versions and asks you which one to keep. Nothing is lost while it waits.</p>
+
+        <div class="fp-demo fp-demo--wide" id="conflict-review">
+          <div class="fp-demo__intro">
+            <h3>Conflicts to review</h3>
+            <p>Devices &amp; sync and Home say how many records were changed on two devices. Review shows the two versions side by side: the one on this device and the incoming one. Pick one and confirm. For a note, you can also keep both edits.</p>
+          </div>
+          <div class="fp-demo__parts">
+            <h4>What each part means</h4>
+            <dl class="fp-parts">
+              <div><dt>On this device / Incoming version</dt><dd>The two versions. On Windows: This PC and your phone, with the newer one marked Newer.</dd></div>
+              <div><dt>Keep this device's version</dt><dd>The other devices get this version. On Windows: Keep this PC's version.</dd></div>
+              <div><dt>Use incoming version</dt><dd>This device takes the other version. On Windows: Keep phone version.</dd></div>
+              <div><dt>Keep both edits</dt><dd>Notes only: both texts are kept in the note.</dd></div>
+              <div><dt>Confirm choice</dt><dd>A last check before the choice is applied. Go back changes your mind.</dd></div>
+              <div><dt>Nothing to review</dt><dd>On Windows, when every conflict is settled.</dd></div>
+            </dl>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================== The managing device ============================== -->
+      <section class="fp-section" id="managing-device" aria-labelledby="managing-device-h">
+        <h2 id="managing-device-h">The managing device</h2>
+        <p class="fp-section__lead">One Android phone or tablet runs the group. It invites devices, removes them and sets the shared master password. A Windows PC can't take this role.</p>
+
+        <div class="fp-demo fp-demo--wide" id="managing-role">
+          <div class="fp-demo__intro">
+            <h3>Handing over the managing role</h3>
+            <p>To move the role to another phone or tablet, offer it from the managing device, accept it on the other one, then complete the transfer on the managing device. Each step needs that device, so the role can't move by accident. Either side can cancel until the end.</p>
+            <p class="fp-where">In the app: Devices &amp; sync &gt; Managing role.</p>
+          </div>
+          <div class="fp-demo__parts">
+            <h4>What each part means</h4>
+            <dl class="fp-parts">
+              <div><dt>Offer, Accept, Complete</dt><dd>The three steps, shown on both devices.</dd></div>
+              <div><dt>Offer to Living room tablet</dt><dd>Step 1 of 3, on the managing device. It then shows Waiting for Living room tablet to accept.</dd></div>
+              <div><dt>Accept managing role</dt><dd>Step 2 of 3, on the other device. Home also shows Accept managing role?</dd></div>
+              <div><dt>Complete transfer</dt><dd>Step 3, on the old managing device. The other device then shows This device now manages the sync group.</dd></div>
+              <div><dt>Cancel transfer</dt><dd>Stops the handover on either device.</dd></div>
+              <div><dt>Managing role is moving to …</dt><dd>What a PC shows while the role moves.</dd></div>
+            </dl>
+          </div>
+        </div>
+
+        <div class="fp-demo fp-demo--wide" id="remove-device">
+          <div class="fp-demo__intro">
+            <h3>Removing a device</h3>
+            <p>The managing device can remove any other device. The removed device doesn't need to approve, and it keeps what it already had, but it can't read anything you add later: the group moves to new sync keys. It shows Removed from sync and works on its own.</p>
+          </div>
+          <div class="fp-demo__parts">
+            <h4>What each part means</h4>
+            <dl class="fp-parts">
+              <div><dt>Remove Living room tablet?</dt><dd>The confirm dialog. It warns when that device is behind or on an older Nuvori, and the button then reads Remove anyway.</dd></div>
+              <div><dt>Removed devices</dt><dd>A list of devices that left, each marked Removed.</dd></div>
+              <div><dt>Removed from sync / This PC was removed from the sync group</dt><dd>What the removed device shows. Its items stay.</dd></div>
+            </dl>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================== Backups ============================== -->
+      <section class="fp-section" id="backups" aria-labelledby="backups-h">
+        <h2 id="backups-h">Backups</h2>
+        <p class="fp-section__lead">Sync keeps devices in step, so a mistake syncs too. A backup is a whole copy from one moment, which you can restore on a new phone. Nuvori can keep one in your own Google Drive on a schedule, or save a .pvault file you keep yourself. Both open only with your master password.</p>
+
+        <div class="fp-demo fp-demo--wide" id="drive-backup">
+          <div class="fp-demo__intro">
+            <h3>Google Drive backup</h3>
+            <p>Turn it on, confirm your master password, and pick how often. Each device backs up on its own schedule and keeps its newest two backups in a hidden Nuvori folder. A phone restores them. A PC's backups restore on a phone too.</p>
+            <p class="fp-where">In the app: Settings &gt; Backup and import (Android), or Backups (Windows).</p>
+          </div>
+          <div class="fp-demo__parts">
+            <h4>What each part means</h4>
+            <dl class="fp-parts">
+              <div><dt>Back up every</dt><dd>Hour, Day, Week or Month.</dd></div>
+              <div><dt>Protect Drive backups</dt><dd>Asks for your current master password, which the backups open with.</dd></div>
+              <div><dt>Last backup / Back up now</dt><dd>When the last backup finished, and a button to make one at once.</dd></div>
+              <div><dt>Opens with</dt><dd>On Windows: the master password from that date. After a password change, the PC asks once for the new one so it can keep backing up (Needs your password).</dd></div>
+              <div><dt>Turn off</dt><dd>Stops new backups on this device.</dd></div>
+            </dl>
+          </div>
+        </div>
+
+        <div class="fp-demo fp-demo--wide" id="backup-health">
+          <div class="fp-demo__intro">
+            <h3>Reminders when a backup is old or failing</h3>
+            <p>Home warns when the last backup is much older than its schedule, when there has never been one, or when several in a row didn't finish. A phone that is your only copy of the vault also gets a one-time nudge to keep a second copy.</p>
+          </div>
+          <div class="fp-demo__parts">
+            <h4>What each message means</h4>
+            <dl class="fp-parts">
+              <div><dt>Your last backup was N days ago</dt><dd>At least twice the schedule, and at least 7 days. Back up now makes one.</dd></div>
+              <div><dt>Your vault hasn't been backed up yet</dt><dd>Backup is on, but none has finished.</dd></div>
+              <div><dt>Your last 3 backups didn't finish</dt><dd>With Sign in again when Google asks for it. A notification says the same: Google Drive backups aren't finishing.</dd></div>
+              <div><dt>Protect against a lost phone</dt><dd>Shown on a phone with 20 or more items and no recent copy anywhere else, with Turn on Google Drive backup and Pair a computer. It stays quiet for 14 days after a backup or export.</dd></div>
+            </dl>
+          </div>
+        </div>
+
+        <div class="fp-demo fp-demo--wide" id="check-backup">
+          <div class="fp-demo__intro">
+            <h3>Check a backup</h3>
+            <p>Check a backup downloads this device's newest Google Drive backup, opens it with the password you type and counts what it holds. Nothing in your vault changes, and nothing of the backup is kept. It's worth doing after a password change, and every few months.</p>
+          </div>
+          <div class="fp-demo__parts">
+            <h4>What each result means</h4>
+            <dl class="fp-parts">
+              <div><dt>Opens with your password</dt><dd>With the number of items and photos, and when it was made.</dd></div>
+              <div><dt>Wrong password</dt><dd>The backup was made with another password, perhaps one from before a change.</dd></div>
+              <div><dt>Damaged, or made by a newer Nuvori</dt><dd>The file can't be read here. Update Nuvori, or make a new backup.</dd></div>
+              <div><dt>No backup, Sign in again</dt><dd>There is nothing to check yet, or Google needs you to sign in.</dd></div>
+            </dl>
+          </div>
+        </div>
+
+        <div class="fp-demo fp-demo--wide" id="backup-file">
+          <div class="fp-demo__intro">
+            <h3>Encrypted backup files</h3>
+            <p>Export encrypted backup saves the whole vault to a .pvault file wherever you choose, protected by your master password. Either app can restore it. A file you saved keeps the password it was made with, even after you change your master password.</p>
+            <p class="fp-where">In the app: Settings &gt; Backup and import &gt; Encrypted backup (Android), or Settings &gt; Your data (Windows).</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================== Restoring ============================== -->
+      <section class="fp-section" id="restore" aria-labelledby="restore-h">
+        <h2 id="restore-h">Restoring a backup</h2>
+        <p class="fp-section__lead">Restoring replaces the vault on this device with the backup's contents. You see what the backup holds before anything is replaced, and the device keeps its own current master password.</p>
+
+        <div class="fp-demo fp-demo--wide" id="restore-backup">
+          <div class="fp-demo__intro">
+            <h3>Replace this vault with the backup?</h3>
+            <p>On a phone, Find backups in Google Drive lists the backups from all your phones, with their date and size. Pick one, type the master password it was made with, and Check backup. On either app you can also restore a .pvault file. A review then says what the backup holds before you replace anything.</p>
+            <p>A restored vault starts fresh: it isn't paired with any device. Pair your other devices again afterwards. A managing phone is asked to hand over its role first.</p>
+          </div>
+          <div class="fp-demo__parts">
+            <h4>What each part means</h4>
+            <dl class="fp-parts">
+              <div><dt>Master password of the backup</dt><dd>The password the backup was made with, which may be an older one.</dd></div>
+              <div><dt>The backup has N items…</dt><dd>What's inside: items, authenticators, groups, photos and passkeys.</dd></div>
+              <div><dt>Move managing role first / Export a backup first</dt><dd>Suggestions before you replace a vault that manages a group, or that holds items not saved anywhere else.</dd></div>
+              <div><dt>Replace vault</dt><dd>Replaces the vault. Restore anyway does the same after a warning.</dd></div>
+              <div><dt>Unlock with your current master password, not the backup's</dt><dd>The device keeps its own password after a restore.</dd></div>
+              <div><dt>Reconnect your other devices</dt><dd>The steps to pair your devices with the restored vault.</dd></div>
+              <div><dt>Restore from backup (Windows)</dt><dd>A PC restores a .pvault file from Settings &gt; Your data. Restoring a Google Drive backup on a PC isn't built yet; restore it on a phone and pair the PC.</dd></div>
+            </dl>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================== Forgot your master password ============================== -->
+      <section class="fp-section" id="forgot" aria-labelledby="forgot-h">
+        <h2 id="forgot-h">Forgot your master password</h2>
+        <p class="fp-section__lead">Nuvori can't reset a forgotten master password. But while fingerprint or face unlock (on a phone) or Windows Hello (on a PC) is still turned on and valid, it can stand in for the password once, so you can set a new one.</p>
+
+        <div class="fp-demo fp-demo--wide" id="forgot-password">
+          <div class="fp-demo__intro">
+            <h3>Forgot it?</h3>
+            <p>On the phone's lock screen, Forgot it? offers Unlock with fingerprint or face when that unlock is still valid. Confirm it's you, then set a new master password. Everything on the device is kept. On a PC, Forgot the password or starting over? offers Unlock with Windows Hello in the same way.</p>
+            <p>In a group, only the managing phone sets the new password, and the other devices then ask for it. Any other device sends you to the managing device. Without a valid fingerprint, face or Windows Hello, the password can't be recovered.</p>
+          </div>
+          <div class="fp-demo__parts">
+            <h4>What each part means</h4>
+            <dl class="fp-parts">
+              <div><dt>Unlock with fingerprint or face / Unlock with Windows Hello</dt><dd>Opens the vault in place of the password. Then Set a new master password.</dd></div>
+              <div><dt>Set a new master password</dt><dd>A new password that follows the usual rule, typed twice.</dd></div>
+              <div><dt>Paired, not the managing device</dt><dd>Set the new password on the managing device first. This device then asks for it.</dd></div>
+              <div><dt>Start fresh on this PC</dt><dd>The last way out on a PC: it erases this PC's vault so you can pair it again. See <a href="../windows/">the Windows page</a>.</dd></div>
+            </dl>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================== Lost or replaced phone ============================== -->
+      <section class="fp-section" id="lost-phone" aria-labelledby="lost-phone-h">
+        <h2 id="lost-phone-h">A lost or replaced phone</h2>
+        <p class="fp-section__lead">If the managing phone is lost, another of your devices takes over the group. If you're moving to a new phone, a checklist walks you through it so nothing is left behind on the old one.</p>
+
+        <div class="fp-demo fp-demo--wide" id="mark-lost">
+          <div class="fp-demo__intro">
+            <h3>Mark as lost</h3>
+            <p>When a device hasn't been seen for over a week, its card offers Mark as lost. Your other devices then stop taking changes from it. If it was the managing device, one of your phones or tablets becomes the managing device and starts a new group, and your PC pairs with it. You can undo this if it turns up.</p>
+            <p>If no device with your vault is left, start on the new phone with <a href="#phone-gone">My old phone is gone</a>.</p>
+          </div>
+          <div class="fp-demo__parts">
+            <h4>What each part means</h4>
+            <dl class="fp-parts">
+              <div><dt>Mark Ada's phone as lost?</dt><dd>This device stops taking changes from it. Your items stay. You can undo this.</dd></div>
+              <div><dt>Make this the managing device</dt><dd>Then Start new group: this phone or tablet runs the group from now on.</dd></div>
+              <div><dt>Lost Ada's phone? / Mark as lost (Windows)</dt><dd>The PC can stop trusting a lost managing phone, then pair with the new managing device.</dd></div>
+              <div><dt>Ada's phone is back / It's back</dt><dd>Undoes the mark.</dd></div>
+            </dl>
+          </div>
+        </div>
+
+        <div class="fp-demo fp-demo--wide" id="replace-phone">
+          <div class="fp-demo__intro">
+            <h3>Replace this phone</h3>
+            <p>A six-step checklist on the managing phone for moving to a new one: pair the new phone, make it the managing device, connect Google Drive sync and backup there, pair your watch, then leave the group and empty the old phone. Each step says Done, To do, or which phone it's on.</p>
+            <p class="fp-where">In the app: Devices &amp; sync &gt; Replace this phone. It shows on its own while a handover is under way.</p>
+          </div>
+          <div class="fp-demo__parts">
+            <h4>What each part means</h4>
+            <dl class="fp-parts">
+              <div><dt>Pair your watch</dt><dd>The watch pairs with one phone. See <a href="../android/">the Android page</a>.</dd></div>
+              <div><dt>Leave and empty this phone</dt><dd>The last step, so the old phone holds nothing when you give it away. Emptied items wait in Recently deleted for 30 days on that phone, so empty it once you're sure.</dd></div>
+              <div><dt>Not replacing a phone? Hide this checklist</dt><dd>Hides it.</dd></div>
+            </dl>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================== Leaving a group ============================== -->
+      <section class="fp-section" id="leave" aria-labelledby="leave-h">
+        <h2 id="leave-h">Leaving a group</h2>
+        <p class="fp-section__lead">A device can leave its sync group and keep working on its own. You choose whether it keeps a copy of the vault or starts empty.</p>
+
+        <div class="fp-demo fp-demo--wide" id="leave-group">
+          <div class="fp-demo__intro">
+            <h3>Leave the group</h3>
+            <p>Any device except the managing one can leave. The managing device hands its role over first, or starts a separate group of its own instead.</p>
+          </div>
+          <div class="fp-demo__parts">
+            <h4>What each part means</h4>
+            <dl class="fp-parts">
+              <div><dt>Keep this device's items</dt><dd>The device keeps its copy, works alone, and gets no more changes.</dd></div>
+              <div><dt>Leave and empty this device</dt><dd>Moves its items to Recently deleted for 30 days. Sync first so your other devices have everything.</dd></div>
+              <div><dt>Start a separate group on this device instead</dt><dd>For the managing device: it keeps its items and starts a new group, and the others stop syncing with it.</dd></div>
+              <div><dt>Leave the sync group? (Windows)</dt><dd>Keep this PC's items or Start with an empty vault, with a last check before it empties.</dd></div>
+            </dl>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================== What stays on each device ============================== -->
+      <section class="fp-section" id="per-device" aria-labelledby="per-device-h">
+        <h2 id="per-device-h">What stays on each device</h2>
+        <p class="fp-section__lead">Sync shares your vault, not everything about each device.</p>
+        <div class="ss-split">
+          <div>
+            <h3>Shared across the group</h3>
+            <ul>
+              <li>Your items: logins, passkeys, cards, codes, notes and the rest</li>
+              <li>The master password</li>
+              <li>Colors you pick, once each device has synced on Wi-Fi</li>
+              <li>Device names</li>
+            </ul>
+          </div>
+          <div>
+            <h3>Kept on each device</h3>
+            <ul>
+              <li>Fingerprint, face or Windows Hello unlock</li>
+              <li>Sync settings and how often it checks</li>
+              <li>The Google Drive connection (each device signs in with the same account)</li>
+              <li>Its own Google Drive backups</li>
+              <li>Recently deleted, previous passwords (up to 10) and passkey history</li>
+              <li>Activity, password health results and most-used counts</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="fp-next" aria-labelledby="next-h">
+        <h2 id="next-h">Next</h2>
+        <p>See each app screen by screen: <a href="../android/">Nuvori for Android and Wear OS</a>, <a href="../windows/">Nuvori for Windows</a> and <a href="../extension/">the browser extension</a>. The <a href="../../faq/">FAQ</a> answers the why, and <a href="../../#download">the download section</a> has the apps.</p>
+      </section>
+    </div>
+  </main>
+
+  <footer class="foot">
+    <div class="wrap foot__inner">
+      <div class="foot__brand">
+        <a class="brand" href="../../"><img src="../../assets/logo-96.webp" alt="" width="30" height="30" loading="lazy" decoding="async">Nuvori</a>
+        <p>Yours, by design.</p>
+      </div>
+      <nav class="foot__nav" aria-label="Footer">
+        <div>
+          <p class="foot__head">Guides</p>
+          <ul>
+            <li><a href="../../features/">Features</a></li>
+            <li><a href="../../browsers/">Browsers</a></li>
+            <li><a href="../../import-passwords/">Import passwords</a></li>
+            <li><a href="../../android/">Android</a></li>
+          </ul>
+        </div>
+        <div>
+          <p class="foot__head">Help</p>
+          <ul>
+            <li><a href="../../faq/">FAQ</a></li>
+            <li><a href="https://github.com/santoshkanumuri/vault_apk_windows/issues" target="_blank" rel="noopener">Report an issue</a></li>
+            <li><a href="https://docs.google.com/forms/d/e/1FAIpQLSeRYpiuXKW2HwlzFx-wK_J8wFL1630JriA-IfdmaA2KCeuSaw/viewform" target="_blank" rel="noopener">Join testing</a></li>
+          </ul>
+        </div>
+        <div>
+          <p class="foot__head">Nuvori</p>
+          <ul>
+            <li><a href="../../#download">Download</a></li>
+            <li><a href="../../privacy/">Privacy policy</a></li>
+            <li><a href="../../terms/">Terms of service</a></li>
+            <li><a href="https://github.com/santoshkanumuri/vault_apk_windows">Windows app on GitHub</a></li>
+            <li><a href="https://github.com/santoshkanumuri/vault_apk">Android app on GitHub</a></li>
+          </ul>
+        </div>
+      </nav>
+      <p class="foot__fine">© <span data-year>2026</span> Nuvori. Microsoft Store, Google Play, Wear OS and the browser names on this site are trademarks of their owners.</p>
+    </div>
+  </footer>
+
+  <div class="snack" id="snack" role="status" aria-live="polite"></div>
+  <script src="../../site.js?v=20261123" defer></script>
+  <script src="../mock.js?v=20261203" defer></script>
+  <script src="setup-and-sync.js?v=20261203" defer></script>
+</body>
+</html>
