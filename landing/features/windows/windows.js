@@ -169,4 +169,281 @@
       if (copy) { e.preventDefault(); copy.click(); }
     }
   });
+  /* ---------- Cards and vault care ---------- */
+  function on(v) { return v !== undefined && v !== null && v !== false && v !== "" && v !== "0"; }
+
+  /* Lists that follow the state. data-moves="key>list key>list" with data-home="list": the row sits
+     in the first list whose key is on. data-count-of="selector": how many of those rows show
+     (data-count-any: how many there are), written with data-count-one or data-count-many ({n});
+     data-count-hide0 hides it at none. data-some-of and data-none-of show an element while some,
+     or none, of those rows show. A row shows when it has no hidden attribute of its own. */
+  function shown(scope, sel, any) {
+    return Array.prototype.filter.call(scope.querySelectorAll(sel), function (el) { return any || !el.hidden; }).length;
+  }
+  function refresh(mock) {
+    mock.querySelectorAll("[data-moves]").forEach(function (row) {
+      var to = row.getAttribute("data-home");
+      row.getAttribute("data-moves").split(" ").some(function (rule) {
+        var p = rule.split(">");
+        if (on(M.get(mock, p[0]))) { to = p[1]; return true; }
+        return false;
+      });
+      var list = mock.querySelector('[data-list="' + to + '"]');
+      if (list && row.parentElement !== list) list.appendChild(row);
+    });
+    /* Sign-ins: the provider chips and the account picker together. */
+    mock.querySelectorAll("[data-pf]").forEach(function (bar) {
+      var keys = bar.getAttribute("data-pf").split(" "), prov = M.get(mock, keys[0]) || "", acct = M.get(mock, keys[1]) || "";
+      (bar.closest("[data-screen]") || mock).querySelectorAll("[data-kind][data-acct-key]").forEach(function (row) {
+        var a = M.get(mock, row.getAttribute("data-acct-key")) || "";
+        row.mkOutFilter = !((!prov || row.getAttribute("data-kind") === prov) && (!acct || (acct === "none" ? !a : a === acct)));
+      });
+    });
+    mock.querySelectorAll("[data-search]").forEach(function (input) { input.dispatchEvent(new Event("input", { bubbles: true })); });
+    counts(mock);
+  }
+  function counts(mock) {
+    mock.querySelectorAll("[data-count-of]").forEach(function (el) {
+      var n = shown(mock, el.getAttribute("data-count-of"), el.hasAttribute("data-count-any"));
+      var text = (n === 1 && el.getAttribute("data-count-one")) || el.getAttribute("data-count-many");
+      el.textContent = text ? text.replace("{n}", n) : String(n);
+      if (el.hasAttribute("data-count-hide0")) el.hidden = n === 0;
+    });
+    mock.querySelectorAll("[data-some-of]").forEach(function (el) { el.hidden = shown(mock, el.getAttribute("data-some-of")) === 0; });
+    mock.querySelectorAll("[data-none-of]").forEach(function (el) { el.hidden = shown(mock, el.getAttribute("data-none-of")) > 0; });
+    mock.querySelectorAll("[data-sites-count]").forEach(function (el) {
+      var scope = el.closest("[data-screen]") || mock, sites = shown(scope, "[data-item-group]"), methods = shown(scope, ".w-method");
+      el.hidden = sites === 0;
+      el.textContent = sites + (sites === 1 ? " site · " : " sites · ") + methods + (methods === 1 ? " sign-in method" : " sign-in methods");
+    });
+  }
+  /* Typing in a search box hides rows, so the counts follow it. */
+  document.addEventListener("input", function (e) {
+    var t = e.target instanceof Element ? e.target : null, mock = t && t.matches("[data-search]") && mockOf(t);
+    if (mock && mock.querySelector("[data-count-of],[data-some-of],[data-none-of],[data-sites-count]")) counts(mock);
+  });
+  /* After the engine has applied a change: a press can set several keys before it redraws. */
+  document.addEventListener("mk:state", function (e) {
+    var mock = e.target;
+    if (mock.mkPending || !mock.querySelector("[data-moves],[data-count-of],[data-some-of],[data-none-of],[data-pf],[data-sites-count]")) return;
+    mock.mkPending = true;
+    Promise.resolve().then(function () { mock.mkPending = false; refresh(mock); });
+  });
+
+  /* "Hides in 30 s": data-countdown="key" counts down once a press turns the key on, then turns it off. */
+  document.addEventListener("mk:state", function (e) {
+    var mock = e.target, key = e.detail.key;
+    if (!on(e.detail.value)) return;
+    mock.querySelectorAll("[data-countdown]").forEach(function (el) {
+      if (el.getAttribute("data-countdown") !== key) return;
+      var n = +el.getAttribute("data-countdown-from") || 30, text = el.getAttribute("data-countdown-text");
+      var paint = function () { if (text) el.textContent = text.replace("{n}", n); };
+      clearInterval(el.mkTimer);
+      paint();
+      el.mkTimer = setInterval(function () {
+        if (!el.isConnected || !on(M.get(mock, key))) { clearInterval(el.mkTimer); return; }
+        n -= 1;
+        if (n > 0) { paint(); return; }
+        clearInterval(el.mkTimer);
+        M.set(mock, key, false);
+      }, 1000);
+    });
+  });
+
+  /* Card rules, as the app's src/lib/cardRules.ts and src/lib/cardColors.ts. */
+  function digitsOf(s) { return String(s == null ? "" : s).replace(/\D/g, ""); }
+  function luhn(d) {
+    var sum = 0, dbl = false;
+    for (var i = d.length - 1; i >= 0; i--) { var x = +d[i]; if (dbl) { x *= 2; if (x > 9) x -= 9; } sum += x; dbl = !dbl; }
+    return d.length > 0 && sum % 10 === 0;
+  }
+  function detect(d) {
+    if (!d) return "";
+    var first = function (n) { return d.length >= n ? +d.slice(0, n) : -1; };
+    var two = first(2), three = first(3), four = first(4), six = first(6);
+    if (d[0] === "4") return "Visa";
+    if ((two >= 51 && two <= 55) || (four >= 2221 && four <= 2720)) return "Mastercard";
+    if (two === 34 || two === 37) return "American Express";
+    if (two === 60) return four === -1 ? "" : four === 6011 ? "Discover" : "RuPay";
+    if (two === 65) return six === -1 ? "" : six >= 652150 && six <= 653149 ? "RuPay" : "Discover";
+    if (three === 508 || two === 81 || two === 82) return "RuPay";
+    if ((three >= 644 && three <= 649) || (six >= 622126 && six <= 622925)) return "Discover";
+    if (four >= 3528 && four <= 3589) return "JCB";
+    if (two === 62) return "UnionPay";
+    if ((three >= 300 && three <= 305) || two === 36 || two === 38 || two === 39) return "Diners Club";
+    return "";
+  }
+  var NET = { visa: "visa", mastercard: "mastercard", americanexpress: "amex", amex: "amex", rupay: "rupay", discover: "discover", jcb: "jcb", unionpay: "unionpay", chinaunionpay: "unionpay", dinersclub: "diners", diners: "diners" };
+  var NET_WORD = { visa: "Visa", mastercard: "Mastercard", amex: "Amex", rupay: "RuPay", discover: "Discover", jcb: "JCB", unionpay: "UnionPay", diners: "Diners" };
+  function netKey(name) { return NET[String(name || "").toLowerCase().replace(/[\s-]/g, "")] || "other"; }
+  function netWord(name) { var k = netKey(name); return k === "other" ? String(name || "").trim() : NET_WORD[k]; }
+  function grouped(d, amex) {
+    var sizes = amex ? [4, 6, 5] : [], out = [], at = 0, i;
+    for (i = 0; !amex && i < Math.ceil(d.length / 4); i++) sizes.push(4);
+    sizes.forEach(function (n) { if (at < d.length) { out.push(d.slice(at, at + n)); at += n; } });
+    if (at < d.length) out.push(d.slice(at));
+    return out.join(" ");
+  }
+  function masked(d) {
+    if (d.length < 4) return { dots: "•••• •••• •••• ", last: (d + "••••").slice(0, 4) };
+    var g = grouped(new Array(d.length - 3).join("•") + d.slice(-4), d.length === 15);
+    return { dots: g.slice(0, -4), last: g.slice(-4) };
+  }
+  function typeExpiry(v) {
+    var d = ((/^\s*\d\s*[/\-. ]/.test(v) ? "0" : "") + digitsOf(v)).slice(0, 4);
+    return d.length > 2 ? d.slice(0, 2) + "/" + d.slice(2) : d;
+  }
+  function parseExpiry(v) {
+    var s = String(v).trim(), m = /^(\d{1,2})\s*[/\-. ]\s*(\d{2}|\d{4})$/.exec(s), month, year;
+    if (m) { month = +m[1]; year = +m[2]; } else if (/^\d{4}$/.test(s)) { month = +s.slice(0, 2); year = +s.slice(2); } else return null;
+    if (year < 100) year += 2000;
+    return { month: month, year: year, valid: month >= 1 && month <= 12 };
+  }
+  function expiryEnd(x) { return new Date(x.year, x.month, 1).getTime() - 1; }
+  function inkFor(hex) {
+    var n = parseInt(String(hex).slice(1), 16) || 0;
+    var lin = function (c) { var v = c / 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+    var l = 0.2126 * lin(n >> 16 & 255) + 0.7152 * lin(n >> 8 & 255) + 0.0722 * lin(n & 255);
+    return { ink: (l + 0.05) / 0.05 >= 1.05 / (l + 0.05) ? "#000000" : "#FFFFFF", outline: l > 0.9 || l < 0.03 };
+  }
+
+  /* Add card: the preview, the network as you type, and checks that warn but never block. */
+  function addCard(form, saving) {
+    var mock = mockOf(form), get = function (n) { return form.querySelector('[data-ac="' + n + '"]'); };
+    var set = function (k, v) { M.set(mock, k, v); };
+    var num = get("number"), exp = get("exp"), code = get("code");
+    var d = digitsOf(num.value).slice(0, 19), detected = detect(d);
+    var caret = num.selectionStart == null ? num.value.length : num.selectionStart;
+    var before = digitsOf(num.value.slice(0, caret)).length, value = grouped(d, detected === "American Express");
+    if (num.value !== value) {
+      num.value = value;
+      if (document.activeElement === num) {
+        var pos = 0;
+        for (var seen = 0; pos < value.length && seen < before; pos++) if (/\d/.test(value[pos])) seen++;
+        num.setSelectionRange(pos, pos);
+      }
+    }
+    var e = typeExpiry(exp.value);
+    if (exp.value !== e) exp.value = e;
+    var c = digitsOf(code.value).slice(0, 4);
+    if (code.value !== c) code.value = c;
+    var typed = get("net").value, network = typed.trim() ? typed : detected, len = netKey(network) === "amex" ? 4 : 3;
+    var parsed = parseExpiry(e), month = e.length >= 2 ? +e.slice(0, 2) : null, today = new Date();
+    var past = Boolean(parsed && parsed.valid && expiryEnd(parsed) < today.getTime());
+    var thisMonth = Boolean(parsed && parsed.valid && !past && parsed.year === today.getFullYear() && parsed.month === today.getMonth() + 1);
+    var tried = form.mkAttempted;
+    var errors = {
+      caerrname: tried && !get("name").value.trim() ? "Add a name." : "",
+      caerrnum: tried && d.length < 12 ? "Enter the full card number." : "",
+      caerrexp: month !== null && (month < 1 || month > 12) ? "Month must be 01 to 12." : tried && e !== "" && !(parsed && parsed.valid) ? "Enter the expiry as MM/YY." : ""
+    };
+    var luhnBad = d.length >= 12 && !luhn(d), mask = masked(d);
+    set("catitle", get("name").value.trim() || "New card");
+    set("cakind", get("kind").value);
+    set("cadots", mask.dots);
+    set("calast", mask.last);
+    set("caholder", get("holder").value.trim() || " ");
+    set("caexp", e || "--/--");
+    set("canetface", netWord(network));
+    set("catag", Boolean(detected));
+    set("catagtext", netWord(detected) + " detected");
+    set("cahint2", !detected && d.length >= 2);
+    set("caluhn", luhnBad);
+    set("canethint", typed.trim() ? "You typed this. Clear it to use the detected network." : detected ? "Filled in from the number until you change it." : "");
+    set("cacodehint", c && c.length !== len ? (netWord(network) || "This card's") + " codes have " + len + " digits." : len === 4 ? "4 digits, printed on the front." : "3 digits, on the back.");
+    set("caexpnote", past ? "This date has passed. Save it only to keep an old card on record." : thisMonth ? "Expires at the end of this month." : "");
+    Object.keys(errors).forEach(function (k) { set(k, errors[k]); });
+    get("name").setAttribute("aria-invalid", String(Boolean(errors.caerrname)));
+    num.setAttribute("aria-invalid", String(Boolean(errors.caerrnum)));
+    exp.setAttribute("aria-invalid", String(Boolean(errors.caerrexp)));
+    var face = form.querySelector("[data-preview]"), key = netKey(network);
+    if (face) face.setAttribute("data-net", key === "other" ? "" : key);
+    var hasErrors = Boolean(errors.caerrname || errors.caerrnum || errors.caerrexp);
+    var warnings = [luhnBad ? "number" : "", past ? "expiry" : ""].filter(Boolean), warnKey = warnings.join();
+    set("cawarntitle", warnings.length === 1 ? "One detail looks off" : "Two details look off");
+    set("cawarnbody", warnings.length === 1 ? "Fix it, or select Save card again to keep it as typed." : "Fix them, or select Save card again to keep them as typed.");
+    if (saving && !hasErrors && warnings.length && form.mkAcked !== warnKey) { form.mkAcked = warnKey; saving = false; }
+    else if (saving && !hasErrors) { form.mkAcked = undefined; M.toast(mock, "Card saved"); }
+    set("cachk", Boolean(tried && hasErrors));
+    set("cawarn", !hasErrors && warnings.length > 0 && form.mkAcked === warnKey);
+    if (saving && hasErrors) { var bad = form.querySelector('[aria-invalid="true"]'); if (bad) bad.focus(); }
+  }
+  document.addEventListener("mk:state", function (e) {
+    if (e.detail.key !== "cacolor") return;
+    var mock = e.target, face = mock.querySelector("[data-preview]"), hex = String(e.detail.value), c = inkFor(hex);
+    if (!face) return;
+    face.style.setProperty("--mk-card", hex);
+    face.style.setProperty("--mk-card-ink", c.ink);
+    face.classList.toggle("is-outlined", c.outline);
+    mock.querySelectorAll(".w-netswatch").forEach(function (s) { s.style.background = hex; });
+  });
+  function cardInput(e) {
+    var t = e.target;
+    if (!(t instanceof Element)) return;
+    var form = t.closest("[data-addcard]");
+    if (form && t.hasAttribute("data-ac")) { addCard(form, false); return; }
+    if (t.hasAttribute("data-expiry")) {
+      var v = typeExpiry(t.value);
+      if (t.value !== v) t.value = v;
+      M.set(mockOf(t), t.getAttribute("data-expiry"), "");
+      t.setAttribute("aria-invalid", "false");
+    }
+    if (t.hasAttribute("data-digits")) {
+      var dg = digitsOf(t.value).slice(0, +t.getAttribute("data-digits"));
+      if (t.value !== dg) t.value = dg;
+    }
+  }
+  document.addEventListener("input", cardInput);
+  document.addEventListener("change", function (e) { if (e.target instanceof HTMLSelectElement) cardInput(e); });
+
+  document.addEventListener("click", function (e) {
+    var t = e.target instanceof Element ? e.target : null;
+    if (!t || !mockOf(t)) return;
+    var mock = mockOf(t);
+    /* Got the new card?: the new expiry, checked as the app checks it. */
+    var renew = t.closest("[data-renew]");
+    if (renew) {
+      var p = renew.getAttribute("data-renew"), box = renew.closest("[data-renew-form]"), input = box && box.querySelector("[data-expiry]");
+      if (!input) return;
+      var parsed = parseExpiry(typeExpiry(input.value));
+      var problem = !(parsed && parsed.valid) ? "Enter the new expiry as MM/YY." : expiryEnd(parsed) < Date.now() ? "That date has passed. Check the new card." : "";
+      M.set(mock, p + "renewerr", problem);
+      input.setAttribute("aria-invalid", String(Boolean(problem)));
+      if (problem) { input.focus(); return; }
+      M.set(mock, p + "newexp", ("0" + parsed.month).slice(-2) + "/" + String(parsed.year).slice(-2));
+      M.set(mock, p + "kept", false);
+      M.set(mock, p + "renewed", true);
+      M.set(mock, p + "fixed", true);
+      M.toast(mock, "Card updated. It's back in In use.");
+      return;
+    }
+    var save = t.closest("[data-ac-save]");
+    if (save) { var form = save.closest("[data-addcard]"); form.mkAttempted = true; addCard(form, true); return; }
+    /* Edit account: the field starts from the saved account; Save puts it back. */
+    var cs = t.closest("[data-copy-state]");
+    if (cs) { var pair = cs.getAttribute("data-copy-state").split(":"); M.set(mock, pair[1], M.get(mock, pair[0]) || ""); }
+    /* Forget, Delete: the row goes (Start over brings it back). */
+    var rr = t.closest("[data-remove-row]");
+    if (rr) {
+      mock.querySelectorAll('[data-row="' + rr.getAttribute("data-remove-row") + '"]').forEach(function (row) { row.remove(); });
+      refresh(mock);
+    }
+    var ft = t.closest("[data-focus-to]");
+    if (ft) { var to = mock.querySelector(ft.getAttribute("data-focus-to")); if (to) to.focus(); }
+  });
+
+  /* Ctrl+S saves a new card; on a card's details, Ctrl+C copies the number and Ctrl+Shift+C the code. */
+  document.addEventListener("keydown", function (e) {
+    var t = e.target instanceof Element ? e.target : null;
+    if (!t || !(e.ctrlKey || e.metaKey) || e.altKey) return;
+    var form = t.closest("[data-addcard]");
+    if (form && e.key.toLowerCase() === "s") { e.preventDefault(); var s = form.querySelector("[data-ac-save]"); if (s) s.click(); return; }
+    var panel = t.closest("[data-card-keys]");
+    if (!panel || e.key.toLowerCase() !== "c" || t.matches("input, textarea, select")) return;
+    var sel = document.getSelection();
+    if (sel && !sel.isCollapsed) return;
+    var btn = Array.prototype.filter.call(panel.querySelectorAll(e.shiftKey ? "[data-key-copy-code]" : "[data-key-copy-number]"), function (b) { return b.offsetParent !== null; })[0];
+    if (btn) { e.preventDefault(); btn.click(); }
+  });
+
 })();
