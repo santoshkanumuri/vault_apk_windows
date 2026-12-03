@@ -149,6 +149,122 @@
     if (fig.dataset && fig.dataset.ssCount && fig.dataset.ssCount.split(/\s+/).includes(e.detail.key)) recount(fig);
   });
 
+  /* ---------- Pairs like "a=1; b=false" ---------- */
+  function pairs(text) {
+    return String(text || "").split(";").map((p) => p.trim()).filter(Boolean).map((p) => {
+      const at = p.indexOf("="); if (at < 0) return [p, true];
+      const v = p.slice(at + 1).trim();
+      return [p.slice(0, at).trim(), v === "true" ? true : v === "false" ? false : v];
+    });
+  }
+  const setAll = (fig, text) => pairs(text).forEach(([k, v]) => M.set(fig, k, v));
+
+  /* ---------- Follow-ups after a press: data-ss-after="k=v>ms>k2=v2, k3=v3; …" (on the figure) ---------- */
+  document.addEventListener("mk:state", (e) => {
+    const fig = e.target, rules = fig.dataset && fig.dataset.ssAfter;
+    if (!rules) return;
+    rules.split(";").forEach((rule) => {
+      const [when, ms, then] = rule.split(">").map((x) => x && x.trim());
+      if (!when || !then) return;
+      const [k, v] = pairs(when)[0];
+      if (k !== e.detail.key || String(e.detail.value) !== String(v)) return;
+      setTimeout(() => { if (String(M.get(fig, k)) === String(v)) setAll(fig, then.replace(/,/g, ";")); }, Number(ms) || 0);
+    });
+  });
+
+  /* ---------- When every key is on: data-ss-all="k1 k2>k=v, k2=v2" (on the figure) ---------- */
+  document.addEventListener("mk:state", (e) => {
+    const fig = e.target, rule = fig.dataset && fig.dataset.ssAll;
+    if (!rule) return;
+    const [keys, then] = rule.split(">");
+    const list = keys.trim().split(/\s+/);
+    if (!list.includes(e.detail.key)) return;
+    if (list.every((k) => M.get(fig, k) === true)) setAll(fig, then.replace(/,/g, ";"));
+  });
+
+  /* ---------- A countdown: data-ss-countdown="k=v>key>seconds>k2=v2, k3=v3" (on the figure) ---------- */
+  const timers = new WeakMap();
+  document.addEventListener("mk:state", (e) => {
+    const fig = e.target, rule = fig.dataset && fig.dataset.ssCountdown;
+    if (!rule) return;
+    const [when, key, secs, then] = rule.split(">").map((x) => x.trim());
+    const [k, v] = pairs(when)[0];
+    if (k !== e.detail.key) return;
+    clearInterval(timers.get(fig));
+    if (String(e.detail.value) !== String(v)) return;
+    let left = Number(secs);
+    const show = () => M.set(fig, key, Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0"));
+    show();
+    timers.set(fig, setInterval(() => {
+      if (String(M.get(fig, k)) !== String(v)) { clearInterval(timers.get(fig)); return; }
+      left -= 1; show();
+      if (left <= 0) { clearInterval(timers.get(fig)); setAll(fig, then.replace(/,/g, ";")); }
+    }, 1000));
+  });
+  document.addEventListener("mk:reset", (e) => clearInterval(timers.get(e.target)));
+
+  /* ---------- Derived flags: data-ss-derive="flag=key:v1|v2; flag2=key2:v3" (on the figure) ---------- */
+  function derive(fig) {
+    const rules = fig.dataset && fig.dataset.ssDerive;
+    if (!rules) return;
+    rules.split(";").forEach((rule) => {
+      const m = rule.trim().match(/^([^=]+)=([^:]+):(.+)$/);
+      if (!m) return;
+      const flag = m[1].trim(), on = m[3].trim().split("|").includes(String(M.get(fig, m[2].trim())));
+      if (String(M.get(fig, flag)) !== String(on)) M.set(fig, flag, on);
+    });
+  }
+  ["mk:state", "mk:start", "mk:reset"].forEach((t) => document.addEventListener(t, (e) => { if (e.target.matches && e.target.matches("figure.mk")) derive(e.target); }));
+
+  /* ---------- A toast when a key takes a value: data-ss-notify="k=v>text>tone; …" (on the figure) ---------- */
+  document.addEventListener("mk:state", (e) => {
+    const fig = e.target, rules = fig.dataset && fig.dataset.ssNotify;
+    if (!rules || resetting) return;
+    rules.split(";").forEach((rule) => {
+      const [when, text, tone] = rule.split(">").map((x) => x && x.trim());
+      if (!when || !text) return;
+      const [k, v] = pairs(when)[0];
+      if (k === e.detail.key && String(e.detail.value) === String(v)) M.toast(fig, text, tone || "info");
+    });
+  });
+
+  /* ---------- Copy one state value to another on a press: data-ss-copy="from>to" (a Save button) ---------- */
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest && e.target.closest("[data-ss-copy]");
+    const fig = b && b.closest("figure.mk");
+    if (!fig) return;
+    const [from, to] = b.dataset.ssCopy.split(">").map((x) => x.trim());
+    const value = String(M.get(fig, from) || "").trim();
+    if (value) M.set(fig, to, value.slice(0, 40));
+  });
+
+  /* ---------- Step trails: <ol data-ss-progress="key" data-ss-order="a b c"> ---------- */
+  function paintTrails(fig) {
+    fig.querySelectorAll("[data-ss-progress]").forEach((ol) => {
+      const value = String(M.get(fig, ol.dataset.ssProgress));
+      const at = ol.dataset.ssOrder.split(/\s+/).findIndex((group) => group.split("|").includes(value));
+      [...ol.children].forEach((li, i) => {
+        li.classList.toggle("is-on", i <= at);
+        if (i === at) li.setAttribute("aria-current", "step"); else li.removeAttribute("aria-current");
+      });
+    });
+  }
+  ["mk:state", "mk:start", "mk:reset"].forEach((t) => document.addEventListener(t, (e) => { if (e.target.matches && e.target.matches("figure.mk")) paintTrails(e.target); }));
+
+  /* ---------- Scenario buttons beside an example: <fieldset class="ss-scn" data-ss-targets="id1 id2"> <button data-ss-scn="k=v"> ---------- */
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest && e.target.closest(".ss-scn [data-ss-scn]");
+    if (!b) return;
+    const box = b.closest(".ss-scn");
+    box.querySelectorAll("[data-ss-scn]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    box.dataset.ssTargets.split(/\s+/).forEach((id) => {
+      const fig = document.getElementById(id);
+      if (!fig) return;
+      if (b.hasAttribute("data-ss-scn-reset")) { resetting = true; try { M.reset(fig); } finally { resetting = false; } }
+      setAll(fig, b.dataset.ssScn);
+    });
+  });
+
   /* ---------- Two devices that share a story: data-ss-link="group" data-ss-keys="k1 k2" ---------- */
   let resetting = false;
   document.addEventListener("mk:state", (e) => {
