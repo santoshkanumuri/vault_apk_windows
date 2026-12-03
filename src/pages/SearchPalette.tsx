@@ -184,7 +184,7 @@ export function SearchPalette({ open, onClose, hideAfterCopy = false }: { open: 
       case "passkey": showFromSearch("passkey", target.id); goRoot({ page: "codes" }); break;
       case "signin": showFromSearch("signin", target.site); goRoot({ page: "signins" }); break;
       case "help": showFromSearch("help", target.question); goRoot({ page: "help" }); break;
-      case "settings": goRoot(target.page === "trash" ? { page: "trash" } : { page: "settings", section: target.section }); break;
+      case "settings": goRoot(target.page === "settings" ? { page: "settings", section: target.section } : { page: target.page }); break;
     }
   };
 

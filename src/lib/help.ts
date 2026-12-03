@@ -5,6 +5,7 @@
 // most carry a shortcut to the screen that does it, so an answer ends somewhere useful.
 import type { Route } from "../app/router";
 import { fold, tokenize } from "./text.ts";
+import { recoveryKitHelp as kit } from "../text/recovery-kit.ts";
 
 export type HelpTopic = {
   /** The heading this question appears under. Topics of one section stay together, in this order. */
@@ -127,6 +128,10 @@ export const helpTopics: HelpTopic[] = [
       "Nuvori can't recover it: the vault's key comes from that password and nobody else holds it. You may still be able to set a new one: if Windows Hello is on, it unlocks this PC without the password until Nuvori asks for it again, 1 day after you last typed it unless you changed that in Settings. If this PC isn't paired, choose Forgot the password or starting over? on the unlock screen, then Unlock with Windows Hello, and set a new master password. If it's already unlocked, open Change master password under Security in Settings and choose Don't remember it? there. If this PC is paired, your devices share one master password and only your managing phone or tablet can set a new one: choose Forgot it? on its lock screen while fingerprint or face unlock still works there. Unlock this PC with Windows Hello while it still can, and it asks for the new password at the next sync. A backup opens only with the master password it was made with. If none of this works, choose Forgot the password or starting over? on the unlock screen, then Start fresh on this PC and type RESET. That deletes this PC's vault without its password, and items that are only on this PC are lost. Pairing again asks for your phone's master password.",
     go: { label: "Open Security settings", route: SECURITY },
   },
+  { section: kit.section, question: kit.whatQuestion, answer: kit.whatAnswer, go: { label: kit.goLabel, route: SECURITY } },
+  { section: kit.section, question: kit.forgotQuestion, answer: kit.forgotAnswer },
+  { section: kit.section, question: kit.backupQuestion, answer: kit.backupAnswer, go: { label: kit.backupsLabel, route: { page: "backups" } } },
+  { section: kit.section, question: kit.phishingQuestion, answer: kit.phishingAnswer, go: { label: kit.goLabel, route: SECURITY } },
   {
     section: "Passkeys",
     question: "How do I sign in with a passkey saved in Nuvori?",

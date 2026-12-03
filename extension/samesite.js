@@ -34,6 +34,7 @@ var NuvoriSameSite = (() => {
         username: typeof choice.username === "string" ? choice.username : "",
         site: siteLabel(choice.site),
         passkey: choice.passkey === true,
+        mostUsed: choice.mostUsed === true,
         selectionToken: choice.selectionToken,
         sameSite: true,
       }));

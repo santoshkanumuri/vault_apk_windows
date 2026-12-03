@@ -1,0 +1,94 @@
+/* Nuvori Password Fill features pages (/features/extension/ and its subpages): the parts the shared
+   kit (../mock.css) doesn't have. Colors and sizes come from the extension itself: popup.css,
+   welcome.css and the in-page styles in suggestions.js; the Windows windows from src/styles.css.
+   Every rule that animates sits inside prefers-reduced-motion: no-preference. */
+
+/* ---------- Scenario row: real radio buttons above a mock that set its state ---------- */
+.ext-scen { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 14px; }
+.ext-scen__label { color: var(--ink); font-size: 1rem; font-weight: 700; }
+.ext-scen__opts { display: inline-flex; flex-wrap: wrap; gap: 4px; max-width: 100%; padding: 4px; border: 1px solid var(--stone-strong); border-radius: 10px; background: var(--surface); }
+.ext-scen__opts > button, .ext-act { min-height: 36px; padding: 6px 12px; border: 0; border-radius: 7px; background: none; color: var(--ink); font: inherit; font-size: .9375rem; font-weight: 700; line-height: 1.2; cursor: pointer; }
+.ext-scen__opts > button:hover, .ext-act:hover { background: color-mix(in oklab, var(--leaf) 16%, transparent); }
+.ext-scen__opts > button[aria-checked="true"] { background: var(--leaf); color: var(--on-leaf); }
+.ext-scen__opts > button:focus-visible, .ext-act:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.ext-act { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--stone-strong); background: var(--surface); }
+.ext-act .mi { width: 16px; height: 16px; }
+/* Without JavaScript the mock shows its first state only, so the choices would do nothing. */
+html:not(.js) .ext-scen { display: none; }
+
+/* ---------- The toolbar button when it only shows its badge (no popup in that example) ---------- */
+span.mk-browser__ext { cursor: default; }
+
+/* ---------- In-page list: a state line in place of the logins (suggestions.js .state) ---------- */
+.ext-state { display: flex; align-items: flex-start; gap: 10px; margin: 8px; padding: 10px 12px; border-radius: 8px; background: var(--mk-tone-bg, var(--mk-surface-2)); color: var(--mk-tone-fg, var(--mk-text)); font-size: 13px; line-height: 1.4; }
+.ext-state > .mi { width: 16px; height: 16px; margin-top: 1px; color: var(--mk-tone, var(--mk-muted)); }
+.ext-state .mk-btn { margin-top: 8px; background: var(--mk-bg); color: var(--mk-text); }
+.ext-tags { display: inline-flex; flex-wrap: wrap; gap: 4px; margin-left: 6px; vertical-align: 1px; }
+.mk-drop__option > .ext-tags { flex: none; margin-left: auto; }
+.ext-tag { display: inline-block; padding: 0 6px; border-radius: 999px; background: var(--mk-surface-2); color: var(--mk-muted); font-size: 11px; font-weight: 600; line-height: 17px; }
+
+/* ---------- The extension's welcome page, in a browser tab (welcome.html, welcome.css) ---------- */
+.ext-welcome { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; color: var(--mk-text); font-size: 14px; line-height: 1.45; }
+.ext-welcome__main { width: min(100%, 560px); margin: 0 auto; padding: 24px 16px 28px; }
+.ext-welcome__top { display: flex; align-items: center; gap: 12px; }
+.ext-welcome__top-text { flex: 1 1 auto; min-width: 0; }
+.ext-welcome__top h4 { font-size: 18px; font-weight: 600; line-height: 1.3; }
+.ext-welcome__top p { margin-top: 2px; color: var(--mk-muted); font-size: 12.5px; }
+.ext-welcome__card { display: grid; justify-items: start; gap: 10px; margin-top: 18px; padding: 16px; border: 1px solid var(--mk-hairline); border-radius: 12px; background: var(--mk-surface); }
+.ext-welcome__card > div { display: grid; justify-items: start; gap: 10px; }
+.ext-welcome__card h5 { font-size: 18px; font-weight: 600; line-height: 1.3; }
+.ext-welcome__lead { color: var(--mk-muted); }
+.mk-app .ext-welcome__steps { display: grid; gap: 6px; padding-left: 20px; list-style: decimal; }
+.ext-welcome__actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 2px; }
+.ext-welcome__note { padding: 10px 12px; border-radius: 8px; background: var(--mk-surface-2); font-size: 13px; }
+.ext-welcome__msg { color: var(--mk-muted); font-size: 13px; }
+.ext-welcome__msg:empty { display: none; }
+.ext-welcome__about { margin-top: 12px; padding: 14px 16px; border: 1px solid var(--mk-hairline); border-radius: 12px; background: var(--mk-surface); }
+.ext-welcome__about h5 { font-size: 14px; font-weight: 600; }
+.mk-app .ext-welcome__about ul { display: grid; gap: 6px; margin-top: 8px; padding-left: 20px; list-style: disc; color: var(--mk-muted); font-size: 13px; }
+
+/* The extension's status chip (popup.css .chip): tone and icon per state */
+.ext-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 4px 10px; border-radius: 8px; background: var(--mk-tone-bg, var(--mk-surface-2)); color: var(--mk-tone-fg, var(--mk-text)); font-size: 12px; font-weight: 600; }
+.ext-chip .mi { width: 14px; height: 14px; color: var(--mk-tone, var(--mk-muted)); }
+.ext-status { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 12px; }
+.ext-status__chip { margin-right: auto; }
+
+/* ---------- A small Nuvori for Windows window (src/pages/UnlockPrompt.tsx, .prompt-screen) ---------- */
+.ext-auth { display: grid; gap: 12px; }
+.ext-auth__brand { display: flex; align-items: center; gap: 12px; }
+.ext-auth__brand img { flex: none; width: 36px; height: 36px; }
+.ext-auth__brand .mk-dialog__title { font-size: 17px; font-weight: 600; line-height: 1.3; }
+.ext-auth__brand p { color: var(--mk-muted); font-size: 12.5px; }
+.ext-auth__divider { display: flex; align-items: center; gap: 10px; color: var(--mk-muted); font-size: 12px; }
+.ext-auth__divider::before, .ext-auth__divider::after { content: ""; flex: 1 1 auto; height: 1px; background: var(--mk-hairline); }
+.ext-auth__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
+.ext-auth__note { color: var(--mk-muted); font-size: 12px; text-align: center; }
+.ext-auth .mk-btn--outline { color: var(--mk-text); }
+
+/* ---------- Popup bits the kit doesn't have (popup.css) ---------- */
+.ext-setup { display: grid; gap: 6px; margin-top: 12px; padding: 12px; border-radius: 12px; background: var(--mk-tone-bg); color: var(--mk-tone-fg); font-size: 13px; }
+.ext-setup h5 { font-size: 14px; font-weight: 600; }
+.ext-setup .mk-row-line { margin-top: 4px; }
+.ext-setup .mk-btn:not(.mk-btn--primary) { border-color: currentColor; color: inherit; }
+.ext-hint { color: var(--mk-muted); font-size: 13px; }
+.ext-theme { display: inline-flex; }
+.mk-popup .mk-list { list-style: none; }
+/* Pending rows (popup.css .pending-row) and the browser's own "OK / Cancel" confirm, drawn inside the popup */
+.ext-pend { display: grid; gap: 8px; padding: 12px; }
+.ext-pend + .ext-pend { border-top: 1px solid var(--mk-hairline); }
+.ext-pend__host { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.ext-pend__state { display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px; border-radius: 8px; background: var(--mk-tone-bg); color: var(--mk-tone-fg); font-size: 12px; }
+.ext-pend__state > .mi { width: 14px; height: 14px; margin-top: 1px; color: var(--mk-tone); }
+.ext-confirm { display: grid; gap: 8px; padding: 10px; border: 1px solid var(--mk-outline); border-radius: 8px; background: var(--mk-surface); font-size: 13px; }
+
+/* ---------- Text tables on the page (browsers) ---------- */
+.ext-browsers { display: grid; gap: 16px; margin-top: 20px; }
+@media (min-width: 760px) { .ext-browsers { grid-template-columns: 1fr 1fr; gap: 24px; } }
+.ext-browsers > div { padding: 18px 20px; border: 1px solid var(--stone); border-radius: var(--radius); background: var(--surface); }
+.ext-browsers h3 { font-size: 1.25rem; }
+.ext-browsers p { margin-top: 6px; color: var(--muted); font-size: 1rem; }
+.ext-names { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 0; padding: 0; list-style: none; }
+.ext-names li { padding: 2px 9px; border: 1px solid var(--stone-strong); border-radius: 6px; color: var(--ink); font-size: .9375rem; font-weight: 600; }
+
+/* ---------- Links to the subpages ---------- */
+.ext-more { margin-top: 20px; font-size: 1.0625rem; font-weight: 700; }

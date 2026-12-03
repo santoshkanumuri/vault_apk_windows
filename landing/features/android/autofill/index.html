@@ -1,0 +1,1024 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Filling in apps and websites on Android · Nuvori</title>
+  <meta name="description" content="Try Nuvori&#x27;s Android autofill on sample sites: unlock to fill, link a login, save a password, cards, passkeys and the Quick copy tile.">
+  <link rel="canonical" href="https://nuvori.santoshkanumuri.com/features/android/autofill/">
+  <meta name="theme-color" content="#101b15" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f3f5f1" media="(prefers-color-scheme: light)">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="Nuvori">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:title" content="Nuvori for Android: filling in apps and websites">
+  <meta property="og:description" content="Try Nuvori&#x27;s Android autofill on sample sites: unlock to fill, link a login, save a password, cards, passkeys and the Quick copy tile.">
+  <meta property="og:url" content="https://nuvori.santoshkanumuri.com/features/android/autofill/">
+  <meta property="og:image" content="https://nuvori.santoshkanumuri.com/assets/og-image.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="The Nuvori padlock logo and the words: Nuvori, your offline password vault for Windows.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Nuvori for Android: filling in apps and websites">
+  <meta name="twitter:description" content="Try Nuvori&#x27;s Android autofill on sample sites: unlock to fill, link a login, save a password, cards, passkeys and the Quick copy tile.">
+  <meta name="twitter:image" content="https://nuvori.santoshkanumuri.com/assets/og-image.jpg">
+  <meta name="twitter:image:alt" content="The Nuvori padlock logo and the words: Nuvori, your offline password vault for Windows.">
+  <link rel="icon" href="../../../favicon.ico" sizes="48x48">
+  <link rel="icon" type="image/png" sizes="32x32" href="../../../assets/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="48x48" href="../../../assets/favicon-48.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="../../../assets/logo-192.png">
+  <link rel="apple-touch-icon" href="../../../assets/apple-touch-icon.png">
+  <link rel="manifest" href="../../../site.webmanifest">
+  <link rel="preload" href="../../../assets/fonts/atkinson-hyperlegible-next.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../../site.css?v=20261203">
+  <link rel="stylesheet" href="../../../features/mock.css?v=20261203">
+  <link rel="stylesheet" href="../android.css?v=20261203c">
+  <script>
+    document.documentElement.classList.add("js");
+    try { var t = localStorage.getItem("nuvori.site.theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {}
+  </script>
+  <script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@graph": [
+  {
+   "@type": "WebPage",
+   "@id": "https://nuvori.santoshkanumuri.com/features/android/autofill/#webpage",
+   "url": "https://nuvori.santoshkanumuri.com/features/android/autofill/",
+   "name": "Filling in apps and websites on Android · Nuvori",
+   "description": "Try Nuvori's Android autofill on sample sites: unlock to fill, link a login, save a password, cards, passkeys and the Quick copy tile.",
+   "inLanguage": "en",
+   "isPartOf": {
+    "@id": "https://nuvori.santoshkanumuri.com/#website"
+   },
+   "breadcrumb": {
+    "@id": "https://nuvori.santoshkanumuri.com/features/android/autofill/#breadcrumb"
+   },
+   "about": {
+    "@id": "https://nuvori.santoshkanumuri.com/#android"
+   }
+  },
+  {
+   "@type": "BreadcrumbList",
+   "@id": "https://nuvori.santoshkanumuri.com/features/android/autofill/#breadcrumb",
+   "itemListElement": [
+    {
+     "@type": "ListItem",
+     "position": 1,
+     "name": "Nuvori",
+     "item": "https://nuvori.santoshkanumuri.com/"
+    },
+    {
+     "@type": "ListItem",
+     "position": 2,
+     "name": "Features",
+     "item": "https://nuvori.santoshkanumuri.com/features/"
+    },
+    {
+     "@type": "ListItem",
+     "position": 3,
+     "name": "Android",
+     "item": "https://nuvori.santoshkanumuri.com/features/android/"
+    },
+    {
+     "@type": "ListItem",
+     "position": 4,
+     "name": "Filling in apps and websites",
+     "item": "https://nuvori.santoshkanumuri.com/features/android/autofill/"
+    }
+   ]
+  }
+ ]
+}
+  </script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="top">
+    <div class="wrap top__inner">
+      <a class="brand" href="../../../"><img src="../../../assets/logo-96.webp" alt="" width="30" height="30">Nuvori</a>
+      <nav class="top__nav" aria-label="Site">
+        <a href="../../../features/">Features</a>
+        <a href="../../../browsers/">Browsers</a>
+        <a href="../../../import-passwords/">Import</a>
+        <a href="../../../android/">Android</a>
+        <a href="../../../faq/">FAQ</a>
+      </nav>
+      <button class="theme" id="theme" type="button" aria-label="Use dark theme"><svg class="i i--sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2m-7.07-17.07 1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg><svg class="i i--moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></button>
+      <a class="btn btn--sm" href="../../../#download">Get Nuvori</a>
+    </div>
+  </header>
+
+  <main id="main">
+    <div class="fp">
+      <header class="fp-head">
+        <ol class="crumbs" aria-label="Breadcrumb">
+          <li><a href="../../../">Nuvori</a></li>
+          <li><a href="../../../features/">Features</a></li>
+          <li><a href="../../../features/android/">Android</a></li>
+          <li aria-current="page">Filling in apps and websites</li>
+        </ol>
+        <h1>Filling in apps and websites</h1>
+        <p class="fp-lead">How Nuvori fills logins, cards, your details and passkeys on Android, and copies what autofill can't reach. The examples use sample sites and sample data, and stay in this page.</p>
+      </header>
+
+      <nav class="fp-toc" aria-labelledby="toc-h">
+        <h2 id="toc-h">On this page</h2>
+        <ul><li><a href="#turn-on-section">Turning autofill on</a></li><li><a href="#filling-section">Filling a login</a></li><li><a href="#saving-section">Saving and updating</a></li><li><a href="#cards-section">Cards and details</a></li><li><a href="#passkeys-section">Passkeys</a></li><li><a href="#reminders-section">Sign-in reminders</a></li><li><a href="#quick-copy-section">Quick copy tile</a></li><li><a href="#settings-section">Every setting</a></li></ul>
+      </nav>
+
+      <section class="fp-section" id="turn-on-section" aria-labelledby="turn-on-section-h">
+        <h2 id="turn-on-section-h">Turning autofill on</h2>
+        <p class="fp-section__lead">Android lets one app fill logins for all the others. Choose Nuvori for that, then check that your browser asks Android too.</p>
+
+        <div class="fp-demo" id="turn-on">
+          <div class="fp-demo__intro">
+          <h3>Autofill service</h3>
+          <p>Android's Autofill service is the one app that fills usernames and passwords in your other apps and in browsers that ask Android. Choose Nuvori there, and those apps and sites offer your Nuvori logins.</p>
+          <p>Some browsers fill with their own autofill and never ask Android. Once Nuvori is chosen, Nuvori checks the browsers on your phone and says which of them use it.</p>
+          <p class="fp-try">Try it: press Choose Nuvori autofill and pick Nuvori, then turn it on for Chrome and Edge.</p>
+          <p class="fp-where">In the app: More &gt; Settings &gt; Autofill and codes.</p>
+          </div>
+          <div class="fp-demo__mock">
+    <figure class="mk" data-mk id="tn-mock" data-state="tn.svc=false; tn.chrome=false; tn.edge=false; tn.own=true; tn.kb=picker; tn.one=true" aria-label="Interactive example of Nuvori for Android, not the real app">
+      <div class="mk-phone">
+        <div class="mk-app mk-android">
+          <div class="mk-statusbar" aria-hidden="true"><span>10:24</span><span class="mk-statusbar__icons"><span class="mi mi-signal" aria-hidden="true"></span><span class="mi mi-wifi" aria-hidden="true"></span><span class="mi mi-battery" aria-hidden="true"></span></span></div>
+          <div class="mk-viewport">
+            <div class="mk-screen" data-screen="tn-set">
+              <div class="mk-appbar"><h4 class="mk-appbar__title">Autofill and codes</h4></div>
+              <div class="mk-body">
+                <h5 class="mk-section-title">Autofill service</h5>
+                <div class="an-stack" data-unless="tn.svc">
+                <div class="mk-banner mk-tone-warn"><span class="mi mi-warning" aria-hidden="true"></span><div class="mk-banner__body"><strong>Nuvori is not your Autofill service</strong><span>Choose Nuvori in Android to fill saved logins in supported apps and websites. This replaces your current Autofill provider.</span></div></div>
+                <button class="mk-btn mk-btn--primary mk-btn--block" type="button" data-go="tn-android"><span class="mi mi-key" aria-hidden="true"></span>Choose Nuvori autofill</button>
+                <p class="mk-small">Linked native apps and exact HTTPS sites in verified Chrome and Brave releases can offer logins. Supported browser forms can offer Save after you unlock and confirm. The Quick copy tile still works with another provider.</p>
+                </div>
+                <div class="an-stack" data-when="tn.svc" hidden>
+                <div class="mk-banner mk-tone-warn" data-unless="tn.chrome"><span class="mi mi-warning" aria-hidden="true"></span><div class="mk-banner__body"><strong>Chrome doesn't use Nuvori yet</strong><span>Nuvori is your Autofill service, but Chrome uses Google's autofill, so it never asks Nuvori. Choose Autofill using another service in Chrome to fill your logins there.</span></div></div>
+                <div class="mk-banner mk-tone-ok" data-when="tn.chrome" hidden><span class="mi mi-success" aria-hidden="true"></span><div class="mk-banner__body"><strong>Nuvori is your Autofill service</strong><span>Linked native apps and exact HTTPS sites in verified browser releases can offer logins. Supported browser forms can offer Save after you unlock and confirm.</span></div></div>
+                <div class="an-brows">
+                  <div class="an-brow" data-unless="tn.chrome"><span class="an-brow__ic mk-tone-warn"><span class="mi mi-warning" aria-hidden="true"></span></span><span class="an-brow__text">Chrome: uses Google's autofill</span><button class="mk-btn mk-btn--outline mk-btn--sm" type="button" data-set="tn.chrome=true" aria-label="Turn on Nuvori in Chrome">Turn on</button></div>
+                  <div class="an-brow" data-when="tn.chrome" hidden><span class="an-brow__ic mk-tone-ok"><span class="mi mi-success" aria-hidden="true"></span></span><span class="an-brow__text">Chrome: uses Nuvori</span></div>
+                  <div class="an-brow"><span class="an-brow__ic mk-tone-ok"><span class="mi mi-success" aria-hidden="true"></span></span><span class="an-brow__text">Brave: uses Nuvori</span></div>
+                  <div class="an-brow" data-unless="tn.edge"><span class="an-brow__ic mk-tone-warn"><span class="mi mi-warning" aria-hidden="true"></span></span><span class="an-brow__text">Edge: uses its own autofill</span><button class="mk-btn mk-btn--outline mk-btn--sm" type="button" data-set="tn.edge=true" aria-label="Turn on Nuvori in Edge">Turn on</button></div>
+                  <div class="an-brow" data-when="tn.edge" hidden><span class="an-brow__ic mk-tone-ok"><span class="mi mi-success" aria-hidden="true"></span></span><span class="an-brow__text">Edge: uses Nuvori</span></div>
+                </div>
+                <p class="mk-small mk-muted" data-when="tn.own">After you confirm, the browser restarts. Come back here and Nuvori checks again.</p>
+                </div>
+                <h5 class="mk-section-title">How logins appear</h5>
+                <p class="mk-small mk-muted">Choose what you see after unlocking a login suggestion.</p>
+                <div class="an-choices" role="radiogroup" aria-label="How logins appear">
+                  <button class="mk-choice an-choice" type="button" role="radio" aria-checked="true" data-set="tn.kb=picker"><span>Account picker</span></button>
+                  <button class="mk-choice an-choice" type="button" role="radio" aria-checked="false" data-set="tn.kb=keyboard"><span>Keyboard suggestions</span></button>
+                </div>
+                <p class="mk-small" data-unless="tn.kb=keyboard">After unlocking, Nuvori shows the logins for this app or site right away. Tap one to fill it, or search all your logins.</p>
+                <p class="mk-small" data-when="tn.kb=keyboard" hidden>After unlocking, your logins appear in the keyboard. Tap the field again if the keyboard closed. Choose another login opens the account picker and requires unlock again. Keyboards without inline suggestions show them in a list instead.</p>
+                <div class="mk-list" data-unless="tn.kb=keyboard">
+                  <div class="mk-setting"><span class="mk-setting__text" id="tn-one"><span class="mk-setting__title">Fill the only match right away</span><span class="mk-setting__desc">On by default. When exactly one saved login is linked to the app or website and no other login fits, Nuvori fills it as soon as you unlock and tells you which account it used.</span></span><button class="mk-switch" type="button" role="switch" aria-checked="true" aria-labelledby="tn-one" data-toggle="tn.one"></button></div>
+                </div>
+              </div>
+            </div>
+            <div class="mk-screen" data-screen="tn-android" hidden>
+              <div class="mk-appbar mk-appbar--back"><button class="mk-iconbtn" type="button" data-back aria-label="Back"><span class="mi mi-back" aria-hidden="true"></span></button><h4 class="mk-appbar__title">Autofill service</h4></div>
+              <div class="mk-body">
+                <p class="an-system__tag">Drawn by Android</p>
+                <div class="an-choices" role="radiogroup" aria-label="Autofill service">
+                  <button class="mk-choice an-choice" type="button" role="radio" aria-checked="true" data-back><span>None</span></button>
+                  <button class="mk-choice an-choice" type="button" role="radio" aria-checked="false" data-back data-set="tn.svc=true"><span>Nuvori</span></button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="mk-gesture" aria-hidden="true"></div>
+        </div>
+      </div>
+      <figcaption class="mk-cap"><span>Settings &gt; Autofill and codes, with sample browsers.</span><button class="mk-reset" type="button" data-reset><span class="mi mi-start-over mi--sm" aria-hidden="true"></span>Start over</button></figcaption>
+    </figure>
+          </div>
+          <div class="fp-demo__parts">
+          <h4>What each part means</h4>
+          <dl class="fp-parts">
+            <div><dt>Nuvori is not your Autofill service</dt><dd>Shows while another app, or none, fills for Android. Choose Nuvori autofill opens Android's own page for choosing the service; pick Nuvori and confirm. That page is drawn by Android, so its title and layout depend on your phone.</dd></div>
+            <div><dt>Nuvori is your Autofill service</dt><dd>Apps a login is linked to, and exact https websites in verified browser releases, can offer your logins. Supported browser forms can also offer to save one.</dd></div>
+            <div><dt>Chrome doesn't use Nuvori yet</dt><dd>Shows when your main browser fills by itself, so it never asks Nuvori. Nuvori names your default browser.</dd></div>
+            <div><dt>Chrome: uses Google's autofill, Edge: uses its own autofill</dt><dd>One line for each browser Nuvori knows how to check: Chrome, Chrome Beta, Brave and Edge, when they're installed. A browser that doesn't report its setting says it "can't tell"; one that asks Nuvori but isn't a release version says "asks Nuvori, but Nuvori can't verify it", and there Nuvori lists no logins until you search for one.</dd></div>
+            <div><dt>Turn on, Open setting</dt><dd>Opens that browser's own setting. Choose Autofill using another service there and confirm; the browser restarts, and Nuvori checks again when you come back. If the setting can't be opened, Nuvori writes the steps instead: "In Chrome, open Settings, tap Autofill services, then choose Autofill using another service and confirm." In this example, Turn on goes straight to the result.</dd></div>
+            <div><dt>How logins appear</dt><dd>Account picker: after you unlock, Nuvori shows the logins for that app or site in its own window. Keyboard suggestions: they appear in your keyboard instead (keyboards without inline support show an Android menu). Choose another login opens the account picker and asks you to unlock again. Codes and password generation always use the picker.</dd></div>
+            <div><dt>Fill the only match right away</dt><dd>On by default. When exactly one saved login is linked to the app or website and no other login fits, Nuvori fills it as soon as you unlock and tells you which account it used. Codes, new passwords, in-app pages and pages Nuvori can't confirm still show the list.</dd></div>
+          </dl>
+          <p class="fp-note">On Android 14 and newer, the same page has Passwords and passkeys: "Modern Android apps use Credential Manager. Enable Nuvori there for passwords and passkeys as well." Enable passwords and passkeys opens Android's setting for it. Passkeys need it.</p>
+          </div>
+        </div>
+
+      </section>
+
+      <section class="fp-section" id="filling-section" aria-labelledby="filling-section-h">
+        <h2 id="filling-section-h">Filling a login</h2>
+        <p class="fp-section__lead">Tap a sign-in field, unlock, and Nuvori fills the login that belongs there. Nothing fills until you've unlocked, and a login is linked to a new website or app only when you say so.</p>
+
+        <div class="fp-demo" id="filling">
+          <div class="fp-demo__intro">
+          <h3>Nuvori passwords</h3>
+          <p>When you tap a username or password field, Android shows Nuvori's suggestion: <strong>Nuvori, Unlock to fill</strong>. It holds no account names or passwords. Tap it and unlock, and Nuvori shows the logins linked to that exact website or app.</p>
+          <p>On the next screen, a code field gets the login's linked two-step code the same way: choose Nuvori there, unlock, and pick Fill code.</p>
+          <p class="fp-try">Try it: tap Email and unlock; the only linked login fills right away. Sign in, then do the same on the code page. Set Fill the only match right away to Off under the phone to see the list, and search for Juniper to see Fill once and Fill and link.</p>
+          </div>
+          <div class="fp-demo__mock">
+    <figure class="mk" data-mk id="fl-mock" data-state="fl.mode=login; fl.one=true; fl.auto=true; fl.acct=; fl.saved=" aria-label="Interactive example of Nuvori for Android, not the real app">
+      <div class="mk-phone">
+        <div class="mk-app mk-android">
+          <div class="mk-statusbar" aria-hidden="true"><span>10:24</span><span class="mk-statusbar__icons"><span class="mi mi-signal" aria-hidden="true"></span><span class="mi mi-wifi" aria-hidden="true"></span><span class="mi mi-battery" aria-hidden="true"></span></span></div>
+          <div class="mk-viewport">
+            <div class="mk-screen an-web" data-screen="fl-site">
+              <p class="an-url"><span class="mi mi-lock mi--sm" aria-hidden="true"></span><span><span class="mk-vh">Address: </span>mail.northwind.example</span></p>
+              <div class="mk-site">
+                <p class="mk-site__brand">Northwind Mail</p>
+                <form class="mk-site__card" novalidate>
+                  <h5>Sign in</h5>
+                  <div class="mk-site__field"><label for="fl-user">Email</label><input class="mk-site__input" id="fl-user" type="email" autocomplete="off" data-field="fl-user" data-open="fl-drop"><div class="mk-drop an-afdrop" data-overlay="fl-drop" role="group" aria-label="Autofill suggestions, drawn by Android" hidden><div class="mk-drop__list"><button class="mk-drop__option" type="button" data-close data-set="fl.mode=login" data-go="fl-unlock"><span class="an-afdrop__logo"><img src="../../../assets/logo-96.webp" alt="" width="24" height="24"></span><span class="mk-row__text"><span class="mk-row__title">Nuvori</span><span class="mk-row__sub">Unlock to fill</span></span></button></div></div></div>
+                  <div class="mk-site__field"><label for="fl-pass">Password</label><input class="mk-site__input" id="fl-pass" type="password" autocomplete="off" data-field="fl-pass"></div>
+                  <button class="mk-site__btn" type="submit" data-go="fl-otp">Sign in</button>
+                  <p class="mk-site__fine">A sample site for this example.</p>
+                </form>
+              </div>
+            </div>
+            <div class="mk-screen an-web" data-screen="fl-otp" hidden>
+              <p class="an-url"><span class="mi mi-lock mi--sm" aria-hidden="true"></span><span><span class="mk-vh">Address: </span>mail.northwind.example</span></p>
+              <div class="mk-site">
+                <p class="mk-site__brand">Northwind Mail</p>
+                <form class="mk-site__card" novalidate>
+                  <h5>Two-step verification</h5>
+                  <p class="mk-site__fine">Enter the 6-digit code from your authenticator app.</p>
+                  <div class="mk-site__field"><label for="fl-code">Code</label><input class="mk-site__input" id="fl-code" type="text" autocomplete="off" data-field="fl-code" data-open="fl-drop-otp" inputmode="numeric"><div class="mk-drop an-afdrop" data-overlay="fl-drop-otp" role="group" aria-label="Autofill suggestions, drawn by Android" hidden><div class="mk-drop__list"><button class="mk-drop__option" type="button" data-close data-set="fl.mode=code" data-go="fl-unlock"><span class="an-afdrop__logo"><img src="../../../assets/logo-96.webp" alt="" width="24" height="24"></span><span class="mk-row__text"><span class="mk-row__title">Nuvori</span><span class="mk-row__sub">Unlock to fill</span></span></button></div></div></div>
+                  <button class="mk-site__btn" type="submit" data-go="fl-inbox">Verify</button>
+                </form>
+              </div>
+            </div>
+            <div class="mk-screen an-web" data-screen="fl-inbox" hidden>
+              <p class="an-url"><span class="mi mi-lock mi--sm" aria-hidden="true"></span><span><span class="mk-vh">Address: </span>mail.northwind.example</span></p>
+              <div class="mk-site">
+                <p class="mk-site__brand">Northwind Mail</p>
+                <div class="mk-site__card"><h5>Inbox</h5><p class="mk-site__fine">You're signed in. Nothing was sent anywhere: this is a sample site.</p></div>
+              </div>
+            </div>
+            <div class="mk-screen an-pickscreen" data-screen="fl-unlock" hidden>
+              <div class="an-pick">
+                <div class="an-pick__card">
+                  <div class="an-pick__head"><img src="../../../assets/logo-96.webp" alt="" width="28" height="28"><h4 class="an-pick__title" id="fl-unlock-h">Nuvori passwords</h4></div>
+                  <div class="an-dest"><span class="an-dest__icon"><span class="mi mi-lock mi--sm" aria-hidden="true"></span></span><span class="an-dest__name">mail.northwind.example</span></div>
+                  <div class="an-pick__body">
+                    <p>Unlock to choose a login. Nothing is filled until you select an account.</p>
+                    <button class="mk-btn mk-btn--tonal mk-btn--block" type="button" data-open="fl-bio"><span class="mi mi-passkey" aria-hidden="true"></span>Use fingerprint</button>
+                    <div class="mk-input-group"><label for="fl-mp">Master password</label><div class="mk-input-wrap"><input class="mk-input mk-input--with-end" id="fl-mp" type="password" autocomplete="off"><button class="mk-iconbtn" type="button" aria-label="Show master password" data-an-showpw data-an-what="master password"><span class="mi mi-eye" aria-hidden="true"></span></button></div></div>
+                    <button class="mk-btn mk-btn--primary mk-btn--block" type="button" data-when="fl.auto" data-fill="fl-user=ada.park@northwind.example; fl-pass=Lantern-Orbit-Maple-42" data-tab="fl-site" data-toast="Filled ada.park@northwind.example. If the next screen asks for a code, choose Nuvori there.">Unlock</button>
+                    <button class="mk-btn mk-btn--primary mk-btn--block" type="button" data-unless="fl.auto" hidden data-go="fl-list">Unlock</button>
+                    <p class="mk-small mk-muted">A master password starts a new fingerprint session. Fingerprint use does not extend it.</p>
+                  </div>
+                  <div class="an-pick__foot"><button class="mk-btn mk-btn--text" type="button" data-tab="fl-site">Cancel</button></div>
+                </div>
+              </div>
+            </div>
+            <div class="mk-screen an-pickscreen" data-screen="fl-list" hidden>
+              <div class="an-pick">
+                <div class="an-pick__card">
+                  <div class="an-pick__head"><img src="../../../assets/logo-96.webp" alt="" width="28" height="28"><h4 class="an-pick__title" id="fl-list-h">Nuvori passwords</h4></div>
+                  <div class="an-dest"><span class="an-dest__icon"><span class="mi mi-lock mi--sm" aria-hidden="true"></span></span><span class="an-dest__name">mail.northwind.example</span></div>
+                  <div class="an-pick__body">
+                    <label class="mk-search" data-unless="fl.mode=code"><span class="mi mi-search" aria-hidden="true"></span><span class="mk-vh">Search saved logins</span><input type="search" placeholder="Search saved logins" autocomplete="off" data-search data-bind="fl.q" id="fl-q"></label>
+                    <div class="an-stack" data-when="fl.mode=code" hidden>
+                    <div class="mk-input-group"><label for="fl-cq">Search linked codes</label><input class="mk-input" id="fl-cq" type="search" autocomplete="off"></div>
+                    <h5 class="an-pickhead">Just signed in</h5>
+                    <p class="an-pickhint">You filled this login here a moment ago. Fill code enters its linked authenticator code.</p>
+<button class="an-acct" type="button" aria-label="Fill code: ada.park@northwind.example, Northwind Mail, authenticator code linked" data-an-fillcode="fl-code" data-an-totp="GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ" data-tab="fl-otp"><span class="mk-avatar mk-tint-0" aria-hidden="true">N</span><span class="an-acct__text"><span class="an-acct__name">ada.park@northwind.example</span><span class="mk-row__sub">Northwind Mail</span><span class="mk-row__sub an-small">mail.northwind.example</span><span class="mk-tag mk-tone-info an-codechip">Code linked</span></span><span class="an-acct__action">Fill code</span></button>
+                    </div>
+                    <div class="an-stack" data-unless="fl.mode=code">
+                    <div class="an-stack" data-unless="fl.q">
+                    <h5 class="an-pickhead">Suggested for mail.northwind.example</h5>
+<button class="an-acct" type="button" aria-label="Fill login: ada.park@northwind.example, Northwind Mail, authenticator code linked" data-fill="fl-user=ada.park@northwind.example; fl-pass=Lantern-Orbit-Maple-42" data-tab="fl-site" data-toast="Login filled. If the next screen asks for a code, choose Nuvori there."><span class="mk-avatar mk-tint-0" aria-hidden="true">N</span><span class="an-acct__text"><span class="an-acct__name">ada.park@northwind.example</span><span class="mk-row__sub">Northwind Mail</span><span class="mk-row__sub an-small">mail.northwind.example</span><span class="mk-tag mk-tone-info an-codechip">Code linked</span></span><span class="an-acct__action">Fill login</span></button>
+                    </div>
+                    <div class="an-stack" data-when="fl.q" hidden>
+                    <div data-item="Northwind Mail ada.park@northwind.example mail.northwind.example"><button class="an-acct" type="button" aria-label="Fill: ada.park@northwind.example, Northwind Mail, authenticator code linked" data-fill="fl-user=ada.park@northwind.example; fl-pass=Lantern-Orbit-Maple-42" data-tab="fl-site" data-toast="Login filled. If the next screen asks for a code, choose Nuvori there."><span class="mk-avatar mk-tint-0" aria-hidden="true">N</span><span class="an-acct__text"><span class="an-acct__name">ada.park@northwind.example</span><span class="mk-row__sub">Northwind Mail</span><span class="mk-row__sub an-small">mail.northwind.example</span><span class="mk-tag mk-tone-info an-codechip">Code linked</span></span><span class="an-acct__action">Fill</span></button></div>
+                    <div data-item="Harbor Books ada.park@northwind.example harborbooks.example"><button class="an-acct" type="button" aria-label="Fill and link: ada.park@northwind.example, Harbor Books" data-an-pick="fl" data-an-user="ada.park@northwind.example" data-an-pass="Velvet-Comet-Pier-34" data-set="fl.acct=ada.park@northwind.example; fl.saved=harborbooks.example" data-open="fl-link"><span class="mk-avatar mk-tint-0" aria-hidden="true">H</span><span class="an-acct__text"><span class="an-acct__name">ada.park@northwind.example</span><span class="mk-row__sub">Harbor Books</span><span class="mk-row__sub an-small">harborbooks.example</span></span><span class="an-acct__action">Fill and link</span></button></div>
+                    <div data-item="Juniper Cloud ada.park@northwind.example juniper.example"><button class="an-acct" type="button" aria-label="Fill and link: ada.park@northwind.example, Juniper Cloud, authenticator code linked" data-an-pick="fl" data-an-user="ada.park@northwind.example" data-an-pass="Copper-Fern-Dune-08" data-an-code="1" data-set="fl.acct=ada.park@northwind.example; fl.saved=juniper.example" data-open="fl-link"><span class="mk-avatar mk-tint-0" aria-hidden="true">J</span><span class="an-acct__text"><span class="an-acct__name">ada.park@northwind.example</span><span class="mk-row__sub">Juniper Cloud</span><span class="mk-row__sub an-small">juniper.example</span><span class="mk-tag mk-tone-info an-codechip">Code linked</span></span><span class="an-acct__action">Fill and link</span></button></div>
+                    <div data-item="Lakeside Forum ada.park forum.lakeside.example"><button class="an-acct" type="button" aria-label="Fill and link: ada.park, Lakeside Forum" data-an-pick="fl" data-an-user="ada.park" data-an-pass="maple2019" data-set="fl.acct=ada.park; fl.saved=forum.lakeside.example" data-open="fl-link"><span class="mk-avatar mk-tint-1" aria-hidden="true">L</span><span class="an-acct__text"><span class="an-acct__name">ada.park</span><span class="mk-row__sub">Lakeside Forum</span><span class="mk-row__sub an-small">forum.lakeside.example</span></span><span class="an-acct__action">Fill and link</span></button></div>
+                    <div data-item="Lakeside Library ada.park library.lakeside.example"><button class="an-acct" type="button" aria-label="Fill and link: ada.park, Lakeside Library" data-an-pick="fl" data-an-user="ada.park" data-an-pass="Quiet-Shelf-Rain-17" data-set="fl.acct=ada.park; fl.saved=library.lakeside.example" data-open="fl-link"><span class="mk-avatar mk-tint-5" aria-hidden="true">L</span><span class="an-acct__text"><span class="an-acct__name">ada.park</span><span class="mk-row__sub">Lakeside Library</span><span class="mk-row__sub an-small">library.lakeside.example</span></span><span class="an-acct__action">Fill and link</span></button></div>
+                    <div data-item="Larkspur Games adapark larkspur.example"><button class="an-acct" type="button" aria-label="Fill and link: adapark, Larkspur Games" data-an-pick="fl" data-an-user="adapark" data-an-pass="Pixel-Harbor-Moss-63" data-set="fl.acct=adapark; fl.saved=larkspur.example" data-open="fl-link"><span class="mk-avatar mk-tint-3" aria-hidden="true">L</span><span class="an-acct__text"><span class="an-acct__name">adapark</span><span class="mk-row__sub">Larkspur Games</span><span class="mk-row__sub an-small">larkspur.example</span></span><span class="an-acct__action">Fill and link</span></button></div>
+                    <div data-item="Maple Market ada.park@northwind.example maplemarket.example"><button class="an-acct" type="button" aria-label="Fill and link: ada.park@northwind.example, Maple Market" data-an-pick="fl" data-an-user="ada.park@northwind.example" data-an-pass="maple2019" data-set="fl.acct=ada.park@northwind.example; fl.saved=maplemarket.example" data-open="fl-link"><span class="mk-avatar mk-tint-1" aria-hidden="true">M</span><span class="an-acct__text"><span class="an-acct__name">ada.park@northwind.example</span><span class="mk-row__sub">Maple Market</span><span class="mk-row__sub an-small">maplemarket.example</span></span><span class="an-acct__action">Fill and link</span></button></div>
+                    <div data-item="Pinecrest Bank ada.park pinecrest.example"><button class="an-acct" type="button" aria-label="Fill and link: ada.park, Pinecrest Bank" data-an-pick="fl" data-an-user="ada.park" data-an-pass="Birch-Signal-Cove-51" data-set="fl.acct=ada.park; fl.saved=pinecrest.example" data-open="fl-link"><span class="mk-avatar mk-tint-1" aria-hidden="true">P</span><span class="an-acct__text"><span class="an-acct__name">ada.park</span><span class="mk-row__sub">Pinecrest Bank</span><span class="mk-row__sub an-small">pinecrest.example</span></span><span class="an-acct__action">Fill and link</span></button></div>
+                    <div data-item="Tidewater Energy ada.park@northwind.example tidewater.example"><button class="an-acct" type="button" aria-label="Fill and link: ada.park@northwind.example, Tidewater Energy" data-an-pick="fl" data-an-user="ada.park@northwind.example" data-an-pass="Amber-River-Stone-29" data-set="fl.acct=ada.park@northwind.example; fl.saved=tidewater.example" data-open="fl-link"><span class="mk-avatar mk-tint-1" aria-hidden="true">T</span><span class="an-acct__text"><span class="an-acct__name">ada.park@northwind.example</span><span class="mk-row__sub">Tidewater Energy</span><span class="mk-row__sub an-small">tidewater.example</span></span><span class="an-acct__action">Fill and link</span></button></div>
+                    <p class="an-pickhint" data-none hidden>No saved logins match this search.</p>
+                    </div>
+                    </div>
+                    <p class="an-center"><button class="mk-btn mk-btn--text" type="button" data-tab="fl-site">Open Nuvori to manage passwords</button></p>
+                  </div>
+                  <div class="an-pick__foot"><button class="mk-btn mk-btn--text" type="button" data-tab="fl-site">Cancel</button></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="mk-gesture" aria-hidden="true"></div>
+          <div class="mk-dialog" data-overlay="fl-link" aria-labelledby="fl-link-h" hidden>
+            <h4 class="mk-dialog__title" id="fl-link-h">Fill this login here?</h4>
+            <div class="mk-banner mk-tone-warn"><span class="mi mi-warning" aria-hidden="true"></span><div class="mk-banner__body"><span>This login is saved for <span data-text="fl.saved">juniper.example</span>. Link it only if https://mail.northwind.example belongs to the same service.</span></div></div>
+            <p>Fill <span data-text="fl.acct">ada.park@northwind.example</span> and link it to the exact website https://mail.northwind.example. Nuvori can suggest it there next time.</p>
+            <p class="mk-small mk-muted">Fill once uses it this time only. Nothing in your vault changes.</p>
+            <div class="mk-dialog__actions"><button class="mk-btn mk-btn--text" type="button" data-close>Cancel</button><button class="mk-btn mk-btn--outline" type="button" data-an-fillpick="fl" data-tab="fl-site">Fill once</button><button class="mk-btn mk-btn--primary" type="button" data-an-fillpick="fl" data-tab="fl-site">Fill and link</button></div>
+          </div>
+          <div class="mk-sheet an-system" data-overlay="fl-bio" aria-labelledby="fl-bio-h" hidden>
+            <div class="mk-body an-bio">
+              <p class="an-system__tag">Drawn by Android</p>
+              <h4 class="mk-sheet__title" id="fl-bio-h">Unlock autofill</h4>
+              <button class="an-bio__sensor" type="button" data-close data-when="fl.auto" data-fill="fl-user=ada.park@northwind.example; fl-pass=Lantern-Orbit-Maple-42" data-tab="fl-site" data-toast="Filled ada.park@northwind.example. If the next screen asks for a code, choose Nuvori there." aria-label="Touch the fingerprint sensor"><span class="mi mi-passkey mi--lg" aria-hidden="true"></span></button>
+              <button class="an-bio__sensor" type="button" data-close data-unless="fl.auto" hidden data-go="fl-list" aria-label="Touch the fingerprint sensor"><span class="mi mi-passkey mi--lg" aria-hidden="true"></span></button>
+              <p class="mk-small mk-muted">Touch the fingerprint sensor</p>
+              <div class="mk-dialog__actions"><button class="mk-btn mk-btn--text" type="button" data-close>Cancel</button></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="an-sim an-sim--out" role="radiogroup" aria-label="In this example, Fill the only match right away is:"><p class="an-sim__label">In this example, Fill the only match right away is:</p><div class="mk-chips"><button class="mk-chip" type="button" role="radio" aria-checked="true" data-set="fl.one=true">On</button><button class="mk-chip" type="button" role="radio" aria-checked="false" data-set="fl.one=false">Off</button></div></div>
+      <figcaption class="mk-cap"><span>A sample sign-in page in a browser on the phone, with Nuvori as the Autofill service.</span><button class="mk-reset" type="button" data-reset><span class="mi mi-start-over mi--sm" aria-hidden="true"></span>Start over</button></figcaption>
+    </figure>
+          </div>
+          <div class="fp-demo__parts">
+          <h4>What each part means</h4>
+          <dl class="fp-parts">
+            <div><dt>Nuvori, Unlock to fill</dt><dd>Drawn by Android under the field, or as a chip in keyboards that show suggestions. It's the same on every app and site, so it tells nobody what you have saved.</dd></div>
+            <div><dt>Unlock</dt><dd>Use fingerprint shows while today's fingerprint session is on; otherwise type the master password. A master password starts a new fingerprint session; using your fingerprint doesn't extend it.</dd></div>
+            <div><dt>mail.northwind.example</dt><dd>Where the login will go: the exact website, or the app's name and its Android package name.</dd></div>
+            <div><dt>Suggested for …</dt><dd>Logins linked to this website or app. Fill login fills the username and password. Code linked: the login has a two-step code linked to it.</dd></div>
+            <div><dt>Search saved logins</dt><dd>Finds any of your logins by title, username or website. One saved for another site says Fill and link.</dd></div>
+            <div><dt>Fill this login here?</dt><dd>Fill once fills it this time only, and nothing in your vault changes. Fill and link also links the login to this exact website (or, in an app, to the app and its signing certificate), so Nuvori suggests it here next time. When the login is saved for another site, a warning names that site.</dd></div>
+            <div><dt>Same site, different page</dt><dd>A login saved for another page of the same site, such as a separate sign-in address. Fill uses it here once, without linking; its ⋮ menu has Fill and link….</dd></div>
+            <div><dt>Possible matches</dt><dd>Logins whose names look related to this app or site. You confirm before one is filled or linked.</dd></div>
+            <div><dt>Just signed in, Fill code</dt><dd>Right after a login fills, the next code field offers that login's linked authenticator code first. Other logins for … lists the rest.</dd></div>
+            <div><dt>Filled …</dt><dd>Android's short message after a fill. When the login has a linked code: "If the next screen asks for a code, choose Nuvori there."</dd></div>
+            <div><dt>Cancel, Open Nuvori to manage passwords</dt><dd>Cancel closes the window and fills nothing. The other opens the app.</dd></div>
+          </dl>
+          <p class="fp-note">In Android apps, a login is offered only in the apps it's linked to: under Autofill apps in the login's form, or by Fill and link. Linking it to an app also binds it to that app's current signing certificate.</p>
+          <p class="fp-note fp-note--warn">Some apps show web pages inside themselves (an embedded browser). Nuvori says so: there, the app, not the website, receives what's filled and can read it, so approve only apps you trust. A page Nuvori can't confirm gets only Fill once, never a link.</p>
+          <p class="fp-note">On a sign-up form Nuvori offers Generate for a new account. It asks Save generated password?, then saves the username, the new password and the website before it fills them (Save new login and fill). If a password is longer than the field allows, Nuvori asks first: Password too long for this field, Fill anyway.</p>
+          </div>
+        </div>
+
+      </section>
+
+      <section class="fp-section" id="saving-section" aria-labelledby="saving-section-h">
+        <h2 id="saving-section-h">Saving and updating logins</h2>
+        <p class="fp-section__lead">A password you type yourself can go straight into Nuvori. Nothing is saved until you've unlocked and confirmed.</p>
+
+        <div class="fp-demo" id="saving">
+          <div class="fp-demo__intro">
+          <h3>Save login</h3>
+          <p>After you sign in or sign up with a password you typed, Android offers to save it to Nuvori. Nuvori opens its Save login window: unlock, check the details, and choose what to do.</p>
+          <p>If the account is already saved with another password, Nuvori offers to update that login instead of adding a second one.</p>
+          <p class="fp-try">Try it: press Sign in, then Save, and unlock. Under the phone, choose another case and try again.</p>
+          </div>
+          <div class="fp-demo__mock">
+    <figure class="mk" data-mk id="sv-mock" data-state="sv.case=new" aria-label="Interactive example of Nuvori for Android, not the real app">
+      <div class="mk-phone">
+        <div class="mk-app mk-android">
+          <div class="mk-statusbar" aria-hidden="true"><span>10:24</span><span class="mk-statusbar__icons"><span class="mi mi-signal" aria-hidden="true"></span><span class="mi mi-wifi" aria-hidden="true"></span><span class="mi mi-battery" aria-hidden="true"></span></span></div>
+          <div class="mk-viewport">
+            <div class="mk-screen an-web" data-screen="sv-site">
+              <p class="an-url"><span class="mi mi-lock mi--sm" aria-hidden="true"></span><span><span class="mk-vh">Address: </span>juniper.example</span></p>
+              <div class="mk-site">
+                <p class="mk-site__brand">Juniper Cloud</p>
+                <form class="mk-site__card" novalidate>
+                  <h5>Sign in</h5>
+                  <div class="mk-site__field"><label for="sv-user">Email</label><input class="mk-site__input" id="sv-user" type="email" autocomplete="off" data-field="sv-user" value="ada.park@northwind.example"></div>
+                  <div class="mk-site__field"><label for="sv-pass">Password</label><input class="mk-site__input" id="sv-pass" type="password" autocomplete="off" data-field="sv-pass" value="Harbor-Tide-Lamp-93"></div>
+                  <button class="mk-site__btn" type="submit" data-open="sv-ask">Sign in</button>
+                  <p class="mk-site__fine">A sample site. The password was typed by hand, so Android offers to save it.</p>
+                </form>
+              </div>
+            </div>
+            <div class="mk-screen an-web" data-screen="sv-done" hidden>
+              <p class="an-url"><span class="mi mi-lock mi--sm" aria-hidden="true"></span><span><span class="mk-vh">Address: </span>juniper.example</span></p>
+              <div class="mk-site">
+                <p class="mk-site__brand">Juniper Cloud</p>
+                <div class="mk-site__card"><h5>Your files</h5><p class="mk-site__fine">You're signed in. This is a sample site.</p></div>
+              </div>
+            </div>
+            <div class="mk-screen an-pickscreen" data-screen="sv-unlock" hidden>
+              <div class="an-pick">
+                <div class="an-pick__card">
+                  <div class="an-pick__head"><img src="../../../assets/logo-96.webp" alt="" width="28" height="28"><h4 class="an-pick__title" id="sv-unlock-h">Save login</h4></div>
+                  <div class="an-dest"><span class="an-dest__icon"><span class="mi mi-lock mi--sm" aria-hidden="true"></span></span><span class="an-dest__name">juniper.example</span></div>
+                  <div class="an-pick__body">
+                    <p>Unlock to review this login. Nothing is saved until you confirm.</p>
+                    <button class="mk-btn mk-btn--tonal mk-btn--block" type="button" data-open="sv-bio"><span class="mi mi-passkey" aria-hidden="true"></span>Use fingerprint</button>
+                    <div class="mk-input-group"><label for="sv-mp">Master password</label><div class="mk-input-wrap"><input class="mk-input mk-input--with-end" id="sv-mp" type="password" autocomplete="off"><button class="mk-iconbtn" type="button" aria-label="Show master password" data-an-showpw data-an-what="master password"><span class="mi mi-eye" aria-hidden="true"></span></button></div></div>
+                    <button class="mk-btn mk-btn--primary mk-btn--block" type="button" data-go="sv-review">Unlock</button>
+                    <p class="mk-small mk-muted">A master password starts a new fingerprint session. Fingerprint use does not extend it.</p>
+                  </div>
+                  <div class="an-pick__foot"><button class="mk-btn mk-btn--text" type="button" data-tab="sv-done">Cancel</button></div>
+                </div>
+              </div>
+            </div>
+            <div class="mk-screen an-pickscreen" data-screen="sv-review" hidden>
+              <div class="an-pick">
+                <div class="an-pick__card">
+                  <div class="an-pick__head"><img src="../../../assets/logo-96.webp" alt="" width="28" height="28"><h4 class="an-pick__title" id="sv-review-h">Save login</h4></div>
+                  <div class="an-dest"><span class="an-dest__icon"><span class="mi mi-lock mi--sm" aria-hidden="true"></span></span><span class="an-dest__name">juniper.example</span></div>
+                  <div class="an-pick__body">
+                    <div class="an-card">
+                    <div class="an-lv"><span class="an-lv__label">Username</span><span>ada.park@northwind.example</span></div>
+                    <div class="an-lv"><span class="an-lv__label">Password</span><span class="an-lv__row"><span class="mk-secret" data-secret="Harbor-Tide-Lamp-93">••••••••</span><button class="mk-btn mk-btn--text mk-btn--sm" type="button" data-reveal data-label-on="Hide">Show</button></span></div>
+                <div class="mk-input-group"><label for="sv-name">Name</label><input class="mk-input" id="sv-name" type="text" autocomplete="off" value="juniper.example"></div>
+                    </div>
+                    <div class="an-stack" data-when="sv.case=new">
+                    <button class="mk-btn mk-btn--primary mk-btn--block" type="button" data-tab="sv-done" data-toast="Login saved to Nuvori">Save as new login</button>
+                    </div>
+                    <div class="an-stack" data-when="sv.case=changed" hidden>
+                <div class="mk-banner mk-tone-info"><span class="mi mi-info" aria-hidden="true"></span><div class="mk-banner__body"><span>This account is already saved with a different password. Update it, or keep both.</span></div></div>
+                    <button class="mk-btn mk-btn--primary mk-btn--block" type="button" data-open="sv-update">Update Juniper Cloud</button>
+                    <button class="mk-btn mk-btn--outline mk-btn--block" type="button" data-tab="sv-done" data-toast="Login saved to Nuvori">Save as new login</button>
+                    </div>
+                    <div class="an-stack" data-when="sv.case=same" hidden>
+                <div class="mk-banner mk-tone-ok"><span class="mi mi-success" aria-hidden="true"></span><div class="mk-banner__body"><span>This password is already saved in Nuvori.</span></div></div>
+                    <button class="mk-btn mk-btn--primary mk-btn--block" type="button" data-tab="sv-done">Done</button>
+                    <button class="mk-btn mk-btn--outline mk-btn--block" type="button" data-tab="sv-done" data-toast="Login saved to Nuvori">Save as new login</button>
+                    </div>
+                  </div>
+                  <div class="an-pick__foot"><button class="mk-btn mk-btn--text" type="button" data-tab="sv-done">Cancel</button></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="mk-gesture" aria-hidden="true"></div>
+          <div class="mk-sheet an-system" data-overlay="sv-ask" aria-labelledby="sv-ask-h" data-static hidden>
+            <div class="mk-body">
+              <p class="an-system__tag">Drawn by Android</p>
+              <h4 class="mk-sheet__title" id="sv-ask-h">Save to Nuvori?</h4>
+              <div class="mk-dialog__actions"><button class="mk-btn mk-btn--text" type="button" data-close data-tab="sv-done">No thanks</button><button class="mk-btn mk-btn--primary" type="button" data-close data-go="sv-unlock">Save</button></div>
+            </div>
+          </div>
+          <div class="mk-dialog" data-overlay="sv-update" aria-labelledby="sv-update-h" hidden>
+            <h4 class="mk-dialog__title" id="sv-update-h">Update saved password?</h4>
+            <p>Replace the saved password for ada.park@northwind.example at https://juniper.example in "Juniper Cloud"? The old password stays in Previous passwords on this phone. Groups, photos and the linked authenticator code stay unchanged.</p>
+            <div class="mk-dialog__actions"><button class="mk-btn mk-btn--text" type="button" data-close>Cancel</button><button class="mk-btn mk-btn--primary" type="button" data-tab="sv-done" data-toast="Password updated in Nuvori">Replace password</button></div>
+          </div>
+          <div class="mk-sheet an-system" data-overlay="sv-bio" aria-labelledby="sv-bio-h" hidden>
+            <div class="mk-body an-bio">
+              <p class="an-system__tag">Drawn by Android</p>
+              <h4 class="mk-sheet__title" id="sv-bio-h">Unlock autofill</h4>
+              <button class="an-bio__sensor" type="button" data-close data-go="sv-review" aria-label="Touch the fingerprint sensor"><span class="mi mi-passkey mi--lg" aria-hidden="true"></span></button>
+              <p class="mk-small mk-muted">Touch the fingerprint sensor</p>
+              <div class="mk-dialog__actions"><button class="mk-btn mk-btn--text" type="button" data-close>Cancel</button></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="an-sim an-sim--out" role="radiogroup" aria-label="In this example, Juniper Cloud is:"><p class="an-sim__label">In this example, Juniper Cloud is:</p><div class="mk-chips"><button class="mk-chip" type="button" role="radio" aria-checked="true" data-set="sv.case=new">Not saved yet</button><button class="mk-chip" type="button" role="radio" aria-checked="false" data-set="sv.case=changed">Saved, old password</button><button class="mk-chip" type="button" role="radio" aria-checked="false" data-set="sv.case=same">Saved, same password</button></div></div>
+      <figcaption class="mk-cap"><span>Saving a password typed on a sample site.</span><button class="mk-reset" type="button" data-reset><span class="mi mi-start-over mi--sm" aria-hidden="true"></span>Start over</button></figcaption>
+    </figure>
+          </div>
+          <div class="fp-demo__parts">
+          <h4>What each part means</h4>
+          <dl class="fp-parts">
+            <div><dt>Save to Nuvori?</dt><dd>Android's own prompt. Its wording and buttons depend on your Android version.</dd></div>
+            <div><dt>Username, Password, Name</dt><dd>What will be saved. The password shows as eight dots whatever its length, until you press Show. Name is the login's title, the website to start with. When the form had no username field, or Nuvori isn't sure it found one, it asks for Username or email: "Check this is your account name, not a server or workspace."</dd></div>
+            <div><dt>Save as new login</dt><dd>Adds the login, linked to this website or app. Nuvori says "Login saved to Nuvori".</dd></div>
+            <div><dt>This account is already saved with a different password</dt><dd>Update Juniper Cloud opens Update saved password?: "Replace the saved password for … The old password stays in Previous passwords on this phone. Groups, photos and the linked authenticator code stay unchanged." Replace password updates it ("Password updated in Nuvori"). Save as new login keeps both.</dd></div>
+            <div><dt>This password is already saved in Nuvori.</dt><dd>Nothing to do: Done closes the window.</dd></div>
+          </dl>
+          </div>
+        </div>
+
+      </section>
+
+      <section class="fp-section" id="cards-section" aria-labelledby="cards-section-h">
+        <h2 id="cards-section-h">Cards and your details in forms</h2>
+        <p class="fp-section__lead">Payment and address forms get the same kind of suggestion, with nothing of yours in it until you unlock.</p>
+
+        <div class="fp-demo" id="cards">
+          <div class="fp-demo__intro">
+          <h3>Fill a card</h3>
+          <p>Payment forms in apps and supported browsers show <strong>Nuvori, Unlock to fill a card</strong>. After you unlock, pick a card, and Nuvori fills its number, name and expiry: only the card fields that form asks for.</p>
+          <p class="fp-try">Try it: tap Card number, unlock and pick a card. Turn on Also fill the security code to fill that too.</p>
+          </div>
+          <div class="fp-demo__mock">
+    <figure class="mk" data-mk id="cd-mock" data-state="cd.code=false" aria-label="Interactive example of Nuvori for Android, not the real app">
+      <div class="mk-phone">
+        <div class="mk-app mk-android">
+          <div class="mk-statusbar" aria-hidden="true"><span>10:24</span><span class="mk-statusbar__icons"><span class="mi mi-signal" aria-hidden="true"></span><span class="mi mi-wifi" aria-hidden="true"></span><span class="mi mi-battery" aria-hidden="true"></span></span></div>
+          <div class="mk-viewport">
+            <div class="mk-screen an-web" data-screen="cd-site">
+              <p class="an-url"><span class="mi mi-lock mi--sm" aria-hidden="true"></span><span><span class="mk-vh">Address: </span>maplemarket.example</span></p>
+              <div class="mk-site">
+                <p class="mk-site__brand">Maple Market</p>
+                <form class="mk-site__card" novalidate>
+                  <h5>Payment</h5>
+                  <div class="mk-site__field"><label for="cd-num">Card number</label><input class="mk-site__input" id="cd-num" type="text" autocomplete="off" data-field="cd-num" data-open="cd-drop" inputmode="numeric"><div class="mk-drop an-afdrop" data-overlay="cd-drop" role="group" aria-label="Autofill suggestions, drawn by Android" hidden><div class="mk-drop__list"><button class="mk-drop__option" type="button" data-close data-go="cd-unlock"><span class="an-afdrop__logo"><img src="../../../assets/logo-96.webp" alt="" width="24" height="24"></span><span class="mk-row__text"><span class="mk-row__title">Nuvori</span><span class="mk-row__sub">Unlock to fill a card</span></span></button></div></div></div>
+                  <div class="mk-site__field"><label for="cd-name">Name on card</label><input class="mk-site__input" id="cd-name" type="text" autocomplete="off" data-field="cd-name"></div>
+                  <div class="an-two">
+                  <div class="mk-site__field"><label for="cd-exp">Expiry (MM/YY)</label><input class="mk-site__input" id="cd-exp" type="text" autocomplete="off" data-field="cd-exp"></div>
+                  <div class="mk-site__field"><label for="cd-cvc">Security code</label><input class="mk-site__input" id="cd-cvc" type="text" autocomplete="off" data-field="cd-cvc" inputmode="numeric"></div>
+                  </div>
+                  <button class="mk-site__btn" type="submit" data-go="cd-paid">Pay</button>
+                  <p class="mk-site__fine">A sample shop. Nothing is paid.</p>
+                </form>
+              </div>
+            </div>
+            <div class="mk-screen an-web" data-screen="cd-paid" hidden>
+              <p class="an-url"><span class="mi mi-lock mi--sm" aria-hidden="true"></span><span><span class="mk-vh">Address: </span>maplemarket.example</span></p>
+              <div class="mk-site">
+                <p class="mk-site__brand">Maple Market</p>
+                <div class="mk-site__card"><h5>Thank you</h5><p class="mk-site__fine">This is a sample shop: no order was placed and nothing was paid.</p></div>
+              </div>
+            </div>
+            <div class="mk-screen an-pickscreen" data-screen="cd-unlock" hidden>
+              <div class="an-pick">
+                <div class="an-pick__card">
+                  <div class="an-pick__head"><img src="../../../assets/logo-96.webp" alt="" width="28" height="28"><h4 class="an-pick__title" id="cd-unlock-h">Fill a card</h4></div>
+                  <div class="an-dest"><span class="an-dest__icon"><span class="mi mi-lock mi--sm" aria-hidden="true"></span></span><span class="an-dest__name">maplemarket.example</span></div>
+                  <div class="an-pick__body">
+                    <p>Unlock to choose a card. Nothing is filled until you pick one.</p>
+                    <button class="mk-btn mk-btn--tonal mk-btn--block" type="button" data-open="cd-bio"><span class="mi mi-passkey" aria-hidden="true"></span>Use fingerprint</button>
+                    <div class="mk-input-group"><label for="cd-mp">Master password</label><div class="mk-input-wrap"><input class="mk-input mk-input--with-end" id="cd-mp" type="password" autocomplete="off"><button class="mk-iconbtn" type="button" aria-label="Show master password" data-an-showpw data-an-what="master password"><span class="mi mi-eye" aria-hidden="true"></span></button></div></div>
+                    <button class="mk-btn mk-btn--primary mk-btn--block" type="button" data-go="cd-list">Unlock</button>
+                    <p class="mk-small mk-muted">A master password starts a new fingerprint session. Fingerprint use does not extend it.</p>
+                  </div>
+                  <div class="an-pick__foot"><button class="mk-btn mk-btn--text" type="button" data-tab="cd-site">Cancel</button></div>
+                </div>
+              </div>
+            </div>
+            <div class="mk-screen an-pickscreen" data-screen="cd-list" hidden>
+              <div class="an-pick">
+                <div class="an-pick__card">
+                  <div class="an-pick__head"><img src="../../../assets/logo-96.webp" alt="" width="28" height="28"><h4 class="an-pick__title" id="cd-list-h">Fill a card</h4></div>
+                  <div class="an-dest"><span class="an-dest__icon"><span class="mi mi-lock mi--sm" aria-hidden="true"></span></span><span class="an-dest__name">maplemarket.example</span></div>
+                  <div class="an-pick__body">
+                    <div class="mk-list">
+                  <div class="mk-setting"><span class="mk-setting__text" id="cd-code-sw"><span class="mk-setting__title">Also fill the security code</span><span class="mk-setting__desc">Asks for your fingerprint or face if Nuvori was unlocked over a minute ago.</span></span><button class="mk-switch" type="button" role="switch" aria-checked="false" aria-labelledby="cd-code-sw" data-toggle="cd.code"></button></div>
+                    </div>
+                    <h5 class="an-pickhead">Your cards</h5>
+                    <button class="an-acct" type="button" aria-label="Fill Everyday, Visa •••• 4242 · 08/29" data-fill="cd-num=4242424242424242; cd-name=Ada Park; cd-exp=08/29" data-an-cvc="cd-cvc" data-an-cvv="314" data-tab="cd-site"><span class="an-mini" style="--mk-card: #315B8C; --mk-card-ink: #FFFFFF" aria-hidden="true"><span class="an-mini__chip"></span><span class="an-mini__num">4242</span></span><span class="an-acct__text"><span class="an-acct__name">Everyday</span><span class="mk-row__sub">Visa •••• 4242 · 08/29</span></span><span class="an-acct__action">Fill</span></button>
+                    <button class="an-acct" type="button" aria-label="Fill Travel, Mastercard •••• 4444 · 11/28" data-fill="cd-num=5555555555554444; cd-name=Ada Park; cd-exp=11/28" data-an-cvc="cd-cvc" data-an-cvv="271" data-tab="cd-site"><span class="an-mini" style="--mk-card: #124D1C; --mk-card-ink: #FFFFFF" aria-hidden="true"><span class="an-mini__chip"></span><span class="an-mini__num">4444</span></span><span class="an-acct__text"><span class="an-acct__name">Travel</span><span class="mk-row__sub">Mastercard •••• 4444 · 11/28</span></span><span class="an-acct__action">Fill</span></button>
+                    <button class="an-acct" type="button" aria-label="Fill Groceries, Amex •••• 0005 · 05/30" data-fill="cd-num=378282246310005; cd-name=Ada Park; cd-exp=05/30" data-an-cvc="cd-cvc" data-an-cvv="1928" data-tab="cd-site"><span class="an-mini" style="--mk-card: #F5EBDD; --mk-card-ink: #000000" aria-hidden="true"><span class="an-mini__chip"></span><span class="an-mini__num">0005</span></span><span class="an-acct__text"><span class="an-acct__name">Groceries</span><span class="mk-row__sub">Amex •••• 0005 · 05/30</span></span><span class="an-acct__action">Fill</span></button>
+                    <button class="an-acct" type="button" aria-label="Fill Bills, Discover •••• 1117 · 03/27" data-fill="cd-num=6011111111111117; cd-name=Ada Park; cd-exp=03/27" data-an-cvc="cd-cvc" data-an-cvv="642" data-tab="cd-site"><span class="an-mini" style="--mk-card: #722F99; --mk-card-ink: #FFFFFF" aria-hidden="true"><span class="an-mini__chip"></span><span class="an-mini__num">1117</span></span><span class="an-acct__text"><span class="an-acct__name">Bills</span><span class="mk-row__sub">Discover •••• 1117 · 03/27</span></span><span class="an-acct__action">Fill</span></button>
+                    <button class="an-acct" type="button" aria-label="Fill Old travel card, Visa •••• 5556 · 10/26" data-fill="cd-num=4000056655665556; cd-name=Ada Park; cd-exp=10/26" data-an-cvc="cd-cvc" data-an-cvv="508" data-tab="cd-site"><span class="an-mini" style="--mk-card: #808080; --mk-card-ink: #000000" aria-hidden="true"><span class="an-mini__chip"></span><span class="an-mini__num">5556</span></span><span class="an-acct__text"><span class="an-acct__name">Old travel card</span><span class="mk-row__sub">Visa •••• 5556 · 10/26</span></span><span class="an-acct__action">Fill</span></button>
+                    <p class="an-pickhint">Choose a card. Only the card fields this form asks for are filled.</p>
+                    <p class="an-center"><button class="mk-btn mk-btn--text" type="button" data-tab="cd-site">Open Nuvori to manage cards</button></p>
+                  </div>
+                  <div class="an-pick__foot"><button class="mk-btn mk-btn--text" type="button" data-tab="cd-site">Cancel</button></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="mk-gesture" aria-hidden="true"></div>
+          <div class="mk-sheet an-system" data-overlay="cd-bio" aria-labelledby="cd-bio-h" hidden>
+            <div class="mk-body an-bio">
+              <p class="an-system__tag">Drawn by Android</p>
+              <h4 class="mk-sheet__title" id="cd-bio-h">Unlock autofill</h4>
+              <button class="an-bio__sensor" type="button" data-close data-go="cd-list" aria-label="Touch the fingerprint sensor"><span class="mi mi-passkey mi--lg" aria-hidden="true"></span></button>
+              <p class="mk-small mk-muted">Touch the fingerprint sensor</p>
+              <div class="mk-dialog__actions"><button class="mk-btn mk-btn--text" type="button" data-close>Cancel</button></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <figcaption class="mk-cap"><span>A sample checkout page, with the cards from the wallet example.</span><button class="mk-reset" type="button" data-reset><span class="mi mi-start-over mi--sm" aria-hidden="true"></span>Start over</button></figcaption>
+    </figure>
+          </div>
+          <div class="fp-demo__parts">
+          <h4>What each part means</h4>
+          <dl class="fp-parts">
+            <div><dt>Unlock to fill a card</dt><dd>The suggestion holds no card details. Turn it off with Offer to fill cards in Settings &gt; Autofill and codes.</dd></div>
+            <div><dt>Also fill the security code</dt><dd>Shows when the form has a security code field. Then Nuvori fills that too; if Nuvori was unlocked over a minute ago, it first asks for your fingerprint or face.</dd></div>
+            <div><dt>Your cards</dt><dd>Each card in its own color with its last four digits, its network and its expiry. More than six cards get a search box.</dd></div>
+            <div><dt>Open Nuvori to manage cards</dt><dd>Opens the wallet. With no cards saved, it says Open Nuvori to add a card.</dd></div>
+          </dl>
+          </div>
+        </div>
+
+        <div class="fp-demo fp-demo--wide" id="details">
+          <div class="fp-demo__intro">
+          <h3>Fill your details</h3>
+          <p>Address and contact forms show <strong>Nuvori, Unlock to fill your details</strong>. After you unlock, choose which saved details to fill: "Choose details to fill. Only the fields this form asks for are filled." The details are your Autofill details items (name, email, phone, address) from <a href="../#questions-autofill">the vault</a>.</p>
+          </div>
+          <div class="fp-demo__parts">
+          <dl class="fp-parts">
+            <div><dt>Offer to fill contact details</dt><dd>On by default. The suggestion itself shows none of your details. Turn it off, and address and contact forms no longer offer Unlock to fill your details.</dd></div>
+            <div><dt>Offer saved details without vault unlock</dt><dd>Off by default. When on, your details get a separate copy kept encrypted by the phone, and forms fill them without unlocking. Profiles sync through the vault, and the copy refreshes here after this phone unlocks.</dd></div>
+            <div><dt>No saved details fit this form</dt><dd>None of your Autofill details has a field this form asks for. With none saved: No contact details saved yet.</dd></div>
+          </dl>
+          <p class="fp-note fp-note--warn">"Anyone using your unlocked phone can choose these details without the vault password. Passwords and authenticator codes still require unlock."</p>
+          </div>
+        </div>
+
+      </section>
+
+      <section class="fp-section" id="passkeys-section" aria-labelledby="passkeys-section-h">
+        <h2 id="passkeys-section-h">Passkeys</h2>
+        <p class="fp-section__lead">On Android 14 and newer, Nuvori can keep passkeys for websites and apps: you sign in with your vault instead of a password.</p>
+
+        <div class="fp-demo" id="passkeys">
+          <div class="fp-demo__intro">
+          <h3>Passkeys</h3>
+          <p>When a site or app offers to create a passkey, Android asks where to keep it. Choose Nuvori, unlock, and check what you're creating. Signing in later works the same way: pick your account in Android's sheet, unlock, and Nuvori signs you in.</p>
+          <p>First turn it on: Settings &gt; Autofill and codes &gt; Enable passwords and passkeys, which opens Android's own setting.</p>
+          <p class="fp-try">Try it: create a passkey on the sample site and unlock with any password, then sign out and sign in with it.</p>
+          </div>
+          <div class="fp-demo__mock">
+    <figure class="mk" data-mk id="pk-mock" data-state="pk.op=create; pk.made=false" aria-label="Interactive example of Nuvori for Android, not the real app">
+      <div class="mk-phone">
+        <div class="mk-app mk-android">
+          <div class="mk-statusbar" aria-hidden="true"><span>10:24</span><span class="mk-statusbar__icons"><span class="mi mi-signal" aria-hidden="true"></span><span class="mi mi-wifi" aria-hidden="true"></span><span class="mi mi-battery" aria-hidden="true"></span></span></div>
+          <div class="mk-viewport">
+            <div class="mk-screen an-web" data-screen="pk-site">
+              <p class="an-url"><span class="mi mi-lock mi--sm" aria-hidden="true"></span><span><span class="mk-vh">Address: </span>northwind.example</span></p>
+              <div class="mk-site">
+                <p class="mk-site__brand">Northwind Mail</p>
+                <div class="mk-site__card" data-unless="pk.made">
+                  <h5>Passkeys</h5>
+                  <p class="mk-site__fine">Sign in with your phone's screen lock instead of a password.</p>
+                  <button class="mk-site__btn" type="button" data-set="pk.op=create" data-open="pk-sys">Create a passkey</button>
+                </div>
+                <div class="mk-site__card" data-when="pk.made" hidden>
+                  <h5>Passkey created</h5>
+                  <p class="mk-site__fine">Sign out, then sign in with it.</p>
+                  <button class="mk-site__btn" type="button" data-go="pk-signin">Sign out</button>
+                </div>
+                <p class="mk-site__fine">A sample site for this example.</p>
+              </div>
+            </div>
+            <div class="mk-screen an-web" data-screen="pk-signin" hidden>
+              <p class="an-url"><span class="mi mi-lock mi--sm" aria-hidden="true"></span><span><span class="mk-vh">Address: </span>northwind.example</span></p>
+              <div class="mk-site">
+                <p class="mk-site__brand">Northwind Mail</p>
+                <div class="mk-site__card">
+                  <h5>Sign in</h5>
+                  <button class="mk-site__btn" type="button" data-set="pk.op=get" data-open="pk-sys">Sign in with a passkey</button>
+                </div>
+              </div>
+            </div>
+            <div class="mk-screen an-web" data-screen="pk-inbox" hidden>
+              <p class="an-url"><span class="mi mi-lock mi--sm" aria-hidden="true"></span><span><span class="mk-vh">Address: </span>northwind.example</span></p>
+              <div class="mk-site">
+                <p class="mk-site__brand">Northwind Mail</p>
+                <div class="mk-site__card"><h5>Inbox</h5><p class="mk-site__fine">Signed in with your passkey. This is a sample site.</p></div>
+              </div>
+            </div>
+            <div class="mk-screen an-pickscreen" data-screen="pk-unlock" hidden>
+              <div class="an-pick">
+                <div class="an-pick__card">
+                  <div class="an-pick__head"><img src="../../../assets/logo-96.webp" alt="" width="28" height="28"><h4 class="an-pick__title" id="pk-unlock-h">Passkeys</h4></div>
+                  <div class="an-dest"><span class="an-dest__icon"><span class="mi mi-lock mi--sm" aria-hidden="true"></span></span><span class="an-dest__name">northwind.example</span></div>
+                  <div class="an-pick__body">
+                    <p>Unlock to review this passkey request. Creation and sign-in require your confirmation.</p>
+                    <div class="mk-input-group"><label for="pk-mp">Master password</label><div class="mk-input-wrap"><input class="mk-input mk-input--with-end" id="pk-mp" type="password" autocomplete="off"><button class="mk-iconbtn" type="button" aria-label="Show master password" data-an-showpw data-an-what="master password"><span class="mi mi-eye" aria-hidden="true"></span></button></div></div>
+                    <button class="mk-btn mk-btn--primary mk-btn--block" type="button" data-when="pk.op=create" data-go="pk-create">Unlock</button>
+                    <button class="mk-btn mk-btn--primary mk-btn--block" type="button" data-when="pk.op=get" hidden data-go="pk-get">Unlock</button>
+                    <p class="mk-small mk-muted">A master password starts a new fingerprint session. Fingerprint use does not extend it.</p>
+                  </div>
+                  <div class="an-pick__foot"><button class="mk-btn mk-btn--text" type="button" data-tab="pk-site">Cancel</button></div>
+                </div>
+              </div>
+            </div>
+            <div class="mk-screen an-pickscreen" data-screen="pk-create" hidden>
+              <div class="an-pick">
+                <div class="an-pick__card">
+                  <div class="an-pick__head"><img src="../../../assets/logo-96.webp" alt="" width="28" height="28"><h4 class="an-pick__title" id="pk-create-h">Passkeys</h4></div>
+                  <div class="an-dest"><span class="an-dest__icon"><span class="mi mi-lock mi--sm" aria-hidden="true"></span></span><span class="an-dest__name">northwind.example</span></div>
+                  <div class="an-pick__body">
+                    <div class="an-card">
+                    <div class="an-row-line"><span class="an-keybadge" aria-hidden="true"><span class="mi mi-key" aria-hidden="true"></span></span><strong>New passkey</strong></div>
+                    <div class="an-lv"><span class="an-lv__label">Website or app</span><span>Northwind Mail (northwind.example)</span></div>
+                    <div class="an-lv"><span class="an-lv__label">Account</span><span>Ada Park (ada.park@northwind.example)</span></div>
+                    <p class="an-pickhint">https://northwind.example</p>
+                    </div>
+                    <p class="an-pickhint">Keep an encrypted backup to transfer it to another phone.</p>
+                    <button class="mk-btn mk-btn--primary mk-btn--block" type="button" data-set="pk.made=true" data-tab="pk-site" data-toast="Passkey saved to Nuvori">Create passkey</button>
+                  </div>
+                  <div class="an-pick__foot"><button class="mk-btn mk-btn--text" type="button" data-tab="pk-site">Cancel</button></div>
+                </div>
+              </div>
+            </div>
+            <div class="mk-screen an-pickscreen" data-screen="pk-get" hidden>
+              <div class="an-pick">
+                <div class="an-pick__card">
+                  <div class="an-pick__head"><img src="../../../assets/logo-96.webp" alt="" width="28" height="28"><h4 class="an-pick__title" id="pk-get-h">Passkeys</h4></div>
+                  <div class="an-dest"><span class="an-dest__icon"><span class="mi mi-lock mi--sm" aria-hidden="true"></span></span><span class="an-dest__name">northwind.example</span></div>
+                  <div class="an-pick__body">
+                    <p class="an-pickhint">https://northwind.example</p>
+                    <button class="an-acct" type="button" aria-label="Sign in as ada.park@northwind.example on northwind.example" data-tab="pk-inbox"><span class="an-keybadge" aria-hidden="true"><span class="mi mi-key" aria-hidden="true"></span></span><span class="an-acct__text"><span class="an-acct__name">ada.park@northwind.example</span><span class="mk-row__sub">northwind.example</span></span><span class="an-acct__action">Sign in</span></button>
+                  </div>
+                  <div class="an-pick__foot"><button class="mk-btn mk-btn--text" type="button" data-tab="pk-signin">Cancel</button></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="mk-gesture" aria-hidden="true"></div>
+          <div class="mk-sheet an-system" data-overlay="pk-sys" aria-labelledby="pk-sys-h" hidden>
+            <div class="mk-body">
+              <p class="an-system__tag">Drawn by Android</p>
+              <h4 class="mk-sheet__title" id="pk-sys-h">northwind.example</h4>
+              <div data-when="pk.op=create">
+              <button class="an-acct" type="button" data-close data-go="pk-unlock"><span class="an-afdrop__logo"><img src="../../../assets/logo-96.webp" alt="" width="24" height="24"></span><span class="an-acct__text"><span class="an-acct__name">Nuvori</span></span></button>
+              </div>
+              <div data-when="pk.op=get" hidden>
+              <button class="an-acct" type="button" data-close data-go="pk-unlock" aria-label="ada.park@northwind.example, Nuvori"><span class="an-afdrop__logo"><img src="../../../assets/logo-96.webp" alt="" width="24" height="24"></span><span class="an-acct__text"><span class="an-acct__name">ada.park@northwind.example</span><span class="mk-row__sub">Nuvori</span></span></button>
+              </div>
+              <div class="mk-dialog__actions"><button class="mk-btn mk-btn--text" type="button" data-close>Cancel</button></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <figcaption class="mk-cap"><span>Creating a passkey on a sample site, then signing in with it.</span><button class="mk-reset" type="button" data-reset><span class="mi mi-start-over mi--sm" aria-hidden="true"></span>Start over</button></figcaption>
+    </figure>
+          </div>
+          <div class="fp-demo__parts">
+          <h4>What each part means</h4>
+          <dl class="fp-parts">
+            <div><dt>Android's sheet</dt><dd>Lists where a passkey can be kept, or which saved passkeys fit. It's drawn by Android, so its words depend on your phone. With Show Nuvori only where it has a passkey (on by default), the sheet offers Nuvori for signing in only on sites and apps that have a Nuvori passkey. To know that while Nuvori is locked, the phone keeps a coded list that holds no site names, accounts or keys.</dd></div>
+            <div><dt>Unlock to review this passkey request</dt><dd>Creation and sign-in need your confirmation in Nuvori. Use fingerprint shows when today's fingerprint session is on.</dd></div>
+            <div><dt>New passkey</dt><dd>Website or app, and the account the site gave, with the address that asked. Create passkey saves it ("Passkey saved to Nuvori").</dd></div>
+            <div><dt>Keep an encrypted backup to transfer it to another phone.</dt><dd>The passkey stays in your encrypted vault on this phone. A backup is how you take it to a new phone.</dd></div>
+            <div><dt>Sign in</dt><dd>One row for each passkey you have for that site, with its account. When there's none: "No matching passkeys in this vault."</dd></div>
+          </dl>
+          <p class="fp-note">Your passkeys are listed in Settings &gt; Passkeys (the Passkeys row on More opens it), with their details and history. Deleting one there doesn't remove it from your account on the site; it goes to Recently deleted for 30 days.</p>
+          </div>
+        </div>
+
+      </section>
+
+      <section class="fp-section" id="reminders-section" aria-labelledby="reminders-section-h">
+        <h2 id="reminders-section-h">Sign-in reminders</h2>
+        <p class="fp-section__lead">Some sites you sign in to with another account, such as Google. Nuvori can remind you which one you used.</p>
+
+        <div class="fp-demo" id="reminders">
+          <div class="fp-demo__intro">
+          <h3>Remind me how I signed in</h3>
+          <p>When you sign in on your PC with "Continue with Google" or another provider, Nuvori's browser extension asks to remember which account you used. After the next sync, Autofill on your phone reminds you on that site.</p>
+          <p class="fp-try">Try it: tap Email or username and choose the reminder. Or unlock to see it above the forum's login.</p>
+          </div>
+          <div class="fp-demo__mock">
+    <figure class="mk" data-mk id="rm-mock" aria-label="Interactive example of Nuvori for Android, not the real app">
+      <div class="mk-phone">
+        <div class="mk-app mk-android">
+          <div class="mk-statusbar" aria-hidden="true"><span>10:24</span><span class="mk-statusbar__icons"><span class="mi mi-signal" aria-hidden="true"></span><span class="mi mi-wifi" aria-hidden="true"></span><span class="mi mi-battery" aria-hidden="true"></span></span></div>
+          <div class="mk-viewport">
+            <div class="mk-screen an-web" data-screen="rm-site">
+              <p class="an-url"><span class="mi mi-lock mi--sm" aria-hidden="true"></span><span><span class="mk-vh">Address: </span>forum.lakeside.example</span></p>
+              <div class="mk-site">
+                <p class="mk-site__brand">Lakeside Forum</p>
+                <form class="mk-site__card" novalidate>
+                  <h5>Sign in</h5>
+                  <div class="mk-site__field"><label for="rm-user">Email or username</label><input class="mk-site__input" id="rm-user" type="text" autocomplete="off" data-field="rm-user" data-open="rm-drop"><div class="mk-drop an-afdrop" data-overlay="rm-drop" role="group" aria-label="Autofill suggestions, drawn by Android" hidden><div class="mk-drop__list"><button class="mk-drop__option" type="button" aria-label="Last time you used “Continue with Google” as ada.park@northwind.example on lakeside.example. Fills ada.park@northwind.example into the account field." data-close data-fill="rm-user=ada.park@northwind.example"><span class="mk-avatar mk-avatar--neutral an-provider" aria-hidden="true">G</span><span class="mk-row__text"><span class="mk-row__title">ada.park@northwind.example</span></span></button><button class="mk-drop__option" type="button" data-close data-go="rm-unlock"><span class="an-afdrop__logo"><img src="../../../assets/logo-96.webp" alt="" width="24" height="24"></span><span class="mk-row__text"><span class="mk-row__title">Nuvori</span><span class="mk-row__sub">Unlock to fill</span></span></button></div></div></div>
+                  <div class="mk-site__field"><label for="rm-pass">Password</label><input class="mk-site__input" id="rm-pass" type="password" autocomplete="off" data-field="rm-pass"></div>
+                  <button class="mk-site__btn" type="submit" data-go="rm-in">Sign in</button>
+                  <p class="an-or" aria-hidden="true">or</p>
+                  <p class="an-sitebtn">Continue with Google</p>
+                  <p class="mk-site__fine">A sample site for this example.</p>
+                </form>
+              </div>
+            </div>
+            <div class="mk-screen an-web" data-screen="rm-in" hidden>
+              <p class="an-url"><span class="mi mi-lock mi--sm" aria-hidden="true"></span><span><span class="mk-vh">Address: </span>forum.lakeside.example</span></p>
+              <div class="mk-site">
+                <p class="mk-site__brand">Lakeside Forum</p>
+                <div class="mk-site__card"><h5>Welcome back</h5><p class="mk-site__fine">This is a sample site.</p></div>
+              </div>
+            </div>
+            <div class="mk-screen an-pickscreen" data-screen="rm-unlock" hidden>
+              <div class="an-pick">
+                <div class="an-pick__card">
+                  <div class="an-pick__head"><img src="../../../assets/logo-96.webp" alt="" width="28" height="28"><h4 class="an-pick__title" id="rm-unlock-h">Nuvori passwords</h4></div>
+                  <div class="an-dest"><span class="an-dest__icon"><span class="mi mi-lock mi--sm" aria-hidden="true"></span></span><span class="an-dest__name">forum.lakeside.example</span></div>
+                  <div class="an-pick__body">
+                    <p>Unlock to choose a login. Nothing is filled until you select an account.</p>
+                    <button class="mk-btn mk-btn--tonal mk-btn--block" type="button" data-open="rm-bio"><span class="mi mi-passkey" aria-hidden="true"></span>Use fingerprint</button>
+                    <div class="mk-input-group"><label for="rm-mp">Master password</label><div class="mk-input-wrap"><input class="mk-input mk-input--with-end" id="rm-mp" type="password" autocomplete="off"><button class="mk-iconbtn" type="button" aria-label="Show master password" data-an-showpw data-an-what="master password"><span class="mi mi-eye" aria-hidden="true"></span></button></div></div>
+                    <button class="mk-btn mk-btn--primary mk-btn--block" type="button" data-go="rm-list">Unlock</button>
+                    <p class="mk-small mk-muted">A master password starts a new fingerprint session. Fingerprint use does not extend it.</p>
+                  </div>
+                  <div class="an-pick__foot"><button class="mk-btn mk-btn--text" type="button" data-tab="rm-site">Cancel</button></div>
+                </div>
+              </div>
+            </div>
+            <div class="mk-screen an-pickscreen" data-screen="rm-list" hidden>
+              <div class="an-pick">
+                <div class="an-pick__card">
+                  <div class="an-pick__head"><img src="../../../assets/logo-96.webp" alt="" width="28" height="28"><h4 class="an-pick__title" id="rm-list-h">Nuvori passwords</h4></div>
+                  <div class="an-dest"><span class="an-dest__icon"><span class="mi mi-lock mi--sm" aria-hidden="true"></span></span><span class="an-dest__name">forum.lakeside.example</span></div>
+                  <div class="an-pick__body">
+                    <div class="an-remind" role="note" aria-label="Last time you used “Continue with Google” as ada.park@northwind.example on lakeside.example."><span class="mk-avatar mk-avatar--neutral an-provider" aria-hidden="true">G</span><span class="an-acct__text"><span class="an-acct__name">ada.park@northwind.example</span><span class="mk-small">You may not need a password here: use that button on the site.</span></span></div>
+                    <h5 class="an-pickhead">Suggested for forum.lakeside.example</h5>
+<button class="an-acct" type="button" aria-label="Fill login: ada.park, Lakeside Forum" data-fill="rm-user=ada.park; rm-pass=maple2019" data-tab="rm-site"><span class="mk-avatar mk-tint-1" aria-hidden="true">L</span><span class="an-acct__text"><span class="an-acct__name">ada.park</span><span class="mk-row__sub">Lakeside Forum</span><span class="mk-row__sub an-small">forum.lakeside.example</span></span><span class="an-acct__action">Fill login</span></button>
+                  </div>
+                  <div class="an-pick__foot"><button class="mk-btn mk-btn--text" type="button" data-tab="rm-site">Cancel</button></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="mk-gesture" aria-hidden="true"></div>
+          <div class="mk-sheet an-system" data-overlay="rm-bio" aria-labelledby="rm-bio-h" hidden>
+            <div class="mk-body an-bio">
+              <p class="an-system__tag">Drawn by Android</p>
+              <h4 class="mk-sheet__title" id="rm-bio-h">Unlock autofill</h4>
+              <button class="an-bio__sensor" type="button" data-close data-go="rm-list" aria-label="Touch the fingerprint sensor"><span class="mi mi-passkey mi--lg" aria-hidden="true"></span></button>
+              <p class="mk-small mk-muted">Touch the fingerprint sensor</p>
+              <div class="mk-dialog__actions"><button class="mk-btn mk-btn--text" type="button" data-close>Cancel</button></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <figcaption class="mk-cap"><span>A sample forum where you last signed in with another account.</span><button class="mk-reset" type="button" data-reset><span class="mi mi-start-over mi--sm" aria-hidden="true"></span>Start over</button></figcaption>
+    </figure>
+          </div>
+          <div class="fp-demo__parts">
+          <h4>What each part means</h4>
+          <dl class="fp-parts">
+            <div><dt>The reminder</dt><dd>The provider and the account you used last time. Tapping it fills only that account, into the empty username or email field you're in. It never fills a password.</dd></div>
+            <div><dt>Last time you used …</dt><dd>In Nuvori's window, above your logins: "You may not need a password here: use that button on the site."</dd></div>
+            <div><dt>Remind me how I signed in</dt><dd>On by default, in Settings &gt; Autofill and codes &gt; Notices.</dd></div>
+          </dl>
+          <p class="fp-note">More &gt; Sign-ins lists what Nuvori remembers, by site. Search by site, filter by provider or account, and Forget one: "Nuvori stops reminding you about it on all your devices. The site and your account there are not changed." Nuvori never stores a password, token or code from these sign-ins. Here the provider shows as plain text; the app shows its logo.</p>
+          </div>
+        </div>
+
+      </section>
+
+      <section class="fp-section" id="quick-copy-section" aria-labelledby="quick-copy-section-h">
+        <h2 id="quick-copy-section-h">The Quick copy tile</h2>
+        <p class="fp-section__lead">For an app where autofill doesn't work, copy a password, code, card detail or answer from Quick Settings without opening Nuvori.</p>
+
+        <div class="fp-demo" id="quick-copy">
+          <div class="fp-demo__intro">
+          <h3>Quick copy</h3>
+          <p>Add the Quick copy tile to Quick Settings (Settings &gt; Autofill and codes &gt; Add Quick copy tile). Tap it, unlock, and tap a field to copy it. It works whichever app is your Autofill service.</p>
+          <p>After one copy, the other fields of that item wait in a notification for 2 minutes, so you can paste the username, then the password, then the code.</p>
+          <p class="fp-try">Try it: open Quick copy and unlock, choose Passwords and copy Northwind Mail's password, then copy its other fields from the notification.</p>
+          </div>
+          <div class="fp-demo__mock">
+    <figure class="mk" data-mk id="qc-mock" data-state="qc.sync=true; qc.notif=false; qc.title=; qc.msg=; qc.f0=false; qc.f1=false; qc.f2=false" aria-label="Interactive example of Nuvori for Android, not the real app">
+      <div class="mk-phone">
+        <div class="mk-app mk-android">
+          <div class="mk-statusbar" aria-hidden="true"><span>10:24</span><span class="mk-statusbar__icons"><span class="mi mi-signal" aria-hidden="true"></span><span class="mi mi-wifi" aria-hidden="true"></span><span class="mi mi-battery" aria-hidden="true"></span></span></div>
+          <div class="mk-viewport">
+            <div class="mk-screen an-shade" data-screen="qc-shade">
+              <div class="an-qs">
+                <p class="an-system__tag">Drawn by Android</p>
+                <h4 class="an-qs__time">10:24</h4>
+                <div class="an-qs__tiles"><span class="an-qs__tile" aria-hidden="true"><span class="mi mi-wifi" aria-hidden="true"></span><span>Internet</span></span><span class="an-qs__tile" aria-hidden="true"><span class="mi mi-sun" aria-hidden="true"></span><span>Flashlight</span></span><button class="an-qs__tile" type="button" data-go="qc-unlock"><span class="mi mi-key" aria-hidden="true"></span><span>Quick copy</span></button><button class="an-qs__tile is-on" type="button" data-toggle="qc.sync" aria-pressed="true" aria-label="Auto sync, On" data-label-on="Auto sync, On" data-label-off="Auto sync, Paused"><span class="mi mi-sync" aria-hidden="true"></span><span>Auto sync<small data-when="qc.sync">On</small><small data-unless="qc.sync" hidden>Paused</small></span></button></div>
+                <h5 class="an-qs__head">Notifications</h5>
+                <div class="an-notif" data-when="qc.notif" hidden>
+                  <p class="an-notif__app"><img src="../../../assets/logo-96.webp" alt="" width="16" height="16"><span>Nuvori · Quick copy · <span class="an-notif__time">1:59</span></span></p>
+                  <p class="an-notif__title" data-text="qc.title">Northwind Mail</p>
+                  <p class="an-notif__text" data-text="qc.msg">Password copied. Tap a field to copy it.</p>
+                  <div class="an-notif__actions"><button class="an-notif__act" type="button" data-an-qa="0" data-when="qc.f0" hidden>Field</button><button class="an-notif__act" type="button" data-an-qa="1" data-when="qc.f1" hidden>Field</button><button class="an-notif__act" type="button" data-an-qa="2" data-when="qc.f2" hidden>Field</button></div>
+                </div>
+                <p class="an-qs__none" data-unless="qc.notif">No notifications</p>
+              </div>
+            </div>
+            <div class="mk-screen an-pickscreen" data-screen="qc-unlock" hidden>
+              <div class="an-pick">
+                <div class="an-pick__card">
+                  <div class="an-pick__head"><img src="../../../assets/logo-96.webp" alt="" width="28" height="28"><h4 class="an-pick__title" id="qc-unlock-h">Quick copy</h4></div>
+                  
+                  <div class="an-pick__body">
+                    <p>Unlock to copy passwords, codes, card details or security answers.</p>
+                    <button class="mk-btn mk-btn--tonal mk-btn--block" type="button" data-open="qc-bio"><span class="mi mi-passkey" aria-hidden="true"></span>Use fingerprint</button>
+                    <div class="mk-input-group"><label for="qc-mp">Master password</label><div class="mk-input-wrap"><input class="mk-input mk-input--with-end" id="qc-mp" type="password" autocomplete="off"><button class="mk-iconbtn" type="button" aria-label="Show master password" data-an-showpw data-an-what="master password"><span class="mi mi-eye" aria-hidden="true"></span></button></div></div>
+                    <button class="mk-btn mk-btn--primary mk-btn--block" type="button" data-go="qc-list">Unlock</button>
+                    <p class="mk-small mk-muted">A master password starts a new fingerprint session. Fingerprint use does not extend it.</p>
+                  </div>
+                  <div class="an-pick__foot"><button class="mk-btn mk-btn--text" type="button" data-tab="qc-shade">Cancel</button></div>
+                </div>
+              </div>
+            </div>
+            <div class="mk-screen an-pickscreen" data-screen="qc-list" hidden>
+              <div class="an-pick">
+                <div class="an-pick__card">
+                  <div class="an-pick__head"><img src="../../../assets/logo-96.webp" alt="" width="28" height="28"><h4 class="an-pick__title" id="qc-list-h">Quick copy</h4></div>
+                  
+                  <div class="an-pick__body">
+                    <div class="an-cats" role="tablist" aria-label="Categories"><button class="an-cat" type="button" role="tab" aria-selected="false" tabindex="-1" data-tab="qc-c-pw" aria-label="Passwords, 9"><span class="mi mi-key" aria-hidden="true"></span><span>Passwords</span></button><button class="an-cat" type="button" role="tab" aria-selected="true" tabindex="0" data-tab="qc-c-codes" aria-label="Codes, 4"><span class="mi mi-codes" aria-hidden="true"></span><span>Codes</span></button><button class="an-cat" type="button" role="tab" aria-selected="false" tabindex="-1" data-tab="qc-c-cards" aria-label="Cards, 5"><span class="mi mi-card" aria-hidden="true"></span><span>Cards</span></button><button class="an-cat" type="button" role="tab" aria-selected="false" tabindex="-1" data-tab="qc-c-q" aria-label="Questions, 1"><span class="mi mi-question" aria-hidden="true"></span><span>Questions</span></button></div>
+                    <div data-panel="qc-c-pw" role="tabpanel" aria-label="Passwords" hidden><div class="an-stack"><label class="mk-search"><span class="mi mi-search" aria-hidden="true"></span><span class="mk-vh">Search passwords</span><input type="search" placeholder="Search passwords" autocomplete="off" data-search></label><p class="an-pickhint">Tap a field to copy it. The other fields stay in your notifications for 2 minutes, so you don't need to open this again.</p><div class="an-qitem" data-item="Northwind Mail ada.park@northwind.example mail.northwind.example" data-an-qitem="Northwind Mail"><div class="an-qitem__head"><span class="mk-avatar mk-tint-0" aria-hidden="true">N</span><span class="an-acct__text"><span class="an-acct__name">Northwind Mail</span><span class="mk-small">ada.park@northwind.example</span><span class="mk-row__sub an-small">mail.northwind.example</span></span></div><div class="an-qbtns"><button class="mk-btn mk-btn--tonal an-qbtn" type="button" data-an-qf="Username" data-an-done="Username copied" data-an-v="ada.park@northwind.example" aria-label="Copy username for Northwind Mail" data-tab="qc-shade">Username</button><button class="mk-btn mk-btn--tonal an-qbtn" type="button" data-an-qf="Password" data-an-done="Password copied" data-an-v="Lantern-Orbit-Maple-42" aria-label="Copy password for Northwind Mail" data-tab="qc-shade">Password</button><button class="mk-btn mk-btn--tonal an-qbtn" type="button" data-an-qf="Code" data-an-done="Code copied" data-an-totp="GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ" aria-label="Copy authenticator code for Northwind Mail" data-tab="qc-shade">Code</button></div></div><div class="an-qitem" data-item="Juniper Cloud ada.park@northwind.example juniper.example" data-an-qitem="Juniper Cloud"><div class="an-qitem__head"><span class="mk-avatar mk-tint-0" aria-hidden="true">J</span><span class="an-acct__text"><span class="an-acct__name">Juniper Cloud</span><span class="mk-small">ada.park@northwind.example</span><span class="mk-row__sub an-small">juniper.example</span></span></div><div class="an-qbtns"><button class="mk-btn mk-btn--tonal an-qbtn" type="button" data-an-qf="Username" data-an-done="Username copied" data-an-v="ada.park@northwind.example" aria-label="Copy username for Juniper Cloud" data-tab="qc-shade">Username</button><button class="mk-btn mk-btn--tonal an-qbtn" type="button" data-an-qf="Password" data-an-done="Password copied" data-an-v="Copper-Fern-Dune-08" aria-label="Copy password for Juniper Cloud" data-tab="qc-shade">Password</button><button class="mk-btn mk-btn--tonal an-qbtn" type="button" data-an-qf="Code" data-an-done="Code copied" data-an-totp="JBSWY3DPEHPK3PXP" aria-label="Copy authenticator code for Juniper Cloud" data-tab="qc-shade">Code</button></div></div><div class="an-qitem" data-item="Pinecrest Bank ada.park pinecrest.example" data-an-qitem="Pinecrest Bank"><div class="an-qitem__head"><span class="mk-avatar mk-tint-1" aria-hidden="true">P</span><span class="an-acct__text"><span class="an-acct__name">Pinecrest Bank</span><span class="mk-small">ada.park</span><span class="mk-row__sub an-small">pinecrest.example</span></span></div><div class="an-qbtns"><button class="mk-btn mk-btn--tonal an-qbtn" type="button" data-an-qf="Username" data-an-done="Username copied" data-an-v="ada.park" aria-label="Copy username for Pinecrest Bank" data-tab="qc-shade">Username</button><button class="mk-btn mk-btn--tonal an-qbtn" type="button" data-an-qf="Password" data-an-done="Password copied" data-an-v="Birch-Signal-Cove-51" aria-label="Copy password for Pinecrest Bank" data-tab="qc-shade">Password</button></div></div><div class="an-qitem" data-item="Lakeside Library ada.park library.lakeside.example" data-an-qitem="Lakeside Library"><div class="an-qitem__head"><span class="mk-avatar mk-tint-5" aria-hidden="true">L</span><span class="an-acct__text"><span class="an-acct__name">Lakeside Library</span><span class="mk-small">ada.park</span><span class="mk-row__sub an-small">library.lakeside.example</span></span></div><div class="an-qbtns"><button class="mk-btn mk-btn--tonal an-qbtn" type="button" data-an-qf="Username" data-an-done="Username copied" data-an-v="ada.park" aria-label="Copy username for Lakeside Library" data-tab="qc-shade">Username</button><button class="mk-btn mk-btn--tonal an-qbtn" type="button" data-an-qf="Password" data-an-done="Password copied" data-an-v="Quiet-Shelf-Rain-17" aria-label="Copy password for Lakeside Library" data-tab="qc-shade">Password</button></div></div><div class="an-qitem" data-item="Maple Market ada.park@northwind.example maplemarket.example" data-an-qitem="Maple Market"><div class="an-qitem__head"><span class="mk-avatar mk-tint-1" aria-hidden="true">M</span><span class="an-acct__text"><span class="an-acct__name">Maple Market</span><span class="mk-small">ada.park@northwind.example</span><span class="mk-row__sub an-small">maplemarket.example</span></span></div><div class="an-qbtns"><button class="mk-btn mk-btn--tonal an-qbtn" type="button" data-an-qf="Username" data-an-done="Username copied" data-an-v="ada.park@northwind.example" aria-label="Copy username for Maple Market" data-tab="qc-shade">Username</button><button class="mk-btn mk-btn--tonal an-qbtn" type="button" data-an-qf="Password" data-an-done="Password copied" data-an-v="maple2019" aria-label="Copy password for Maple Market" data-tab="qc-shade">Password</button></div></div><div class="an-qitem" data-item="Tidewater Energy ada.park@northwind.example tidewater.example" data-an-qitem="Tidewater Energy"><div class="an-qitem__head"><span class="mk-avatar mk-tint-1" aria-hidden="true">T</span><span class="an-acct__text"><span class="an-acct__name">Tidewater Energy</span><span class="mk-small">ada.park@northwind.example</span><span class="mk-row__sub an-small">tidewater.example</span></span></div><div class="an-qbtns"><button class="mk-btn mk-btn--tonal an-qbtn" type="button" data-an-qf="Username" data-an-done="Username copied" data-an-v="ada.park@northwind.example" aria-label="Copy username for Tidewater Energy" data-tab="qc-shade">Username</button><button class="mk-btn mk-btn--tonal an-qbtn" type="button" data-an-qf="Password" data-an-done="Password copied" data-an-v="Amber-River-Stone-29" aria-label="Copy password for Tidewater Energy" data-tab="qc-shade">Password</button></div></div><div class="an-qitem" data-item="Larkspur Games adapark larkspur.example" data-an-qitem="Larkspur Games"><div class="an-qitem__head"><span class="mk-avatar mk-tint-3" aria-hidden="true">L</span><span class="an-acct__text"><span class="an-acct__name">Larkspur Games</span><span class="mk-small">adapark</span><span class="mk-row__sub an-small">larkspur.example</span></span></div><div class="an-qbtns"><button class="mk-btn mk-btn--tonal an-qbtn" type="button" data-an-qf="Username" data-an-done="Username copied" data-an-v="adapark" aria-label="Copy username for Larkspur Games" data-tab="qc-shade">Username</button><button class="mk-btn mk-btn--tonal an-qbtn" type="button" data-an-qf="Password" data-an-done="Password copied" data-an-v="Pixel-Harbor-Moss-63" aria-label="Copy password for Larkspur Games" data-tab="qc-shade">Password</button></div></div><div class="an-qitem" data-item="Lakeside Forum ada.park forum.lakeside.example" data-an-qitem="Lakeside Forum"><div class="an-qitem__head"><span class="mk-avatar mk-tint-1" aria-hidden="true">L</span><span class="an-acct__text"><span class="an-acct__name">Lakeside Forum</span><span class="mk-small">ada.park</span><span class="mk-row__sub an-small">forum.lakeside.example</span></span></div><div class="an-qbtns"><button class="mk-btn mk-btn--tonal an-qbtn" type="button" data-an-qf="Username" data-an-done="Username copied" data-an-v="ada.park" aria-label="Copy username for Lakeside Forum" data-tab="qc-shade">Username</button><button class="mk-btn mk-btn--tonal an-qbtn" type="button" data-an-qf="Password" data-an-done="Password copied" data-an-v="maple2019" aria-label="Copy password for Lakeside Forum" data-tab="qc-shade">Password</button></div></div><div class="an-qitem" data-item="Harbor Books ada.park@northwind.example harborbooks.example" data-an-qitem="Harbor Books"><div class="an-qitem__head"><span class="mk-avatar mk-tint-0" aria-hidden="true">H</span><span class="an-acct__text"><span class="an-acct__name">Harbor Books</span><span class="mk-small">ada.park@northwind.example</span><span class="mk-row__sub an-small">harborbooks.example</span></span></div><div class="an-qbtns"><button class="mk-btn mk-btn--tonal an-qbtn" type="button" data-an-qf="Username" data-an-done="Username copied" data-an-v="ada.park@northwind.example" aria-label="Copy username for Harbor Books" data-tab="qc-shade">Username</button><button class="mk-btn mk-btn--tonal an-qbtn" type="button" data-an-qf="Password" data-an-done="Password copied" data-an-v="Velvet-Comet-Pier-34" aria-label="Copy password for Harbor Books" data-tab="qc-shade">Password</button></div></div><p class="an-pickhint" data-none hidden>No matching accounts.</p><p class="an-pickhint">To fill and link a login instead, return to its sign-in field and choose Nuvori Autofill.</p></div></div>
+                    <div data-panel="qc-c-codes" role="tabpanel" aria-label="Codes"><div class="an-stack"><label class="mk-search"><span class="mi mi-search" aria-hidden="true"></span><span class="mk-vh">Search codes</span><input type="search" placeholder="Search codes" autocomplete="off" data-search></label><div class="mk-code an-qcode" data-totp="GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ" data-item="Northwind Mail ada.park@northwind.example" data-an-qitem="Northwind Mail"><button class="mk-code__main" type="button" data-an-qf="Code" data-an-done="Code copied" data-an-totp="GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ" data-tab="qc-shade" aria-label="Copy code for Northwind Mail"><span class="mk-avatar mk-tint-0" aria-hidden="true">N</span><span class="mk-code__text"><span class="mk-code__title">Northwind Mail</span><span class="mk-code__account">ada.park@northwind.example</span><span class="mk-code__value"><span data-code-value data-secret="287 082">••• •••</span></span></span></button><div class="mk-code__side"><span class="mk-ring">17</span></div></div><div class="mk-code an-qcode" data-totp="JBSWY3DPEHPK3PXP" data-item="Juniper Cloud ada.park@northwind.example" data-an-qitem="Juniper Cloud"><button class="mk-code__main" type="button" data-an-qf="Code" data-an-done="Code copied" data-an-totp="JBSWY3DPEHPK3PXP" data-tab="qc-shade" aria-label="Copy code for Juniper Cloud"><span class="mk-avatar mk-tint-0" aria-hidden="true">J</span><span class="mk-code__text"><span class="mk-code__title">Juniper Cloud</span><span class="mk-code__account">ada.park@northwind.example</span><span class="mk-code__value"><span data-code-value data-secret="492 039">••• •••</span></span></span></button><div class="mk-code__side"><span class="mk-ring">17</span></div></div><div class="mk-code an-qcode" data-totp="GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZA" data-algo="SHA-256" data-item="Pinecrest Bank ada.park" data-an-qitem="Pinecrest Bank"><button class="mk-code__main" type="button" data-an-qf="Code" data-an-done="Code copied" data-an-totp="GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZA" data-algo="SHA-256" data-tab="qc-shade" aria-label="Copy code for Pinecrest Bank"><span class="mk-avatar mk-tint-1" aria-hidden="true">P</span><span class="mk-code__text"><span class="mk-code__title">Pinecrest Bank</span><span class="mk-code__account">ada.park</span><span class="mk-code__value"><span data-code-value data-secret="119 246">••• •••</span></span></span></button><div class="mk-code__side"><span class="mk-ring">17</span></div></div><div class="mk-code an-qcode" data-totp="GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNA" data-digits="8" data-algo="SHA-512" data-item="Larkspur Games adapark" data-an-qitem="Larkspur Games"><button class="mk-code__main" type="button" data-an-qf="Code" data-an-done="Code copied" data-an-totp="GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQGEZDGNA" data-digits="8" data-algo="SHA-512" data-tab="qc-shade" aria-label="Copy code for Larkspur Games"><span class="mk-avatar mk-tint-3" aria-hidden="true">L</span><span class="mk-code__text"><span class="mk-code__title">Larkspur Games</span><span class="mk-code__account">adapark</span><span class="mk-code__value"><span data-code-value data-secret="9069 3936">•••• ••••</span></span></span></button><div class="mk-code__side"><span class="mk-ring">17</span></div></div><p class="an-pickhint" data-none hidden>No matching accounts.</p></div></div>
+                    <div data-panel="qc-c-cards" role="tabpanel" aria-label="Cards" hidden><div class="an-stack"><label class="mk-search"><span class="mi mi-search" aria-hidden="true"></span><span class="mk-vh">Search cards</span><input type="search" placeholder="Search cards" autocomplete="off" data-search></label><p class="an-pickhint">Tap a field to copy it. The other fields stay in your notifications for 2 minutes, so you don't need to open this again.</p><div class="an-qitem" data-item="Everyday 4242" data-an-qitem="Everyday"><div class="an-qitem__head"><span class="an-mini" style="--mk-card: #315B8C; --mk-card-ink: #FFFFFF" aria-hidden="true"><span class="an-mini__chip"></span><span class="an-mini__num">4242</span></span><span class="an-acct__text"><span class="an-acct__name">Everyday</span><span class="mk-row__sub">Visa •••• 4242 · 08/29</span></span></div><div class="an-qbtns an-qbtns--grid"><button class="mk-btn mk-btn--tonal an-qbtn" type="button" data-an-qf="Number" data-an-done="Card number copied" data-an-v="4242424242424242" aria-label="Copy card number for Everyday" data-tab="qc-shade">Number</button><button class="mk-btn mk-btn--tonal an-qbtn" type="button" data-an-qf="Expiry" data-an-done="Expiry copied" data-an-v="08/29" aria-label="Copy expiry for Everyday" data-tab="qc-shade">Expiry</button><button class="mk-btn mk-btn--tonal an-qbtn" type="button" data-an-qf="Name" data-an-done="Name copied" data-an-v="Ada Park" aria-label="Copy name on card for Everyday" data-tab="qc-shade">Name</button><button class="mk-btn mk-btn--tonal an-qbtn" type="button" data-an-qf="CVV" data-an-done="CVV copied" data-an-v="314" aria-label="Copy CVV for Everyday" data-tab="qc-shade">CVV</button></div></div><div class="an-qitem" data-item="Travel 4444" data-an-qitem="Travel"><div class="an-qitem__head"><span class="an-mini" style="--mk-card: #124D1C; --mk-card-ink: #FFFFFF" aria-hidden="true"><span class="an-mini__chip"></span><span class="an-mini__num">4444</span></span><span class="an-acct__text"><span class="an-acct__name">Travel</span><span class="mk-row__sub">Mastercard •••• 4444 · 11/28</span></span></div><div class="an-qbtns an-qbtns--grid"><button class="mk-btn mk-btn--tonal an-qbtn" type="button" data-an-qf="Number" data-an-done="Card number copied" data-an-v="5555555555554444" aria-label="Copy card number for Travel" data-tab="qc-shade">Number</button><button class="mk-btn mk-btn--tonal an-qbtn" type="button" data-an-qf="Expiry" data-an-done="Expiry copied" data-an-v="11/28" aria-label="Copy expiry for Travel" data-tab="qc-shade">Expiry</button><button class="mk-btn mk-btn--tonal an-qbtn" type="button" data-an-qf="Name" data-an-done="Name copied" data-an-v="Ada Park" aria-label="Copy name on card for Travel" data-tab="qc-shade">Name</button><button class="mk-btn mk-btn--tonal an-qbtn" type="button" data-an-qf="CVV" data-an-done="CVV copied" data-an-v="271" aria-label="Copy CVV for Travel" data-tab="qc-shade">CVV</button></div></div><div class="an-qitem" data-item="Groceries 0005" data-an-qitem="Groceries"><div class="an-qitem__head"><span class="an-mini" style="--mk-card: #F5EBDD; --mk-card-ink: #000000" aria-hidden="true"><span class="an-mini__chip"></span><span class="an-mini__num">0005</span></span><span class="an-acct__text"><span class="an-acct__name">Groceries</span><span class="mk-row__sub">Amex •••• 0005 · 05/30</span></span></div><div class="an-qbtns an-qbtns--grid"><button class="mk-btn mk-btn--tonal an-qbtn" type="button" data-an-qf="Number" data-an-done="Card number copied" data-an-v="378282246310005" aria-label="Copy card number for Groceries" data-tab="qc-shade">Number</button><button class="mk-btn mk-btn--tonal an-qbtn" type="button" data-an-qf="Expiry" data-an-done="Expiry copied" data-an-v="05/30" aria-label="Copy expiry for Groceries" data-tab="qc-shade">Expiry</button><button class="mk-btn mk-btn--tonal an-qbtn" type="button" data-an-qf="Name" data-an-done="Name copied" data-an-v="Ada Park" aria-label="Copy name on card for Groceries" data-tab="qc-shade">Name</button><button class="mk-btn mk-btn--tonal an-qbtn" type="button" data-an-qf="CVV" data-an-done="CVV copied" data-an-v="1928" aria-label="Copy CVV for Groceries" data-tab="qc-shade">CVV</button></div></div><div class="an-qitem" data-item="Bills 1117" data-an-qitem="Bills"><div class="an-qitem__head"><span class="an-mini" style="--mk-card: #722F99; --mk-card-ink: #FFFFFF" aria-hidden="true"><span class="an-mini__chip"></span><span class="an-mini__num">1117</span></span><span class="an-acct__text"><span class="an-acct__name">Bills</span><span class="mk-row__sub">Discover •••• 1117 · 03/27</span></span></div><div class="an-qbtns an-qbtns--grid"><button class="mk-btn mk-btn--tonal an-qbtn" type="button" data-an-qf="Number" data-an-done="Card number copied" data-an-v="6011111111111117" aria-label="Copy card number for Bills" data-tab="qc-shade">Number</button><button class="mk-btn mk-btn--tonal an-qbtn" type="button" data-an-qf="Expiry" data-an-done="Expiry copied" data-an-v="03/27" aria-label="Copy expiry for Bills" data-tab="qc-shade">Expiry</button><button class="mk-btn mk-btn--tonal an-qbtn" type="button" data-an-qf="Name" data-an-done="Name copied" data-an-v="Ada Park" aria-label="Copy name on card for Bills" data-tab="qc-shade">Name</button><button class="mk-btn mk-btn--tonal an-qbtn" type="button" data-an-qf="CVV" data-an-done="CVV copied" data-an-v="642" aria-label="Copy CVV for Bills" data-tab="qc-shade">CVV</button></div></div><div class="an-qitem" data-item="Old travel card 5556" data-an-qitem="Old travel card"><div class="an-qitem__head"><span class="an-mini" style="--mk-card: #808080; --mk-card-ink: #000000" aria-hidden="true"><span class="an-mini__chip"></span><span class="an-mini__num">5556</span></span><span class="an-acct__text"><span class="an-acct__name">Old travel card</span><span class="mk-row__sub">Visa •••• 5556 · 10/26</span></span></div><div class="an-qbtns an-qbtns--grid"><button class="mk-btn mk-btn--tonal an-qbtn" type="button" data-an-qf="Number" data-an-done="Card number copied" data-an-v="4000056655665556" aria-label="Copy card number for Old travel card" data-tab="qc-shade">Number</button><button class="mk-btn mk-btn--tonal an-qbtn" type="button" data-an-qf="Expiry" data-an-done="Expiry copied" data-an-v="10/26" aria-label="Copy expiry for Old travel card" data-tab="qc-shade">Expiry</button><button class="mk-btn mk-btn--tonal an-qbtn" type="button" data-an-qf="Name" data-an-done="Name copied" data-an-v="Ada Park" aria-label="Copy name on card for Old travel card" data-tab="qc-shade">Name</button><button class="mk-btn mk-btn--tonal an-qbtn" type="button" data-an-qf="CVV" data-an-done="CVV copied" data-an-v="508" aria-label="Copy CVV for Old travel card" data-tab="qc-shade">CVV</button></div></div><p class="an-pickhint" data-none hidden>No matching accounts.</p></div></div>
+                    <div data-panel="qc-c-q" role="tabpanel" aria-label="Questions" hidden><div class="an-stack"><label class="mk-search"><span class="mi mi-search" aria-hidden="true"></span><span class="mk-vh">Search questions</span><input type="search" placeholder="Search questions" autocomplete="off" data-search></label><div class="an-qitem" data-item="Pinecrest Bank What was the name of your first school?" data-an-qitem="Pinecrest Bank"><div class="an-qitem__head"><span class="mk-avatar mk-tint-1" aria-hidden="true">P</span><span class="an-acct__text"><span class="an-acct__name">Pinecrest Bank</span><span class="mk-row__sub">What was the name of your first school?</span></span></div><div class="an-qbtns"><button class="mk-btn mk-btn--tonal an-qbtn" type="button" data-an-qf="Answer" data-an-done="Answer copied" data-an-v="Lakeside Primary" aria-label="Copy answer for Pinecrest Bank" data-tab="qc-shade">Answer</button></div></div><p class="an-pickhint" data-none hidden>No matching accounts.</p></div></div>
+                  </div>
+                  <div class="an-pick__foot"><button class="mk-btn mk-btn--text" type="button" data-tab="qc-shade">Cancel</button></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="mk-gesture" aria-hidden="true"></div>
+          <div class="mk-sheet an-system" data-overlay="qc-bio" aria-labelledby="qc-bio-h" hidden>
+            <div class="mk-body an-bio">
+              <p class="an-system__tag">Drawn by Android</p>
+              <h4 class="mk-sheet__title" id="qc-bio-h">Unlock Quick copy</h4>
+              <button class="an-bio__sensor" type="button" data-close data-go="qc-list" aria-label="Touch the fingerprint sensor"><span class="mi mi-passkey mi--lg" aria-hidden="true"></span></button>
+              <p class="mk-small mk-muted">Touch the fingerprint sensor</p>
+              <div class="mk-dialog__actions"><button class="mk-btn mk-btn--text" type="button" data-close>Cancel</button></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <figcaption class="mk-cap"><span>Quick Settings and notifications on the phone, with Nuvori's two tiles.</span><button class="mk-reset" type="button" data-reset><span class="mi mi-start-over mi--sm" aria-hidden="true"></span>Start over</button></figcaption>
+    </figure>
+          </div>
+          <div class="fp-demo__parts">
+          <h4>What each part means</h4>
+          <dl class="fp-parts">
+            <div><dt>Quick copy, Auto sync</dt><dd>Nuvori's two tiles. Auto sync pauses or resumes syncing with your paired devices; it reads On or Paused, or Set up before you've paired.</dd></div>
+            <div><dt>Passwords, Codes, Cards, Questions</dt><dd>The four kinds of item you can copy from, each with how many you have. Nuvori remembers the one you used last.</dd></div>
+            <div><dt>A code</dt><dd>Hidden until you copy it. Each copy makes a fresh code, so a code copied later from the notification is never stale.</dd></div>
+            <div><dt>Username, Password, Code; Number, Expiry, Name, CVV; Answer</dt><dd>One button per field. Nuvori says what it copied, such as "Password copied. The other fields are in your notifications."</dd></div>
+            <div><dt>The notification</dt><dd>The item's title, what you copied, and up to three fields to copy next (a card leaves out Name). When the phone is locked, Android asks you to unlock it before a button there copies. It goes when you've copied every field, after 2 minutes, or when the screen turns off.</dd></div>
+            <div><dt>Suggested for your last app</dt><dd>With Suggested codes on, the Codes list starts with codes for the app you just left. Show all lists every code.</dd></div>
+          </dl>
+          <p class="fp-note">"To fill and link a login instead, return to its sign-in field and choose Nuvori Autofill." Quick copy only copies: it never links a login to an app.</p>
+          </div>
+        </div>
+
+      </section>
+
+      <section class="fp-section" id="settings-section" aria-labelledby="settings-section-h">
+        <h2 id="settings-section-h">Every setting in Autofill and codes</h2>
+        <p class="fp-section__lead">What each row on the Autofill and codes page does, top to bottom.</p>
+
+        <div class="fp-demo fp-demo--wide" id="autofill-settings">
+          <div class="fp-demo__intro">
+          <h3>Autofill and codes</h3>
+          <p>In the app: More &gt; Settings &gt; Autofill and codes.</p>
+          </div>
+          <div class="fp-demo__parts">
+          <dl class="fp-parts">
+            <div><dt>Autofill service</dt><dd>Whether Nuvori fills for Android, and which of your browsers ask it. Described in <a href="#turn-on">Turning autofill on</a>.</dd></div>
+            <div><dt>Passwords and passkeys</dt><dd>Android 14 and newer. Enable passwords and passkeys opens Android's Credential Manager setting, which apps and passkeys use.</dd></div>
+            <div><dt>How logins appear</dt><dd>Account picker or Keyboard suggestions.</dd></div>
+            <div><dt>Fill the only match right away</dt><dd>On by default; described above.</dd></div>
+            <div><dt>Copy linked code after filling</dt><dd>Off by default. After you pick a login, Nuvori fills its linked code on the next screen when it finds a code field there. Turn this on to also put the code on the clipboard for 30 seconds, for a code field Nuvori doesn't recognize. Your keyboard and the app in front can read the clipboard.</dd></div>
+            <div><dt>Most used, Clear Most used</dt><dd>Logins you fill most on this phone come first, and one per site is marked Most used. The counts stay on this phone; Clear Most used starts them again.</dd></div>
+            <div><dt>Notices: Remind me how I signed in</dt><dd>On by default; see <a href="#reminders">Sign-in reminders</a>.</dd></div>
+            <div><dt>Everyday details</dt><dd>Offer to fill cards, Offer to fill contact details, and Offer saved details without vault unlock; see <a href="#cards-section">Cards and your details</a>.</dd></div>
+            <div><dt>Browsers and in-app pages</dt><dd>"In Chrome or Brave, enable autofill using another service in the browser's settings." Open browser autofill settings goes there. HTTP pages, mismatched subdomains, ambiguous forms and unverified browsers are rejected.</dd></div>
+            <div><dt>Embedded app pages</dt><dd>"In-app WebViews require you to choose a login after unlocking. The containing app can read filled credentials; approve only apps you trust." If nothing appears, open the page in Chrome or Brave, or use the Quick copy tile.</dd></div>
+            <div><dt>Quick copy tile</dt><dd>Add Quick copy tile asks Android to add it to Quick Settings.</dd></div>
+            <div><dt>Suggested codes</dt><dd>Suggest codes for the previous app. When Nuvori is your Autofill service, it uses the last app that asked it for a login or code in the past 5 minutes, with no extra permission. With another Autofill service, it needs Allow Usage access, which lets Nuvori look at recent app activity when you open the tile. No usage history is stored, and browsers don't say which website was open.</dd></div>
+          </dl>
+          </div>
+        </div>
+
+      </section>
+
+      <section class="fp-next" aria-labelledby="next-h">
+        <h2 id="next-h">Next</h2>
+        <p>The rest of the app, from unlocking to notes and groups, is on <a href="../">Nuvori for Android, screen by screen</a>. Settings, importing and exporting, Recently deleted and the watch are on <a href="../settings-and-watch/">Settings, imports and the watch</a>.</p>
+        <p>Filling on websites on your PC is on <a href="../../extension/">the browser extension</a> page, and pairing your phone with a PC on <a href="../../setup-and-sync/">Setup and sync</a>. Every page is listed on <a href="../../">Features</a>.</p>
+        <p>From the FAQ: <a href="../../../faq/#android-autofill-setup">setting up autofill on Android</a>, <a href="../../../faq/#quick-copy-tile">the Quick copy tile</a> and <a href="../../../faq/#passkeys-sync">passkeys and sync</a>.</p>
+
+      </section>
+    </div>
+  </main>
+
+  <footer class="foot">
+    <div class="wrap foot__inner">
+      <div class="foot__brand">
+        <a class="brand" href="../../../"><img src="../../../assets/logo-96.webp" alt="" width="30" height="30" loading="lazy" decoding="async">Nuvori</a>
+        <p>Yours, by design.</p>
+      </div>
+      <nav class="foot__nav" aria-label="Footer">
+        <div>
+          <p class="foot__head">Guides</p>
+          <ul>
+            <li><a href="../../../features/">Features</a></li>
+            <li><a href="../../../browsers/">Browsers</a></li>
+            <li><a href="../../../import-passwords/">Import passwords</a></li>
+            <li><a href="../../../android/">Android</a></li>
+          </ul>
+        </div>
+        <div>
+          <p class="foot__head">Help</p>
+          <ul>
+            <li><a href="../../../faq/">FAQ</a></li>
+            <li><a href="https://github.com/santoshkanumuri/vault_apk_windows/issues" target="_blank" rel="noopener">Report an issue</a></li>
+            <li><a href="https://docs.google.com/forms/d/e/1FAIpQLSeRYpiuXKW2HwlzFx-wK_J8wFL1630JriA-IfdmaA2KCeuSaw/viewform" target="_blank" rel="noopener">Join testing</a></li>
+          </ul>
+        </div>
+        <div>
+          <p class="foot__head">Nuvori</p>
+          <ul>
+            <li><a href="../../../#download">Download</a></li>
+            <li><a href="../../../privacy/">Privacy policy</a></li>
+            <li><a href="../../../terms/">Terms of service</a></li>
+            <li><a href="https://github.com/santoshkanumuri/vault_apk_windows">Windows app on GitHub</a></li>
+            <li><a href="https://github.com/santoshkanumuri/vault_apk">Android app on GitHub</a></li>
+          </ul>
+        </div>
+      </nav>
+      <p class="foot__fine">© <span data-year>2026</span> Nuvori. Microsoft Store, Google Play, Wear OS and the browser names on this site are trademarks of their owners.</p>
+    </div>
+  </footer>
+
+  <div class="snack" id="snack" role="status" aria-live="polite"></div>
+  <script src="../../../site.js?v=20261123" defer></script>
+  <script src="../../../features/mock.js?v=20261203" defer></script>
+  <script src="../android.js?v=20261203c" defer></script>
+</body>
+</html>

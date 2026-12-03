@@ -19,7 +19,7 @@ import { waitingToApplyHere } from "../../lib/syncOverview";
 import { ActivityList } from "../ActivityPage";
 import { useSyncNow } from "../Home";
 import { PairedNotice, PairingCard } from "./Pairing";
-import { CloudCard } from "./Cloud";
+import { CloudCard, DriveAccountNote } from "./Cloud";
 import { MasterPasswordSwitchBanner } from "./MasterPasswordSwitch";
 import { codeText, driveBackupText, strings, syncStatusText } from "../../strings";
 
@@ -182,6 +182,7 @@ function ConnectionCard({ status, error, reload, overview }: { status: SyncStatu
       {!running && text && !problem && text.detail && <p className="small" aria-live="polite">{text.detail}</p>}
       {/* A transport that failed while the other one carried the changes: a quiet line, not the headline. */}
       {text?.note && <p className="muted small">{text.note}</p>}
+      <DriveAccountNote />
       {error ? <StatusBanner kind="warning">{strings.syncStatusIsUnavailableRightNow}</StatusBanner> : null}
 
       <dl className="connection-facts">

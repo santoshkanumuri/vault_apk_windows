@@ -9,7 +9,7 @@ import { Dialog } from "../components/Dialog";
 import { ExtensionDeveloperNote, GetExtensionLine, GetExtensionNote, GetExtensionRow, InstallExtensionStep } from "./GetExtension";
 import { CloudUpload, DatabaseBackup } from "lucide-react";
 import { driveBackupText } from "../strings";
-import { UpdateCheckRows } from "./UpdateCheck";
+import { CheckForUpdatesRow, UpdateSettingsCard } from "./UpdateReminders";
 import { PasswordField, Segmented, TextField, Toggle } from "../components/Field";
 import { StatusBanner, StatusChip, type StatusKind } from "../components/Status";
 import { useConfirm } from "../app/confirm";
@@ -19,6 +19,7 @@ import { StartAtSignInRow } from "./StartAtSignInRow";
 import { DuplicatePasswordsSection } from "./DuplicatePasswords";
 import { useRouter } from "../app/router";
 import { ScreenCaptureRow } from "./ScreenCaptureRow";
+import { RECOVERY_KIT_SECTION, RecoveryKitRow } from "./RecoveryKit";
 import { autoLockChoices, clipboardChoices, usePreferences } from "../app/settings";
 import { AccentPicker, AppearancePreview, SurfacePicker } from "../components/AppearancePicker";
 import { capInterval, confirmsFirst, DAY_MS, WEEK_MS } from "../lib/helloWindow";
@@ -79,10 +80,12 @@ export function SettingsPage({ section }: { section?: string }) {
 
   return (
     <div className="page page-narrow settings">
+      {build && <UpdateSettingsCard storeBuild={build.storeBuild} />}
       <SettingsGroup title={strings.security} id="settings-security">
         <SettingsRow icon={LockKeyhole} title={strings.lockNow} description={strings.shortcutCtrlL} control={<Button size="sm" icon={LockKeyhole} onClick={() => void lock()}>{strings.lock}</Button>} />
         <HelloRow />
         <ChangePasswordRow forgot={section === FORGOT_SECTION} change={section === CHANGE_PASSWORD_SECTION} />
+        <RecoveryKitRow request={section === RECOVERY_KIT_SECTION} />
         <QuickSearchRow />
         <AutoTypeRow />
         {build && <PasskeyProviderRow state={build.passkeyProvider} />}
@@ -144,7 +147,7 @@ export function SettingsPage({ section }: { section?: string }) {
       <SettingsGroup title={strings.about} id="settings-about">
         <SettingsRow icon={Info} title={strings.nuvoriForWindows} description={build ? `Version ${build.version} · ${build.storeBuild ? "Microsoft Store build" : "Installer build"}` : strings.nuvoriForWindows} />
         {build?.storeBuild && build.installerBuildInstalled && <InstallerBuildRow />}
-        {build && !build.storeBuild && <UpdateCheckRows />}
+        {build && <CheckForUpdatesRow storeBuild={build.storeBuild} />}
         <div className="about-text">
           <p>{strings.yourVaultIsEncryptedWithA}</p>
           <p>{strings.theBrowserExtensionNeverSeesYour}</p>

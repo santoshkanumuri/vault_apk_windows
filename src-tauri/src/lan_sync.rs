@@ -941,6 +941,8 @@ fn exchange_gated(
         crate::appearance::flush_installed(vault, &signer);
         crate::site_icon_sync::flush_installed(vault, &signer);
         crate::sign_in_sync::flush_installed(vault, &signer);
+        // This PC's Google account for Drive sync, when it changed (`drive_account.rs`).
+        crate::drive_account::publish_quietly(vault);
         let blobs = vault.photo_blobs();
         let db = vault.connection();
         let (id, transport, content): (String, Vec<u8>, Vec<u8>) = db
@@ -1172,6 +1174,7 @@ fn exchange_gated(
         crate::appearance::flush_installed(vault, &signer);
         crate::site_icon_sync::flush_installed(vault, &signer);
         crate::sign_in_sync::flush_installed(vault, &signer);
+        crate::drive_account::publish_quietly(vault);
         Ok(())
     });
     let rounds = exchange_rounds_role(
@@ -4791,8 +4794,9 @@ mod tests {
             |_| TcpStream::connect(address).map_err(network_error)).unwrap();
         let (server_report, server_complete) = server.join().unwrap().unwrap();
         assert!(complete && server_complete);
-        assert_eq!((client_report.sent, client_report.received), (1, 4));
-        assert_eq!((server_report.sent, server_report.received), (4, 1));
+        // Each PC also sends its first Drive account claim ("off", spec 3.5).
+        assert_eq!((client_report.sent, client_report.received), (2, 5));
+        assert_eq!((server_report.sent, server_report.received), (5, 2));
         assert_eq!((client_report.photos_received, server_report.photos_sent), (1, 1));
         {
             let mut app = b.state.lock().unwrap();

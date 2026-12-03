@@ -16,6 +16,8 @@ import { quickSearchKeysText } from "../../text/quick-search-keys";
 import { twoPaneText } from "../../text/two-pane";
 import { useEntryActions } from "../items/actions";
 import { useRowMenu, type PaneController, type PaneRow } from "./rowActions";
+import { MostUsedMark } from "../../components/MostUsedMark";
+import { mostUsedText } from "../../text/most-used";
 import { RowMenu, type MenuPoint } from "./RowMenu";
 
 /** What the pane next to the list can ask of it: put the focus back on a row. */
@@ -194,7 +196,7 @@ export function PaneListbox({ rows, label, listKey, controller, apiRef }: { rows
           const actions = row.entry ? actionsFor(row.entry).slice(0, 2) : [];
           return (
             <li key={row.id} role="option" aria-selected={selected} tabIndex={index === stop ? 0 : -1} data-pane-row={row.id}
-              aria-label={[row.title, row.favorite ? strings.favorite : "", row.passkey ? strings.passkeySaved : ""].filter(Boolean).join(", ")}
+              aria-label={[row.title, row.favorite ? strings.favorite : "", row.passkey ? strings.passkeySaved : "", row.mostUsed ? mostUsedText.mostUsed : ""].filter(Boolean).join(", ")}
               aria-describedby={row.subtitle ? subtitleId : undefined}
               className={cx("list-row pane-row", selected && "is-selected", highlight === row.id && "is-highlighted", fresh.has(row.id) && "is-entering", row.urgent && "is-urgent")}
               onFocus={() => remember({ id: row.id, index })}
@@ -205,6 +207,7 @@ export function PaneListbox({ rows, label, listKey, controller, apiRef }: { rows
                   <span className="truncate">{row.title}</span>
                   {row.favorite && <Star className="fav-star" aria-hidden="true" />}
                   {row.passkey && <span className="passkey-mark" title={strings.aPasskeyForThisAccountIs}><Fingerprint aria-hidden="true" /></span>}
+                  {row.mostUsed && <MostUsedMark labelled={false} />}
                 </span>
                 {row.subtitle && <span className="list-row-subtitle truncate" id={subtitleId}>{row.subtitle}</span>}
               </span>

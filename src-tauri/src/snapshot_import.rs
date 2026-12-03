@@ -242,9 +242,22 @@ fn site_icon_choices(metadata: &VerifiedSnapshotMetadata) -> Vec<(&ChangeRecord,
 /// After the commit: a joining device shows the group's website icons. Best effort, as for the
 /// appearance: a later icon change reaches this device through sync anyway.
 fn adopt_site_icons(connection: &Connection, metadata: &VerifiedSnapshotMetadata) {
-    if let Err(error) = crate::site_icon_sync::adopt_from_snapshot(connection, &site_icon_choices(metadata)) {
+    adopt_site_icons_then(connection, &site_icon_choices(metadata), crate::site_icons::notify_saved);
+}
+
+/// [adopt_site_icons], then `notify` when the group had any icon. The window loaded its icon list
+/// when the vault was unlocked, before the join, and nothing else asks it to load the list again:
+/// the extension doesn't capture a site whose icon just arrived. So it is told here, as
+/// `adopt_appearance` and `adopt_sign_in_methods` tell it theirs. Also after a failure part way,
+/// so the icons stored before it show.
+fn adopt_site_icons_then(connection: &Connection, choices: &[(&ChangeRecord, String, Vec<u8>)], notify: impl FnOnce()) {
+    if choices.is_empty() {
+        return;
+    }
+    if let Err(error) = crate::site_icon_sync::adopt_from_snapshot(connection, choices) {
         crate::activity::diagnostic(crate::activity::Category::Pairing, "Could not save the group's website icons", error);
     }
+    notify();
 }
 
 /// What each sign-in method entity settles on (`sign_in_sync::snapshot_choices`).
@@ -2152,5 +2165,75 @@ mod tests {
         assert_eq!(vault.list_entry_photos(mine["id"].as_str().unwrap()).unwrap().len(), 1);
         drop(vault);
         std::fs::remove_dir_all(directory).unwrap();
+    }
+
+    fn fixture_png() -> Vec<u8> {
+        let vectors: Value = serde_json::from_str(include_str!("../fixtures/site-icons-v1.json")).unwrap();
+        STANDARD.decode(vectors["pngs"][0]["base64"].as_str().unwrap()).unwrap()
+    }
+
+    /// The icon another PC captured for `site`, as the phone holds it in the copy it sends a joining PC.
+    fn icon_change(site: &str, png: &[u8]) -> ChangeRecord {
+        let key = [7u8; 32];
+        let id = crate::site_icon_sync::entity_id(&key, site);
+        let mutation = Uuid::new_v4().to_string();
+        let body = serde_json::to_vec(&crate::site_icon_sync::payload_json(site, png)).unwrap();
+        let encrypted =
+            crate::payload::encrypt(&key, crate::site_icon_sync::ENTITY_TYPE, "android-vault", &mutation, &id, &body).unwrap();
+        ChangeRecord::create_signed_with("android-vault", "first-pc", 1, GENESIS_HASH, mutation,
+            crate::site_icon_sync::ENTITY_TYPE, &id, ChangeKind::Upsert, 0, RecordVersion::from_entries([("first-pc", 1)]),
+            "2026-11-23T00:00:00Z", encrypted.ciphertext, encrypted.nonce, |_| Ok::<_, ImportError>([1u8; 64])).unwrap()
+    }
+
+    #[test]
+    fn a_join_stores_the_groups_website_icons() {
+        let directory = std::env::temp_dir().join(format!("nuvori-join-icons-{}", Uuid::new_v4()));
+        let store = VaultStore::new(&directory);
+        let mut vault = store.create("twelve-character-password").unwrap();
+        let png = fixture_png();
+        let change = icon_change("github.com", &png);
+        let mut incoming = metadata();
+        incoming.records.push(SnapshotRecordState {
+            entity_type: change.entity_type.clone(),
+            entity_id: change.entity_id.clone(),
+            revision: 1,
+            record_version_json: serde_json::to_string(&change.record_version).unwrap(),
+        });
+        incoming.operations.push(change);
+        let mut body = backup(b"\xff\xd8\xff\xe0image".to_vec());
+        body.entries.push(phone_login("login-a", "https://github.com", "alice", "s3cret"));
+        commit_empty(vault.connection(), incoming, body).unwrap();
+        let expected = format!("data:image/png;base64,{}", STANDARD.encode(&png));
+        let icons = crate::site_icons::data_urls(vault.connection()).unwrap();
+        assert_eq!(icons.len(), 1);
+        assert_eq!(icons["github.com"], expected);
+        assert!(crate::site_icon_sync::waiting(vault.connection(), 10).unwrap().is_empty(), "a received icon is never sent back");
+        drop(vault);
+        // The next unlock keeps it: a login uses the site.
+        let mut reopened = store.unlock("twelve-character-password").unwrap();
+        assert_eq!(crate::site_icons::data_urls(reopened.connection()).unwrap()["github.com"], expected);
+        drop(reopened);
+        std::fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn the_open_window_hears_about_the_groups_icons() {
+        let connection = Connection::open_in_memory().unwrap();
+        crate::site_icons::initialize(&connection).unwrap();
+        let change = icon_change("github.com", &fixture_png());
+        let choices = crate::site_icon_sync::snapshot_choices(&[&change], &[7; 32]);
+        assert_eq!(choices.len(), 1);
+        let mut told = 0;
+        adopt_site_icons_then(&connection, &choices, || told += 1);
+        assert_eq!(told, 1, "the page loads its icon list again");
+        assert!(crate::site_icons::data_urls(&connection).unwrap().contains_key("github.com"));
+
+        adopt_site_icons_then(&connection, &[], || told += 1);
+        assert_eq!(told, 1, "a group without icons leaves the page alone");
+
+        // Storing failed (here: no icon table): the page still reloads what is there.
+        let bare = Connection::open_in_memory().unwrap();
+        adopt_site_icons_then(&bare, &choices, || told += 1);
+        assert_eq!(told, 2);
     }
 }

@@ -61,6 +61,21 @@ foreach ($file in @((Join-Path $release 'nuvori.exe'), (Join-Path $release 'nuvo
     if (-not (Test-Path -LiteralPath $file)) { throw "Missing build output: $file" }
 }
 
+if ($Store) {
+    # Google Drive sync and backup need the OAuth client that src-tauri/build.rs compiles into
+    # nuvori.exe (from src-tauri/cloud-oauth.json, which is not in git, or NUVORI_GOOGLE_CLIENT_ID).
+    # Without it the app still builds, but hides Connect and says Drive is not set up, so a Store
+    # upload must never ship without it.
+    $clientId = $env:NUVORI_GOOGLE_CLIENT_ID
+    $oauthFile = Join-Path $root 'src-tauri\cloud-oauth.json'
+    if (-not $clientId -and (Test-Path -LiteralPath $oauthFile)) {
+        $clientId = (Get-Content -LiteralPath $oauthFile -Raw | ConvertFrom-Json).googleClientId
+    }
+    if (-not $clientId) { throw "No Google OAuth client: add $oauthFile or set NUVORI_GOOGLE_CLIENT_ID. A Store build without it has no Google Drive sync or backup." }
+    $exeText = [System.Text.Encoding]::ASCII.GetString([System.IO.File]::ReadAllBytes((Join-Path $release 'nuvori.exe')))
+    if (-not $exeText.Contains($clientId.Trim())) { throw 'nuvori.exe was built without the Google OAuth client. Rebuild without -SkipBuild.' }
+}
+
 $kit = Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\bin' -Directory |
     Where-Object { Test-Path (Join-Path $_.FullName 'x64\makeappx.exe') } |
     Sort-Object { [version]$_.Name } | Select-Object -Last 1

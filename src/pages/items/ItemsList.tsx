@@ -20,10 +20,12 @@ import { EntryQuickActions } from "./actions";
 import { AddButton, FolderPicker, LoginSourcePicker, SortPicker } from "./Toolbar";
 import { isAndroidAppLogin, matchesLoginSource, type LoginSource } from "../../lib/appLogins";
 import { codeText, strings } from "../../strings";
+import { useMostUsedLogins } from "../../app/mostUsed";
 
 export function ItemsListPage({ category }: { category: Exclude<Category, "codes"> }) {
   const info = categories[category];
   const { entries, groups, passkeyIds, loaded } = useVault();
+  const mostUsed = useMostUsedLogins(category === "logins");
   const router = useRouter();
   const [folderId, setFolderId] = useRouteState("folder", "");
   const [sort, setSort] = useRouteState<SortMode>("sort", "recent");
@@ -86,7 +88,7 @@ export function ItemsListPage({ category }: { category: Exclude<Category, "codes
                 const subtitle = subtitles.get(entry.id);
                 return (
                   <ListRow key={entry.id} id={entry.id} title={entry.title || codeText.untitled} subtitle={subtitle} favorite={entry.favorite}
-                    passkey={entry.type === "PASSWORD" && passkeyIds.has(entry.id)}
+                    passkey={entry.type === "PASSWORD" && passkeyIds.has(entry.id)} mostUsed={entry.type === "PASSWORD" && mostUsed.has(entry.id)}
                     leading={<Avatar title={entry.title || info.label} cardColor={entry.type === "CARD" ? entry.color : undefined} {...iconHints(entry, entries)} />}
                     highlighted={router.highlight === entry.id}
                     entering={fresh.has(entry.id)}
