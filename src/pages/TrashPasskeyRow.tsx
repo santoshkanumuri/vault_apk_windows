@@ -6,7 +6,7 @@ import { useToast } from "../app/toast";
 import { api, type TrashedItem } from "../lib/api";
 import { formatDateTime } from "../lib/format";
 import { daysLeftText, deletedWhen, keptPasskeyMeta } from "../lib/passkeyTrash";
-import { strings } from "../strings";
+import { codeText, strings } from "../strings";
 import { passkeyTrashText as text } from "../text/passkey-trash";
 
 /**
@@ -25,7 +25,7 @@ export function TrashPasskeyRow({ item, now, onRestore, onForgotten }: {
   const site = item.title;
 
   const forget = async () => {
-    if (!(await confirm({ title: text.forgetTitle(site), message: text.forgetMessage(site, item.account ?? ""), confirmLabel: text.forgetConfirm, danger: true }))) return;
+    if (!(await confirm({ title: text.forgetTitle(site), message: text.forgetMessage(site, item.account ?? ""), confirmLabel: codeText.deleteForGood, danger: true }))) return;
     try {
       await api.forgetTrashed(item.id);
       await onForgotten();

@@ -1,4 +1,6 @@
-// On-screen text about deleted passkeys and Recently deleted. Kept out of src/strings.ts to keep merges simple.
+// On-screen text about deleted passkeys in Recently deleted (passkey_trash.rs). Words that other
+// items already use (days left, Undo, "Passkey deleted", "Delete for good") come from codeText in
+// src/strings.ts.
 
 /**
  * A deleted passkey stays in Recently deleted on this PC for 30 days, like other items
@@ -11,23 +13,21 @@ export const passkeyTrashText = {
   /** Codes page: the delete confirmation. */
   deleteMessage: (site: string, account: string) =>
     `You won't be able to sign in to ${site}${account ? ` as ${account}` : ""} with it unless you restore it. It will be removed from this PC and from paired devices on the next sync. This PC keeps a copy in Recently deleted for 30 days.`,
-  passkeyDeleted: "Passkey deleted",
-  undo: "Undo",
-  restored: "Passkey restored",
   restoreFailed: "Couldn't restore the passkey. Open Recently deleted.",
   noCopy: "The deleted passkey is no longer in Recently deleted.",
   /** Recently deleted: a kept passkey's row reads "Passkey · Alice · deleted 2 days ago · 28 days left". */
   deleted: "deleted",
   deletedElsewhere: "deleted on another device",
-  lastDay: "Deleted for good tomorrow",
-  daysLeft: (days: number) => `${days} days left`,
   restoreLabel: (site: string) => `Restore the passkey for ${site}`,
   forgetLabel: (site: string) => `Delete the passkey for ${site} for good`,
   forgetTitle: (site: string) => `Delete the passkey for ${site} for good?`,
   forgetMessage: (site: string, account: string) =>
     `This PC forgets its copy, so you can't restore it. If ${site} has no other way for you to sign in${account ? ` as ${account}` : ""}, you could lose access to that account. You can't undo this.`,
-  forgetConfirm: "Delete for good",
   forgetFailed: "Couldn't delete this passkey.",
-  /** Under the Recently deleted list (it used to say that passkeys are not kept). */
+  /** Recently deleted when it is empty. */
+  emptyBody: (days: number) => `Deleted passwords, cards, codes, notes and passkeys stay here for ${days} days.`,
+  /** Added to "Empty Recently deleted?" when passkeys are among the items. */
+  emptyWarning: "That includes passkeys: if their sites have no other way for you to sign in, you could lose access to those accounts.",
+  /** Under the Recently deleted list, in place of strings.keptOnThisPcOnlyPhotos, which said passkeys are not kept. */
   footnote: "Kept on this PC only. Photos are not kept; logins keep their previous passwords, and passkeys come back as they were.",
 } as const;

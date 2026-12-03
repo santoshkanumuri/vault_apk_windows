@@ -55,8 +55,10 @@ test("the text keeps the same 30 days as other items and says what a delete for 
   assert.match(passkeyTrashText.deleteMessage("example.com", "Alice"), /Recently deleted for 30 days\./);
   assert.match(passkeyTrashText.forgetMessage("example.com", "Alice"), /lose access/);
   assert.doesNotMatch(passkeyTrashText.footnote, /passkeys are not kept/i);
+  assert.match(passkeyTrashText.footnote, /passkeys come back/);
   for (const value of Object.values(passkeyTrashText)) {
     const sample = typeof value === "function" ? value("example.com", "Alice") : value;
+    assert.ok(String(sample).length > 0);
     assert.doesNotMatch(String(sample), /!/, "no exclamation marks");
   }
 });

@@ -2,6 +2,7 @@
 // how a row reads. Kept apart from the page so the rules can be tested without a browser.
 
 import { relativeTime } from "./format.ts";
+import { codeText } from "../strings.ts";
 import { passkeyTrashText as text } from "../text/passkey-trash.ts";
 
 /** `kind` of a kept passkey in Recently deleted. Its `itemId` is the credential ID, its `title` the site. */
@@ -33,5 +34,5 @@ export function deletedWhen(deletedAt: number, now: number): string {
 /** How long Recently deleted still keeps it, in whole days rounded up, as for other items. */
 export function daysLeftText(expiresAt: number, now: number): string {
   const days = Math.max(0, Math.ceil((expiresAt - now) / 86_400_000));
-  return days <= 1 ? text.lastDay : text.daysLeft(days);
+  return days <= 1 ? codeText.deletedForGoodTomorrow : codeText.daysLeft(days);
 }

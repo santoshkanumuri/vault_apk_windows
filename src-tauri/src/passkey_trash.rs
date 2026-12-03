@@ -442,7 +442,7 @@ mod tests {
         assert!(kept[0].deleted_elsewhere);
 
         pc.get().restore_trashed(&kept[0].id).unwrap();
-        let restore = changes(pc.get().connection(), &key.id).into_iter().filter(|change| change.kind == ChangeKind::Upsert).last().unwrap();
+        let restore = changes(pc.get().connection(), &key.id).into_iter().rfind(|change| change.kind == ChangeKind::Upsert).unwrap();
         assert_eq!(restore.device_id, create.device_id, "written by this PC");
         assert_eq!(restore.record_version.relation_to(&phone_delete.record_version), VersionRelation::After);
         assert_eq!(receive(phone.get(), &restore, &pc_key), ApplyOutcome::Applied);
@@ -548,7 +548,7 @@ mod tests {
 
         let kept = kept_passkeys(pc.get());
         pc.get().restore_trashed(&kept[0].id).unwrap();
-        let restore = changes(pc.get().connection(), &key.id).into_iter().filter(|change| change.kind == ChangeKind::Upsert).last().unwrap();
+        let restore = changes(pc.get().connection(), &key.id).into_iter().rfind(|change| change.kind == ChangeKind::Upsert).unwrap();
         assert_eq!(restore.record_version.relation_to(&pc_delete.record_version), VersionRelation::After);
         assert_eq!(restore.record_version.relation_to(&phone_delete.record_version), VersionRelation::After);
         assert_eq!(count(pc.get().connection(), open, &key.id), 0, "settled here");
