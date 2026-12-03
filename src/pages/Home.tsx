@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
-import { ChevronRight, CircleCheck, Copy, FileText, Fingerprint, LockKeyhole, MonitorSmartphone, Plus, RefreshCw, Search, Star, X, type LucideIcon } from "lucide-react";
+import { ChevronRight, CircleCheck, Copy, FileText, Fingerprint, LockKeyhole, MonitorSmartphone, Plus, RefreshCw, Star, X, type LucideIcon } from "lucide-react";
 import { Button, IconButton } from "../components/Button";
-import { Avatar, CountdownRing, Kbd } from "../components/Display";
+import { Avatar, CountdownRing } from "../components/Display";
 import { Menu, type MenuItem } from "../components/Menu";
 import { StatusIcon, type StatusKind } from "../components/Status";
 import { useCopy } from "../app/clipboard";
@@ -12,7 +12,6 @@ import { useSyncOverview } from "../app/useSyncOverview";
 import { dismissHint, readDismissed, readRecent } from "../app/recent";
 import { useRouter } from "../app/router";
 import { isKeptForRecords } from "../app/cardPrefs";
-import { useOpenSearch } from "../app/search";
 import { useToast } from "../app/toast";
 import { useVault } from "../app/vault";
 import { api, type VaultEntry } from "../lib/api";
@@ -40,7 +39,6 @@ export function useAddItems(): MenuItem[] {
 
 export function HomePage() {
   const { snapshot, entries, notes } = useVault();
-  const openSearch = useOpenSearch();
   const lock = useLock();
   const addItems = useAddItems();
 
@@ -55,11 +53,6 @@ export function HomePage() {
           <Menu label={strings.addNew} items={addItems} trigger={(props) => <Button {...props} variant="primary" icon={Plus}>{strings.add}</Button>} />
           <IconButton label={strings.lockVaultCtrlL} icon={LockKeyhole} variant="secondary" className="home-lock" onClick={() => void lock()} />
         </div>
-        <button type="button" className="home-search" onClick={() => openSearch()} aria-keyshortcuts="Control+K">
-          <Search aria-hidden="true" />
-          <span className="home-search-label">{strings.searchPasswordsCardsCodesNotes}</span>
-          <span className="home-search-keys"><Kbd>{strings.ctrl}</Kbd><Kbd>{strings.k}</Kbd></span>
-        </button>
       </section>
 
       <HomeRemovedNotice />

@@ -12,7 +12,7 @@ import { useVault } from "../../app/vault";
 import { isKeptForRecords, keepForRecords, readSpread, readUnlinked, relinkRenewal, stopKeeping, unlinkRenewal, writeSpread } from "../../app/cardPrefs";
 import type { VaultEntry, VaultGroup } from "../../lib/api";
 import { DEFAULT_CARD_COLOR } from "../../lib/cardColors";
-import { attentionCard, cardGroup, cardMatches, expiryState, formatExpiry, replacedBy, renewalMap } from "../../lib/cardRules";
+import { attentionCard, cardGroup, expiryState, formatExpiry, replacedBy, renewalMap } from "../../lib/cardRules";
 import { foldersFor, sortItems, type SortMode } from "../../lib/entries";
 import { cx } from "../../lib/format";
 import { FADE_IN_FROM, FADE_OUT_SHARE, SPREAD_EASING, SPREAD_MS, bandFor, depthScale, flipFrom, isStack, isStill, staggerDelay } from "../../lib/walletStack";
@@ -20,7 +20,9 @@ import { cardsText as text } from "../../text/cards";
 import { FolderDialog } from "../FolderDialog";
 import { useEntryActions } from "../items/actions";
 import { useUnsavedGuard } from "../items/ItemEditor";
-import { FilterInput, FolderPicker, SortPicker } from "../items/Toolbar";
+import { FolderPicker, SortPicker } from "../items/Toolbar";
+import { TopbarTools } from "../../app/topbar";
+import { searchText } from "../../text/search";
 import { AddCardPanel, isAddDirty, newAddDraft, type AddDraft, type AddPrefill } from "./AddCardPanel";
 import { CardPanel, RENEW_EXPIRY_ID } from "./CardPanel";
 import { cardTitle, faceLabel, renewalReason } from "./labels";
@@ -64,7 +66,6 @@ export function CardsPage({ card: openCard }: { card?: string }) {
   const access = useCardCodeAccess();
   const helloAvailable = useHelloAvailable();
   const actionsFor = useEntryActions();
-  const [filter, setFilter] = useRouteState("filter", "");
   const [folderId, setFolderId] = useRouteState("folder", "");
   const [sort, setSort] = useRouteState<SortMode>("sort", "recent");
   const [spread, setSpread] = useState(readSpread);
@@ -92,7 +93,7 @@ export function CardsPage({ card: openCard }: { card?: string }) {
   const renewals = useMemo(() => renewalMap(cards, now, unlinked), [cards, now, unlinked]);
   const kept = useMemo(() => new Set(cards.filter((card) => isKeptForRecords(card)).map((card) => card.id)), [cards, prefsVersion]); // eslint-disable-line react-hooks/exhaustive-deps
   const folders = foldersFor(groups, "CARD");
-  const visible = useMemo(() => sortItems(cards.filter((card) => (!folderId || card.groupIds?.includes(folderId)) && cardMatches(card, filter)), sort), [cards, folderId, filter, sort]);
+  const visible = useMemo(() => sortItems(cards.filter((card) => !folderId || card.groupIds?.includes(folderId)), sort), [cards, folderId, sort]);
   const selected = selectedId ? cards.find((card) => card.id === selectedId) : undefined;
   const adding = addDraft !== null;
   const panelMode = adding ? "add" : detailOpen && selected ? "detail" : null;
@@ -322,8 +323,8 @@ export function CardsPage({ card: openCard }: { card?: string }) {
 
   const attention = useMemo(() => attentionCard(cards, now, renewals, (card) => kept.has(card.id)), [cards, now, renewals, kept]);
 
-  // The Spread / Stack button shows while any group of the wallet (not only of the filtered cards,
-  // so the toolbar doesn't shift while typing) has two cards or more.
+  // The Spread / Stack button shows while any group of the wallet (not only of the cards in the
+  // chosen folder, so the topbar doesn't shift) has two cards or more.
   const stackable = useMemo(() => {
     const counts = { use: 0, soon: 0, expiredOpen: 0, expiredKept: 0 };
     for (const card of cards) {
@@ -476,26 +477,21 @@ export function CardsPage({ card: openCard }: { card?: string }) {
   const total = groupsOf.use.length + groupsOf.soon.length + groupsOf.expiredOpen.length + groupsOf.expiredKept.length;
   return (
     <div className="page cw-page">
-      <div className="cw-top">
-        {empty ? (
-          <div className="toolbar"><div className="toolbar-group"><Button ref={addButtonRef} variant="primary" icon={Plus} onClick={() => void openAdd()}>{text.addCard}</Button></div></div>
-        ) : (
-          <div className="toolbar">
-            <FilterInput value={filter} onChange={setFilter} placeholder={text.filterPlaceholder} />
-            <div className="toolbar-group">
-              <FolderPicker folders={folders} value={folderId} onChange={setFolderId} allLabel={text.allFolders}
-                onNew={() => setFolderDialog({ folder: null })} onEdit={() => setFolderDialog({ folder: folders.find((folder) => folder.id === folderId) ?? null })} />
-              <SortPicker value={sort} onChange={setSort} />
-              {stackable && <>
-                <Button size="sm" icon={spread ? ChevronsDownUp : ChevronsUpDown} aria-describedby={stateId} onClick={toggleSpread}>{spread ? text.stack : text.spread}</Button>
-                <span id={stateId} className="sr-only">{spread ? text.cardsSpread : text.cardsStacked}</span>
-              </>}
-              <Button ref={addButtonRef} variant="primary" icon={Plus} onClick={() => void openAdd()} className="toolbar-add">{text.addCard}</Button>
-            </div>
-          </div>
-        )}
-        {!empty && loaded && <CalmLine count={cards.length} attention={attention} onShow={(card, expired) => expired ? requestRenew(card.id) : void openDetail(card.id, { focus: "panel" })} />}
-      </div>
+      <TopbarTools count={loaded && cards.length ? searchText.count(visible.length, cards.length) : undefined}>
+        {!empty && <>
+          <SortPicker value={sort} onChange={setSort} />
+          <FolderPicker folders={folders} value={folderId} onChange={setFolderId} allLabel={text.allFolders}
+            onNew={() => setFolderDialog({ folder: null })} onEdit={() => setFolderDialog({ folder: folders.find((folder) => folder.id === folderId) ?? null })} />
+        </>}
+        {stackable && <>
+          <Button size="sm" icon={spread ? ChevronsDownUp : ChevronsUpDown} aria-describedby={stateId} onClick={toggleSpread} className="topbar-push">{spread ? text.stack : text.spread}</Button>
+          <span id={stateId} className="sr-only">{spread ? text.cardsSpread : text.cardsStacked}</span>
+        </>}
+        <Button ref={addButtonRef} variant="primary" size="sm" icon={Plus} onClick={() => void openAdd()} className="toolbar-add" title={text.addCard} aria-label={text.addCard}>{text.addCard}</Button>
+      </TopbarTools>
+      {!empty && loaded && <div className="cw-top">
+        <CalmLine count={cards.length} attention={attention} onShow={(card, expired) => expired ? requestRenew(card.id) : void openDetail(card.id, { focus: "panel" })} />
+      </div>}
 
       <div className={cx("cw-body", panelContent && !overlay && "has-panel")}>
         <div className="cw-gallery" ref={galleryRef} onKeyDown={onGalleryKey}>
@@ -503,8 +499,8 @@ export function CardsPage({ card: openCard }: { card?: string }) {
           {!loaded ? <div className="card card-padded center"><Spinner label={text.cardsLabel} /></div>
             : empty ? <EmptyWallet checked={access.checked} onAdd={() => void openAdd()} />
             : total === 0 ? (
-              <div className="card"><EmptyState icon={SearchX} title={text.noMatches} body={folderId ? text.noMatchesInFolder : text.noMatchesBody}
-                action={<Button onClick={() => { setFilter(""); setFolderId(""); }}>{text.clearFilter}</Button>} /></div>
+              <div className="card"><EmptyState icon={SearchX} title={text.noMatches} body={searchText.noneMatch}
+                action={<Button onClick={() => setFolderId("")}>{text.clearFilter}</Button>} /></div>
             ) : <>
               {groupsOf.use.length > 0 && group("use", text.inUse, groupsOf.use)}
               {groupsOf.soon.length > 0 && group("soon", text.expiringSoon, groupsOf.soon, text.expiringSoonDescription)}

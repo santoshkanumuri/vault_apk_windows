@@ -1,58 +1,43 @@
-import { FolderPen, FolderPlus, Search, X } from "lucide-react";
-import { IconButton } from "../../components/Button";
+import { FolderPen, FolderPlus, Plus } from "lucide-react";
+import { Button } from "../../components/Button";
+import { DropdownChip } from "../../components/DropdownChip";
 import type { VaultGroup } from "../../lib/api";
 import type { SortMode } from "../../lib/entries";
 import { strings } from "../../strings";
 import type { LoginSource } from "../../lib/appLogins";
 import { appLoginsText } from "../../text/app-logins";
 
-export function FilterInput({ value, onChange, placeholder }: { value: string; onChange: (value: string) => void; placeholder: string }) {
-  return (
-    <label className="filter-input">
-      <Search aria-hidden="true" />
-      <span className="sr-only">{placeholder}</span>
-      <input type="search" value={value} placeholder={placeholder} onChange={(event) => onChange(event.target.value)} onKeyDown={(event) => { if (event.key === "Escape" && value) { event.stopPropagation(); onChange(""); } }} spellCheck={false} autoComplete="off" />
-      {value && <button type="button" className="filter-clear" aria-label={strings.clearFilter} onClick={() => onChange("")}><X aria-hidden="true" /></button>}
-    </label>
-  );
-}
+// A list's filters, drawn as chips in the topbar beside its title (app/topbar.tsx). Searching moved
+// to the palette: Ctrl+F searches the page you're on, Ctrl+K everything (pages/SearchPalette.tsx).
 
+/** The folder filter, with New folder (and Edit folder while one is chosen) under the folders. */
 export function FolderPicker({ folders, value, onChange, onNew, onEdit, allLabel }: { folders: VaultGroup[]; value: string; onChange: (id: string) => void; onNew: () => void; onEdit: () => void; allLabel: string }) {
   return (
-    <div className="folder-picker">
-      <label className="sr-only" htmlFor="folder-filter">{strings.folder}</label>
-      <select id="folder-filter" className="input select select-compact" value={value} onChange={(event) => onChange(event.target.value)}>
-        <option value="">{allLabel}</option>
-        {folders.map((folder) => <option key={folder.id} value={folder.id}>{folder.name}</option>)}
-      </select>
-      {value ? <IconButton label={strings.editFolder} icon={FolderPen} onClick={onEdit} variant="secondary" /> : <IconButton label={strings.newFolder} icon={FolderPlus} onClick={onNew} variant="secondary" />}
-    </div>
+    <DropdownChip label={strings.folder} value={value} onChange={onChange}
+      options={[{ value: "", label: allLabel }, ...folders.map((folder) => ({ value: folder.id, label: folder.name }))]}
+      actions={[
+        ...(value ? [{ key: "edit", label: strings.editFolder, icon: FolderPen, onSelect: onEdit }] : []),
+        { key: "new", label: strings.newFolder, icon: FolderPlus, onSelect: onNew }
+      ]} />
   );
 }
 
 /** Passwords: logins saved for websites, for Android apps, or both (lib/appLogins.ts). */
 export function LoginSourcePicker({ value, onChange }: { value: LoginSource; onChange: (value: LoginSource) => void }) {
   return (
-    <div className="login-source">
-      <label className="sr-only" htmlFor="login-source">{appLoginsText.source}</label>
-      <select id="login-source" className="input select select-compact" value={value} onChange={(event) => onChange(event.target.value as LoginSource)}>
-        <option value="all">{appLoginsText.allLogins}</option>
-        <option value="websites">{appLoginsText.websites}</option>
-        <option value="apps">{appLoginsText.apps}</option>
-      </select>
-    </div>
+    <DropdownChip<LoginSource> label={appLoginsText.source} value={value} onChange={onChange}
+      options={[{ value: "all", label: appLoginsText.allLogins }, { value: "websites", label: appLoginsText.websites }, { value: "apps", label: appLoginsText.apps }]} />
   );
 }
 
 export function SortPicker({ value, onChange, withFavorites = true }: { value: SortMode; onChange: (value: SortMode) => void; withFavorites?: boolean }) {
   return (
-    <>
-      <label className="sr-only" htmlFor="sort-mode">{strings.sort}</label>
-      <select id="sort-mode" className="input select select-compact" value={value} onChange={(event) => onChange(event.target.value as SortMode)}>
-        <option value="recent">{strings.recentFirst}</option>
-        <option value="name">{strings.nameAZ}</option>
-        {withFavorites && <option value="favorites">{strings.favoritesFirst}</option>}
-      </select>
-    </>
+    <DropdownChip<SortMode> label={strings.sort} value={value} onChange={onChange}
+      options={[{ value: "recent", label: strings.recentFirst }, { value: "name", label: strings.nameAZ }, ...(withFavorites ? [{ value: "favorites" as const, label: strings.favoritesFirst }] : [])]} />
   );
+}
+
+/** The list's Add button, at the end of the topbar. */
+export function AddButton({ label, onClick }: { label: string; onClick: () => void }) {
+  return <Button variant="primary" size="sm" icon={Plus} onClick={onClick} className="toolbar-add" title={label} aria-label={label}>{label}</Button>;
 }

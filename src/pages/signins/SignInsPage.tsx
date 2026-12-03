@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { KeyRound, LogIn, Pencil, SearchX, Trash2 } from "lucide-react";
 import { Button, IconButton } from "../../components/Button";
 import { Avatar, EmptyState, SettingsRow } from "../../components/Display";
@@ -14,11 +14,13 @@ import { useVault } from "../../app/vault";
 import { api, onSignInsChanged, type SignIn, type SignInsState } from "../../lib/api";
 import { cx, formatDateTime, plural, relativeTime } from "../../lib/format";
 import { accountProblem, accountsOf, forLogin, groupBySite, providerName, providersOf } from "../../lib/signIns";
-import { FilterInput } from "../items/Toolbar";
+import { DropdownChip } from "../../components/DropdownChip";
+import { TopbarTools } from "../../app/topbar";
 import { revealFromSearch, useSearchTarget } from "../../app/searchTarget";
+import { searchText } from "../../text/search";
 import marks from "../../lib/sign-in-marks.json";
 import "./signins.css";
-import { codeText, passwordImportText, strings } from "../../strings";
+import { codeText, strings } from "../../strings";
 
 type Mark = { title: string; hex: string; path?: string; letter?: string; squares?: string[] };
 const MARKS = marks.marks as Record<string, Mark>;
@@ -76,8 +78,9 @@ const NO_ACCOUNT = "\u0000none";
 
 /**
  * Sign-ins: which "Continue with <provider>" and which account the user used on each site, as the
- * browser extension remembered them (with the user's OK). Grouped by site (registrable domain), with
- * provider chips, an account filter and a site search that matches any page of a site.
+ * browser extension remembered them (with the user's OK). Grouped by site (registrable domain). The
+ * provider and account filters sit in the topbar; finding a site is the search palette's (Ctrl+F),
+ * which opens the site here.
  */
 export function SignInsPage() {
   const router = useRouter();
@@ -86,30 +89,30 @@ export function SignInsPage() {
   const { entries } = useVault();
   const now = useNow(60_000);
   const { state, setState, error, loading, reload } = useSignIns();
-  const [query, setQuery] = useRouteState("query", "");
   const [provider, setProvider] = useRouteState("provider", "");
   const [account, setAccount] = useRouteState("account", "");
   const [editing, setEditing] = useState<SignIn | null>(null);
   const [busy, setBusy] = useState(false);
 
   const items = state?.items ?? [];
-  const groups = useMemo(() => groupBySite(items, { provider, account, query }), [items, provider, account, query]);
+  const groups = useMemo(() => groupBySite(items, { provider, account }), [items, provider, account]);
   const providers = providersOf(items);
   const accounts = accountsOf(items);
   const counts = useMemo(() => new Map(providers.map((id) => [id, items.filter((item) => item.provider === id).length])), [items, providers]);
   const unknownAccounts = items.some((item) => !item.account);
-  const filtered = Boolean(query || provider || account);
+  const filtered = Boolean(provider || account);
+  const shown = groups.reduce((sum, group) => sum + group.methods.length, 0);
   const list = useRef<HTMLUListElement>(null);
   const { id: site, done: siteShown } = useSearchTarget("signin");
 
   // A site the search palette opened: show it even when a filter here hides it, then bring it into view.
   useEffect(() => {
     if (!site || !state) return;
-    if (!groups.some((group) => group.site === site) && filtered) { setQuery(""); setProvider(""); setAccount(""); return; }
+    if (!groups.some((group) => group.site === site) && filtered) { setProvider(""); setAccount(""); return; }
     siteShown();
     const row = Array.from(list.current?.querySelectorAll<HTMLElement>("li.signin-site") ?? []).find((element) => element.dataset.site === site);
     if (row) revealFromSearch(row);
-  }, [site, state, groups, filtered, siteShown, setQuery, setProvider, setAccount]);
+  }, [site, state, groups, filtered, siteShown, setProvider, setAccount]);
 
   const apply = async (task: () => Promise<SignInsState>, done?: string, failed = "Couldn't change the sign-in method.") => {
     setBusy(true);
@@ -122,19 +125,6 @@ export function SignInsPage() {
     await apply(() => api.deleteSignIn(item.id), codeText.signInMethodForgotten, codeText.couldnTForgetThisSignIn);
   };
 
-  const onChipKey = (event: KeyboardEvent<HTMLDivElement>) => {
-    const keys = ["", ...providers];
-    const index = keys.indexOf(provider);
-    const next = event.key === "ArrowRight" || event.key === "ArrowDown" ? index + 1 : event.key === "ArrowLeft" || event.key === "ArrowUp" ? index - 1 : null;
-    if (next === null) return;
-    event.preventDefault();
-    const value = keys[(next + keys.length) % keys.length];
-    setProvider(value);
-    // React clears currentTarget after the handler; keep the group for the next frame.
-    const group = event.currentTarget;
-    window.requestAnimationFrame(() => group.querySelector<HTMLButtonElement>(`[data-provider="${value || "all"}"]`)?.focus());
-  };
-
   const loginTitle = (id: string) => entries.find((entry) => entry.id === id)?.title || "Login";
 
   return (
@@ -145,29 +135,14 @@ export function SignInsPage() {
           action={<Button size="sm" busy={busy} onClick={() => void apply(() => api.setSignIns(true), codeText.signInMethodsOn)}>{strings.turnOn}</Button>}>{strings.theExtensionDoesnTWatchSign}</StatusBanner>
       )}
       {items.length > 0 && (
-        <div className="toolbar signins-toolbar">
-          <FilterInput value={query} onChange={setQuery} placeholder={strings.searchBySite} />
-          <div className="toolbar-group">
-            <label className="sr-only" htmlFor="signin-account">{strings.account}</label>
-            <select id="signin-account" className="input select select-compact" value={account} onChange={(event) => setAccount(event.target.value)}>
-              <option value="">{strings.allAccounts}</option>
-              {accounts.map((value) => <option key={value} value={value}>{value}</option>)}
-              {unknownAccounts && <option value={NO_ACCOUNT}>{strings.accountNotKnown}</option>}
-            </select>
-          </div>
+        <TopbarTools count={searchText.count(shown, items.length)}>
           {providers.length > 1 && (
-            <div className="chip-filter" role="radiogroup" aria-label={strings.filterBySignInProvider} onKeyDown={onChipKey}>
-              {["", ...providers].map((id) => (
-                <button key={id || "all"} type="button" role="radio" data-provider={id || "all"} aria-checked={provider === id} tabIndex={provider === id ? 0 : -1}
-                  className={cx("filter-chip", provider === id && "is-selected")} onClick={() => setProvider(id)}>
-                  {id && <ProviderMark provider={id} size={18} />}
-                  {id ? providerName(id) : passwordImportText.filterAll}
-                  {id && <span className="filter-chip-count">{counts.get(id as (typeof providers)[number])}</span>}
-                </button>
-              ))}
-            </div>
+            <DropdownChip label={searchText.provider} value={provider} onChange={setProvider}
+              options={[{ value: "", label: searchText.allProviders }, ...providers.map((id) => ({ value: id as string, label: providerName(id), hint: String(counts.get(id) ?? 0) }))]} />
           )}
-        </div>
+          <DropdownChip label={strings.account} value={account} onChange={setAccount}
+            options={[{ value: "", label: strings.allAccounts }, ...accounts.map((value) => ({ value, label: value })), ...(unknownAccounts ? [{ value: NO_ACCOUNT, label: strings.accountNotKnown }] : [])]} />
+        </TopbarTools>
       )}
 
       {loading && !state ? <div className="card card-padded center"><Spinner label={strings.loadingSignInMethods} /></div>
@@ -178,11 +153,10 @@ export function SignInsPage() {
           <div className="card"><EmptyState icon={LogIn} title={strings.noSignInMethodsYet}
             body={codeText.signInToASiteWith} /></div>
         ) : groups.length === 0 ? (
-          <div className="card"><EmptyState icon={SearchX} title={strings.noMatches} body={codeText.tryAnotherSiteOrClearThe}
-            action={filtered ? <Button onClick={() => { setQuery(""); setProvider(""); setAccount(""); }}>{strings.clearFilters}</Button> : undefined} /></div>
+          <div className="card"><EmptyState icon={SearchX} title={strings.noMatches} body={searchText.noneMatch}
+            action={filtered ? <Button onClick={() => { setProvider(""); setAccount(""); }}>{strings.clearFilters}</Button> : undefined} /></div>
         ) : (
           <>
-            <p className="list-count">{plural(groups.length, "site")} · {plural(groups.reduce((sum, group) => sum + group.methods.length, 0), "sign-in method")}</p>
             <ul className="signin-groups" aria-label={strings.signInMethodsBySite} ref={list}>
               {groups.map((group) => {
                 const logins = state?.logins[group.site] ?? [];

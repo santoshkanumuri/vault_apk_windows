@@ -6,7 +6,6 @@ const cardCount = (count: number) => `${count} ${count === 1 ? "card" : "cards"}
 
 export const cardsText = {
   // Toolbar and groups
-  filterPlaceholder: "Filter by name, network or last 4 digits",
   allFolders: "All folders",
   spread: "Spread",
   stack: "Stack",
@@ -77,8 +76,6 @@ export const cardsText = {
   emptyBodyChecked: "Nuvori keeps each card's number, expiry and security code in your encrypted vault. The number stays masked, and Nuvori confirms it's you before the security code shows.",
   emptySync: "Cards saved on your phone appear here after the next sync.",
   noMatches: "No matches",
-  noMatchesBody: "Try a name, a network or the last four digits.",
-  noMatchesInFolder: "Try a name, a network or the last four digits, or show all folders.",
   clearFilter: "Clear filter",
 
   // Panel

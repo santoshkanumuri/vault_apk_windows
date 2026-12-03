@@ -22,11 +22,6 @@ export const helpText = {
   intro: "How this PC's vault, its shortcuts and sync with your phone work. Open a question for the steps.",
   row: "Unlocking, filling, sync and passkeys",
   search: "Search help",
-  searchPlaceholder: "Search questions and answers",
-  noAnswers: "No answer matches that",
-  noAnswersBody: "Try a word from the question, like unlock, passkey, extension or sync.",
-  oneAnswer: "1 answer",
-  someAnswers: (count: number) => `${count} answers`,
 } as const;
 
 const SYNC: Route = { page: "sync" };

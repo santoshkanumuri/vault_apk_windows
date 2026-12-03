@@ -1,0 +1,61 @@
+/* Search in the topbar (option B): a list's count, filters and Add button sit in the topbar beside its
+   title (app/topbar.tsx), and the search button stays at the topbar's right end. Below 760 px search
+   moves to the right end of the bottom bar. Built from the tokens in styles.css, which loads after this
+   file, so a rule here that overrides one there carries one more class. */
+
+/* ---------- Title, count and filters ---------- */
+.topbar-count { margin-left: 8px; color: var(--muted); font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.topbar-count:empty { display: none; }
+.topbar-tools { min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.topbar-tools:empty { display: none; }
+/* With filters, the title takes only its own width and the filters follow it; a window too narrow for
+   one row lets the topbar grow rather than clip a filter. */
+.topbar:has(.topbar-tools:not(:empty)) { height: auto; min-height: var(--topbar-h); padding-top: 8px; padding-bottom: 8px; }
+.topbar:has(.topbar-tools:not(:empty)) .topbar-title { flex: 0 1 auto; max-width: 40%; }
+.topbar:has(.topbar-tools:not(:empty)) .topbar-tools { flex: 1 1 auto; }
+.topbar-tools > .toolbar-add, .topbar-tools > .topbar-push { margin-left: auto; }
+.topbar-tools > .topbar-push ~ .toolbar-add { margin-left: 0; }
+.topbar-tools > .btn { flex: 0 0 auto; }
+
+/* ---------- Filter chips (components/DropdownChip.tsx) ---------- */
+.dd-wrap { flex: 0 1 auto; min-width: 0; }
+.dd-chip { max-width: 200px; height: 30px; display: inline-flex; align-items: center; gap: 4px; padding: 0 8px 0 12px; border: 1px solid var(--outline); border-radius: 999px; background: var(--surface); color: var(--text); font-size: 13px; font-weight: 500; transition: border-color var(--t-fast) var(--ease), background-color var(--t-fast) var(--ease); }
+.dd-chip:hover { border-color: var(--muted); }
+.dd-chip:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.dd-chip > svg { flex: 0 0 auto; width: 14px; height: 14px; color: var(--muted); }
+.dd-chip-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dd-chip.is-set { border-color: transparent; background: var(--primary-container); color: var(--on-primary-container); font-weight: 600; }
+.dd-chip.is-set > svg { color: inherit; }
+.dd-menu { max-height: min(60vh, 420px); overflow-y: auto; }
+.menu-item.dd-item { min-height: 36px; }
+.dd-check { flex: 0 0 auto; width: 16px; height: 16px; visibility: hidden; color: var(--primary); }
+.dd-item[aria-checked="true"] .dd-check { visibility: visible; }
+.menu-item.dd-item[aria-checked="true"] { font-weight: 600; }
+.dd-item-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dd-item-hint { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.dd-action-icon { flex: 0 0 auto; width: 16px; height: 16px; color: var(--muted); }
+.dd-separator { height: 1px; margin: 4px 6px; background: var(--hairline); }
+
+/* ---------- Narrower windows ---------- */
+/* Room for the filters: the search button keeps its icon and Ctrl K, then Add keeps its icon. */
+@media (max-width: 1279px) {
+  .topbar:has(.topbar-tools:not(:empty)) .search-trigger-label { display: none; }
+}
+@media (max-width: 999px) {
+  .topbar-tools .toolbar-add { padding: 0 10px; }
+  .topbar-tools .toolbar-add > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
+/* Phone width: search is the bottom bar's last item, and the filters take a second topbar row. */
+@media (max-width: 759px) {
+  .topbar .search-trigger { display: none; }
+  .topbar:has(.topbar-tools:not(:empty)) { flex-wrap: wrap; row-gap: 6px; padding-top: 6px; padding-bottom: 8px; }
+  .topbar:has(.topbar-tools:not(:empty)) .topbar-title { flex: 1 1 0; max-width: none; }
+  .topbar:has(.topbar-tools:not(:empty)) .topbar-tools { order: 1; flex: 1 1 100%; }
+  .dd-chip { max-width: 160px; }
+}
+
+/* ---------- Contrast ---------- */
+@media (forced-colors: active) {
+  .dd-chip { border: 1px solid ButtonText; }
+  .dd-chip.is-set { border: 2px solid Highlight; }
+}
