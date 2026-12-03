@@ -24,6 +24,7 @@ span.mk-browser__ext { cursor: default; }
 .ext-state > .mi { width: 16px; height: 16px; margin-top: 1px; color: var(--mk-tone, var(--mk-muted)); }
 .ext-state .mk-btn { margin-top: 8px; background: var(--mk-bg); color: var(--mk-text); }
 .ext-tags { display: inline-flex; flex-wrap: wrap; gap: 4px; margin-left: 6px; vertical-align: 1px; }
+.mk-drop__option > .ext-tags { flex: none; margin-left: auto; }
 .ext-tag { display: inline-block; padding: 0 6px; border-radius: 999px; background: var(--mk-surface-2); color: var(--mk-muted); font-size: 11px; font-weight: 600; line-height: 17px; }
 
 /* ---------- The extension's welcome page, in a browser tab (welcome.html, welcome.css) ---------- */
