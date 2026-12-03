@@ -187,6 +187,21 @@ export type CloudStatus = {
   needsSignIn: boolean;
   /** How often automatic sync checks Google Drive; 0 = only on Sync now. Absent on older builds. */
   checkSeconds?: number;
+  /** One Google account for Drive sync. Absent on older builds and while this PC has no other active device in its group. */
+  driveAccount?: DriveAccountView;
+};
+/** The group's Google account for Drive sync and how this PC stands (`drive_account.rs`). Other devices appear by name only. */
+export type DriveAccountView = {
+  /** The group's account, "" when it has none. */
+  groupEmail: string;
+  /** The account Connect suggests and accepts, "" when any account is accepted. */
+  expectedEmail: string;
+  /** "offer": not connected, an account is expected. "matches"/"differs": connected, with the group's account or another. */
+  state: "none" | "offer" | "matches" | "differs";
+  /** Names of the other devices that use another account than the group's. */
+  differing: string[];
+  /** The managing device's name, "" when unknown. */
+  managerName: string;
 };
 export type PairingStage = "" | "connecting" | "offering" | "confirm" | "transferring" | "canceling" | "paired" | "failed";
 export type PairingStatus = { stage: PairingStage | string; confirmation: string; message: string; invitation: string;

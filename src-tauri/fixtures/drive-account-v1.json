@@ -1,0 +1,37 @@
+{
+  "normalize": [
+    {"in": " Ada@Example.COM ", "out": "ada@example.com"},
+    {"in": "ADA.Lovelace+x@Example.com", "out": "ada.lovelace+x@example.com"}
+  ],
+  "same": [
+    {"a": {"email": "ada@example.com", "id": "111"}, "b": {"email": "ADA@example.com", "id": ""}, "same": true, "note": "one id empty: emails decide"},
+    {"a": {"email": "ada@example.com", "id": "111"}, "b": {"email": "ada.new@example.com", "id": "111"}, "same": true, "note": "ids decide when both present"},
+    {"a": {"email": "ada@example.com", "id": "111"}, "b": {"email": "ada@example.com", "id": "222"}, "same": false, "note": "different ids"},
+    {"a": {"email": "ada@example.com", "id": ""}, "b": {"email": "bob@example.com", "id": ""}, "same": false}
+  ],
+  "claims": [
+    {"driveAccount": {"v": 1, "email": "ada@example.com", "id": "111", "since": "2026-12-01T10:00:00Z"}, "kind": "usable"},
+    {"driveAccount": {"v": 1, "email": "", "id": "", "since": ""}, "kind": "off"},
+    {"driveAccount": {"v": 2, "email": "ada@example.com", "extra": true}, "kind": "usable"},
+    {"driveAccount": {"v": 1, "email": "not-an-email", "id": "111"}, "kind": "absent"},
+    {"driveAccount": {"v": 1, "email": "", "id": "111"}, "kind": "absent"},
+    {"driveAccount": "ada@example.com", "kind": "absent"},
+    {"kind": "absent", "note": "no driveAccount key: older build"}
+  ],
+  "group": [
+    {"manager": "p", "claims": {"p": "A", "c1": "A", "c2": "B"}, "group": "p", "differs": ["c2"]},
+    {"manager": "p", "claims": {"c1": "A", "c2": "B"}, "group": null, "differs": [], "note": "manager absent: nothing shows"},
+    {"manager": "p", "claims": {"p": "OFF", "c1": "A", "c2": "B"}, "group": "c2", "differs": ["c1"], "note": "earliest since"},
+    {"manager": "p", "claims": {"p": "OFF", "c1": {"email": "ada@example.com", "since": "2026-12-01T10:00:00Z"}, "c2": {"email": "bob@example.com", "since": "2026-12-01T10:00:00Z"}}, "group": "c1", "differs": ["c2"], "note": "same since: smaller device id"},
+    {"manager": "p", "claims": {"p": "OFF", "c1": {"email": "ada@example.com", "since": ""}, "c2": "B"}, "group": "c2", "differs": ["c1"], "note": "empty since sorts last"},
+    {"manager": "p", "claims": {"p": "OFF"}, "group": null, "differs": []},
+    {"manager": "p", "claims": {"p": "A", "c2": "B"}, "removed": ["c2"], "group": "p", "differs": [], "note": "removed members don't count"}
+  ],
+  "expected": [
+    {"manager": "p", "claims": {"p": "A", "c1": "A", "c2": "B"}, "device": "c2", "expected": "A"},
+    {"manager": "p", "claims": {"p": "A", "c1": "A", "c2": "B"}, "device": "p", "expected": "A", "note": "manager keeps its own account"},
+    {"manager": "p", "claims": {"p": "OFF", "c1": "A"}, "device": "p", "expected": "A", "note": "manager not connected: the others' account"},
+    {"manager": "p", "claims": {"p": "OFF", "c1": "A"}, "device": "c1", "expected": null, "note": "nobody else connected"},
+    {"manager": "p", "claims": {"c1": "A"}, "device": "c2", "expected": null, "note": "manager absent"}
+  ]
+}
