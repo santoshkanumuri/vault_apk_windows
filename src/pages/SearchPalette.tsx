@@ -1,33 +1,58 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { Activity, ArrowRight, CircleHelp, CornerDownLeft, FileText, House, LockKeyhole, MonitorSmartphone, Plus, Search, Settings, type LucideIcon } from "lucide-react";
+import { Activity, ArrowRight, CircleHelp, Clock3, CornerDownLeft, FileText, Fingerprint, House, LockKeyhole, LogIn, MonitorSmartphone, Plus, Search, Settings, X, type LucideIcon } from "lucide-react";
 import { Avatar, Highlighted, Kbd } from "../components/Display";
 import { IconButton } from "../components/Button";
 import { useLock } from "../app/hooks";
+import { readRecent } from "../app/recent";
 import { useRouter, type Route } from "../app/router";
+import { useSearchScope } from "../app/search";
+import { showFromSearch } from "../app/searchTarget";
 import { useVault } from "../app/vault";
-import { api, type EntryType } from "../lib/api";
-import { categories, categoryOrder, typeLabel } from "../lib/entries";
+import { api, type PasskeySummary, type SignIn } from "../lib/api";
+import { categories, categoryOrder, typeLabel, type Category } from "../lib/entries";
+import { helpTopics } from "../lib/help";
 import { iconHints } from "../lib/siteIcons";
 import { paletteCopyFor, paletteCopyTarget } from "../lib/paletteKeys";
+import { providerName } from "../lib/signIns";
 import { useToast } from "../app/toast";
 import { quickSearchKeysText } from "../text/quick-search-keys";
+import { searchText } from "../text/search";
 import { cx } from "../lib/format";
-import { buildIndex, fold, highlight, searchDocs, tokenize, type SearchDoc } from "../lib/search";
+import { buildIndex, fold, highlight, scoreDoc, tokenize, type SearchDoc } from "../lib/search";
+import { arrange, entryResultType, helpPlaces, pageScope, passkeyPlaces, recentlyOpened, scoreFields, settingsPlaces, signInPlaces, type PageScope, type Place, type ResultType } from "../lib/searchEverything";
 import { useEntryActions, type QuickAction } from "./items/actions";
 import { codeText, driveBackupText, strings } from "../strings";
 import { CloudUpload } from "lucide-react";
 import { passwordHealthCommand } from "./PasswordHealth";
+import "./SearchPalette.css";
 
 type Command = { id: string; title: string; hint: string; icon: LucideIcon; keywords: string; run: () => void };
 type Result =
-  | { kind: "doc"; key: string; doc: SearchDoc; actions: QuickAction[] }
-  | { kind: "command"; key: string; command: Command };
+  | { kind: "doc"; key: string; type: ResultType; score: number; updatedAt: number; doc: SearchDoc }
+  | { kind: "place"; key: string; type: ResultType; score: number; place: Place }
+  | { kind: "command"; key: string; type: ResultType; score: number; command: Command };
+type Group = { key: string; title: string; icon: LucideIcon; total?: number; items: Result[] };
 
-const groupOrder: Array<EntryType | "NOTE" | "COMMAND"> = ["PASSWORD", "CARD", "AUTHENTICATOR", "QUESTION", "AUTOFILL", "NOTE", "COMMAND"];
-const groupTitle = (group: EntryType | "NOTE" | "COMMAND") => group === "NOTE" ? "Notes" : group === "COMMAND" ? codeText.goTo : categories[categoryOrder.find((key) => categories[key].type === group)!].label;
-const groupIcon = (group: EntryType | "NOTE" | "COMMAND"): LucideIcon => group === "NOTE" ? FileText : group === "COMMAND" ? ArrowRight : categories[categoryOrder.find((key) => categories[key].type === group)!].icon;
+const CATEGORY_OF: Partial<Record<ResultType, Category>> = { passwords: "logins", cards: "cards", codes: "codes", questions: "questions", autofill: "autofill" };
+const OTHER_GROUPS: Partial<Record<ResultType, { title: string; icon: LucideIcon }>> = {
+  notes: { title: searchText.notes, icon: FileText },
+  passkeys: { title: searchText.passkeys, icon: Fingerprint },
+  signins: { title: searchText.signIns, icon: LogIn },
+  settings: { title: searchText.settings, icon: Settings },
+  help: { title: searchText.help, icon: CircleHelp },
+  goto: { title: searchText.goTo, icon: ArrowRight },
+};
+const groupTitle = (type: ResultType) => { const category = CATEGORY_OF[type]; return category ? categories[category].label : OTHER_GROUPS[type]?.title ?? ""; };
+const groupIcon = (type: ResultType): LucideIcon => { const category = CATEGORY_OF[type]; return category ? categories[category].icon : OTHER_GROUPS[type]?.icon ?? Search; };
+const placeIcon = (place: Place): LucideIcon => place.type === "passkeys" ? Fingerprint : place.type === "signins" ? LogIn : place.type === "help" ? CircleHelp : Settings;
 
 /**
+ * Search everything: the vault's items and notes, passkeys, remembered sign-in methods, Settings and
+ * Help. Ctrl+K searches everything; Ctrl+F the page it was pressed on, shown as an "In <page>" chip
+ * that a click (or Backspace in an empty field) takes away. The page's own group comes first either
+ * way, and type chips narrow a search to one group. Matching, grouping and order are in
+ * lib/searchEverything.ts.
+ *
  * `hideAfterCopy`: the quick search shortcut opened the palette from another app, so a copy hides
  * the window again and that app gets the keyboard back (Shell.tsx).
  */
@@ -35,23 +60,45 @@ export function SearchPalette({ open, onClose, hideAfterCopy = false }: { open: 
   const ref = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
-  const { entries, notes } = useVault();
+  const { entries, notes, groups: folders } = useVault();
   const router = useRouter();
+  const askedScope = useSearchScope();
   const lock = useLock();
   const actionsFor = useEntryActions();
   const toast = useToast();
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
+  // The page the palette opened on, whether the search is narrowed to it, and the type chip that's on.
+  const [page, setPage] = useState<PageScope | null>(null);
+  const [scoped, setScoped] = useState(false);
+  const [show, setShow] = useState<ResultType | "all">("all");
+  const [passkeys, setPasskeys] = useState<PasskeySummary[]>([]);
+  const [signIns, setSignIns] = useState<SignIn[]>([]);
+  const [announcement, setAnnouncement] = useState("");
 
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog) return;
     if (open && !dialog.open) {
-      dialog.showModal();
+      const here = pageScope(router.route, (id) => entries.find((entry) => entry.id === id)?.type);
+      setPage(here);
+      setScoped(askedScope === "page" && here !== null);
+      setShow("all");
       setQuery("");
       setActive(0);
+      setAnnouncement("");
+      dialog.showModal();
       window.setTimeout(() => input.current?.focus(), 0);
     } else if (!open && dialog.open) dialog.close();
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Passkeys and sign-in methods aren't in the vault's snapshot; read them each time search opens.
+  useEffect(() => {
+    if (!open) return;
+    let current = true;
+    void api.listPasskeys().then((found) => { if (current) setPasskeys(found); }, () => { if (current) setPasskeys([]); });
+    void api.signIns().then((state) => { if (current) setSignIns(state.items); }, () => { if (current) setSignIns([]); });
+    return () => { current = false; };
   }, [open]);
 
   const go = (route: Route) => { onClose(); void router.navigate(route); };
@@ -61,6 +108,7 @@ export function SearchPalette({ open, onClose, hideAfterCopy = false }: { open: 
     { id: "home", title: codeText.home, hint: codeText.dashboard, icon: House, keywords: "home dashboard", run: () => goRoot({ page: "home" }) },
     ...categoryOrder.map((key) => ({ id: key, title: categories[key].label, hint: codeText.openList, icon: categories[key].icon, keywords: `${categories[key].label} ${categories[key].singular}${key === "logins" ? " logins login" : ""}`, run: () => goRoot(key === "codes" ? { page: "codes" } : { page: "list", category: key }) })),
     { id: "notes", title: strings.notes, hint: codeText.openList, icon: FileText, keywords: "notes", run: () => goRoot({ page: "notes" }) },
+    { id: "signins", title: searchText.signIns, hint: codeText.openList, icon: LogIn, keywords: "sign-ins sign in signin continue with providers", run: () => goRoot({ page: "signins" }) },
     ...categoryOrder.map((key) => ({ id: `new-${key}`, title: codeText.new2(categories[key].singular), hint: codeText.create, icon: Plus, keywords: `new add create ${categories[key].singular}`, run: () => go({ page: "edit", category: key }) })),
     { id: "new-note", title: codeText.newNote, hint: codeText.create, icon: Plus, keywords: "new add create note", run: () => go({ page: "note-edit" }) },
     { id: "backups", title: driveBackupText.pageTitle, hint: driveBackupText.cardTitle, icon: CloudUpload, keywords: "backup backups drive google cloud restore copy", run: () => goRoot({ page: "backups" }) },
@@ -71,50 +119,83 @@ export function SearchPalette({ open, onClose, hideAfterCopy = false }: { open: 
     { id: "lock", title: strings.lockVault, hint: "Ctrl+L", icon: LockKeyhole, keywords: "lock", run: () => { onClose(); void lock(); } }
   ], [router, lock]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const docs = useMemo(() => open ? buildIndex(entries, notes) : [], [open, entries, notes]);
+  const docs = useMemo(() => open ? buildIndex(entries, notes, folders) : [], [open, entries, notes, folders]);
+  const places = useMemo(() => open ? [...passkeyPlaces(passkeys), ...signInPlaces(signIns, providerName), ...settingsPlaces(), ...helpPlaces(helpTopics)] : [], [open, passkeys, signIns]);
   const tokens = useMemo(() => tokenize(query), [query]);
+  const scope = scoped && page ? page.types : null;
+  const pageName = page ? groupTitle(page.type) : "";
 
-  const groups = useMemo(() => {
-    const results: Array<{ group: EntryType | "NOTE" | "COMMAND"; items: Result[] }> = [];
+  const { shownGroups, chips, total, chipOn } = useMemo(() => {
+    const docType = (doc: SearchDoc): ResultType | null => doc.kind === "note" ? "notes" : entryResultType(doc.entry.type);
     if (!tokens.length) {
-      const recent = [...docs].sort((a, b) => Number(b.favorite) - Number(a.favorite) || b.updatedAt - a.updatedAt).slice(0, 6);
-      if (recent.length) results.push({ group: "PASSWORD", items: recent.map((doc) => ({ kind: "doc", key: `${doc.kind}:${doc.id}`, doc, actions: doc.kind === "entry" ? actionsFor(doc.entry) : [] })) });
-      results.push({ group: "COMMAND", items: commands.slice(0, 7).map((command) => ({ kind: "command", key: `cmd:${command.id}`, command })) });
-      return results;
+      // Nothing typed: what was opened lately (in this page's groups when narrowed), and where to go.
+      const recent = recentlyOpened(docs, readRecent()).filter((doc) => { const type = docType(doc); return type !== null && (!scope || scope.includes(type)); });
+      const fallback = scope ? [] : [...docs].sort((a, b) => Number(b.favorite) - Number(a.favorite) || b.updatedAt - a.updatedAt).slice(0, 6);
+      const items = (recent.length ? recent : fallback).map((doc): Result => ({ kind: "doc", key: `${doc.kind}:${doc.id}`, type: docType(doc) ?? "passwords", score: 0, updatedAt: doc.updatedAt, doc }));
+      const groups: Group[] = [];
+      if (items.length) groups.push({ key: "recent", title: recent.length ? searchText.recentlyOpened : codeText.favoritesAndRecent, icon: Clock3, items });
+      if (!scope) groups.push({ key: "goto", title: searchText.goTo, icon: ArrowRight, items: commands.slice(0, 7).map((command): Result => ({ kind: "command", key: `cmd:${command.id}`, type: "goto", score: 0, command })) });
+      return { shownGroups: groups, chips: [], total: 0, chipOn: "all" as const };
     }
-    const found = searchDocs(docs, query, 50);
-    const byGroup = new Map<EntryType | "NOTE" | "COMMAND", Result[]>();
-    for (const { doc } of found) {
-      const group = doc.kind === "note" ? "NOTE" : doc.entry.type;
-      const bucket = byGroup.get(group) ?? [];
-      bucket.push({ kind: "doc", key: `${doc.kind}:${doc.id}`, doc, actions: doc.kind === "entry" ? actionsFor(doc.entry) : [] });
-      byGroup.set(group, bucket);
+    const hits: Result[] = [];
+    for (const doc of docs) {
+      const type = docType(doc);
+      const score = type ? scoreDoc(doc, tokens) : 0;
+      if (type && score > 0) hits.push({ kind: "doc", key: `${doc.kind}:${doc.id}`, type, score, updatedAt: doc.updatedAt, doc });
     }
-    const matchingCommands = [...commands, passwordHealthCommand(() => goRoot({ page: "health" }))].filter((command) => tokens.every((token) => fold(`${command.title} ${command.keywords}`).includes(token))).slice(0, 5);
-    if (matchingCommands.length) byGroup.set("COMMAND", matchingCommands.map((command) => ({ kind: "command", key: `cmd:${command.id}`, command })));
-    // Order groups by their best result so the strongest match is on top.
-    const orderOf = (group: EntryType | "NOTE" | "COMMAND") => {
-      if (group === "COMMAND") return found.length ? 1000 : -1;
-      const index = found.findIndex(({ doc }) => (doc.kind === "note" ? "NOTE" : doc.entry.type) === group);
-      return index < 0 ? 999 : index;
+    for (const place of places) {
+      const score = scoreFields(place.fields, tokens, place.title);
+      if (score > 0) hits.push({ kind: "place", key: place.key, type: place.type, score, place });
+    }
+    for (const command of [...commands, passwordHealthCommand(() => goRoot({ page: "health" }))]) {
+      if (tokens.every((token) => fold(`${command.title} ${command.keywords}`).includes(token))) hits.push({ kind: "command", key: `cmd:${command.id}`, type: "goto", score: 0, command });
+    }
+    const arranged = arrange(hits, { first: page?.types, scope, show });
+    return {
+      shownGroups: arranged.groups.map((group): Group => ({ key: group.type, title: groupTitle(group.type), icon: groupIcon(group.type), total: group.total, items: group.type === "goto" ? group.items.slice(0, 5) : group.items })),
+      chips: arranged.chips, total: arranged.total, chipOn: arranged.show,
     };
-    for (const group of [...groupOrder].sort((a, b) => orderOf(a) - orderOf(b))) {
-      const items = byGroup.get(group);
-      if (items?.length) results.push({ group, items });
-    }
-    return results;
-  }, [docs, query, tokens, commands, actionsFor]);
+  }, [docs, places, tokens, commands, page, scope, show]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const flat = useMemo(() => groups.flatMap((group) => group.items), [groups]);
-  useEffect(() => { setActive(0); }, [query]);
+  const flat = useMemo(() => shownGroups.flatMap((group) => group.items), [shownGroups]);
+  // Only the rows on screen get their copy buttons.
+  const actions = useMemo(() => new Map(flat.map((result) => [result.key, result.kind === "doc" && result.doc.kind === "entry" ? actionsFor(result.doc.entry) : []])), [flat, actionsFor]);
+  useEffect(() => { setActive(0); }, [query, scoped, show]);
   useEffect(() => {
     list.current?.querySelector<HTMLElement>(`[data-index="${active}"]`)?.scrollIntoView({ block: "nearest" });
   }, [active]);
 
+  // The count, read out once typing pauses rather than on every key.
+  useEffect(() => {
+    if (!open) return;
+    const timer = window.setTimeout(() => {
+      setAnnouncement(!tokens.length ? (scope ? searchText.typeToSearchIn(pageName.toLowerCase()) : "") : !total ? searchText.noResultsAnnounced : scope ? searchText.resultsIn(total, pageName.toLowerCase()) : searchText.results(total));
+    }, 450);
+    return () => window.clearTimeout(timer);
+  }, [open, tokens.length, total, scope, pageName]);
+
+  const refocus = () => input.current?.focus({ preventScroll: true });
+  const widen = () => { setScoped(false); setShow("all"); refocus(); };
+  const narrow = () => { if (page) { setScoped(true); setShow("all"); } refocus(); };
+
+  const openPlace = (place: Place) => {
+    const target = place.target;
+    switch (target.kind) {
+      case "passkey": showFromSearch("passkey", target.id); goRoot({ page: "codes" }); break;
+      case "signin": showFromSearch("signin", target.site); goRoot({ page: "signins" }); break;
+      case "help": showFromSearch("help", target.question); goRoot({ page: "help" }); break;
+      case "settings": goRoot(target.page === "trash" ? { page: "trash" } : { page: "settings", section: target.section }); break;
+    }
+  };
+
   const choose = (result: Result | undefined) => {
     if (!result) return;
     if (result.kind === "command") { result.command.run(); return; }
-    go(result.doc.kind === "note" ? { page: "note", id: result.doc.id } : { page: "item", id: result.doc.id });
+    if (result.kind === "place") { openPlace(result.place); return; }
+    const { doc } = result;
+    if (doc.kind === "note") go({ page: "note", id: doc.id });
+    else if (doc.entry.type === "CARD") go({ page: "list", category: "cards", card: doc.id });
+    else go({ page: "item", id: doc.id });
   };
 
   // Every copy here runs the item's own copy action (items/actions.tsx), so it keeps the copy
@@ -126,7 +207,21 @@ export function SearchPalette({ open, onClose, hideAfterCopy = false }: { open: 
     if (hideAfterCopy) void copied.then((done) => { if (done) void api.hideMainWindow().catch(() => {}); });
   };
 
+  // Ctrl+F narrows to the page search opened on, Ctrl+K widens to everything, wherever focus is in here.
+  const onDialogKey = (event: KeyboardEvent<HTMLDialogElement>) => {
+    const key = event.key.toLowerCase();
+    if (!(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey || (key !== "f" && key !== "k")) return;
+    event.preventDefault();
+    if (key === "f") narrow(); else widen();
+  };
+
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    const ctrl = event.ctrlKey || event.metaKey;
+    if (event.key === "Backspace" && scoped && !query) {
+      event.preventDefault();
+      widen();
+      return;
+    }
     // Ctrl+C username, Ctrl+Shift+C password, Ctrl+T one-time code (lib/paletteKeys.ts).
     const copy = paletteCopyFor(event, event.currentTarget.selectionStart !== event.currentTarget.selectionEnd);
     if (copy) {
@@ -144,9 +239,10 @@ export function SearchPalette({ open, onClose, hideAfterCopy = false }: { open: 
     else if (event.key === "Enter") {
       event.preventDefault();
       const result = flat[active];
+      const rowActions = result ? actions.get(result.key) ?? [] : [];
       // Ctrl+Enter runs the first quick action (e.g. copy password) without opening the item.
-      if ((event.ctrlKey || event.metaKey) && result?.kind === "doc" && result.actions.length) {
-        const primary = ["password", "code", "answer", "number", "email"].map((key) => result.actions.find((action) => action.key === key)).find(Boolean) ?? result.actions[0];
+      if (ctrl && rowActions.length) {
+        const primary = ["password", "code", "answer", "number", "email"].map((name) => rowActions.find((action) => action.key === name)).find(Boolean) ?? rowActions[0];
         copyAndClose(primary);
         return;
       }
@@ -154,47 +250,75 @@ export function SearchPalette({ open, onClose, hideAfterCopy = false }: { open: 
     }
   };
 
+  const placeholder = scope ? searchText.placeholderIn(pageName.toLowerCase()) : searchText.placeholder;
   let index = -1;
   return (
-    <dialog ref={ref} className="palette" aria-label={strings.search} onCancel={(event) => { event.preventDefault(); onClose(); }} onMouseDown={(event) => { if (event.target === ref.current) onClose(); }}>
+    <dialog ref={ref} className="palette" aria-label={searchText.everything} onCancel={(event) => { event.preventDefault(); onClose(); }} onMouseDown={(event) => { if (event.target === ref.current) onClose(); }} onKeyDown={onDialogKey}>
       {open && <div className="palette-surface">
         <div className="palette-input">
           <Search aria-hidden="true" />
           <input ref={input} type="text" role="combobox" aria-expanded="true" aria-controls="palette-results" aria-activedescendant={flat[active] ? `palette-${active}` : undefined}
-            aria-label={strings.searchYourVault} placeholder={strings.searchPasswordsCardsCodesNotes2} value={query} onChange={(event) => setQuery(event.target.value)} onKeyDown={onKeyDown} spellCheck={false} autoComplete="off" />
+            aria-label={placeholder} aria-keyshortcuts="Control+F Control+K" placeholder={placeholder} value={query} onChange={(event) => { setQuery(event.target.value); setShow("all"); }} onKeyDown={onKeyDown} spellCheck={false} autoComplete="off" />
+          {scope && (
+            <button type="button" className="palette-scope" aria-label={searchText.widenScope(pageName.toLowerCase())} onClick={widen}>
+              <span>{searchText.scopeChip(pageName)}</span>
+              <X aria-hidden="true" />
+            </button>
+          )}
           <Kbd>{strings.esc}</Kbd>
         </div>
+        {chips.length > 1 && (!scope || scope.length > 1) && (
+          <div className="palette-types" role="group" aria-label={searchText.typesLabel}>
+            {chips.map((chip) => (
+              <button key={chip.type} type="button" className="palette-type" aria-pressed={chipOn === chip.type} onClick={() => { setShow(chip.type); refocus(); }}>
+                {chip.type === "all" ? searchText.allChip : groupTitle(chip.type)} <span className="palette-type-count">{chip.count}</span>
+              </button>
+            ))}
+          </div>
+        )}
         <div className="palette-results" id="palette-results" role="listbox" ref={list} aria-label={strings.results}>
-          {tokens.length > 0 && flat.length === 0 && <p className="palette-empty">{codeText.noResultsForSearchMatchesTitles(query)}</p>}
-          {groups.map(({ group, items }) => {
-            const GroupIcon = groupIcon(group);
+          {tokens.length > 0 && flat.length === 0 && (
+            <p className="palette-empty">
+              {scope ? <>{searchText.noResultsIn(query, pageName.toLowerCase())} <button type="button" className="link-button" onClick={widen}>{searchText.searchEverythingInstead}</button></> : searchText.noResults(query)}
+            </p>
+          )}
+          {!tokens.length && scope && flat.length === 0 && <p className="palette-empty">{searchText.typeToSearchIn(pageName.toLowerCase())}</p>}
+          {shownGroups.map((group) => {
+            const GroupIcon = group.icon;
             return (
-              <div key={group} className="palette-group" role="group" aria-label={!tokens.length && group === "PASSWORD" ? codeText.recent : groupTitle(group)}>
-                <div className="palette-group-title"><GroupIcon aria-hidden="true" />{!tokens.length && group === "PASSWORD" ? codeText.favoritesAndRecent : groupTitle(group)}</div>
-                {items.map((result) => {
+              <div key={group.key} className="palette-group" role="group" aria-label={group.total !== undefined ? `${group.title}, ${group.total}` : group.title}>
+                <div className="palette-group-title" aria-hidden="true">
+                  <GroupIcon aria-hidden="true" />{group.title}
+                  {group.total !== undefined && group.total > group.items.length && <span className="palette-group-count">{searchText.count(group.items.length, group.total)}</span>}
+                </div>
+                {group.items.map((result) => {
                   index++;
                   const current = index;
                   const selected = current === active;
-                  if (result.kind === "command") {
-                    const Icon = result.command.icon;
+                  const rowProps = { id: `palette-${current}`, "data-index": current, role: "option", "aria-selected": selected, className: cx("palette-item", selected && "is-active"), onMouseMove: () => setActive(current), onClick: () => choose(result) };
+                  if (result.kind === "command" || result.kind === "place") {
+                    const Icon = result.kind === "command" ? result.command.icon : placeIcon(result.place);
+                    const title = result.kind === "command" ? result.command.title : result.place.title;
+                    const hint = result.kind === "command" ? result.command.hint : result.place.subtitle;
                     return (
-                      <div key={result.key} id={`palette-${current}`} data-index={current} role="option" aria-selected={selected} className={cx("palette-item", selected && "is-active")} onMouseMove={() => setActive(current)} onClick={() => choose(result)}>
+                      <div key={result.key} {...rowProps}>
                         <span className="palette-icon"><Icon aria-hidden="true" /></span>
-                        <span className="palette-text"><span className="palette-title"><Highlighted segments={highlight(result.command.title, tokens)} /></span><span className="palette-subtitle">{result.command.hint}</span></span>
+                        <span className="palette-text"><span className="palette-title"><Highlighted segments={highlight(title, tokens)} /></span><span className="palette-subtitle">{result.kind === "place" ? <Highlighted segments={highlight(hint, tokens)} /> : hint}</span></span>
                         {selected && <CornerDownLeft className="palette-enter" aria-hidden="true" />}
                       </div>
                     );
                   }
                   const { doc } = result;
+                  const rowActions = actions.get(result.key) ?? [];
                   return (
-                    <div key={result.key} id={`palette-${current}`} data-index={current} role="option" aria-selected={selected} className={cx("palette-item", selected && "is-active")} onMouseMove={() => setActive(current)} onClick={() => choose(result)}>
+                    <div key={result.key} {...rowProps}>
                       <Avatar title={doc.title || "?"} size="sm" icon={doc.kind === "note" ? FileText : undefined} {...(doc.kind === "entry" ? iconHints(doc.entry, entries) : {})} />
                       <span className="palette-text">
                         <span className="palette-title"><Highlighted segments={highlight(doc.title || "Untitled", tokens)} /></span>
                         <span className="palette-subtitle">{doc.kind === "entry" && !tokens.length ? `${typeLabel(doc.entry.type)} · ` : ""}<Highlighted segments={highlight(doc.subtitle, tokens)} /></span>
                       </span>
                       <span className="palette-actions">
-                        {result.actions.map((action) => (
+                        {rowActions.map((action) => (
                           <IconButton key={action.key} label={quickSearchKeysText.actionFor(action.label, doc.title)} icon={action.icon} size="sm" tabIndex={selected ? 0 : -1}
                             onClick={(event) => { event.stopPropagation(); copyAndClose(action); }} />
                         ))}
@@ -206,9 +330,13 @@ export function SearchPalette({ open, onClose, hideAfterCopy = false }: { open: 
             );
           })}
         </div>
+        <div className="sr-only" role="status" aria-live="polite">{announcement}</div>
         <div className="palette-footer">
           <span><Kbd>↑</Kbd><Kbd>↓</Kbd> move</span>
           <span><Kbd>{strings.enter}</Kbd> open</span>
+          {page && (scope
+            ? <span><Kbd>{strings.ctrl}</Kbd><Kbd>{strings.k}</Kbd> {searchText.keyEverything}</span>
+            : <span><Kbd>{strings.ctrl}</Kbd><Kbd>F</Kbd> {searchText.keyThisPage}</span>)}
           <span><Kbd>{strings.ctrl}</Kbd><Kbd>{strings.enter}</Kbd> copy secret</span>
           <span><Kbd>{strings.ctrl}</Kbd><Kbd>C</Kbd> {quickSearchKeysText.username}</span>
           <span><Kbd>{strings.ctrl}</Kbd><Kbd>{quickSearchKeysText.shift}</Kbd><Kbd>C</Kbd> {quickSearchKeysText.password}</span>

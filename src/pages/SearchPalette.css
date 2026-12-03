@@ -1,0 +1,33 @@
+/* The search palette's scope and type chips (SearchPalette.tsx), and the row a search result opened
+   on its page (app/searchTarget.ts). The palette's own layout is in styles.css. */
+
+/* ---------- Where a search result opened ---------- */
+.is-search-target { animation: search-target 1800ms var(--ease); }
+@keyframes search-target {
+  0%, 45% { box-shadow: 0 0 0 2px var(--focus); }
+  100% { box-shadow: 0 0 0 2px transparent; }
+}
+
+/* ---------- Scope and type chips ---------- */
+.palette-scope { flex: 0 0 auto; max-width: 45%; height: 28px; display: inline-flex; align-items: center; gap: 4px; padding: 0 6px 0 10px; border: 0; border-radius: 999px; background: var(--primary-container); color: var(--on-primary-container); font-size: 12.5px; font-weight: 600; }
+.palette-scope > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.palette-scope > svg { flex: 0 0 auto; width: 14px; height: 14px; }
+.palette-scope:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.palette-types { flex: 0 0 auto; display: flex; flex-wrap: wrap; gap: 6px; padding: 8px var(--s4); border-bottom: 1px solid var(--hairline); }
+.palette-type { height: 28px; display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; border: 1px solid var(--outline); border-radius: 999px; background: transparent; color: var(--text); font-size: 12.5px; font-weight: 500; }
+.palette-type:hover { border-color: var(--muted); }
+.palette-type:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.palette-type[aria-pressed="true"] { border-color: transparent; background: var(--primary-container); color: var(--on-primary-container); font-weight: 600; }
+.palette-type-count { color: var(--muted); font-variant-numeric: tabular-nums; }
+.palette-type[aria-pressed="true"] .palette-type-count { color: inherit; }
+.palette-group-count { margin-left: auto; font-weight: 500; font-variant-numeric: tabular-nums; }
+
+/* ---------- Motion and contrast ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .is-search-target { animation: none; box-shadow: 0 0 0 2px var(--focus); }
+}
+@media (forced-colors: active) {
+  .palette-type, .palette-scope { border: 1px solid ButtonText; }
+  .palette-type[aria-pressed="true"], .palette-scope { border: 2px solid Highlight; }
+  .is-search-target { outline: 2px solid Highlight; }
+}

@@ -55,7 +55,7 @@ export function HomePage() {
           <Menu label={strings.addNew} items={addItems} trigger={(props) => <Button {...props} variant="primary" icon={Plus}>{strings.add}</Button>} />
           <IconButton label={strings.lockVaultCtrlL} icon={LockKeyhole} variant="secondary" className="home-lock" onClick={() => void lock()} />
         </div>
-        <button type="button" className="home-search" onClick={openSearch} aria-keyshortcuts="Control+K">
+        <button type="button" className="home-search" onClick={() => openSearch()} aria-keyshortcuts="Control+K">
           <Search aria-hidden="true" />
           <span className="home-search-label">{strings.searchPasswordsCardsCodesNotes}</span>
           <span className="home-search-keys"><Kbd>{strings.ctrl}</Kbd><Kbd>{strings.k}</Kbd></span>

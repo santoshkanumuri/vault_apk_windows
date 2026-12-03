@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { KeyRound, LogIn, Pencil, SearchX, Trash2 } from "lucide-react";
 import { Button, IconButton } from "../../components/Button";
 import { Avatar, EmptyState, SettingsRow } from "../../components/Display";
@@ -15,6 +15,7 @@ import { api, onSignInsChanged, type SignIn, type SignInsState } from "../../lib
 import { cx, formatDateTime, plural, relativeTime } from "../../lib/format";
 import { accountProblem, accountsOf, forLogin, groupBySite, providerName, providersOf } from "../../lib/signIns";
 import { FilterInput } from "../items/Toolbar";
+import { revealFromSearch, useSearchTarget } from "../../app/searchTarget";
 import marks from "../../lib/sign-in-marks.json";
 import "./signins.css";
 import { codeText, passwordImportText, strings } from "../../strings";
@@ -98,6 +99,17 @@ export function SignInsPage() {
   const counts = useMemo(() => new Map(providers.map((id) => [id, items.filter((item) => item.provider === id).length])), [items, providers]);
   const unknownAccounts = items.some((item) => !item.account);
   const filtered = Boolean(query || provider || account);
+  const list = useRef<HTMLUListElement>(null);
+  const { id: site, done: siteShown } = useSearchTarget("signin");
+
+  // A site the search palette opened: show it even when a filter here hides it, then bring it into view.
+  useEffect(() => {
+    if (!site || !state) return;
+    if (!groups.some((group) => group.site === site) && filtered) { setQuery(""); setProvider(""); setAccount(""); return; }
+    siteShown();
+    const row = Array.from(list.current?.querySelectorAll<HTMLElement>("li.signin-site") ?? []).find((element) => element.dataset.site === site);
+    if (row) revealFromSearch(row);
+  }, [site, state, groups, filtered, siteShown, setQuery, setProvider, setAccount]);
 
   const apply = async (task: () => Promise<SignInsState>, done?: string, failed = "Couldn't change the sign-in method.") => {
     setBusy(true);
@@ -171,11 +183,11 @@ export function SignInsPage() {
         ) : (
           <>
             <p className="list-count">{plural(groups.length, "site")} · {plural(groups.reduce((sum, group) => sum + group.methods.length, 0), "sign-in method")}</p>
-            <ul className="signin-groups" aria-label={strings.signInMethodsBySite}>
+            <ul className="signin-groups" aria-label={strings.signInMethodsBySite} ref={list}>
               {groups.map((group) => {
                 const logins = state?.logins[group.site] ?? [];
                 return (
-                  <li key={group.site} className="card signin-site">
+                  <li key={group.site} className="card signin-site" data-site={group.site} tabIndex={-1}>
                     <div className="signin-site-head">
                       <Avatar title={group.site} site={group.site} size="sm" />
                       <h2 className="signin-site-name">{group.site}</h2>
