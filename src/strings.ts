@@ -709,6 +709,35 @@ export const restoreText = {
 } as const;
 
 /**
+ * Unencrypted exports in Settings > Backup (pages/PlainExport.tsx, lib/plainExport.ts,
+ * plain_export.rs). Kept in its own block to keep merges simple.
+ */
+export const plainExportText = {
+  loginsTitle: "Export logins (unencrypted CSV)",
+  loginsRow: "A CSV file other password managers and browsers can import",
+  codesTitle: "Export codes (unencrypted)",
+  codesRow: "Your 2FA codes as otpauth links, one per line, for another authenticator app",
+  warningTitle: "This file isn't encrypted",
+  loginsWarning: "Anyone who opens it can read every password in it. Import it where you need it, then delete it. Don't email it or keep it in a cloud folder.",
+  codesWarning: "Anyone who opens it can copy your 2FA codes. Import it where you need it, then delete it. Don't email it or keep it in a cloud folder.",
+  loginsOnly: "Only logins are exported. Cards and notes aren't.",
+  codesOnly: "Only 2FA codes are exported. Cards and notes aren't.",
+  includeCodes: "Include 2FA codes",
+  includeCodesHint: "Adds each login's linked 2FA code as an otpauth link. Anyone with the file can then make your codes too.",
+  password: "Master password",
+  passwordHint: "Needed every time you export. Windows Hello can't be used for this.",
+  enterPassword: "Enter your master password.",
+  save: "Choose where to save",
+  failed: "Couldn't export.",
+  logins: (count: number) => count === 1 ? "1 login" : `${count} logins`,
+  codes: (count: number) => count === 1 ? "1 2FA code" : `${count} 2FA codes`,
+  saved: (fileName: string, items: string) => `Saved ${items} as ${fileName}. Delete it once you've imported it.`,
+  skipped: (count: number) => count === 1
+    ? "1 2FA code couldn't be written as a link and was left out."
+    : `${count} 2FA codes couldn't be written as links and were left out.`,
+} as const;
+
+/**
  * Sync status over Wi-Fi and Google Drive together (lib/syncOverview.ts). The same words as Android
  * strings.xml `sync_*`, with "this PC" for "this device". Kept in its own block to keep merges simple.
  */

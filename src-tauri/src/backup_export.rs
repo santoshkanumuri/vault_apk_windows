@@ -67,18 +67,23 @@ pub fn parse_date(text: &str) -> Option<time::Date> {
 /// Asks where to save the backup with the Windows Save dialog over `owner`. `None` when the user
 /// cancels.
 pub fn choose_path(owner: isize, file_name: &str, title: &str) -> Result<Option<PathBuf>, String> {
+    choose_save_path(owner, file_name, title, ("Nuvori backup (*.pvault)", "*.pvault", pvault::EXTENSION))
+}
+
+/// The Windows Save dialog over `owner`, showing one kind of file: its name, its pattern and the
+/// extension added to a name typed without one. `None` when the user cancels.
+pub fn choose_save_path(owner: isize, file_name: &str, title: &str, kind: (&str, &str, &str)) -> Result<Option<PathBuf>, String> {
     let file_name = HSTRING::from(file_name);
     let title = HSTRING::from(title);
+    let (name, spec, extension) = (HSTRING::from(kind.0), HSTRING::from(kind.1), HSTRING::from(kind.2));
     on_dialog_thread("The Save dialog failed", "Couldn't open the Save dialog.", move || {
         // SAFETY: called on the dialog's own thread with COM initialized; the filter strings
         // outlive the call that reads them.
         unsafe {
             let dialog: IFileSaveDialog = CoCreateInstance(&FileSaveDialog, None, CLSCTX_INPROC_SERVER)?;
             dialog.SetOptions(dialog.GetOptions()? | FOS_OVERWRITEPROMPT | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST | FOS_NOREADONLYRETURN)?;
-            let name = HSTRING::from("Nuvori backup (*.pvault)");
-            let spec = HSTRING::from("*.pvault");
             dialog.SetFileTypes(&[COMDLG_FILTERSPEC { pszName: PCWSTR(name.as_ptr()), pszSpec: PCWSTR(spec.as_ptr()) }])?;
-            dialog.SetDefaultExtension(&HSTRING::from(pvault::EXTENSION))?;
+            dialog.SetDefaultExtension(&extension)?;
             dialog.SetFileName(&file_name)?;
             dialog.SetTitle(&title)?;
             if let Err(error) = dialog.Show(Some(HWND(owner as *mut _))) {
