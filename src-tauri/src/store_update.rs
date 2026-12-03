@@ -6,7 +6,7 @@
 //! (`StoreContext::GetAppAndOptionalStorePackageUpdatesAsync`), so Nuvori can say so. The Store
 //! answers the way it does for its own update check; Nuvori adds nothing of its own to the
 //! question. It asks once a day while Nuvori runs (on by default, with a switch on the Check for
-//! updates page) and when the user selects Check now. Update opens Nuvori's page in the Microsoft
+//! updates page; an hour later when the Store didn't answer) and when the user selects Check now. Update opens Nuvori's page in the Microsoft
 //! Store app, where the Store's own button installs it. Nuvori never downloads or installs
 //! anything itself.
 //!
@@ -51,6 +51,8 @@ const TIMEOUT: Duration = Duration::from_secs(30);
 const FIRST_LOOK: Duration = Duration::from_secs(10);
 /// How often the automatic check looks whether a day has passed since the last question.
 const TICK: Duration = Duration::from_secs(15 * 60);
+/// After a question got no answer (no network yet just after sign-in), the next try comes sooner.
+const RETRY_MS: u64 = 60 * 60 * 1000;
 /// Tells the main window that an automatic check changed what Settings shows.
 pub const EVENT: &str = "store-update";
 
@@ -61,6 +63,8 @@ struct Saved {
     auto: bool,
     /// Unix ms of the last question, answered or not. The automatic check waits a day from it.
     last_attempt_at: u64,
+    /// The last question got no answer, so the automatic check tries again after an hour.
+    last_failed: bool,
     /// Unix ms of the last answer from the Store; 0 = never.
     checked_at: u64,
     /// This copy's version when the Store answered. An answer for another version says nothing
@@ -81,6 +85,7 @@ impl Default for Saved {
         Saved {
             auto: true,
             last_attempt_at: 0,
+            last_failed: false,
             checked_at: 0,
             checked_version: String::new(),
             available: false,
@@ -130,6 +135,7 @@ impl Saved {
     /// Keeps the Store's answer for this copy. `told` marks the update as shown, so the screen
     /// after unlock doesn't repeat what Check now just said.
     fn record(&mut self, answer: &Answer, current: &str, now: u64, told: bool) {
+        self.last_failed = false;
         self.checked_at = now;
         self.checked_version = current.to_owned();
         self.available = answer.available;
@@ -311,7 +317,9 @@ impl StoreUpdate {
     fn run(&self, current: &str, told: bool, ask: impl FnOnce() -> Result<Answer, CheckError>) -> Result<Status, CheckError> {
         let _running = self.running.lock();
         self.update(|saved| saved.last_attempt_at = activity::now_millis());
-        let answer = ask()?;
+        let answer = ask().inspect_err(|_| {
+            self.update(|saved| saved.last_failed = true);
+        })?;
         let found = self.update(|saved| {
             let before = saved.waiting(current);
             saved.record(&answer, current, activity::now_millis(), told);
@@ -325,7 +333,9 @@ impl StoreUpdate {
     }
 
     fn auto_due(&self, now: u64) -> bool {
-        self.read(|saved| saved.auto && due(now, saved.last_attempt_at))
+        self.read(|saved| {
+            saved.auto && (due(now, saved.last_attempt_at) || saved.last_failed && now.saturating_sub(saved.last_attempt_at) >= RETRY_MS)
+        })
     }
 }
 
@@ -556,12 +566,17 @@ mod tests {
         let folder = std::env::temp_dir().join(format!("nuvori-store-update-{}", uuid::Uuid::new_v4()));
         let check = StoreUpdate::new(&folder);
         assert!(check.auto_due(NOW), "never asked");
-        // A failed question keeps the last answer and waits a day.
+        // A failed question keeps the last answer and tries again after an hour.
         assert_eq!(check.run("2.3.3", false, || Err(CheckError::NoAnswer)), Err(CheckError::NoAnswer));
-        assert!(!check.auto_due(activity::now_millis()));
+        let tried = check.read(|saved| saved.last_attempt_at);
+        assert!(!check.auto_due(tried + 1));
+        assert!(check.auto_due(tried + RETRY_MS), "no answer: again after an hour");
         assert_eq!(check.status("2.3.3").checked_at, 0);
         let status = check.run("2.3.3", false, || Ok(answer(true, Some("2.3.4")))).unwrap();
         assert!(status.available && status.checked_at > 0);
+        let asked = check.read(|saved| saved.last_attempt_at);
+        assert!(!check.auto_due(asked + RETRY_MS), "an answer waits a day");
+        assert!(check.auto_due(asked + 24 * RETRY_MS));
         check.update(|saved| saved.auto = false);
         assert!(!check.auto_due(u64::MAX), "off means no automatic question");
         let reopened = StoreUpdate::new(&folder);
