@@ -77,6 +77,7 @@ pub mod unlock_throttle;
 mod update_check;
 pub mod vault;
 mod website_links;
+mod app_websites;
 pub mod wire;
 
 use std::{
@@ -4074,6 +4075,7 @@ pub fn run() {
             open_windows_settings,
             open_note_link,
             website_links::open_website,
+            app_websites::app_website,
             cloud_status,
             cloud_connect,
             cloud_cancel_connect,

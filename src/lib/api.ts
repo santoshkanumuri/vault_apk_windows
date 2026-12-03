@@ -542,6 +542,8 @@ export const api = {
   openNoteLink: (link: string) => call<void>("open_note_link", { link }),
   /** "Open website" on a login: an http or https address, in the default browser (website_links.rs). */
   openWebsite: (address: string) => call<void>("open_website", { address }),
+  /** The website that lists an Android app as its own, as "https://hulu.com", or null (app_websites.rs). */
+  appWebsite: (packageName: string) => call<string | null>("app_website", { packageName }),
   listConflicts: () => call<SyncConflict[]>("list_conflicts"),
   resolveConflict: (id: string, keep: "local" | "remote") => call<AppSnapshot>("resolve_conflict", { id, keep }),
   photoSyncStatus: () => call<PhotoSyncStatus>("photo_sync_status"),
