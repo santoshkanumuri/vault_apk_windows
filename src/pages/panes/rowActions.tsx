@@ -24,6 +24,8 @@ export type PaneRow = {
   favorite?: boolean;
   /** A passkey for the same account is saved too. */
   passkey?: boolean;
+  /** One of the logins this PC uses most (src/app/mostUsed.ts). */
+  mostUsed?: boolean;
   /** Shown before the copy buttons, e.g. a code's live value. */
   trailing?: ReactNode;
   urgent?: boolean;

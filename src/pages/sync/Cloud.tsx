@@ -5,11 +5,13 @@ import { SettingsRow } from "../../components/Display";
 import { Segmented } from "../../components/Field";
 import { StatusBanner, StatusChip, type StatusKind } from "../../components/Status";
 import { useConfirm } from "../../app/confirm";
-import { usePolling } from "../../app/hooks";
+import { useCloudStatus, usePolling } from "../../app/hooks";
 import { useToast } from "../../app/toast";
 import { api, type CloudStatus } from "../../lib/api";
+import { connectedToast, driveAccountCard, driveAccountNote } from "../../lib/driveAccount";
 import { formatDateTime, relativeTime } from "../../lib/format";
 import { codeText, driveBackupText, strings, syncStatusText } from "../../strings";
+import { driveAccountText } from "../../text/drive-account";
 
 const DRIVE_CHECK_LABELS: Record<string, string> = { "15": "15 seconds", "60": "minute", "300": "5 minutes" };
 const DRIVE_CHECK_OPTIONS = [{ value: "15", label: "15 s" }, { value: "60", label: codeText.t1Min }, { value: "300", label: codeText.t5Min }, { value: "0", label: codeText.syncNowOnly }];
@@ -18,6 +20,7 @@ const DRIVE_CHECK_OPTIONS = [{ value: "15", label: "15 s" }, { value: "60", labe
 export function cloudIndicator(status: CloudStatus): { kind: StatusKind; label: string } {
   if (status.connecting) return { kind: "progress", label: codeText.waitingForSignIn };
   if (!status.connected) return { kind: "neutral", label: driveBackupText.chipOff };
+  if (status.driveAccount?.state === "differs") return { kind: "warning", label: driveAccountText.chipDifferent };
   if (status.needsSignIn) return { kind: "warning", label: codeText.signInAgain };
   if (status.lastError) return { kind: "warning", label: strings.needsAttention };
   return { kind: "success", label: status.lastSync ? driveBackupText.chipOn : codeText.starting };
@@ -36,12 +39,15 @@ export function CloudCard() {
   if (!status) return null;
   const indicator = cloudIndicator(status);
   const waiting = busy || status.connecting;
+  // One Google account for Drive sync: the group's account, when it has one.
+  const account = driveAccountCard(status);
+  const peersBanner = account.peers && <StatusBanner kind="warning" title={account.peers.title}>{account.peers.body}</StatusBanner>;
 
   const connect = async () => {
     setBusy(true);
     try {
       const next = await api.cloudConnect();
-      if (next.connected) toast.success(codeText.googleDriveConnectedAsNowConnect(next.account));
+      if (next.connected) toast.success(connectedToast(status, next.account, codeText.googleDriveConnectedAsNowConnect(next.account)));
       else toast.info(driveBackupText.connectCancelled);
     } catch (failure) {
       toast.error(failure, driveBackupText.couldntConnect);
@@ -94,7 +100,7 @@ export function CloudCard() {
         <span className="connection-icon" aria-hidden="true"><Cloud /></span>
         <div className="connection-text">
           <h2 id="cloud-title">{status.connected ? syncStatusText.factDrive : codeText.syncWhenYourDevicesAreApart}</h2>
-          <p className="muted small">{status.connected ? status.account : driveBackupText.cardSub}</p>
+          <p className="muted small">{status.connected ? status.account : account.offer?.sub ?? driveBackupText.cardSub}</p>
         </div>
         <StatusChip kind={indicator.kind} label={indicator.label} />
       </div>
@@ -105,21 +111,22 @@ export function CloudCard() {
 
       {status.available && !status.connected && !waiting && (
         <>
+          {peersBanner}
           <ul className="how-list">
             <li><strong>{strings.worksAnywhere}</strong> Your phone and this PC sync through your Drive when they are not on the same Wi-Fi.</li>
             <li><strong>{strings.googleCanTReadIt}</strong> Every change is encrypted on this PC before it is uploaded.</li>
             <li><strong>{strings.onlyAHiddenNuvoriFolder}</strong> Nuvori can't see or change your other Drive files.</li>
-            <li><strong>{strings.oneAccountForAllDevices}</strong> Sign in to the same Google account on each device.</li>
+            <li><strong>{strings.oneAccountForAllDevices}</strong> {account.offer ? account.offer.point : "Sign in to the same Google account on each device."}</li>
           </ul>
           <div className="button-row">
-            <Button variant="primary" icon={Cloud} onClick={() => void connect()}>{strings.connectGoogleDrive}</Button>
+            <Button variant="primary" icon={Cloud} onClick={() => void connect()}>{account.offer?.connect ?? strings.connectGoogleDrive}</Button>
           </div>
         </>
       )}
 
       {waiting && !status.connected && (
         <>
-          <StatusBanner kind="info" title={strings.finishSigningInInYourBrowser}>{strings.chooseYourGoogleAccountAndAllow}</StatusBanner>
+          <StatusBanner kind="info" title={strings.finishSigningInInYourBrowser}>{account.offer?.waiting ?? strings.chooseYourGoogleAccountAndAllow}</StatusBanner>
           <div className="button-row">
             <Button variant="ghost" onClick={() => void cancel()}>{strings.cancel}</Button>
           </div>
@@ -128,12 +135,21 @@ export function CloudCard() {
 
       {status.connected && (
         <>
-          {status.needsSignIn ? (
+          {account.differs ? (
+            // Switching to the group's account also fixes a sign-in that is needed.
+            <>
+              <StatusBanner kind="warning" title={account.differs.title}
+                action={<Button size="sm" busy={waiting} onClick={() => void connect()}>{account.differs.action}</Button>}>{account.differs.body}</StatusBanner>
+              <p className="muted small">{account.differs.hint}</p>
+            </>
+          ) : status.needsSignIn ? (
             <StatusBanner kind="warning" title={strings.googleNeedsYouToSignIn}
               action={<Button size="sm" busy={waiting} onClick={() => void connect()}>{strings.signIn}</Button>}>{strings.accessWasRemovedOrExpiredNothing}</StatusBanner>
-          ) : status.lastError ? (
+          ) : null}
+          {!status.needsSignIn && status.lastError ? (
             <StatusBanner kind="warning" title={strings.lastDriveSyncDidnTFinish}>{status.lastError}</StatusBanner>
           ) : null}
+          {peersBanner}
           <dl className="connection-facts">
             <div><dt>{strings.lastDriveSync}</dt><dd title={status.lastSync ? formatDateTime(status.lastSync) : undefined}>{status.lastSync ? relativeTime(status.lastSync) : driveBackupText.notYet}</dd></div>
             <div><dt>{strings.storedInYourDrive}</dt><dd>{strings.encryptedChangesOnly}</dd></div>
@@ -153,4 +169,11 @@ export function CloudCard() {
       )}
     </section>
   );
+}
+
+/** The quiet line about the group's Google account on the Devices & sync status card. */
+export function DriveAccountNote() {
+  const cloud = useCloudStatus(5000);
+  const note = driveAccountNote(cloud.data);
+  return note ? <p className="muted small">{note}</p> : null;
 }

@@ -1,0 +1,29 @@
+/* Recovery Kit (RecoveryKit.tsx, RecoveryKitUnlock.tsx). Uses the app's theme tokens only. */
+.kit-key { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: var(--s2); margin: 0; padding: 0; list-style: none; user-select: none; }
+.kit-group { display: flex; align-items: baseline; gap: 6px; padding: 8px 10px; border: 1px solid var(--hairline); border-radius: var(--r-control); background: var(--surface-2); }
+.kit-group-number { color: var(--subtle); font-size: 11px; font-weight: 600; min-width: 10px; }
+.kit-group-text { font-size: 18px; font-weight: 600; letter-spacing: .14em; }
+.kit-facts { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s5); margin: 0; }
+.kit-facts div { display: grid; gap: 2px; }
+.kit-facts dt { color: var(--muted); font-size: 12px; }
+.kit-facts dd { margin: 0; font-weight: 600; }
+.kit-input { letter-spacing: .08em; text-transform: uppercase; }
+.kit-count { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.kit-links { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s3); padding-top: 0; }
+.kit-links .link-button { margin-left: -4px; }
+
+/* The printed kit exists only while the key is on screen, and only it is printed. */
+.kit-print { display: none; }
+@media print {
+  body > *:not(.kit-print) { display: none !important; }
+  .kit-print { display: block; padding: 24px; color: #000; background: #fff; font-size: 12pt; line-height: 1.45; }
+  .kit-print h1 { margin: 0 0 12px; font-size: 20pt; }
+  .kit-print h2 { margin: 18px 0 8px; font-size: 13pt; }
+  .kit-print p { margin: 8px 0; }
+  .kit-print-facts { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 0; }
+  .kit-print-facts dd { margin: 0; font-weight: 600; }
+  .kit-print .kit-key { grid-template-columns: repeat(4, max-content); gap: 10px 18px; }
+  .kit-print .kit-group { border: 1px solid #000; background: #fff; }
+  .kit-print .kit-group-number { color: #000; }
+  .kit-print .kit-group-text { font-size: 18pt; }
+}

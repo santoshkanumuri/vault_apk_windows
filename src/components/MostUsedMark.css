@@ -1,0 +1,4 @@
+/* "Most used": the flame after a login's title, beside the favorite star and the passkey mark. Filled
+   orange #ea580c, like the phone app's flame; it keeps at least 3:1 contrast on both themes. */
+.most-used-mark { display: inline-flex; flex: none; color: #ea580c; }
+.most-used-mark svg { width: 13px; height: 13px; fill: currentColor; }

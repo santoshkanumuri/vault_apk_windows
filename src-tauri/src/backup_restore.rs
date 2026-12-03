@@ -337,9 +337,8 @@ pub fn open_file(path: &Path, password: &str) -> Result<Plan, RestoreError> {
 
 /// Opens the backup at `path` with a Recovery Kit's key (the 16 bytes that
 /// `recovery_kit::parse` gives) and checks all of it, as [`open_file`] does. No Argon2id run,
-/// but the whole file is read: call it off the UI thread. The restore command that calls it comes
-/// with the release that makes kits (Recovery Kit spec, section 5.3).
-#[cfg_attr(not(test), allow(dead_code))]
+/// but the whole file is read: call it off the UI thread. The restore dialog's "Use Recovery Kit
+/// instead" calls it (`restore_open_backup_with_kit`, Recovery Kit spec 5.3).
 pub fn open_file_with_kit(path: &Path, key: &[u8; recovery_kit::KEY_BYTES]) -> Result<Plan, RestoreError> {
     read_with_kit(io::BufReader::new(backup_file(path)?), key)
 }

@@ -1,0 +1,787 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Nuvori Password Fill, screen by screen · Nuvori</title>
+  <meta name="description" content="Try the Nuvori Password Fill browser extension on sample data: setup, the welcome page, unlocking Nuvori, the toolbar badge and what each part means.">
+  <link rel="canonical" href="https://nuvori.santoshkanumuri.com/features/extension/">
+  <meta name="theme-color" content="#101b15" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f3f5f1" media="(prefers-color-scheme: light)">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="Nuvori">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:title" content="Nuvori Password Fill, screen by screen">
+  <meta property="og:description" content="Press through the Nuvori Password Fill browser extension with sample data: setting it up, unlocking Nuvori and what the toolbar button tells you.">
+  <meta property="og:url" content="https://nuvori.santoshkanumuri.com/features/extension/">
+  <meta property="og:image" content="https://nuvori.santoshkanumuri.com/assets/og-image.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="The Nuvori padlock logo and the words: Nuvori, your offline password vault for Windows.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Nuvori Password Fill, screen by screen">
+  <meta name="twitter:description" content="Press through the Nuvori Password Fill browser extension with sample data: setting it up, unlocking Nuvori and what the toolbar button tells you.">
+  <meta name="twitter:image" content="https://nuvori.santoshkanumuri.com/assets/og-image.jpg">
+  <meta name="twitter:image:alt" content="The Nuvori padlock logo and the words: Nuvori, your offline password vault for Windows.">
+  <link rel="icon" href="../../favicon.ico" sizes="48x48">
+  <link rel="icon" type="image/png" sizes="32x32" href="../../assets/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="48x48" href="../../assets/favicon-48.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="../../assets/logo-192.png">
+  <link rel="apple-touch-icon" href="../../assets/apple-touch-icon.png">
+  <link rel="manifest" href="../../site.webmanifest">
+  <link rel="preload" href="../../assets/fonts/atkinson-hyperlegible-next.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../site.css?v=20261203">
+  <link rel="stylesheet" href="../mock.css?v=20261203">
+  <link rel="stylesheet" href="extension.css?v=20261203">
+  <script>
+    document.documentElement.classList.add("js");
+    try { var t = localStorage.getItem("nuvori.site.theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {}
+  </script>
+  <script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@graph": [
+  {
+   "@type": "WebPage",
+   "@id": "https://nuvori.santoshkanumuri.com/features/extension/#webpage",
+   "url": "https://nuvori.santoshkanumuri.com/features/extension/",
+   "name": "Nuvori Password Fill, screen by screen · Nuvori",
+   "description": "Try the Nuvori Password Fill browser extension on sample data: setup, the welcome page, unlocking Nuvori, the toolbar badge and what each part means.",
+   "inLanguage": "en",
+   "isPartOf": {
+    "@id": "https://nuvori.santoshkanumuri.com/#website"
+   },
+   "breadcrumb": {
+    "@id": "https://nuvori.santoshkanumuri.com/features/extension/#breadcrumb"
+   },
+   "about": {
+    "@id": "https://nuvori.santoshkanumuri.com/#extension"
+   }
+  },
+  {
+   "@type": "BreadcrumbList",
+   "@id": "https://nuvori.santoshkanumuri.com/features/extension/#breadcrumb",
+   "itemListElement": [
+    {
+     "@type": "ListItem",
+     "position": 1,
+     "name": "Nuvori",
+     "item": "https://nuvori.santoshkanumuri.com/"
+    },
+    {
+     "@type": "ListItem",
+     "position": 2,
+     "name": "Features",
+     "item": "https://nuvori.santoshkanumuri.com/features/"
+    },
+    {
+     "@type": "ListItem",
+     "position": 3,
+     "name": "Extension",
+     "item": "https://nuvori.santoshkanumuri.com/features/extension/"
+    }
+   ]
+  }
+ ]
+}
+  </script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="top">
+    <div class="wrap top__inner">
+      <a class="brand" href="../../"><img src="../../assets/logo-96.webp" alt="" width="30" height="30">Nuvori</a>
+      <nav class="top__nav" aria-label="Site">
+        <a href="../../features/">Features</a>
+        <a href="../../browsers/">Browsers</a>
+        <a href="../../import-passwords/">Import</a>
+        <a href="../../android/">Android</a>
+        <a href="../../faq/">FAQ</a>
+      </nav>
+      <button class="theme" id="theme" type="button" aria-label="Use dark theme"><svg class="i i--sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2m-7.07-17.07 1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg><svg class="i i--moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></button>
+      <a class="btn btn--sm" href="../../#download">Get Nuvori</a>
+    </div>
+  </header>
+
+  <main id="main">
+    <div class="fp">
+      <header class="fp-head">
+        <ol class="crumbs" aria-label="Breadcrumb">
+          <li><a href="../../">Nuvori</a></li>
+          <li><a href="../">Features</a></li>
+          <li aria-current="page">Extension</li>
+        </ol>
+        <h1>Nuvori Password Fill, screen by screen</h1>
+        <p class="fp-lead">Nuvori Password Fill is the browser extension for Nuvori for Windows. It fills and saves logins on websites, and fills cards, addresses and two-step codes, from the vault in Nuvori for Windows on the same PC. This page goes from adding it to your browser to the toolbar button and unlocking. Every example on it uses sample data, and you can press everything in it.</p>
+      </header>
+
+      <nav class="fp-toc" aria-labelledby="toc-h">
+        <h2 id="toc-h">On this page</h2>
+        <ul>
+          <li><a href="#setup">Set it up</a></li>
+          <li><a href="#toolbar">The toolbar button</a></li>
+          <li><a href="#unlock">Unlocking</a></li>
+          <li><a href="#in-page">On websites</a></li>
+          <li><a href="#popup">The popup</a></li>
+          <li><a href="#browsers">Browsers</a></li>
+          <li><a href="#safety">Keeping logins safe</a></li>
+          <li><a href="#limits">What it doesn't do</a></li>
+        </ul>
+      </nav>
+
+      <section class="fp-section" id="setup" aria-labelledby="setup-h">
+        <h2 id="setup-h">Set it up</h2>
+        <p class="fp-section__lead">The extension has no vault of its own. It asks Nuvori for Windows, on the same PC, for one login at a time. So Nuvori for Windows comes first, then the extension in each browser you use.</p>
+        <ol class="fp-steps">
+          <li>Install Nuvori for Windows, set up your vault and unlock it. <a href="../setup-and-sync/">Setup and sync</a> walks through it.</li>
+          <li>Add Nuvori Password Fill to your browser: from the Chrome Web Store for a browser built on Chromium, or from Firefox Add-ons for a browser built on Firefox. In Edge, first allow extensions from other stores. The <a href="../../#download">download section</a> links both stores.</li>
+          <li>The extension opens its welcome page in a new tab. It checks that it can reach Nuvori for Windows and tells you what to do next.</li>
+          <li>Pin the Nuvori button to the toolbar from the browser's Extensions menu (the puzzle piece), so you can see its badge.</li>
+          <li>Open a site's sign-in page and click the username or password field. Your saved logins for that site show up under it.</li>
+        </ol>
+        <p>Nuvori for Windows connects every browser it finds on the PC when it starts. If one isn't found, or you add a new browser, open Settings &gt; Browser extension in Nuvori for Windows: <strong>Connect browsers</strong> or <strong>Reconnect all</strong>, and the <strong>Browsers</strong> list with a switch for each browser, <strong>Ask for the password when it starts</strong>, and <strong>Built on…</strong> for a browser Nuvori doesn't know by name. Restart a browser after you connect it. That screen is on the <a href="../windows/">Nuvori for Windows page</a>, and <a href="../../browsers/">Browsers</a> covers each browser.</p>
+
+        <div class="fp-demo fp-demo--wide" id="welcome">
+          <div class="fp-demo__intro">
+            <h3>The welcome page</h3>
+            <p>When you add the extension, it opens this page in a new tab. It checks whether this browser can reach Nuvori for Windows, says what it found, and gives the next step. It checks again when you come back to the tab (after installing, starting or unlocking Nuvori), and when you choose <strong>Check again</strong>.</p>
+            <p class="fp-try">Try it: pick what the page finds, then press its buttons. <strong>Start Nuvori</strong> and <strong>Unlock Nuvori</strong> open Nuvori's own unlock window.</p>
+            <p class="fp-where">In the browser: it opens by itself after you add the extension. Later, <strong>Setup help</strong> in the Nuvori popup opens it while Nuvori isn't connected.</p>
+          </div>
+          <div class="fp-demo__mock">
+    <figure class="mk" id="ext-welcome-mock" data-mk data-state="ws=ready; wpick=ready; woff=false; wmsg=; wtheme=system" aria-label="Interactive example of Nuvori Password Fill in a browser, not the real extension">
+      <div class="ext-scen">
+        <span class="ext-scen__label" id="w-scen-label">What the page finds</span>
+        <div class="ext-scen__opts" role="radiogroup" aria-labelledby="w-scen-label">
+          <button type="button" role="radio" aria-checked="true" data-set="wpick=ready">Connected</button>
+          <button type="button" role="radio" aria-checked="false" data-set="wpick=locked">Locked</button>
+          <button type="button" role="radio" aria-checked="false" data-set="wpick=not_running">Not running</button>
+          <button type="button" role="radio" aria-checked="false" data-set="wpick=missing">Not installed</button>
+          <button type="button" role="radio" aria-checked="false" data-set="wpick=outdated">Older app</button>
+          <button type="button" role="radio" aria-checked="false" data-set="wpick=not_answering">Not answering</button>
+          <button type="button" role="radio" aria-checked="false" data-set="wpick=other_os">Not Windows</button>
+        </div>
+      </div>
+      <div class="mk-browser">
+        <div class="mk-browser__frame mk-app">
+          <div class="mk-browser__tabs" aria-hidden="true"><span class="mk-browser__tab"><span class="mi mi-puzzle mi--sm" aria-hidden="true"></span>Welcome to Nuvori Password Fill</span></div>
+          <div class="mk-browser__bar">
+            <span class="mk-browser__navs" aria-hidden="true"><span class="mi mi-back" aria-hidden="true"></span><span class="mi mi-forward" aria-hidden="true"></span><span class="mi mi-reload" aria-hidden="true"></span></span>
+            <span class="mk-browser__url"><span class="mi mi-puzzle" aria-hidden="true"></span><span><span class="mk-vh">Address: </span>Nuvori Password Fill · welcome.html</span></span>
+            <span class="mk-browser__ext" role="img" aria-label="Nuvori toolbar button: Fill with Nuvori" data-unless="woff"><img src="../../assets/logo-96.webp" alt="" width="20" height="20"></span>
+            <span class="mk-browser__ext" role="img" aria-label="Nuvori toolbar button: Nuvori: not connected. Click for setup steps." data-when="woff" hidden><img src="../../assets/logo-96.webp" alt="" width="20" height="20"><span class="mk-badge mk-badge--neutral" aria-hidden="true">×</span></span>
+          </div>
+          <div class="mk-browser__page">
+            <div class="mk-viewport">
+              <div class="mk-screen mk-ext ext-welcome" data-screen="w-page" data-theme-from="wtheme">
+                <div class="ext-welcome__main">
+                  <div class="ext-welcome__top">
+                    <span class="mk-mark mk-mark--lg"><span class="mi mi-ext-key" aria-hidden="true"></span></span>
+                    <div class="ext-welcome__top-text"><h4>Nuvori Password Fill</h4><p>Fills and saves logins from Nuvori for Windows, right on the page.</p></div>
+                    <span class="ext-theme">
+                      <button class="mk-iconbtn ext-cycle" type="button" data-when="wtheme=system" data-set="wtheme=light" aria-label="Theme: system. Switch to light"><span class="mi mi-monitor" aria-hidden="true"></span></button>
+                      <button class="mk-iconbtn ext-cycle" type="button" data-when="wtheme=light" data-set="wtheme=dark" aria-label="Theme: light. Switch to dark" hidden><span class="mi mi-sun" aria-hidden="true"></span></button>
+                      <button class="mk-iconbtn ext-cycle" type="button" data-when="wtheme=dark" data-set="wtheme=system" aria-label="Theme: dark. Switch to system" hidden><span class="mi mi-moon" aria-hidden="true"></span></button>
+                    </span>
+                  </div>
+                  <div class="ext-welcome__card">
+                    <div data-when="ws=checking" hidden>
+                      <span class="ext-chip mk-tone-info"><span class="mi mi-progress mk-spin" aria-hidden="true"></span>Checking…</span>
+                      <h5>Looking for Nuvori for Windows…</h5>
+                      <p class="ext-welcome__lead">This takes a moment.</p>
+                    </div>
+                    <div data-when="ws=ready">
+                      <span class="ext-chip mk-tone-ok"><span class="mi mi-success" aria-hidden="true"></span>Connected · Unlocked</span>
+                      <h5>Nuvori is connected</h5>
+                      <p class="ext-welcome__lead">This browser can fill and save logins from Nuvori for Windows.</p>
+                      <ol class="ext-welcome__steps">
+                        <li>Open a site's sign-in page and click the username or password field. Your saved logins for that site show up under it.</li>
+                        <li>Or click the Nuvori button in the toolbar to fill, copy or search your logins.</li>
+                        <li>Sign in somewhere new and Nuvori offers to save the login.</li>
+                      </ol>
+                      <div class="ext-welcome__actions"><button class="mk-btn w-recheck" type="button" data-set="ws=checking">Check again</button></div>
+                      <p class="ext-welcome__note">Can't see Nuvori in the toolbar? Open the browser's Extensions menu (the puzzle piece) and pin Nuvori Password Fill.</p>
+                    </div>
+                    <div data-when="ws=locked" hidden>
+                      <span class="ext-chip mk-tone-warn"><span class="mi mi-lock" aria-hidden="true"></span>Locked</span>
+                      <h5>Nuvori is connected. Unlock it to fill</h5>
+                      <p class="ext-welcome__lead">You type your master password, or use Windows Hello, in Nuvori's own window, never in the browser.</p>
+                      <ol class="ext-welcome__steps">
+                        <li>Choose Unlock Nuvori, or unlock Nuvori from the Windows tray.</li>
+                        <li>Open a site's sign-in page and click the username or password field. Your saved logins for that site show up under it.</li>
+                      </ol>
+                      <div class="ext-welcome__actions">
+                        <button class="mk-btn mk-btn--primary w-primary" type="button" data-set="wmsg=Enter your master password in the Nuvori window." data-open="w-unlock">Unlock Nuvori</button>
+                        <button class="mk-btn w-recheck" type="button" data-set="ws=checking">Check again</button>
+                      </div>
+                      <p class="ext-welcome__note">Can't see Nuvori in the toolbar? Open the browser's Extensions menu (the puzzle piece) and pin Nuvori Password Fill.</p>
+                    </div>
+                    <div data-when="ws=not_running" hidden>
+                      <span class="ext-chip mk-tone-err"><span class="mi mi-error" aria-hidden="true"></span>Not running</span>
+                      <h5>Start Nuvori for Windows</h5>
+                      <p class="ext-welcome__lead">Nuvori for Windows is installed, but it isn't running.</p>
+                      <ol class="ext-welcome__steps">
+                        <li>Choose Start Nuvori, or open Nuvori from the Start menu.</li>
+                        <li>Unlock it, then choose Check again.</li>
+                      </ol>
+                      <div class="ext-welcome__actions">
+                        <button class="mk-btn mk-btn--primary w-primary" type="button" data-set="wpick=locked; wmsg=Nuvori is starting. Enter your master password in its window." data-open="w-unlock">Start Nuvori</button>
+                        <button class="mk-btn w-recheck" type="button" data-set="ws=checking">Check again</button>
+                      </div>
+                    </div>
+                    <div data-when="ws=missing" hidden>
+                      <span class="ext-chip mk-tone-err"><span class="mi mi-error" aria-hidden="true"></span>Not connected</span>
+                      <h5>Get Nuvori for Windows</h5>
+                      <p class="ext-welcome__lead">This browser can't find Nuvori for Windows. The extension fills from the app, so the app needs to be on this PC.</p>
+                      <ol class="ext-welcome__steps">
+                        <li>Get Nuvori for Windows from the Microsoft Store.</li>
+                        <li>Open it, set it up and unlock it. It connects your browsers when it starts.</li>
+                        <li>Come back here and choose Check again.</li>
+                      </ol>
+                      <div class="ext-welcome__actions">
+                        <button class="mk-btn mk-btn--primary w-primary" type="button" data-toast="The real button opens Nuvori in the Microsoft Store, in a new tab." data-toast-tone="info">Get it from the Microsoft Store</button>
+                        <button class="mk-btn w-recheck" type="button" data-set="ws=checking">Check again</button>
+                      </div>
+                      <p class="ext-welcome__note">Already installed? Open Nuvori and unlock it: it connects your browsers when it starts. If this browser still isn't found, open Settings &gt; Browser extension in Nuvori, turn this browser on under Browsers or choose Reconnect all, then restart the browser.</p>
+                    </div>
+                    <div data-when="ws=outdated" hidden>
+                      <span class="ext-chip mk-tone-err"><span class="mi mi-error" aria-hidden="true"></span>Not connected</span>
+                      <h5>Update Nuvori for Windows</h5>
+                      <p class="ext-welcome__lead">Nuvori for Windows is on this PC, but this version doesn't accept this extension yet.</p>
+                      <ol class="ext-welcome__steps">
+                        <li>Update Nuvori for Windows to the latest version.</li>
+                        <li>Open Nuvori and unlock it. It connects your browsers when it starts.</li>
+                        <li>Come back here and choose Check again. If it still isn't connected, restart the browser.</li>
+                      </ol>
+                      <div class="ext-welcome__actions">
+                        <button class="mk-btn mk-btn--primary w-primary" type="button" data-toast="The real button opens Nuvori in the Microsoft Store, in a new tab." data-toast-tone="info">Open the Microsoft Store</button>
+                        <button class="mk-btn w-recheck" type="button" data-set="ws=checking">Check again</button>
+                      </div>
+                    </div>
+                    <div data-when="ws=not_answering" hidden>
+                      <span class="ext-chip mk-tone-err"><span class="mi mi-error" aria-hidden="true"></span>Not connected</span>
+                      <h5>Nuvori for Windows isn't answering</h5>
+                      <p class="ext-welcome__lead">This browser found Nuvori's browser connection, but Nuvori for Windows didn't answer.</p>
+                      <ol class="ext-welcome__steps">
+                        <li>Open Nuvori for Windows and unlock it, then choose Check again.</li>
+                        <li>Still not connected? In Nuvori, open Settings &gt; Browser extension and choose Reconnect all, then restart the browser.</li>
+                        <li>If that doesn't help, update Nuvori for Windows, or install it again.</li>
+                      </ol>
+                      <div class="ext-welcome__actions">
+                        <button class="mk-btn mk-btn--primary w-primary" type="button" data-toast="The real button opens Nuvori in the Microsoft Store, in a new tab." data-toast-tone="info">Open the Microsoft Store</button>
+                        <button class="mk-btn w-recheck" type="button" data-set="ws=checking">Check again</button>
+                      </div>
+                    </div>
+                    <div data-when="ws=other_os" hidden>
+                      <span class="ext-chip mk-tone-neutral"><span class="mi mi-info" aria-hidden="true"></span>Windows only</span>
+                      <h5>Nuvori for Windows runs only on Windows for now</h5>
+                      <p class="ext-welcome__lead">This extension fills and saves logins from Nuvori for Windows on the same PC. There's no Nuvori app for this computer yet, so the extension can't fill or save anything here.</p>
+                      <ol class="ext-welcome__steps">
+                        <li>On a Windows PC, install Nuvori for Windows, then add this extension to the browser there.</li>
+                      </ol>
+                    </div>
+                    <p class="ext-welcome__msg" role="status" data-text="wmsg"></p>
+                  </div>
+                  <div class="ext-welcome__about">
+                    <h5>How it works</h5>
+                    <ul>
+                      <li>Your vault stays in Nuvori for Windows. The extension never sees your master password or the whole vault: it gets one login at a time, after you choose it.</li>
+                      <li>Nuvori for Windows needs to be running and unlocked on the same PC. You unlock it in its own window, never in the browser.</li>
+                      <li>It works in Chrome, Edge, Brave and Firefox on Windows.</li>
+                    </ul>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="mk-appwin mk-win" data-overlay="w-unlock" aria-labelledby="w-unlock-h" data-static hidden>
+            <div class="mk-titlebar" aria-hidden="true"><img src="../../assets/logo-96.webp" alt="" width="16" height="16"><span class="mk-titlebar__name">Nuvori</span><span class="mk-titlebar__controls"><span><span class="mi mi-minus" aria-hidden="true"></span></span><span><span class="mi mi-close" aria-hidden="true"></span></span></span></div>
+            <div class="mk-body ext-auth">
+              <div class="ext-auth__brand">
+                <img src="../../assets/logo-96.webp" alt="" width="36" height="36">
+                <div><h4 class="mk-dialog__title" id="w-unlock-h">Unlock Nuvori</h4><p>For filling and saving in your browser</p></div>
+              </div>
+              <button class="mk-btn mk-btn--primary mk-btn--block" type="button" data-close data-set="wpick=ready; wmsg=" data-autofocus>Unlock with Windows Hello</button>
+              <p class="ext-auth__divider">or use your master password</p>
+              <div class="mk-input-group"><label for="w-unlock-pw">Master password</label><input class="mk-input" id="w-unlock-pw" type="password" autocomplete="off"></div>
+              <button class="mk-btn mk-btn--outline mk-btn--block" type="button" data-close data-set="wpick=ready; wmsg=">Unlock</button>
+              <div class="ext-auth__actions">
+                <button class="mk-btn mk-btn--text mk-btn--sm" type="button" data-close>Not now</button>
+                <button class="mk-btn mk-btn--text mk-btn--sm" type="button" data-close data-toast="The real button opens Nuvori for Windows. This example stays in the browser." data-toast-tone="info"><span class="mi mi-app-window mi--sm" aria-hidden="true"></span>Open Nuvori</button>
+              </div>
+              <p class="ext-auth__note">Nuvori keeps running in the tray after you close it. Use the tray icon to open, lock, or quit.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+      <figcaption class="mk-cap"><span>The extension's welcome page, with sample states.</span><button class="mk-reset" type="button" data-reset><span class="mi mi-start-over mi--sm" aria-hidden="true"></span>Start over</button></figcaption>
+    </figure>
+          </div>
+          <div class="fp-demo__parts">
+            <h4>What each part means</h4>
+            <dl class="fp-parts">
+              <div><dt>Nuvori is connected</dt><dd>This browser reaches Nuvori for Windows and the vault is unlocked. The steps say where filling happens: under a site's sign-in fields, or from the Nuvori button in the toolbar.</dd></div>
+              <div><dt>Nuvori is connected. Unlock it to fill</dt><dd>Nuvori for Windows answers, but it is locked. <strong>Unlock Nuvori</strong> asks it to show its own unlock window. You can also unlock it from the Windows tray.</dd></div>
+              <div><dt>Start Nuvori for Windows</dt><dd>Nuvori for Windows is installed but not running. <strong>Start Nuvori</strong> starts it in the background and opens its unlock window. It keeps running in the tray afterwards.</dd></div>
+              <div><dt>Get Nuvori for Windows</dt><dd>The browser can't find Nuvori for Windows on this PC. Install it from the Microsoft Store. If it is installed, open it once so it can connect this browser.</dd></div>
+              <div><dt>Update Nuvori for Windows</dt><dd>The Nuvori for Windows on this PC is older than the extension and doesn't accept it yet. Update it, open it, then check again.</dd></div>
+              <div><dt>Nuvori for Windows isn't answering</dt><dd>The browser found Nuvori's connection, but the app didn't answer. Open and unlock Nuvori. If that doesn't help, choose <strong>Reconnect all</strong> in Nuvori's Settings &gt; Browser extension and restart the browser.</dd></div>
+              <div><dt>Nuvori for Windows runs only on Windows for now</dt><dd>On a Mac, Linux or a Chromebook there is no Nuvori app, so the extension can't fill or save anything.</dd></div>
+              <div><dt>Check again</dt><dd>Checks once more. If nothing changed, the page says: Still not connected. Follow the steps above, then check again. The page also checks by itself when you come back to its tab.</dd></div>
+              <div><dt>How it works</dt><dd>Three points that hold in every state. The page names Chrome, Edge, Brave and Firefox. Nuvori for Windows recognizes many more browsers by name: see <a href="#browsers">Browsers</a>.</dd></div>
+              <div><dt>Theme button</dt><dd>At the top right. It switches between system, light and dark. The same setting styles the popup and the lists and cards the extension shows on websites.</dd></div>
+            </dl>
+            <p class="fp-note">The real store buttons open Nuvori in the Microsoft Store. In this example they don't open anything, and any password unlocks the sample window.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="fp-section" id="toolbar" aria-labelledby="toolbar-h">
+        <h2 id="toolbar-h">The toolbar button</h2>
+        <p class="fp-section__lead">The Nuvori button in the browser's toolbar shows a small badge for the site you're on, and opens the popup when you click it. The badge tells you at a glance whether Nuvori has a login for this site, needs you, or can't be reached.</p>
+
+        <div class="fp-demo fp-demo--wide" id="badge">
+          <div class="fp-demo__intro">
+            <h3>The badge and the popup</h3>
+            <p>The badge changes with the site in the tab: a number for the logins saved for it, an amber mark when Nuvori needs you, a grey cross when it can't reach Nuvori for Windows. Hover the button and its tooltip says the same in words.</p>
+            <p class="fp-try">Try it: pick a case, then click the Nuvori button at the top right of the browser.</p>
+            <p class="fp-where">In the browser: the Nuvori button in the toolbar. Pin it from the Extensions menu if you can't see it.</p>
+          </div>
+          <div class="fp-demo__mock">
+    <figure class="mk" id="ext-badge-mock" data-mk data-state="bs=count; bconn=ready; bchk=false; bdisc=false; bmsg=; btheme=system; bsuggest=true" aria-label="Interactive example of Nuvori Password Fill in a browser, not the real extension">
+      <div class="ext-scen">
+        <span class="ext-scen__label" id="b-scen-label">The site and Nuvori</span>
+        <div class="ext-scen__opts" role="radiogroup" aria-labelledby="b-scen-label">
+          <button type="button" role="radio" aria-checked="true" data-set="bs=count">2 saved logins</button>
+          <button type="button" role="radio" aria-checked="false" data-set="bs=review">A login to review</button>
+          <button type="button" role="radio" aria-checked="false" data-set="bs=locked">Locked</button>
+          <button type="button" role="radio" aria-checked="false" data-set="bs=none">Nothing saved</button>
+          <button type="button" role="radio" aria-checked="false" data-set="bs=off">Not connected</button>
+        </div>
+      </div>
+      <div class="mk-browser">
+        <div class="mk-browser__frame mk-app">
+          <div class="mk-browser__tabs" aria-hidden="true"><span class="mk-browser__tab"><span class="mk-browser__favicon"></span><span data-unless="bs=none">Sign in · Northwind Mail</span><span data-when="bs=none" hidden>Sign in · Cobalt Coffee</span></span></div>
+          <div class="mk-browser__bar">
+            <span class="mk-browser__navs" aria-hidden="true"><span class="mi mi-back" aria-hidden="true"></span><span class="mi mi-forward" aria-hidden="true"></span><span class="mi mi-reload" aria-hidden="true"></span></span>
+            <span class="mk-browser__url"><span class="mi mi-lock" aria-hidden="true"></span><span><span class="mk-vh">Address: </span><span data-unless="bs=none">mail.northwind.example</span><span data-when="bs=none" hidden>cobaltcoffee.example</span></span></span>
+            <button class="mk-browser__ext" type="button" data-open="b-popup" data-when="bs=count" aria-label="Nuvori: 2 saved logins for this site"><img src="../../assets/logo-96.webp" alt="" width="20" height="20"><span class="mk-badge" aria-hidden="true">2</span></button>
+            <button class="mk-browser__ext" type="button" data-open="b-popup" data-when="bs=review" aria-label="Nuvori: review a captured login" hidden><img src="../../assets/logo-96.webp" alt="" width="20" height="20"><span class="mk-badge mk-badge--warn" aria-hidden="true">!</span></button>
+            <button class="mk-browser__ext" type="button" data-open="b-popup" data-when="bs=locked" aria-label="Nuvori is locked" hidden><img src="../../assets/logo-96.webp" alt="" width="20" height="20"><span class="mk-badge mk-badge--warn" aria-hidden="true">L</span></button>
+            <button class="mk-browser__ext" type="button" data-open="b-popup" data-when="bs=none" aria-label="Nuvori: no saved login for this site" hidden><img src="../../assets/logo-96.webp" alt="" width="20" height="20"><span class="mk-badge" aria-hidden="true"></span></button>
+            <button class="mk-browser__ext" type="button" data-open="b-popup" data-when="bs=off" aria-label="Nuvori: not connected. Click for setup steps." hidden><img src="../../assets/logo-96.webp" alt="" width="20" height="20"><span class="mk-badge mk-badge--neutral" aria-hidden="true">×</span></button>
+          </div>
+          <div class="mk-browser__page">
+            <div class="mk-viewport">
+              <div class="mk-screen mk-site" data-screen="b-signin">
+                <p class="mk-site__brand"><span data-unless="bs=none">Northwind Mail</span><span data-when="bs=none" hidden>Cobalt Coffee</span></p>
+                <form class="mk-site__card" novalidate>
+                  <h4>Sign in</h4>
+                  <div class="mk-site__field">
+                    <label for="b-user">Email</label>
+                    <input class="mk-site__input" id="b-user" type="email" autocomplete="off" data-field="b-user">
+                  </div>
+                  <div class="mk-site__field">
+                    <label for="b-pass">Password</label>
+                    <input class="mk-site__input" id="b-pass" type="password" autocomplete="off" data-field="b-pass">
+                  </div>
+                  <button class="mk-site__btn" type="submit" data-go="b-done">Sign in</button>
+                  <p class="mk-site__fine">A sample site for this example.</p>
+                </form>
+              </div>
+              <div class="mk-screen mk-site" data-screen="b-done" hidden>
+                <p class="mk-site__brand"><span data-unless="bs=none">Northwind Mail</span><span data-when="bs=none" hidden>Cobalt Coffee</span></p>
+                <div class="mk-site__card">
+                  <h4>Signed in</h4>
+                  <p class="mk-site__fine">You're signed in to the sample site. Nothing was sent anywhere.</p>
+                  <button class="mk-site__btn" type="button" data-back="b-signin">Sign out</button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="mk-popup mk-ext" data-overlay="b-popup" data-theme-from="btheme" role="group" aria-label="Nuvori Password Fill" hidden>
+            <div class="mk-ext-head">
+              <span class="mk-mark mk-mark--lg"><span class="mi mi-ext-key" aria-hidden="true"></span></span>
+              <div class="mk-ext-head__text"><h4>Nuvori</h4><p><span data-unless="bs=none">mail.northwind.example</span><span data-when="bs=none" hidden>cobaltcoffee.example</span></p></div>
+              <span class="ext-theme">
+                <button class="mk-iconbtn ext-cycle" type="button" data-when="btheme=system" data-set="btheme=light" aria-label="Theme: system. Switch to light"><span class="mi mi-monitor" aria-hidden="true"></span></button>
+                <button class="mk-iconbtn ext-cycle" type="button" data-when="btheme=light" data-set="btheme=dark" aria-label="Theme: light. Switch to dark" hidden><span class="mi mi-sun" aria-hidden="true"></span></button>
+                <button class="mk-iconbtn ext-cycle" type="button" data-when="btheme=dark" data-set="btheme=system" aria-label="Theme: dark. Switch to system" hidden><span class="mi mi-moon" aria-hidden="true"></span></button>
+              </span>
+            </div>
+            <div class="ext-status">
+              <span class="ext-status__chip">
+                <span class="ext-chip mk-tone-info" data-when="bchk" hidden><span class="mi mi-progress mk-spin" aria-hidden="true"></span>Checking…</span>
+                <span class="ext-chip mk-tone-ok" data-when="bconn=ready" data-unless="bchk"><span class="mi mi-success" aria-hidden="true"></span>Connected · Unlocked</span>
+                <span class="ext-chip mk-tone-warn" data-when="bconn=locked" data-unless="bchk" hidden><span class="mi mi-lock" aria-hidden="true"></span>Locked</span>
+                <span class="ext-chip mk-tone-err" data-when="bconn=off" data-unless="bchk" hidden><span class="mi mi-error" aria-hidden="true"></span>Not connected</span>
+              </span>
+              <button class="mk-btn mk-btn--text mk-btn--sm" type="button" data-when="bconn=locked" data-set="bmsg=Enter your master password in the Nuvori window." hidden>Unlock Nuvori</button>
+              <button class="mk-btn mk-btn--text mk-btn--sm" type="button" data-when="bconn=off" data-set="bmsg=Nuvori is starting. Enter your master password in its window." hidden>Unlock Nuvori</button>
+              <button class="mk-btn mk-btn--text mk-btn--sm" type="button" data-set="bchk=true">Retry</button>
+            </div>
+            <div class="ext-setup mk-tone-err" data-when="bconn=off" role="group" aria-labelledby="b-setup-h" hidden>
+              <h5 id="b-setup-h">Start Nuvori for Windows</h5>
+              <p>Nuvori for Windows is installed but isn't running. Choose Unlock Nuvori, or open it from the Start menu.</p>
+              <div class="mk-row-line"><a class="mk-btn mk-btn--sm" href="#welcome">Setup help</a></div>
+            </div>
+            <div class="mk-tabs" role="tablist" aria-label="Nuvori views">
+              <button class="mk-tab" type="button" role="tab" aria-selected="true" data-tab="b-site">This site</button>
+              <button class="mk-tab" type="button" role="tab" aria-selected="false" data-tab="b-pending">Pending <span class="mk-count" data-when="bs=review" hidden>1</span></button>
+              <button class="mk-tab" type="button" role="tab" aria-selected="false" data-tab="b-settings">Settings</button>
+            </div>
+            <p class="mk-ext-msg" role="status" data-text="bmsg"></p>
+            <div data-panel="b-site" role="tabpanel" aria-label="This site">
+              <div class="mk-section-head"><h5>Saved logins</h5><button class="mk-btn mk-btn--text mk-btn--sm" type="button" data-set="bchk=true">Refresh</button></div>
+              <ul class="mk-list" aria-label="Saved logins for this site" data-when="bconn=ready">
+                <li class="mk-row" data-unless="bs=none">
+                  <span class="mk-avatar"><span class="mi mi-ext-key mi--sm" aria-hidden="true"></span></span>
+                  <span class="mk-row__text"><span class="mk-row__title">Northwind Mail <span class="ext-tag">Passkey</span></span><span class="mk-row__sub">ada.park@northwind.example</span></span>
+                  <span class="mk-row__end">
+                    <button class="mk-iconbtn" type="button" data-copy="ada.park@northwind.example" data-copy-toast="" data-set="bmsg=Username copied." aria-label="Copy username"><span class="mi mi-user" aria-hidden="true"></span></button>
+                    <button class="mk-iconbtn" type="button" data-copy="Lantern-Orbit-Maple-42" data-copy-toast="" data-set="bmsg=Password copied." aria-label="Copy password"><span class="mi mi-copy" aria-hidden="true"></span></button>
+                    <button class="mk-btn mk-btn--primary mk-btn--sm" type="button" data-fill="b-user=ada.park@northwind.example; b-pass=Lantern-Orbit-Maple-42" data-set="bmsg=Filled the selected account. Review the form and submit it yourself.">Fill</button>
+                  </span>
+                </li>
+                <li class="mk-row" data-unless="bs=none">
+                  <span class="mk-avatar"><span class="mi mi-ext-key mi--sm" aria-hidden="true"></span></span>
+                  <span class="mk-row__text"><span class="mk-row__title">Northwind Mail</span><span class="mk-row__sub">ada.work@northwind.example</span></span>
+                  <span class="mk-row__end">
+                    <button class="mk-iconbtn" type="button" data-copy="ada.work@northwind.example" data-copy-toast="" data-set="bmsg=Username copied." aria-label="Copy username"><span class="mi mi-user" aria-hidden="true"></span></button>
+                    <button class="mk-iconbtn" type="button" data-copy="Tidal-Lamp-Fjord-26" data-copy-toast="" data-set="bmsg=Password copied." aria-label="Copy password"><span class="mi mi-copy" aria-hidden="true"></span></button>
+                    <button class="mk-btn mk-btn--primary mk-btn--sm" type="button" data-fill="b-user=ada.work@northwind.example; b-pass=Tidal-Lamp-Fjord-26" data-set="bmsg=Filled the selected account. Review the form and submit it yourself.">Fill</button>
+                  </span>
+                </li>
+              </ul>
+              <div class="mk-list mk-empty" data-when="bs=none" hidden><strong>No saved login for this site</strong><p>Sign in on the page and Nuvori will offer to save it.</p></div>
+            </div>
+            <div data-panel="b-pending" role="tabpanel" aria-label="Pending" hidden>
+              <div class="mk-section-head"><h5><span data-when="bs=review" hidden>Waiting to save (1)</span><span data-unless="bs=review">Waiting to save</span></h5></div>
+              <ul class="mk-list" aria-label="Pending logins" data-when="bs=review" hidden>
+                <li class="ext-pend">
+                  <span class="ext-pend__host">mail.northwind.example</span>
+                  <span class="ext-pend__state mk-tone-warn"><span class="mi mi-info" aria-hidden="true"></span><span>A different password is saved for ada.park@northwind.example. Choose Update to replace it.</span></span>
+                  <span class="mk-row-line" data-unless="bdisc">
+                    <button class="mk-btn mk-btn--primary mk-btn--sm" type="button" data-set="bs=count; bmsg=Password updated in your Windows vault.">Update</button>
+                    <button class="mk-btn mk-btn--sm" type="button" data-set="bmsg=">Refresh review</button>
+                    <button class="mk-btn mk-btn--sm" type="button" data-set="bdisc=true">Discard</button>
+                  </span>
+                  <span class="ext-confirm" role="group" aria-label="Confirm" data-when="bdisc" hidden>
+                    <span>Discard the pending login for mail.northwind.example?</span>
+                    <span class="mk-row-line">
+                      <button class="mk-btn mk-btn--sm" type="button" data-set="bdisc=false">Cancel</button>
+                      <button class="mk-btn mk-btn--primary mk-btn--sm" type="button" data-set="bdisc=false; bs=count">OK</button>
+                    </span>
+                  </span>
+                </li>
+              </ul>
+              <div class="mk-list mk-empty" data-unless="bs=review"><strong>Nothing waiting</strong><p>Captured logins stay encrypted here until you choose Save or Update.</p></div>
+            </div>
+            <div data-panel="b-settings" role="tabpanel" aria-label="Settings" hidden>
+              <div class="mk-group">
+                <h5>Appearance</h5>
+                <div class="mk-segmented" role="radiogroup" aria-label="Theme">
+                  <button type="button" role="radio" aria-checked="true" data-set="btheme=system">System</button>
+                  <button type="button" role="radio" aria-checked="false" data-set="btheme=light">Light</button>
+                  <button type="button" role="radio" aria-checked="false" data-set="btheme=dark">Dark</button>
+                </div>
+              </div>
+              <div class="mk-group">
+                <div class="mk-switch-row">
+                  <span id="b-suggest-label"><span class="mk-switch-row__title">Suggest logins in pages</span><span class="mk-switch-row__sub">Show saved logins under sign-in fields.</span></span>
+                  <button class="mk-switch" type="button" role="switch" aria-checked="true" aria-labelledby="b-suggest-label" data-toggle="bsuggest"></button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <figcaption class="mk-cap"><span>The Nuvori button and its popup, on sample sites.</span><button class="mk-reset" type="button" data-reset><span class="mi mi-start-over mi--sm" aria-hidden="true"></span>Start over</button></figcaption>
+    </figure>
+          </div>
+          <div class="fp-demo__parts">
+            <h4>What each part means</h4>
+            <dl class="fp-parts">
+              <div><dt>A green number</dt><dd>How many logins Nuvori has saved for this site. The tooltip reads, for example, Nuvori: 2 saved logins for this site.</dd></div>
+              <div><dt>An amber !</dt><dd>A login Nuvori captured on this site waits for you: Nuvori: review a captured login. The popup opens on <strong>Pending</strong> so you can save it, update a password or discard it.</dd></div>
+              <div><dt>An amber L</dt><dd>Nuvori is locked: Nuvori is locked. Unlock it and the number comes back.</dd></div>
+              <div><dt>No badge</dt><dd>Nuvori is connected and unlocked, and has no login for this site: Nuvori: no saved login for this site.</dd></div>
+              <div><dt>A grey ×</dt><dd>The extension can't reach Nuvori for Windows: Nuvori: not connected. Click for setup steps. The popup then says what's wrong.</dd></div>
+              <div><dt>Connected · Unlocked, Locked, Not connected</dt><dd>The chip at the top of the popup: whether Nuvori for Windows answers, and whether it is unlocked. <strong>Unlock Nuvori</strong> shows next to it while Nuvori is locked or not running, and asks Nuvori to open its unlock window. <strong>Retry</strong> checks the connection again.</dd></div>
+              <div><dt>Start Nuvori for Windows (and the other setup notices)</dt><dd>While Nuvori can't be reached, the popup shows the same advice as the welcome page in one line. <strong>Setup help</strong> opens the welcome page.</dd></div>
+              <div><dt>This site, Pending, Settings</dt><dd>The popup's three tabs. <strong>This site</strong> lists the logins saved for the site with <strong>Copy username</strong>, <strong>Copy password</strong> and <strong>Fill</strong>. <strong>Pending</strong> holds captured logins until you choose. <strong>Settings</strong> holds the extension's own settings.</dd></div>
+              <div><dt>Passkey</dt><dd>A passkey for this account is saved in Nuvori too. Sign in with it from the site's passkey option.</dd></div>
+              <div><dt>The message line</dt><dd>Under the tabs, a line says what just happened: Password copied., or Filled the selected account. Review the form and submit it yourself.</dd></div>
+            </dl>
+            <p class="fp-note">When you copy a password from the popup, Nuvori for Windows copies it itself, keeps it out of Windows clipboard history and the cloud clipboard, and clears it after the delay set in the app. This example copies the sample text.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="fp-section" id="unlock" aria-labelledby="unlock-h">
+        <h2 id="unlock-h">Unlocking from the browser</h2>
+        <p class="fp-section__lead">The extension can fill only while Nuvori for Windows is unlocked. You never type your master password into a web page: the extension asks Nuvori to show its own small unlock window, and you unlock there with Windows Hello or your master password.</p>
+
+        <div class="fp-demo fp-demo--wide" id="unlock-window">
+          <div class="fp-demo__intro">
+            <h3>Unlock Nuvori</h3>
+            <p>While Nuvori is locked, the list under a sign-in field says so and offers <strong>Unlock Nuvori</strong>, and the toolbar badge shows an amber L. Unlock Nuvori opens Nuvori's unlock window over the browser. If Nuvori isn't running, it starts in the background first and then stays in the Windows tray.</p>
+            <p>With <strong>Ask to unlock when the browser starts</strong> on, as it is at first, the same window opens by itself when you start the browser while Nuvori is locked or closed. You can turn that off in the popup's Settings, or for one browser in Nuvori for Windows, under Settings &gt; Browser extension.</p>
+            <p class="fp-try">Try it: click the Email field, choose Unlock Nuvori, and unlock. Then click the field again and pick a login. Or choose Start the browser.</p>
+          </div>
+          <div class="fp-demo__mock">
+    <figure class="mk" id="ext-unlock-mock" data-mk data-state="locked=true; usuggest=true" aria-label="Interactive example of Nuvori Password Fill in a browser, not the real extension">
+      <div class="ext-scen">
+        <button class="ext-act" type="button" data-set="locked=true" data-open="u-unlock"><span class="mi mi-reload" aria-hidden="true"></span>Start the browser</button>
+      </div>
+      <div class="mk-browser">
+        <div class="mk-browser__frame mk-app">
+          <div class="mk-browser__tabs" aria-hidden="true"><span class="mk-browser__tab"><span class="mk-browser__favicon"></span>Sign in · Northwind Mail</span></div>
+          <div class="mk-browser__bar">
+            <span class="mk-browser__navs" aria-hidden="true"><span class="mi mi-back" aria-hidden="true"></span><span class="mi mi-forward" aria-hidden="true"></span><span class="mi mi-reload" aria-hidden="true"></span></span>
+            <span class="mk-browser__url"><span class="mi mi-lock" aria-hidden="true"></span><span><span class="mk-vh">Address: </span>mail.northwind.example</span></span>
+            <span class="mk-browser__ext" role="img" aria-label="Nuvori toolbar button: Nuvori is locked" data-when="locked"><img src="../../assets/logo-96.webp" alt="" width="20" height="20"><span class="mk-badge mk-badge--warn" aria-hidden="true">L</span></span>
+            <span class="mk-browser__ext" role="img" aria-label="Nuvori toolbar button: Nuvori: 2 saved logins for this site" data-unless="locked" hidden><img src="../../assets/logo-96.webp" alt="" width="20" height="20"><span class="mk-badge" aria-hidden="true">2</span></span>
+          </div>
+          <div class="mk-browser__page">
+            <div class="mk-viewport">
+              <div class="mk-screen mk-site" data-screen="u-signin">
+                <p class="mk-site__brand">Northwind Mail</p>
+                <form class="mk-site__card" novalidate>
+                  <h4>Sign in</h4>
+                  <div class="mk-site__field">
+                    <label for="u-user">Email</label>
+                    <input class="mk-site__input" id="u-user" type="email" autocomplete="off" data-field="u-user" data-open="u-drop-user" data-open-when="usuggest">
+                    <div class="mk-drop mk-ext" data-overlay="u-drop-user" role="group" aria-label="Nuvori saved logins" hidden>
+                      <div class="mk-drop__head"><span class="mk-mark"><span class="mi mi-ext-key" aria-hidden="true"></span></span><strong>Nuvori</strong><span class="mk-drop__host">mail.northwind.example</span></div>
+                      <div class="ext-state mk-tone-warn" data-when="locked"><span class="mi mi-lock" aria-hidden="true"></span><div><p>Nuvori is locked. Unlock it to fill this site.</p><button class="mk-btn mk-btn--sm" type="button" data-open="u-unlock">Unlock Nuvori</button></div></div>
+                      <div class="mk-drop__list" data-unless="locked" hidden>
+                        <button class="mk-drop__option" type="button" data-fill="u-user=ada.park@northwind.example; u-pass=Lantern-Orbit-Maple-42" data-close>
+                          <span class="mk-avatar"><span class="mi mi-ext-key mi--sm" aria-hidden="true"></span></span>
+                          <span class="mk-row__text"><span class="mk-row__title">Northwind Mail</span><span class="mk-row__sub">ada.park@northwind.example</span></span><span class="ext-tags"><span class="ext-tag" title="A passkey for this account is saved in Nuvori. Sign in with it from the site's passkey option.">Passkey</span></span>
+                        </button>
+                        <button class="mk-drop__option" type="button" data-fill="u-user=ada.work@northwind.example; u-pass=Tidal-Lamp-Fjord-26" data-close>
+                          <span class="mk-avatar"><span class="mi mi-ext-key mi--sm" aria-hidden="true"></span></span>
+                          <span class="mk-row__text"><span class="mk-row__title">Northwind Mail</span><span class="mk-row__sub">ada.work@northwind.example</span></span>
+                        </button>
+                      </div>
+                      <div class="mk-drop__foot"><button class="mk-link" type="button" data-close data-set="usuggest=false">Don't suggest on this site</button></div>
+                    </div>
+                  </div>
+                  <div class="mk-site__field">
+                    <label for="u-pass">Password</label>
+                    <input class="mk-site__input" id="u-pass" type="password" autocomplete="off" data-field="u-pass" data-open="u-drop-pass" data-open-when="usuggest">
+                    <div class="mk-drop mk-ext" data-overlay="u-drop-pass" role="group" aria-label="Nuvori saved logins" hidden>
+                      <div class="mk-drop__head"><span class="mk-mark"><span class="mi mi-ext-key" aria-hidden="true"></span></span><strong>Nuvori</strong><span class="mk-drop__host">mail.northwind.example</span></div>
+                      <div class="ext-state mk-tone-warn" data-when="locked"><span class="mi mi-lock" aria-hidden="true"></span><div><p>Nuvori is locked. Unlock it to fill this site.</p><button class="mk-btn mk-btn--sm" type="button" data-open="u-unlock">Unlock Nuvori</button></div></div>
+                      <div class="mk-drop__list" data-unless="locked" hidden>
+                        <button class="mk-drop__option" type="button" data-fill="u-user=ada.park@northwind.example; u-pass=Lantern-Orbit-Maple-42" data-close>
+                          <span class="mk-avatar"><span class="mi mi-ext-key mi--sm" aria-hidden="true"></span></span>
+                          <span class="mk-row__text"><span class="mk-row__title">Northwind Mail</span><span class="mk-row__sub">ada.park@northwind.example</span></span><span class="ext-tags"><span class="ext-tag" title="A passkey for this account is saved in Nuvori. Sign in with it from the site's passkey option.">Passkey</span></span>
+                        </button>
+                        <button class="mk-drop__option" type="button" data-fill="u-user=ada.work@northwind.example; u-pass=Tidal-Lamp-Fjord-26" data-close>
+                          <span class="mk-avatar"><span class="mi mi-ext-key mi--sm" aria-hidden="true"></span></span>
+                          <span class="mk-row__text"><span class="mk-row__title">Northwind Mail</span><span class="mk-row__sub">ada.work@northwind.example</span></span>
+                        </button>
+                      </div>
+                      <div class="mk-drop__foot"><button class="mk-link" type="button" data-close data-set="usuggest=false">Don't suggest on this site</button></div>
+                    </div>
+                  </div>
+                  <button class="mk-site__btn" type="submit" data-go="u-done">Sign in</button>
+                  <p class="mk-site__fine">A sample site for this example.</p>
+                </form>
+              </div>
+              <div class="mk-screen mk-site" data-screen="u-done" hidden>
+                <p class="mk-site__brand">Northwind Mail</p>
+                <div class="mk-site__card">
+                  <h4>Inbox</h4>
+                  <p class="mk-site__fine">You're signed in to the sample site. Nothing was sent anywhere.</p>
+                  <button class="mk-site__btn" type="button" data-back="u-signin">Sign out</button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="mk-appwin mk-win" data-overlay="u-unlock" aria-labelledby="u-unlock-h" data-static hidden>
+            <div class="mk-titlebar" aria-hidden="true"><img src="../../assets/logo-96.webp" alt="" width="16" height="16"><span class="mk-titlebar__name">Nuvori</span><span class="mk-titlebar__controls"><span><span class="mi mi-minus" aria-hidden="true"></span></span><span><span class="mi mi-close" aria-hidden="true"></span></span></span></div>
+            <div class="mk-body ext-auth">
+              <div class="ext-auth__brand">
+                <img src="../../assets/logo-96.webp" alt="" width="36" height="36">
+                <div><h4 class="mk-dialog__title" id="u-unlock-h">Unlock Nuvori</h4><p>For filling and saving in your browser</p></div>
+              </div>
+              <button class="mk-btn mk-btn--primary mk-btn--block" type="button" data-close data-set="locked=false" data-autofocus>Unlock with Windows Hello</button>
+              <p class="ext-auth__divider">or use your master password</p>
+              <div class="mk-input-group"><label for="u-unlock-pw">Master password</label><input class="mk-input" id="u-unlock-pw" type="password" autocomplete="off"></div>
+              <button class="mk-btn mk-btn--outline mk-btn--block" type="button" data-close data-set="locked=false">Unlock</button>
+              <div class="ext-auth__actions">
+                <button class="mk-btn mk-btn--text mk-btn--sm" type="button" data-close>Not now</button>
+                <button class="mk-btn mk-btn--text mk-btn--sm" type="button" data-close data-toast="The real button opens Nuvori for Windows. This example stays in the browser." data-toast-tone="info"><span class="mi mi-app-window mi--sm" aria-hidden="true"></span>Open Nuvori</button>
+              </div>
+              <p class="ext-auth__note">Nuvori keeps running in the tray after you close it. Use the tray icon to open, lock, or quit.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+      <figcaption class="mk-cap"><span>Nuvori's unlock window over a sample site.</span><button class="mk-reset" type="button" data-reset><span class="mi mi-start-over mi--sm" aria-hidden="true"></span>Start over</button></figcaption>
+    </figure>
+          </div>
+          <div class="fp-demo__parts">
+            <h4>What each part means</h4>
+            <dl class="fp-parts">
+              <div><dt>Nuvori is locked. Unlock it to fill this site.</dt><dd>What the list under a sign-in field says while Nuvori is locked. After you choose <strong>Unlock Nuvori</strong> it says: Enter your master password in the Nuvori window, then click this field again.</dd></div>
+              <div><dt>Nuvori for Windows isn't running.</dt><dd>The same place while Nuvori isn't running. Its button reads <strong>Start Nuvori</strong>, and starts Nuvori before the unlock window opens.</dd></div>
+              <div><dt>Unlock Nuvori, For filling and saving in your browser</dt><dd>The unlock window belongs to Nuvori for Windows, not to the browser. The page and the extension never see what you type in it.</dd></div>
+              <div><dt>Unlock with Windows Hello</dt><dd>Unlocks with your face, fingerprint or PIN, as set up in Windows. It shows when Windows Hello is set up for Nuvori.</dd></div>
+              <div><dt>Master password</dt><dd>Type your master password and choose <strong>Unlock</strong> instead.</dd></div>
+              <div><dt>Not now</dt><dd>Closes the window and leaves Nuvori locked. Nothing fills until you unlock.</dd></div>
+              <div><dt>Open Nuvori</dt><dd>Opens the full Nuvori for Windows window instead.</dd></div>
+              <div><dt>Nuvori keeps running in the tray</dt><dd>After you unlock, Nuvori stays in the Windows tray, so the extension can keep asking it for logins. Lock or quit it from the tray icon.</dd></div>
+              <div><dt>Don't suggest on this site</dt><dd>At the bottom of the list. Stops the list on this site; you can still fill from the Nuvori button. The popup's Settings list the sites so you can undo it.</dd></div>
+            </dl>
+            <p class="fp-note">If you choose Save on a new login while Nuvori is locked, the login waits, encrypted, and saves once you unlock. In this example any password unlocks.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="fp-section" id="in-page" aria-labelledby="in-page-h">
+        <h2 id="in-page-h">On websites</h2>
+        <p class="fp-section__lead">Most of the time you use the extension right on the page, under the field you clicked. It never submits a form or clicks a button for you: you check what it filled and sign in yourself.</p>
+        <ul>
+          <li><strong><a href="in-page/#fill">Fill a login.</a></strong> Click a username or password field on an HTTPS page, and the logins saved for that site show under it. Pick one with the mouse, or with the arrow keys and Enter.</li>
+          <li><strong><a href="in-page/#two-step">Two-step sign-ins.</a></strong> When a site asks for your email on one page and your password on the next, the login you started with comes first, marked <strong>Continue</strong>.</li>
+          <li><strong><a href="in-page/#save">Save and update.</a></strong> After you sign in with a login Nuvori doesn't have, a card at the top right offers to save it. When the password changed, it offers to update the saved one and keeps the old one in its history.</li>
+          <li><strong><a href="in-page/#generate">Strong passwords.</a></strong> On a sign-up or change-password form, <strong>Use a strong password</strong> fills a new password into both fields. Nuvori keeps a copy until you save the login.</li>
+          <li><strong><a href="in-page/#cards">Cards and addresses.</a></strong> Card number, name and expiry fill in one click. The security code fills only after you approve it with Windows Hello or your master password, in a Nuvori window. Addresses and contact details fill from your Nuvori profiles.</li>
+          <li><strong><a href="in-page/#codes">Authenticator codes.</a></strong> On a two-step code field, the current code for that site fills in one click.</li>
+          <li><strong><a href="in-page/#sign-in-methods">Sign-in methods.</a></strong> After you sign in to a site with another account, such as Google, Nuvori can remember which button and account you used, and point to that button next time.</li>
+        </ul>
+        <p class="ext-more"><a href="in-page/">Try each of these on sample sites: Nuvori Password Fill on websites</a></p>
+      </section>
+
+      <section class="fp-section" id="popup" aria-labelledby="popup-h">
+        <h2 id="popup-h">The popup</h2>
+        <p class="fp-section__lead">The Nuvori button opens the popup, for the times the list on the page isn't the right tool. It has three tabs.</p>
+        <ul>
+          <li><strong><a href="popup/#this-site">This site.</a></strong> The logins saved for the site with <strong>Copy username</strong>, <strong>Copy password</strong> and <strong>Fill</strong>; logins saved for other pages of the same site; <strong>Search all logins</strong>, to find any login by site, name or username; the site's authenticator codes, and <a href="popup/#forms">cards and addresses</a>; and <strong>Save this page's login</strong> for a form that didn't offer to save.</li>
+          <li><strong><a href="popup/#pending">Pending.</a></strong> Logins waiting for you or for Nuvori: captured ones to save, password updates to review, strong passwords Nuvori filled, and logins waiting for the vault to unlock.</li>
+          <li><strong><a href="popup/#settings">Settings.</a></strong> Theme, the list on pages, unlocking when the browser starts, cards, addresses and codes, turning off the browser's own password saving, the sites you said Never or Don't suggest to, and Diagnostics.</li>
+        </ul>
+        <p class="ext-more"><a href="popup/">Try each tab with sample data: the Nuvori Password Fill popup</a></p>
+      </section>
+
+      <section class="fp-section" id="browsers" aria-labelledby="browsers-h">
+        <h2 id="browsers-h">Browsers it works in</h2>
+        <p class="fp-section__lead">Nuvori Password Fill works in browsers built on Chromium or Firefox, on Windows. Nuvori for Windows recognizes these browsers by name and connects them by itself.</p>
+        <div class="ext-browsers">
+          <div>
+            <h3>Built on Chromium</h3>
+            <p>Version 127 or newer. Get the extension from the Chrome Web Store. In Edge, allow extensions from other stores first.</p>
+            <ul class="ext-names" aria-label="Browsers built on Chromium">
+              <li>Chrome</li><li>Edge</li><li>Brave</li><li>Vivaldi</li><li>Opera</li><li>Arc</li><li>Comet</li><li>Thorium</li><li>Helium</li><li>Chromium</li><li>Yandex Browser</li>
+            </ul>
+          </div>
+          <div>
+            <h3>Built on Firefox</h3>
+            <p>Version 140 or newer. Get the add-on from Firefox Add-ons.</p>
+            <ul class="ext-names" aria-label="Browsers built on Firefox">
+              <li>Firefox</li><li>Zen Browser</li><li>LibreWolf</li><li>Waterfox</li><li>Floorp</li><li>Tor Browser</li><li>Mullvad Browser</li>
+            </ul>
+          </div>
+        </div>
+        <h3 class="ext-more">In browsers built on Firefox</h3>
+        <ul>
+          <li>The list on the page offers the site's own logins, its matching authenticator codes and a strong password. Cards and addresses fill from the popup, under This site.</li>
+          <li>The popup's Settings have no switch for the browser's address and card autofill.</li>
+          <li>If you take back the extension's access to websites, the popup says <strong>Allow Nuvori on websites</strong>, with a button, <strong>Allow on HTTPS websites</strong>, that asks for it again.</li>
+        </ul>
+        <p>A newer browser built on Chromium or Firefox that Nuvori doesn't know by name can often still be connected with <strong>Built on…</strong> in Nuvori for Windows. <a href="../../browsers/">Browsers</a> has the steps, and the FAQ answers <a href="../../faq/#which-browsers">Which browsers work?</a> and <a href="../../faq/#new-browser">Can I use Nuvori with a new browser?</a></p>
+      </section>
+
+      <section class="fp-section" id="safety" aria-labelledby="safety-h">
+        <h2 id="safety-h">How it keeps your logins safe</h2>
+        <p class="fp-section__lead">The extension is a go-between. Your vault, and everything that unlocks it, stays in Nuvori for Windows.</p>
+        <ul>
+          <li>It never sees your master password or your whole vault. It asks Nuvori for Windows for one login at a time, after you choose it.</li>
+          <li>You unlock Nuvori in its own window, never in a web page.</li>
+          <li>It fills only on HTTPS pages, and only the logins saved for the page's own site. The browser, not the page, tells it which site that is. A login saved for another site fills only from the popup, after you confirm it.</li>
+          <li>A choice in the list on the page counts only after the list has been on screen for a moment, so a page can't trick you into choosing something you couldn't see.</li>
+          <li>It never submits a form or clicks a sign-in button.</li>
+          <li>A login it captures is encrypted with Windows' own data protection before the extension keeps it, and stays encrypted until Nuvori saves it.</li>
+          <li>When you copy a password or code from the popup, Nuvori for Windows copies it, keeps it out of Windows clipboard history and the cloud clipboard, and clears it after the delay you set.</li>
+          <li>A card's security code fills only after you approve it with Windows Hello or your master password, and the extension never saves a security code from a page.</li>
+          <li>Its Diagnostics list records what happened, on which site and when. It never records usernames or passwords.</li>
+          <li>For a site that already has a login or passkey in Nuvori, it can pass on the site's icon, so the login shows with it in Nuvori. It fetches the icon without cookies, never in a private window, and gives Nuvori only a small picture it redrew, never the site's own file.</li>
+        </ul>
+        <p>More in the FAQ: <a href="../../faq/#why-trust-nuvori">Why should I trust a new password manager?</a>, <a href="../../faq/#can-nuvori-see-my-data">Can Nuvori or the developer see my passwords?</a> and <a href="../../faq/#browser-extension-fill">How does the browser extension fill on my PC?</a></p>
+      </section>
+
+      <section class="fp-section" id="limits" aria-labelledby="limits-h">
+        <h2 id="limits-h">What it doesn't do</h2>
+        <ul>
+          <li>It doesn't work without Nuvori for Windows on the same PC, and it doesn't work on a Mac, Linux, a Chromebook or a phone. On Android, Nuvori fills through Android's autofill service instead: see <a href="../android/">Nuvori for Android</a>.</li>
+          <li>It doesn't fill on pages that aren't HTTPS. The popup says: Nuvori fills passwords only on HTTPS sites.</li>
+          <li>It doesn't handle passkeys. They stay with the browser and Windows. On Windows 11, the Microsoft Store version of Nuvori for Windows offers your passkeys in the Windows passkey prompt.</li>
+          <li>It has no keyboard shortcut and no right-click menu. Use the list under the field, or the Nuvori button.</li>
+          <li>The list on a page never shows all your logins or all your codes, only those for that site. To find another login, use <strong>Search all logins</strong> in the popup.</li>
+          <li>It can't hide passwords that are already saved in the browser itself: they still show in the browser's own suggestions until you delete them there.</li>
+          <li>It doesn't work in Safari.</li>
+        </ul>
+        <p>Something not filling? See <a href="../../faq/#extension-not-filling">The browser extension doesn't fill my login</a> in the FAQ.</p>
+      </section>
+
+      <section class="fp-next" aria-labelledby="next-h">
+        <h2 id="next-h">Next</h2>
+        <ul>
+          <li><a href="../windows/">Nuvori for Windows</a>: the app the extension fills from, with its Browser extension settings.</li>
+          <li><a href="../setup-and-sync/">Setup and sync</a>: setting up Nuvori and keeping your PC and phone in step.</li>
+          <li><a href="../../browsers/">Browsers</a> and <a href="../../import-passwords/">Import passwords</a>: moving from a browser's own password manager.</li>
+          <li><a href="../">All features</a>.</li>
+        </ul>
+      </section>
+    </div>
+  </main>
+
+  <footer class="foot">
+    <div class="wrap foot__inner">
+      <div class="foot__brand">
+        <a class="brand" href="../../"><img src="../../assets/logo-96.webp" alt="" width="30" height="30" loading="lazy" decoding="async">Nuvori</a>
+        <p>Yours, by design.</p>
+      </div>
+      <nav class="foot__nav" aria-label="Footer">
+        <div>
+          <p class="foot__head">Guides</p>
+          <ul>
+            <li><a href="../../features/">Features</a></li>
+            <li><a href="../../browsers/">Browsers</a></li>
+            <li><a href="../../import-passwords/">Import passwords</a></li>
+            <li><a href="../../android/">Android</a></li>
+          </ul>
+        </div>
+        <div>
+          <p class="foot__head">Help</p>
+          <ul>
+            <li><a href="../../faq/">FAQ</a></li>
+            <li><a href="https://github.com/santoshkanumuri/vault_apk_windows/issues" target="_blank" rel="noopener">Report an issue</a></li>
+            <li><a href="https://docs.google.com/forms/d/e/1FAIpQLSeRYpiuXKW2HwlzFx-wK_J8wFL1630JriA-IfdmaA2KCeuSaw/viewform" target="_blank" rel="noopener">Join testing</a></li>
+          </ul>
+        </div>
+        <div>
+          <p class="foot__head">Nuvori</p>
+          <ul>
+            <li><a href="../../#download">Download</a></li>
+            <li><a href="../../privacy/">Privacy policy</a></li>
+            <li><a href="../../terms/">Terms of service</a></li>
+            <li><a href="https://github.com/santoshkanumuri/vault_apk_windows">Windows app on GitHub</a></li>
+            <li><a href="https://github.com/santoshkanumuri/vault_apk">Android app on GitHub</a></li>
+          </ul>
+        </div>
+      </nav>
+      <p class="foot__fine">© <span data-year>2026</span> Nuvori. Microsoft Store, Google Play, Wear OS and the browser names on this site are trademarks of their owners.</p>
+    </div>
+  </footer>
+
+  <div class="snack" id="snack" role="status" aria-live="polite"></div>
+  <script src="../../site.js?v=20261123" defer></script>
+  <script src="../mock.js?v=20261203" defer></script>
+  <script src="extension.js?v=20261203" defer></script>
+</body>
+</html>

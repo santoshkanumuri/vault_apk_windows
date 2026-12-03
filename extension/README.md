@@ -32,7 +32,7 @@ Manifest V3 extension for Chrome, Brave and Edge (Chromium 127+). It fills and s
   - The header shows "Browser saving: off (Nuvori)" while Nuvori controls the setting. Each change is logged in diagnostics, with no secrets.
   - Turning the switch off clears Nuvori's value, which gives the setting back to the browser. The permission is kept, so the next turn-on doesn't prompt again.
   - There is no uninstall hook. The browser itself returns these settings to their previous state when the extension is removed or disabled, because extension-controlled settings don't outlive the extension.
-  - **Limit:** passwords already saved in the browser still appear in the browser's own suggestions, and extensions can't hide them. To stop them, export the passwords from `chrome://password-manager/settings` (Brave: `brave://password-manager/settings`, Edge: `edge://wallet/passwords`). Import the file into Nuvori on your phone, delete the file, then delete the passwords from the browser. The popup opens that page directly only on Chrome; elsewhere it shows the address to paste.
+  - **Limit:** passwords already saved in the browser still appear in the browser's own suggestions, and extensions can't hide them. To stop them, export the passwords from `chrome://password-manager/settings` (Brave: `brave://password-manager/settings`, Edge: `edge://wallet/passwords`). Import the file into Nuvori on your PC or phone, delete the file, then delete the passwords from the browser. The popup opens that page directly only on Chrome; elsewhere it shows the address to paste.
 
 ## Security model
 

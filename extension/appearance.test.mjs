@@ -13,7 +13,8 @@ const blocks = (kind, id, mode) =>
 
 test("palette.css has one block per accent and surface per mode with the JSON values", () => {
   assert.equal(palette.accents.length, 16);
-  assert.equal(palette.surfaces.length, 8);
+  // Black is added at the end; the eight earlier backgrounds keep their place and values.
+  assert.deepEqual(palette.surfaces.map((surface) => surface.id), ["sage", "neutral", "slate", "stone", "ocean", "midnight", "plum", "mocha", "black"]);
   for (const mode of ["dark", "light"]) {
     for (const accent of palette.accents) {
       const found = blocks("accent", accent.id, mode);
@@ -28,7 +29,7 @@ test("palette.css has one block per accent and surface per mode with the JSON va
       assert.deepEqual(found[0], { "--bg": v.background, "--surface": v.container, "--surface-2": v.containerHighest, "--hover": v.hover, "--text": v.text, "--muted": v.muted, "--subtle": v.subtle, "--outline": v.outline, "--hairline": v.hairline });
     }
   }
-  assert.equal((css.match(/^:root\[/gm) || []).length, 2 * (16 + 8));
+  assert.equal((css.match(/^:root\[/gm) || []).length, 2 * (16 + 9));
 });
 
 function load(path) {

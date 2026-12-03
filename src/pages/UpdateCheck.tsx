@@ -20,9 +20,9 @@ const openReleasePage = () => call<void>("open_release_page");
 const UPDATE_EVENT = "update-available";
 
 /**
- * WIN-5, first part: Settings > About in the installer build. One check on request, and an
- * opt-in daily check. Nothing is downloaded. The Store build updates itself, so the backend
- * refuses there and these rows don't show.
+ * WIN-5, first part: Settings > About > Check for updates in the installer build. One check on
+ * request, and an opt-in daily check. Nothing is downloaded. The Store build asks the Store
+ * instead (store_update.rs), so this backend refuses there and these rows don't show.
  */
 export function UpdateCheckRows() {
   const toast = useToast();
@@ -86,7 +86,9 @@ export function UpdateCheckRows() {
 
 /**
  * Mounted while the vault is unlocked: a short notice, once per version, when the daily check
- * found a newer version. Only inside Nuvori's window, never a popup over other apps.
+ * found a newer version while Nuvori is open. Only inside Nuvori's window, never a popup over
+ * other apps. One found while locked shows as the reminder screen after unlock instead
+ * (UpdateReminders.tsx), which takes the notice first.
  */
 export function UpdateNotice() {
   const toast = useToast();
@@ -97,7 +99,6 @@ export function UpdateNotice() {
     const take = () => {
       takeUpdateNotice().then((version) => { if (version) toastRef.current.info(text.notice(version)); }).catch(() => {});
     };
-    take();
     if (usingDevMock) return;
     const pending = listen(UPDATE_EVENT, take);
     return () => { void pending.then((unlisten) => unlisten()).catch(() => {}); };

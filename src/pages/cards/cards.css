@@ -9,7 +9,7 @@
 .cw-calm .link-button { margin: -4px 0; }
 .cw-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: start; }
 .cw-body.has-panel { grid-template-columns: minmax(0, 1fr) clamp(330px, 34%, 400px); }
-.cw-gallery { min-width: 0; display: grid; align-content: start; gap: 30px; padding: 8px; margin: -8px; container: cw-gallery / inline-size; }
+.cw-gallery { position: relative; isolation: isolate; min-width: 0; display: grid; align-content: start; gap: 30px; padding: 8px; margin: -8px; container: cw-gallery / inline-size; }
 
 /* Status groups */
 .cw-group { display: grid; gap: 14px; min-width: 0; }
@@ -18,7 +18,10 @@
 .cw-group-count { min-width: 22px; padding: 1px 7px; border-radius: 10px; background: var(--surface-2); color: var(--muted); font-size: 12px; font-weight: 600; text-align: center; font-variant-numeric: tabular-nums; }
 .cw-group-desc { margin-left: auto; color: var(--muted); font-size: 12.5px; }
 .cw-grid { list-style: none; margin: 0; padding: 0; display: grid; gap: 26px 20px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 212px), 1fr)); align-items: start; }
-.cw-grid-item { min-width: 0; display: grid; gap: 9px; }
+.cw-grid-item { min-width: 0; }
+/* A card's cell: its face and the caption under it. It glides as one when the stacks spread or gather. */
+.cw-cell { position: relative; min-width: 0; display: grid; gap: 9px; }
+[data-flip] { transform-origin: 50% 0; }
 .cw-cap { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 0 2px; color: var(--muted); font-size: 12.5px; }
 .cw-cap svg { width: 14px; height: 14px; flex: none; }
 .cw-cap.is-warning { color: var(--text); }
@@ -32,10 +35,10 @@
 .wf svg { flex: none; }
 .wf-body { position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; aspect-ratio: 1.586;
   padding: 5.8cqw 6.4cqw 5.4cqw; border-radius: 4.4cqw; background: var(--card); color: var(--ink);
-  box-shadow: 0 1px 2px rgb(0 0 0 / .14), 0 12px 26px -18px rgb(0 0 0 / .5);
+  box-shadow: var(--wf-rise, 0 0 #0000), 0 1px 2px rgb(0 0 0 / .14), 0 12px 26px -18px rgb(0 0 0 / .5);
   transition: transform var(--t-med) var(--ease), box-shadow var(--t-med) var(--ease), filter var(--t-med) var(--ease), opacity var(--t-med) var(--ease); }
-.wf.is-outlined .wf-body { box-shadow: inset 0 0 0 1px var(--hairline), 0 1px 2px rgb(0 0 0 / .1), 0 12px 26px -18px rgb(0 0 0 / .4); }
-.wf.is-interactive:hover .wf-body, .wf.is-selected .wf-body { transform: translateY(-3px); box-shadow: 0 2px 4px rgb(0 0 0 / .14), 0 22px 36px -22px rgb(0 0 0 / .6); }
+.wf.is-outlined .wf-body { box-shadow: var(--wf-rise, 0 0 #0000), inset 0 0 0 1px var(--hairline), 0 1px 2px rgb(0 0 0 / .1), 0 12px 26px -18px rgb(0 0 0 / .4); }
+.wf.is-interactive:hover .wf-body, .wf.is-selected .wf-body { transform: translateY(-3px); box-shadow: var(--wf-rise, 0 0 #0000), 0 2px 4px rgb(0 0 0 / .14), 0 22px 36px -22px rgb(0 0 0 / .6); }
 .wf:focus-visible { outline: none; }
 .wf:focus-visible .wf-body, .wf.is-selected .wf-body { outline: 2px solid var(--focus); outline-offset: 4px; }
 .wf.is-flash .wf-body { animation: wf-flash 1.8s var(--ease); }
@@ -57,6 +60,14 @@
 .wf-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-size: clamp(13px, 5.6cqw, 24px); line-height: 1.2; letter-spacing: -.005em; }
 .wf-kind { flex: none; display: inline-flex; align-items: center; gap: 1.2cqw; margin-top: .6cqw; font-size: clamp(11px, 3.4cqw, 14px); font-weight: 600; opacity: .78; }
 .wf-star { width: clamp(11px, 3.4cqw, 15px); height: clamp(11px, 3.4cqw, 15px); fill: currentColor; stroke: none; }
+/* In a stack: behind another card, Credit or Debit gives way to the network's mark and the last four,
+   so two cards from one bank are told apart by their bands. The hidden one takes no room. */
+.wf-kind-swap { position: relative; display: inline-flex; align-items: center; justify-content: flex-end; }
+.wf-kind-word, .wf-kind-band { white-space: nowrap; transition: opacity 260ms var(--ease); }
+.wf-kind-band { display: inline-flex; align-items: center; gap: 1.6cqw; }
+.wf-kind-band svg { display: block; height: calc(clamp(13px, 5.6cqw, 24px) * 1.2); width: auto; max-width: 17cqw; }
+.wf-kind-band .mono { letter-spacing: .06em; }
+.wf:not(.is-behind) .wf-kind-band, .wf.is-behind .wf-kind-word { position: absolute; right: 0; top: 50%; translate: 0 -50%; opacity: 0; }
 .wf-middle { display: flex; align-items: center; gap: 3cqw; margin-top: auto; }
 .wf-chip { position: relative; width: 10.5cqw; aspect-ratio: 1.3; border-radius: 1.6cqw;
   background: linear-gradient(135deg, color-mix(in srgb, var(--card) 30%, #eadcae), color-mix(in srgb, var(--card) 22%, #b59850) 55%, color-mix(in srgb, var(--card) 28%, #efe3b9));
@@ -80,7 +91,7 @@
   opacity: 0; transform: translateY(4px); transition: opacity var(--t-med) var(--ease), transform var(--t-med) var(--ease); }
 .wf-front-code.is-active { opacity: 1; transform: none; }
 .wf-front-code svg { width: 4.6cqw; height: 4.6cqw; min-width: 13px; min-height: 13px; vertical-align: -2px; }
-/* Mini faces: beside an expired card, and in compact rows. */
+/* Mini faces: beside an expired card. */
 .wf-mini { padding: 7cqw 8cqw; justify-content: space-between; border-radius: 6cqw; }
 .wf-mini-title { font-weight: 600; font-size: clamp(11px, 9cqw, 15px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wf-mini-foot { display: flex; justify-content: space-between; align-items: flex-end; gap: 4cqw; }
@@ -89,13 +100,15 @@
 .wf-mini .wf-network svg { height: 15cqw; min-height: 12px; max-width: 32cqw; }
 .wf-mini .wf-network-text { font-size: clamp(11px, 7.5cqw, 13px); opacity: .85; }
 .wf-sm { max-width: 168px; }
-.wf-xs { width: 52px; flex: none; }
-.wf-xs .wf-body { border-radius: 6px; padding: 0; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .14); }
-.wf-xs .wf-mini-title, .wf-xs .wf-mini-foot { display: none; }
 .wf-lg { max-width: 360px; margin: 0 auto; }
 /* Expired: the face steps back; the caption carries the facts in full contrast. */
 .wf.is-expired .wf-body { filter: grayscale(.85) contrast(.95); opacity: .7; }
 .wf.is-expired.is-interactive:hover .wf-body, .wf.is-expired.is-selected .wf-body { opacity: .9; }
+/* In the gallery the same step back is a veil of the page's colour instead of see-through, so in a
+   stack the cards behind an expired card don't show through it. On the page it looks the same. */
+.cw-gallery .wf.is-expired .wf-body, .cw-gallery .wf.is-expired.is-interactive:hover .wf-body, .cw-gallery .wf.is-expired.is-selected .wf-body { opacity: 1; }
+.cw-gallery .wf.is-expired .wf-body::after { content: ""; position: absolute; inset: 0; z-index: 1; background: var(--bg); opacity: .3; pointer-events: none; transition: opacity var(--t-med) var(--ease); }
+.cw-gallery .wf.is-expired.is-interactive:hover .wf-body::after, .cw-gallery .wf.is-expired.is-selected .wf-body::after { opacity: .1; }
 
 /* Back of the card, for the security-code moment. */
 .wf-back-body { padding: 0; }
@@ -138,7 +151,9 @@
   .cw-handoff-label { justify-self: start; margin-left: calc(50% + 10px); background: transparent; padding: 0; }
   .cw-handoff-new { justify-items: center; text-align: center; }
 }
-.cw-kept { border-top: 1px solid var(--hairline); padding-top: 10px; }
+/* The line above the kept cards is its own element, so it can glide with the cards above it. */
+.cw-kept-rule { border-top: 1px solid var(--hairline); }
+.cw-kept { padding-top: 10px; }
 .cw-kept > summary { cursor: pointer; color: var(--muted); font-weight: 600; font-size: 13px; width: fit-content; margin-bottom: 14px; }
 .cw-kept:not([open]) > summary { margin-bottom: 0; }
 
@@ -158,10 +173,38 @@
 .cw-empty-copy p { color: var(--muted); max-width: 52ch; }
 .cw-empty-copy .cw-empty-note { font-size: 13px; }
 
-/* ---------- Compact density ---------- */
-.cw-compact .list-row.is-selected { background: var(--surface-2); box-shadow: inset 3px 0 0 var(--primary); }
-.cw-row-exp { margin-left: auto; padding: 0 6px; color: var(--muted); font-size: 13px; }
-.cw-compact .list-row-main .chip { flex: none; }
+/* ---------- Stacked: each group of two or more cards is one column, like a wallet held in the hand ---------- */
+.cw-stack { grid-template-columns: minmax(0, 1fr); gap: 0; max-width: 400px; }
+/* Later cards draw on top (inside the gallery, which isolates them). A card behind another takes only
+   its band (--cw-band, set from the gallery's width); the rest of its face lies under the next card.
+   Cards behind narrow slightly. */
+.cw-stack > li { position: relative; z-index: var(--cw-i, 0); }
+.cw-stack > .is-behind { height: var(--cw-band, 56px); }
+.cw-stack > .is-behind > .cw-cell { transform: scale(var(--cw-depth, 1)); }
+/* The caption under a card behind shows again when spread; screen readers still read it. */
+.cw-stack > .is-behind > .cw-cell > .cw-cap { position: absolute; top: calc(100% + 9px); left: 0; right: 0; opacity: 0; pointer-events: none; }
+/* Each card's top edge casts a soft shadow onto the band behind it: the bands part without lines. */
+.cw-stack > li + li { --wf-rise: 0 -2px 12px -4px rgb(0 0 0 / .34); }
+/* An expired card's hand-off (link, renewal, "Got the new card?") shows only when spread. */
+.cw-stack > .cw-handoff { grid-template-columns: minmax(0, 1fr); align-items: start; justify-items: stretch; }
+.cw-stack .cw-handoff-link, .cw-stack .cw-handoff-new { display: none; }
+/* The focus and open-card ring of a card behind outlines its band (the face's own ring would show
+   down the sides of the cards in front): open at the bottom, where the next card's edge is. */
+.cw-stack > .is-behind .wf { position: relative; }
+.cw-stack > .is-behind .wf:focus-visible .wf-body, .cw-stack > .is-behind .wf.is-selected .wf-body { outline: none; }
+.cw-stack > .is-behind .wf:focus-visible::after, .cw-stack > .is-behind .wf.is-selected::after {
+  content: ""; position: absolute; left: -6px; right: -6px; top: -6px; bottom: calc(100% - var(--cw-band, 56px) / var(--cw-depth, 1));
+  border: 2px solid var(--focus); border-bottom: 0; border-radius: calc(4.4cqw + 6px) calc(4.4cqw + 6px) 0 0; pointer-events: none;
+  transition: top 150ms var(--ease); }
+@media (prefers-reduced-motion: no-preference) {
+  /* Pointing at or focusing a card behind lifts it to show a little more; the open card stays lifted. */
+  .cw-stack > .is-behind .wf-body { transition-duration: 150ms; }
+  .cw-stack > .is-behind .wf.is-interactive:hover .wf-body, .cw-stack > .is-behind .wf:focus-visible .wf-body, .cw-stack > .is-behind .wf.is-selected .wf-body { transform: translateY(-8px); }
+  .cw-stack > .is-behind .wf.is-interactive:hover::after, .cw-stack > .is-behind .wf:focus-visible::after, .cw-stack > .is-behind .wf.is-selected::after { top: -14px; }
+}
+/* What the spread layout had and the stack hides fades out where it was (inert copies). */
+.cw-ghosts { position: absolute; top: 0; left: 0; right: 0; height: 0; pointer-events: none; }
+.cw-ghosts > .cw-ghost { position: absolute; display: block; margin: 0; }
 
 /* ---------- The details panel: beside the cards, or an overlay below 760 px ---------- */
 .cw-panel { position: sticky; top: var(--s4); align-self: start; min-width: 0; max-height: calc(100vh - var(--topbar-h) - var(--s4) * 2);
@@ -235,7 +278,7 @@ p.cw-kept > svg { width: 16px; height: 16px; flex: none; }
 
 /* ---------- Motion and accessibility ---------- */
 @media (prefers-reduced-motion: reduce) {
-  .wf-body, .wf-front-code, .cw-slot { transition: none; }
+  .wf-body, .wf-front-code, .cw-slot, .wf-kind-word, .wf-kind-band, .cw-gallery .wf.is-expired .wf-body::after { transition: none; }
   .wf.is-interactive:hover .wf-body, .wf.is-selected .wf-body { transform: none; }
   .wf.is-flash .wf-body, .wf-slot-wait, .wf-slot-digits, .cw-code-wait svg, .cw-code-value, .cw-panel, .cw-sheet, .cw-sheet-panel { animation: none; }
   /* The card still shows its back, without the turn. */
@@ -248,5 +291,5 @@ p.cw-kept > svg { width: 16px; height: 16px; flex: none; }
   .cw-swatch, .cw-net-swatch { forced-color-adjust: none; border: 1px solid CanvasText; }
   .cw-swatch[aria-checked="true"] { outline: 3px solid Highlight; }
   .cw-handoff-line, .cw-handoff-line::after { border-color: CanvasText; }
-  .cw-compact .list-row.is-selected { outline: 2px solid Highlight; outline-offset: -2px; }
+  .cw-stack > .is-behind .wf:focus-visible::after, .cw-stack > .is-behind .wf.is-selected::after { border: 3px solid Highlight; border-bottom: 0; }
 }

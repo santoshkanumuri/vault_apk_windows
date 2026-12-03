@@ -8,9 +8,10 @@ export const cardsText = {
   // Toolbar and groups
   filterPlaceholder: "Filter by name, network or last 4 digits",
   allFolders: "All folders",
-  view: "View",
-  faces: "Faces",
-  compact: "Compact",
+  spread: "Spread",
+  stack: "Stack",
+  cardsStacked: "Cards stacked",
+  cardsSpread: "Cards spread out",
   addCard: "Add card",
   cardsLabel: "Cards",
   inUse: "In use",
@@ -61,14 +62,13 @@ export const cardsText = {
   securityCodeBack: "Security code",
   backNote: (title: string, last4: string) => last4 ? `${title}, ending ${last4}` : title,
 
-  // Compact rows
-  rowSubtitle: (network: string, kind: string, last4: string) => `${network || "Card"} ${kind}${last4 ? `, ending ${last4}` : ""}`,
+  // A card's band in a stack: after the network's mark, the last four digits in place of Credit or Debit
+  bandLast4: (last4: string) => `•• ${last4}`,
+
+  // Status chips (panel)
   chipExpired: "Expired",
   chipThisMonth: "This month",
   chipSoon: "Soon",
-  copyNumberFor: (title: string) => `Copy card number for ${title}`,
-  copyCodeFor: (title: string) => `Copy security code for ${title}`,
-  copyCodeForChecked: (title: string) => `Copy security code for ${title}, asks you to confirm it's you`,
 
   // Empty and no matches
   emptyAdd: "Add your first card",

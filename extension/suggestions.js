@@ -167,6 +167,7 @@
     card: [["rect", { width: "20", height: "14", x: "2", y: "5", rx: "2" }], ["path", { d: "M2 10h20" }]],
     user: [["circle", { cx: "12", cy: "8", r: "4" }], ["path", { d: "M4 21a8 8 0 0 1 16 0" }]],
     list: [["path", { d: "M8 6h13" }], ["path", { d: "M8 12h13" }], ["path", { d: "M8 18h13" }], ["path", { d: "M3 6h.01" }], ["path", { d: "M3 12h.01" }], ["path", { d: "M3 18h.01" }]],
+    flame: [["path", { d: "M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" }]],
     wand: [["path", { d: "m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72" }], ["path", { d: "m14 7 3 3" }], ["path", { d: "M5 6v4" }], ["path", { d: "M19 14v4" }], ["path", { d: "M10 2v2" }], ["path", { d: "M7 8H3" }], ["path", { d: "M21 16h-4" }], ["path", { d: "M11 3H9" }]],
   };
   // What each list holds: icon, heading and the empty-list text.
@@ -241,7 +242,8 @@
 .kind{padding:1px 8px;border-radius:999px;background:var(--surface2);color:var(--muted);font-size:11px;font-weight:600}
 .kind:empty{display:none}
 .foot .link+.link{margin-inline-start:auto}
-.input.inline{min-height:28px;padding:4px 8px;max-width:60%;text-align:end}
+.input::placeholder{color:var(--muted);opacity:1}
+.name-row .reveal{padding:0 4px;margin:-2px 0}
 .host{margin-inline-start:auto;max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mark,.avatar{display:inline-grid;place-items:center;flex:none;background:var(--pc);color:var(--opc)}
 .mark{width:20px;height:20px;border-radius:6px}.mark svg{width:12px;height:12px}
@@ -257,6 +259,8 @@
 .text{display:grid;gap:2px;min-width:0}
 .tag{margin-inline-start:auto;flex:none}.tag+.tag{margin-inline-start:-6px}
 .kind.passkey{background:var(--pc);color:var(--opc)}
+.title-line{display:flex;align-items:center;gap:6px;min-width:0}.title-line .title{min-width:0}
+.most-used{display:inline-flex;flex:none;color:#EA580C}.most-used svg{width:13px;height:13px;fill:currentColor}
 .title,.sub{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .title{font-size:13px;font-weight:600}.sub{font-size:12px;color:var(--muted)}
 .state{display:flex;gap:10px;align-items:flex-start;margin:8px;padding:10px 12px;border-radius:8px;background:var(--c);color:var(--t);font-size:13px;line-height:1.4}
@@ -826,7 +830,7 @@
       const option = el("li", { class: "option", role: "option", tabindex: "-1", "aria-selected": "false", id: `nuvori-option-${index}` },
         el("span", { class: "avatar" }, icon("key")),
         el("span", { class: "text" },
-          el("span", { class: "title", text: account.title || account.username || "Saved login" }),
+          titleLine(account.title || account.username || "Saved login", account.mostUsed === true),
           el("span", { class: "sub", text: account.username || "No username" })));
       // The account name used on the previous page of this sign-in.
       if (account.recent) option.append(el("span", { class: "kind tag", text: "Continue" }));
@@ -843,6 +847,17 @@
     });
     dropdown.active = -1;
     dropdown.body.replaceChildren(list);
+  }
+
+  /**
+   * A login's title, with the "Most used" flame after it when the app marks the login as one this PC
+   * uses most (as in the Windows app's Passwords list). The flame is an image named "Most used".
+   */
+  function titleLine(text, mostUsed) {
+    const title = el("span", { class: "title", text });
+    if (!mostUsed) return title;
+    const mark = el("span", { class: "most-used", role: "img", "aria-label": "Most used", title: "One of the logins you use most on this PC" }, icon("flame"));
+    return el("span", { class: "title-line" }, title, mark);
   }
 
   /** "passkey_mark": Nuvori also has a passkey for this account. The browser's own passkey prompt uses it. */
@@ -1607,7 +1622,7 @@
   // ---------------------------------------------------------------------------
   // Save / update card
 
-  const card = { surface: null, prompt: null, busy: false, hideTimer: 0, body: null, nameInput: null, usernameInput: null, accountInput: null, choice: null, updateButton: null };
+  const card = { surface: null, prompt: null, busy: false, hideTimer: 0, body: null, nameInput: null, usernameInput: null, passwordInput: null, accountInput: null, choice: null, updateButton: null };
 
   function ensureCard() {
     if (card.surface) return;
@@ -1677,17 +1692,45 @@
     return el("div", { class: "choices", role: "radiogroup", "aria-label": "Saved accounts" }, ...rows);
   }
 
-  /** "login_edit": the captured username, editable before saving. Like the name, not a secret. */
-  function usernameField(prompt) {
-    const input = el("input", { class: "input inline", type: "text", maxlength: "1024", autocomplete: "off", spellcheck: "false", "aria-label": "Username", placeholder: "No username" });
-    input.value = prompt.username || "";
+  /** Enter in a card field saves, like the Save button. */
+  function saveOnEnter(input) {
     on(input, "keydown", (event) => {
       if (event.key !== "Enter") return;
       event.preventDefault();
       if (!card.busy && card.surface.canActivate(event, input)) void decide("save");
     });
+  }
+
+  /** "login_edit": the captured username, editable before saving. Like the name, not a secret. */
+  function usernameField(prompt) {
+    const input = el("input", { class: "input", type: "text", maxlength: "1024", autocomplete: "off", spellcheck: "false", "aria-label": "Username", placeholder: "No username" });
+    input.value = prompt.username || "";
+    saveOnEnter(input);
     card.usernameInput = input;
-    return input;
+    // A full-width field under its label, like "Name": a long email address stays readable.
+    return el("label", { class: "name" }, el("span", { class: "name-row" }, el("span", { text: "Username" })), input);
+  }
+
+  /**
+   * An optional new password. Empty keeps the password the user typed on the page: the extension
+   * holds that one only sealed, so the card can't show it. Text typed here replaces it, and the
+   * background has Nuvori seal it before saving. guard.js keeps the keys typed here from the page's
+   * listeners, as for the card's other fields; the field is cleared after Save and when the card closes.
+   */
+  function passwordField() {
+    const input = el("input", { class: "input", type: "password", maxlength: "4096", autocomplete: "new-password", spellcheck: "false",
+      "aria-label": "New password (optional)", placeholder: "Keep the password you typed", "data-1p-ignore": "true", "data-lpignore": "true" });
+    saveOnEnter(input);
+    const reveal = el("button", { class: "link reveal", type: "button", text: "Show", "aria-pressed": "false", onclick: (event) => {
+      if (!card.surface.canActivate(event, reveal)) return;
+      const shown = input.type === "password";
+      input.type = shown ? "text" : "password";
+      reveal.textContent = shown ? "Hide" : "Show";
+      reveal.setAttribute("aria-pressed", String(shown));
+      card.surface.resetActivation(); // Save still needs its own click.
+    } });
+    card.passwordInput = input;
+    return el("div", { class: "name" }, el("span", { class: "name-row" }, el("span", { text: "Password" }), reveal), input);
   }
 
   function renderCard(note) {
@@ -1695,6 +1738,8 @@
     const nodes = [];
     card.nameInput = null;
     card.usernameInput = null;
+    if (card.passwordInput) card.passwordInput.value = "";
+    card.passwordInput = null;
     card.accountInput = null;
     card.choice = null;
     card.updateButton = null;
@@ -1710,9 +1755,12 @@
     } else if (prompt.kind === "save") {
       nodes.push(el("h2", { text: `Save login for ${prompt.host}?` }));
       if (prompt.canTitle) nodes.push(nameField(prompt));
-      nodes.push(el("dl", { class: "fields" },
-        el("div", {}, el("dt", { text: "Username" }), prompt.canEditUsername ? el("dd", {}, usernameField(prompt)) : el("dd", { text: prompt.username || "No username" })),
-        el("div", {}, el("dt", { text: "Password" }), el("dd", { text: "••••••••" }))));
+      if (prompt.canEditUsername) nodes.push(usernameField(prompt));
+      const fixed = [];
+      if (!prompt.canEditUsername) fixed.push(el("div", {}, el("dt", { text: "Username" }), el("dd", { text: prompt.username || "No username" })));
+      if (!prompt.canEditPassword) fixed.push(el("div", {}, el("dt", { text: "Password" }), el("dd", { text: "••••••••" })));
+      if (fixed.length) nodes.push(el("dl", { class: "fields" }, ...fixed));
+      if (prompt.canEditPassword) nodes.push(passwordField());
       if (prompt.locked) nodes.push(stateBox("warning", "Nuvori is locked. Saving finishes after you unlock it on Windows."));
       nodes.push(el("div", { class: "actions" }, cardButton("Save", "save", "primary"), cardButton("Not now", "dismiss"), cardButton("Never for this site", "never", "quiet")));
     } else if (prompt.kind === "signin") {
@@ -1780,6 +1828,8 @@
     card.reminder = false;
     clearTimeout(card.hideTimer);
     card.prompt = null;
+    if (card.passwordInput) card.passwordInput.value = ""; // A typed password never lingers in the page.
+    card.passwordInput = null;
     card.surface?.hide();
   }
 
@@ -1808,6 +1858,7 @@
     const message = { action: "inline_approve", id: prompt.id, decision };
     if (decision === "save" && prompt.canTitle && card.nameInput) message.title = String(card.nameInput.value || "").slice(0, 256);
     if (decision === "save" && prompt.canEditUsername && card.usernameInput) message.username = String(card.usernameInput.value || "").slice(0, 1024);
+    if (decision === "save" && prompt.canEditPassword && card.passwordInput?.value) message.password = String(card.passwordInput.value).slice(0, 4096);
     if (decision === "save" && prompt.kind === "signin" && card.accountInput) message.account = String(card.accountInput.value || "").slice(0, 256);
     if (decision === "update" && prompt.choices?.length > 1) {
       if (!card.choice) return; // Pick an account first.
@@ -1816,6 +1867,7 @@
     card.busy = true;
     for (const button of card.body.querySelectorAll?.("button") || []) button.setAttribute("aria-disabled", "true");
     const result = await send(message);
+    if (message.password && card.passwordInput) card.passwordInput.value = "";
     card.busy = false;
     if (card.prompt !== prompt) return;
     switch (result?.status) {

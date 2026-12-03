@@ -10,6 +10,8 @@ pub mod browser_ipc;
 mod browser_setup;
 mod browsers;
 mod backup_export;
+mod drive_account;
+mod drive_account_rules;
 mod drive_backup;
 mod backup_restore;
 mod clipboard;
@@ -34,6 +36,7 @@ pub mod incoming_apply;
 pub mod incoming_store;
 pub mod install_marker;
 pub mod item_copy;
+mod item_usage;
 pub mod join_match;
 pub mod keepass_import;
 pub mod password_import;
@@ -67,6 +70,8 @@ pub mod protocol;
 pub mod pvault;
 pub mod quick_search;
 pub mod recovery_kit;
+mod recovery_kit_commands;
+mod recovery_kit_record;
 pub mod refusal;
 mod screen_capture;
 pub mod site_icon_sync;
@@ -79,6 +84,7 @@ pub mod snapshot_import;
 mod start_at_sign_in;
 mod store_build;
 pub mod store_launch;
+mod store_update;
 pub mod sync;
 mod totp;
 pub mod unlock_throttle;
@@ -175,6 +181,20 @@ impl BrowserCredentialProvider for VaultBrowserProvider {
             VaultError::BrowserLoginConflict => BrowserIpcError::LoginConflict,
             _ => BrowserIpcError::SaveFailed,
         })
+    }
+
+    fn most_used_logins(&self) -> std::collections::BTreeSet<String> {
+        let Ok(mut app) = self.state.lock() else { return Default::default() };
+        let Some(vault) = app.unlocked.as_mut() else { return Default::default() };
+        item_usage::most_used(vault.connection(), activity::now_millis() as i64).unwrap_or_default()
+    }
+
+    fn record_login_use(&self, id: &str) {
+        if let Ok(mut app) = self.state.lock()
+            && let Some(vault) = app.unlocked.as_mut()
+        {
+            item_usage::record_login(vault.connection(), id, activity::now_millis() as i64);
+        }
     }
 
     fn icon_wanted(&self, origin: &str) -> Result<bool, BrowserIpcError> {
@@ -435,6 +455,8 @@ impl CloudController {
                 if full && let Ok(mut listed) = self.listed_all.lock() { *listed = Some(Instant::now()); }
                 self.needs_sign_in.store(false, Ordering::SeqCst);
                 if let Ok(mut error) = self.last_error.lock() { error.clear(); }
+                // A connection saved before this update learns Drive's account ID once.
+                if let Some(store) = drive.as_mut() { drive_account::read_id_once(state, store); }
             }
             Err(error) => {
                 if error == lan_sync::cloud::AUTH_NEEDED {
@@ -1073,6 +1095,10 @@ struct CloudStatus {
     needs_sign_in: bool,
     /// How often automatic sync checks Google Drive; 0 = only on Sync now.
     check_seconds: u64,
+    /// One Google account for Drive sync: the group's account and how this PC stands. Absent when
+    /// this PC isn't in a group with another active device.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    drive_account: Option<drive_account::View>,
 }
 
 fn read_cloud_status(state: &ManagedState, sync: &SyncController) -> Result<CloudStatus, String> {
@@ -1089,6 +1115,7 @@ fn read_cloud_status(state: &ManagedState, sync: &SyncController) -> Result<Clou
         connecting: sync.cloud.connecting.load(Ordering::SeqCst),
         needs_sign_in: sync.cloud.needs_sign_in.load(Ordering::SeqCst),
         check_seconds: lan_sync::schedule(vault.connection()).drive_seconds,
+        drive_account: drive_account::view(vault),
     })
 }
 
@@ -1106,20 +1133,22 @@ async fn cloud_connect(state: State<'_, ManagedState>, pairing: State<'_, Arc<Pa
     if google_drive::client().is_none() {
         return Err("Google Drive sync is not set up in this build of Nuvori.".into());
     }
-    {
+    let plan = {
         // A PC that is not paired may still connect its Drive, for Google Drive backup
         // (`drive_backup.rs`). Sync itself still does nothing without a sync group: a cloud pass
         // returns before it reads anything (`CloudController::pass`).
-        let app = state.lock().map_err(|_| "Vault state unavailable")?;
-        app.unlocked.as_ref().ok_or("Unlock the vault first")?;
-    }
+        let mut app = state.lock().map_err(|_| "Vault state unavailable")?;
+        let vault = app.unlocked.as_mut().ok_or("Unlock the vault first")?;
+        // In a group with a Google account for Drive sync, only that account is accepted (`drive_account.rs`).
+        drive_account::connect_plan(vault)
+    };
     if sync.cloud.connecting.swap(true, Ordering::SeqCst) {
         return Err("Finish the Google sign-in in your browser, or cancel it.".into());
     }
     sync.cloud.cancel.store(false, Ordering::SeqCst);
     let (state, sync, helper) = (state.inner().clone(), sync.inner().clone(), pairing.helper_path.clone());
     tauri::async_runtime::spawn_blocking(move || {
-        let signed_in = google_drive::sign_in(&sync.cloud.cancel, open_address);
+        let signed_in = google_drive::sign_in(&sync.cloud.cancel, plan.hint.as_deref(), open_address);
         sync.cloud.connecting.store(false, Ordering::SeqCst);
         let signed_in = signed_in.map_err(|error| match error {
             lan_sync::cloud::CloudError::Offline => "Can't reach Google. Check the internet connection.".to_owned(),
@@ -1129,10 +1158,18 @@ async fn cloud_connect(state: State<'_, ManagedState>, pairing: State<'_, Arc<Pa
             }
         })?;
         if let Some(signed_in) = signed_in {
+            // Another account than the group's: nothing is saved, and the new token is dropped
+            // (zeroized) without revoking it, because another device may use the same grant.
+            if let Err(refusal) = drive_account::check_sign_in(plan.expected.as_ref(), &signed_in.user) {
+                drop(signed_in);
+                activity::log(Level::Warning, Category::Sync, refusal.log);
+                return Err(refusal.message);
+            }
             {
                 let mut app = state.lock().map_err(|_| "Vault state unavailable")?;
                 let vault = app.unlocked.as_mut().ok_or("The vault locked during sign-in. Unlock it and connect again.")?;
-                lan_sync::cloud::save_account(vault.connection(), &signed_in.account, &signed_in.refresh_token)?;
+                lan_sync::cloud::save_account(vault.connection(), signed_in.user.label(), &signed_in.user.id, &signed_in.refresh_token)?;
+                drive_account::publish_quietly(vault);
             }
             sync.cloud.reset();
             // The address is the user's own account; it is shown in the app anyway.
@@ -1158,7 +1195,9 @@ fn cloud_disconnect(state: State<'_, ManagedState>, sync: State<'_, Arc<SyncCont
     let removed = {
         let mut app = state.lock().map_err(|_| "Vault state unavailable")?;
         let vault = app.unlocked.as_mut().ok_or("Unlock the vault first")?;
-        lan_sync::cloud::remove_account(vault.connection())?
+        let removed = lan_sync::cloud::remove_account(vault.connection())?;
+        drive_account::publish_quietly(vault);
+        removed
     };
     sync.cloud.reset();
     if let Some(account) = removed {
@@ -2161,6 +2200,7 @@ async fn unlock_vault(
                 Err(error) => activity::diagnostic(Category::Security, "Could not record the master password switch", &error),
             }
         }
+        recovery_kit_commands::after_unlock(&app.store, &vault);
         app.unlocked = Some(vault);
         // Received changes that wait apply now, before the vault is shown (H5).
         if let Some(vault) = app.unlocked.as_mut() { let _ = lan_sync::apply_received(vault); }
@@ -2266,6 +2306,7 @@ async fn unlock_hello(
             activity::log(Level::Warning, Category::Security, "Windows Hello unlock failed");
             public_vault_error(error)
         })?;
+        recovery_kit_commands::after_unlock(&app.store, &vault);
         app.unlocked = Some(vault);
         // Received changes that wait apply now, before the vault is shown (H5).
         if let Some(vault) = app.unlocked.as_mut() { let _ = lan_sync::apply_received(vault); }
@@ -2369,8 +2410,9 @@ fn lock(state: &ManagedState, browser: &BrowserIpcServer, pairing: &PairingContr
     pairing.cancel()?;
     let mut app = state.lock().map_err(|_| "Vault state is unavailable")?;
     let was_unlocked = app.unlocked.take().is_some();
-    // A backup opened to restore goes with the vault.
+    // A backup opened to restore goes with the vault, and so do a kit screen and a kit being made.
     backup_restore::forget();
+    recovery_kit_commands::forget();
     let snapshot = app.snapshot();
     drop(app);
     browser.set_provider(None);
@@ -2385,6 +2427,8 @@ fn lock(state: &ManagedState, browser: &BrowserIpcServer, pairing: &PairingContr
 /// H-03: the backend's auto-lock (idle, Windows session lock, sleep). Runs on the auto-lock
 /// threads, never the UI thread; a vault that is already locked is left alone.
 fn auto_lock_vault(app: &AppHandle, reason: auto_lock::Reason) {
+    // A Recovery Kit screen on the lock screen holds the vault key without unlocking (spec 5.2).
+    recovery_kit_commands::forget();
     let state = app.state::<ManagedState>();
     let unlocked = state.lock().is_ok_and(|state| state.unlocked.is_some());
     if !unlocked {
@@ -2759,6 +2803,7 @@ async fn switch_master_password(password: String, app_handle: AppHandle, state: 
             activity::diagnostic(Category::Security, "Master password switch failed", &error);
             "Couldn't switch to the new master password. Your current password still works.".to_owned()
         })?;
+        recovery_kit_commands::after_master_password_switch();
         // From here the vault opens with the new password. If the switch can't be recorded now, the
         // next unlock with it records it (`unlock_vault`).
         if let Err(error) = vault.record_master_password_switch(pending.current.check.epoch) {
@@ -3307,23 +3352,25 @@ async fn export_backup(
     let state = state.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
         let password = Zeroizing::new(password);
-        let kdf = {
+        let (kdf, kit) = {
             let app = state.lock().map_err(|_| "Vault state is unavailable")?;
-            if app.unlocked.is_none() {
+            let Some(vault) = app.unlocked.as_ref() else {
                 return Err("Unlock the vault first".to_owned());
-            }
+            };
             app.store.verify_password(&password).map_err(|error| {
                 activity::log(Level::Warning, Category::Security, "Encrypted backup blocked: wrong password");
                 public_vault_error(error)
             })?;
-            app.store.backup_kdf().map_err(public_vault_error)?
+            // With a Recovery Kit, the file opens with the kit too (Recovery Kit spec 4.7).
+            let kit = recovery_kit_record::current(app.store.directory(), vault.key_for_hello());
+            (app.store.backup_kdf().map_err(public_vault_error)?, kit)
         };
         let date = backup_export::parse_date(&today).unwrap_or_else(|| time::OffsetDateTime::now_utc().date());
         // No vault lock while the dialog is open or the key is derived (Argon2id).
         let Some(path) = backup_export::choose_path(owner, &backup_export::default_file_name(date), "Save encrypted backup")? else {
             return Ok(None);
         };
-        let key = pvault::BackupKey::new(&password, kdf).map_err(|error| backup_error(error.into()))?;
+        let key = pvault::BackupKey::new_with_kit(&password, kdf, kit.slot()).map_err(|error| backup_error(error.into()))?;
         drop(password);
         let appearance = appearance::installed().map(|store| {
             let stored = store.load();
@@ -3814,6 +3861,12 @@ async fn auto_type_login(id: String, app: AppHandle, state: State<'_, ManagedSta
         username.zeroize();
         password.zeroize();
         let target = result?;
+        // "Most used" (item_usage.rs): an auto-type is a fill.
+        if let Ok(mut app_state) = state.lock()
+            && let Some(vault) = app_state.unlocked.as_mut()
+        {
+            item_usage::record_login(vault.connection(), &id, activity::now_millis() as i64);
+        }
         activity::log(Level::Success, Category::Items, format!("Auto-typed a login into {target}"));
         Ok(())
     })
@@ -3965,11 +4018,18 @@ pub fn run() {
             sign_ins::install(&directory, move || {
                 let _ = sign_ins_handle.emit(sign_ins::EVENT, ());
             });
+            let usage_handle = app.handle().clone();
+            item_usage::install(move || {
+                let _ = usage_handle.emit(item_usage::EVENT, ());
+            });
             app.manage(auto_type::AutoType::new(directory.clone()));
             app.state::<auto_type::AutoType>().apply(app.handle());
             // Installer build: "Check for updates once a day", when the user turned it on.
             app.manage(update_check::UpdateCheck::new(&directory));
             update_check::start(app.handle().clone());
+            // Store build: asks the Microsoft Store once a day whether an update is waiting.
+            app.manage(store_update::StoreUpdate::new(&directory));
+            store_update::start(app.handle().clone());
             let handle = app.handle().clone();
             appearance::install(appearance::AppearanceStore::with_notify(&directory, move |view| {
                 let _ = handle.emit(appearance::EVENT, view);
@@ -4027,6 +4087,8 @@ pub fn run() {
             site_icons,
             set_site_icons,
             clear_site_icons,
+            item_usage::most_used_logins,
+            item_usage::record_login_use,
             sign_ins,
             set_sign_ins,
             delete_sign_in,
@@ -4086,6 +4148,23 @@ pub fn run() {
             change_master_password,
             switch_master_password,
             forgot_password::set_master_password_with_hello,
+            recovery_kit_commands::recovery_kit_on_lock_screen,
+            recovery_kit_commands::unlock_with_recovery_kit,
+            recovery_kit_commands::recovery_kit_session,
+            recovery_kit_commands::end_recovery_kit_session,
+            recovery_kit_commands::set_master_password_with_recovery_kit,
+            recovery_kit_commands::recovery_kit_status,
+            recovery_kit_commands::recovery_kit_notices,
+            recovery_kit_commands::prepare_recovery_kit,
+            recovery_kit_commands::confirm_recovery_kit,
+            recovery_kit_commands::cancel_recovery_kit,
+            recovery_kit_commands::check_recovery_kit,
+            recovery_kit_commands::remove_recovery_kit,
+            recovery_kit_commands::add_recovery_kit,
+            recovery_kit_commands::restore_open_backup_with_kit,
+            recovery_kit_commands::add_restored_recovery_kit,
+            recovery_kit_commands::forget_restored_recovery_kit,
+            recovery_kit_commands::protect_recovery_kit_screen,
             start_fresh,
             list_notes,
             save_note,
@@ -4119,6 +4198,12 @@ pub fn run() {
             update_check::set_daily_update_check,
             update_check::take_update_notice,
             update_check::open_release_page,
+            store_update::store_update_status,
+            store_update::check_store_for_updates,
+            store_update::set_store_update_auto,
+            store_update::take_store_update_reminder,
+            store_update::skip_store_update,
+            store_update::open_store_update_page,
             open_windows_settings,
             open_note_link,
             website_links::open_website,
