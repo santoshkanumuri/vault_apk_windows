@@ -7,6 +7,7 @@ import { PasswordField, Segmented } from "../components/Field";
 import { Spinner } from "../components/Spinner";
 import { StatusBanner, StatusChip } from "../components/Status";
 import { BackupHealthBanner } from "./BackupHealth";
+import { BackupCheckRow } from "./BackupCheck";
 import { useConfirm } from "../app/confirm";
 import { usePolling } from "../app/hooks";
 import { useToast } from "../app/toast";
@@ -241,6 +242,7 @@ function DriveBackupCard() {
               <SettingsRow icon={Timer} title={text.howOften} description={text.howOftenHint}
                 control={<Segmented label={text.howOften} size="sm" value={String(status.intervalMs)}
                   onChange={(value) => void changeInterval(value)} options={INTERVALS} />} />
+              <BackupCheckRow status={status} />
 
               <div className="button-row">
                 <Button variant="primary" icon={Upload} busy={waiting} disabled={status.needsPassword}

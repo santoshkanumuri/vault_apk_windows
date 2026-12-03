@@ -7,10 +7,11 @@
 //!
 //! A restored item is a new item with a new ID, so it syncs as an ordinary new item. The deleted
 //! ID keeps its tombstone everywhere. The Android app has the same rules (`PasswordHistory` and
-//! `TrashedEntry` in `data/VaultDatabase.kt`).
+//! `TrashedEntry` in `data/VaultDatabase.kt`). A passkey is the exception: it comes back under its
+//! own credential ID, with a change that wins over its delete (`passkey_trash.rs`).
 //!
 //! Both tables live in the encrypted vault database, so they have the same protection as the
-//! items themselves. Photos and passkeys are not kept in the trash.
+//! items themselves. Photos are not kept in the trash.
 
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::Serialize;
@@ -75,11 +76,14 @@ pub struct TrashedItem {
     pub id: String,
     /// The deleted item's ID: the item page's Undo finds its copy by it.
     pub item_id: String,
-    /// "entry" or "note".
+    /// "entry", "note" or "passkey".
     pub kind: String,
-    /// The entry type ("PASSWORD", "CARD", ...) or "NOTE".
+    /// The entry type ("PASSWORD", "CARD", ...), "NOTE" or "PASSKEY".
     pub item_type: String,
+    /// The title; a passkey's site.
     pub title: String,
+    /// A passkey's account: its display name, else its user name. Empty for other items.
+    pub account: String,
     pub deleted_at: i64,
     /// Deleted on a paired device; this PC kept its copy.
     pub deleted_elsewhere: bool,
@@ -229,8 +233,11 @@ pub fn clear_previous_passwords(connection: &Connection, entry_id: &str) -> rusq
 pub fn trashed_items(connection: &Connection) -> rusqlite::Result<Vec<TrashedItem>> {
     connection
         .prepare(
-            "SELECT id, kind, item_type, title, deleted_at, deleted_elsewhere, item_id, reason FROM local_trash
-             ORDER BY deleted_at DESC, rowid DESC",
+            "SELECT id, kind, item_type, title, deleted_at, deleted_elsewhere, item_id, reason,
+                 CASE WHEN kind = 'passkey' AND json_valid(data_json) THEN COALESCE(
+                     NULLIF(CAST(json_extract(data_json, '$.displayName') AS TEXT), ''),
+                     CAST(json_extract(data_json, '$.username') AS TEXT), '') ELSE '' END
+             FROM local_trash ORDER BY deleted_at DESC, rowid DESC",
         )?
         .query_map([], |row| {
             let deleted_at: i64 = row.get(4)?;
@@ -243,6 +250,7 @@ pub fn trashed_items(connection: &Connection) -> rusqlite::Result<Vec<TrashedIte
                 deleted_at,
                 deleted_elsewhere: row.get(5)?,
                 item_id: row.get(6)?,
+                account: row.get(8)?,
                 expires_at: if reason == REASON_JOIN { 0 } else { deleted_at + TRASH_MILLIS },
                 reason,
             })

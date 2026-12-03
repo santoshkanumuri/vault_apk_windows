@@ -37,7 +37,8 @@ use zeroize::Zeroizing;
 use crate::{passkeys::VaultPasskey, pvault, recovery_kit};
 
 /// The largest backup file opened: the largest contents below, encrypted, with room to spare.
-const MAX_FILE: u64 = 640 * 1024 * 1024;
+/// "Check a backup" downloads no larger one (backup_check.rs).
+pub(crate) const MAX_FILE: u64 = 640 * 1024 * 1024;
 /// As on Android: `vault.json`, one photo, and everything in the archive.
 const MAX_METADATA: usize = 16 * 1024 * 1024;
 const MAX_PHOTO: usize = 128 * 1024 * 1024;

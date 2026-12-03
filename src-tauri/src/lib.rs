@@ -2,6 +2,7 @@ pub mod activity;
 mod auto_lock;
 mod auto_type;
 mod backup_health;
+mod backup_check;
 pub mod appearance;
 pub mod authenticator_import;
 pub mod browser;
@@ -51,6 +52,7 @@ pub mod migration_inventory;
 pub mod pairing;
 mod passkey_plugin;
 pub mod passkey_requests;
+pub mod passkey_trash;
 pub mod passkeys;
 pub mod payload;
 pub mod photo_blobs;
@@ -4117,6 +4119,9 @@ pub fn run() {
             drive_backup::set_drive_backup,
             drive_backup::set_drive_backup_interval,
             backup_health::drive_backup_health,
+            backup_check::drive_backup_check_status,
+            backup_check::check_drive_backup,
+            backup_check::cancel_drive_backup_check,
             drive_backup::turn_off_drive_backup,
             drive_backup::back_up_to_drive_now
         ])

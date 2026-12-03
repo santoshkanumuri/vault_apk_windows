@@ -1403,6 +1403,7 @@ impl UnlockedVault {
         ] {
             transaction.execute(&format!("DELETE FROM {table}"), [])?;
         }
+        crate::passkey_trash::clear(&transaction)?;
         transaction.commit()?;
         let _ = self.blobs.remove_all();
         Ok(())
@@ -2126,6 +2127,7 @@ impl UnlockedVault {
                     "INSERT INTO local_passkeys (id, rp_id, data_json) VALUES (?1, ?2, ?3)",
                     params![id, rp_id, data],
                 )?;
+                crate::passkey_trash::saved_again(transaction, &id)?;
                 Ok(())
             },
         )
@@ -2144,6 +2146,7 @@ impl UnlockedVault {
             ChangeKind::Delete,
             serde_json::json!({"deleted": true}),
             |transaction| {
+                crate::passkey_trash::keep(transaction, id, now_millis().unwrap_or_default(), false)?;
                 transaction.execute("DELETE FROM local_passkeys WHERE id = ?1", [id])?;
                 Ok(())
             },
@@ -2860,10 +2863,14 @@ impl UnlockedVault {
 
     /// Restores a trashed item as a new item (new ID), which syncs like any new item. It goes back
     /// into the folders that still exist and still take its type, and keeps its previous passwords.
+    /// A passkey comes back under its own credential ID instead (`passkey_trash.rs`).
     /// Returns `{kind, id, type}` of the new item.
     pub fn restore_trashed(&mut self, trash_id: &str) -> Result<serde_json::Value, VaultError> {
         let (item_id, kind, data, group_ids) = crate::local_recovery::trashed(&self.connection, trash_id)?
             .ok_or(VaultError::EntryNotFound)?;
+        if kind == crate::passkey_trash::KIND {
+            return crate::passkey_trash::restore(self, trash_id, &item_id, data);
+        }
         let item_type = if kind == "note" { "NOTE" } else { data["type"].as_str().ok_or(VaultError::InvalidEntry)? }.to_owned();
         let folders: BTreeMap<String, String> = self.list_groups()?.into_iter().map(|group| (group.id, group.folder_type)).collect();
         let group_ids: Vec<String> = group_ids.into_iter()
@@ -3102,9 +3109,17 @@ impl UnlockedVault {
             return Err(VaultError::MissingNoteChange);
         }
         let base_revision = current.as_ref().map_or(0, |record| record.revision);
+        // A passkey saved again after its delete (restored from Recently deleted) counts on from
+        // the tombstone's version, so the restore dominates the delete everywhere (`passkey_trash.rs`).
+        let deleted = match &current {
+            None if kind == ChangeKind::Upsert => crate::passkey_trash::deleted_version(&self.connection, entity_type, entity_id)?,
+            _ => None,
+        };
         let mut counters: BTreeMap<String, u64> = current
             .as_ref()
-            .map(|record| serde_json::from_str::<RecordVersion>(&record.record_version_json))
+            .map(|record| record.record_version_json.as_str())
+            .or(deleted.as_deref())
+            .map(serde_json::from_str::<RecordVersion>)
             .transpose()?
             .unwrap_or_default()
             .counters()
