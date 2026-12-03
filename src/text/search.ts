@@ -1,8 +1,9 @@
-// On-screen text for searching everything (pages/SearchPalette.tsx, lib/searchEverything.ts). Kept out
+// On-screen text for searching everything (pages/SearchPalette.tsx, lib/searchEverything.ts) and for
+// the filters that moved into the topbar beside each page's title (pages/items/Toolbar.tsx). Kept out
 // of src/strings.ts to keep merges simple.
 
 export const searchText = {
-  // The palette's name.
+  // The palette's name, and the bottom bar's search button below 760 px wide.
   everything: "Search everything",
 
   // The palette
@@ -36,8 +37,13 @@ export const searchText = {
   passkeyFor: (who: string) => who ? `Passkey for ${who}` : "Passkey",
   signInWith: (methods: string) => `Signs in with ${methods}`,
   helpIn: (section: string) => `Help · ${section}`,
-  /** How many of a group show ("5 of 12"). */
+
+  // Topbar filters
+  provider: "Provider",
+  allProviders: "All providers",
   count: (shown: number, total: number) => shown === total ? `${total}` : `${shown} of ${total}`,
+  /** A list that the topbar's filters leave empty. */
+  noneMatch: "Nothing here matches these filters.",
 } as const;
 
 /**

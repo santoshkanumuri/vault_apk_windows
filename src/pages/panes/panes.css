@@ -7,19 +7,7 @@
 .pane-list-column { min-width: 0; min-height: 0; display: flex; }
 .pane-list { flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: var(--s3); }
 
-/* Filter on the first line; folder, sort and an icon-only Add button share the second. */
-.two-pane .pane-toolbar { flex: 0 0 auto; }
-.two-pane .pane-toolbar > .filter-input { flex: 1 1 200px; }
-.two-pane .pane-toolbar .toolbar-group:has(.folder-picker) { width: 100%; margin-left: 0; flex-wrap: nowrap; }
-.two-pane .pane-toolbar .folder-picker { flex: 1 1 0; min-width: 0; }
-.two-pane .pane-toolbar > .login-source { flex: 1 1 100%; }
-.two-pane .pane-toolbar > .login-source select { width: 100%; }
-.two-pane .pane-toolbar .toolbar-group select { flex: 1 1 0; min-width: 0; }
-.two-pane .pane-toolbar .toolbar-add { flex: 0 0 auto; width: 36px; padding: 0; }
-.two-pane .pane-toolbar .toolbar-add > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-
 .pane-list-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: grid; align-content: start; gap: var(--s3); padding-bottom: var(--s5); scrollbar-width: thin; }
-.two-pane .pane-list-scroll .list-count { margin: 0 0 -4px 2px; }
 
 /* Rows: one tab stop, so the row itself takes the focus. Off-screen rows skip layout and paint
    (content-visibility), but stay focusable and readable by screen readers. */

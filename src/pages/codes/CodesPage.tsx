@@ -1,20 +1,20 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ChevronRight, Clock3, Copy, Fingerprint, Plus, SearchX, Trash2 } from "lucide-react";
+import { ChevronRight, Clock3, Copy, Fingerprint, Plus, Trash2 } from "lucide-react";
 import { Button, IconButton } from "../../components/Button";
 import { Avatar, CountdownRing, EmptyState } from "../../components/Display";
 import { useCopy } from "../../app/clipboard";
 import { useConfirm } from "../../app/confirm";
 import { useNow, usePolling } from "../../app/hooks";
-import { useRouteState, useRouter } from "../../app/router";
+import { useRouter } from "../../app/router";
 import { useToast } from "../../app/toast";
 import { useVault } from "../../app/vault";
 import { iconHints } from "../../lib/siteIcons";
 import { api, type PasskeySummary, type VaultEntry } from "../../lib/api";
 import { cx, formatDateTime, groupCode, plural } from "../../lib/format";
 import { restoreDeletedPasskey } from "../../lib/passkeyRestore";
-import { buildIndex, matchesFilter } from "../../lib/search";
 import { totpAt } from "../../lib/totp";
-import { FilterInput } from "../items/Toolbar";
+import { AddButton } from "../items/Toolbar";
+import { TopbarTools } from "../../app/topbar";
 import { revealFromSearch, useSearchTarget } from "../../app/searchTarget";
 import { useTotpCodes, type LiveCode } from "./useTotp";
 import { codeText, strings } from "../../strings";
@@ -23,35 +23,24 @@ import { passkeyTrashText } from "../../text/passkey-trash";
 export function CodesPage() {
   const { entries, unlocked } = useVault();
   const router = useRouter();
-  const [filter, setFilter] = useRouteState("filter", "");
   const codes = useMemo(() => entries.filter((entry) => entry.type === "AUTHENTICATOR").sort((a, b) => Number(b.favorite) - Number(a.favorite) || a.title.localeCompare(b.title, undefined, { sensitivity: "base" })), [entries]);
-  const docs = useMemo(() => buildIndex(codes, []), [codes]);
-  const visible = useMemo(() => {
-    const ids = new Set(docs.filter((doc) => matchesFilter(doc, filter)).map((doc) => doc.id));
-    return codes.filter((entry) => ids.has(entry.id));
-  }, [codes, docs, filter]);
   const now = useNow(1000);
-  const live = useTotpCodes(visible, now);
+  const live = useTotpCodes(codes, now);
   const passkeys = usePolling<PasskeySummary[]>(api.listPasskeys, 30000, unlocked);
 
   const add = () => void router.navigate({ page: "edit", category: "codes" });
 
   return (
     <div className="page">
-      <div className="toolbar">
-        <FilterInput value={filter} onChange={setFilter} placeholder={strings.filterCodes} />
-        <div className="toolbar-group">
-          <Button variant="primary" icon={Plus} onClick={add} className="toolbar-add">{strings.addCode}</Button>
-        </div>
-      </div>
+      <TopbarTools count={codes.length ? `${codes.length}` : undefined}>
+        <AddButton label={strings.addCode} onClick={add} />
+      </TopbarTools>
 
       {codes.length === 0 ? (
         <div className="card"><EmptyState icon={Clock3} title={strings.noCodesYet} body={codeText.addTheSetupKeyFromA} action={<Button variant="primary" icon={Plus} onClick={add}>{strings.addCode}</Button>} /></div>
-      ) : visible.length === 0 ? (
-        <div className="card"><EmptyState icon={SearchX} title={strings.noMatches} action={<Button onClick={() => setFilter("")}>{strings.clearFilter}</Button>} /></div>
       ) : (
         <ul className="code-grid" aria-label={strings.authenticatorCodes}>
-          {visible.map((entry) => <CodeTile key={entry.id} entry={entry} hints={iconHints(entry, entries)} code={live.get(entry.id)} highlighted={router.highlight === entry.id} onOpen={() => void router.navigate({ page: "item", id: entry.id })} />)}
+          {codes.map((entry) => <CodeTile key={entry.id} entry={entry} hints={iconHints(entry, entries)} code={live.get(entry.id)} highlighted={router.highlight === entry.id} onOpen={() => void router.navigate({ page: "item", id: entry.id })} />)}
         </ul>
       )}
 

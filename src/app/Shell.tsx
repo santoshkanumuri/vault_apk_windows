@@ -38,6 +38,8 @@ import { usePreferences } from "./settings";
 import { useTheme } from "./theme";
 import { useToast } from "./toast";
 import { useVault } from "./vault";
+import { TopbarProvider, TopbarTitle, TopbarToolsSlot } from "./topbar";
+import { searchText } from "../text/search";
 import { strings } from "../strings";
 
 type NavItem = { id: string; label: string; icon: LucideIcon; route: Route };
@@ -252,28 +254,36 @@ export function Shell() {
         </aside>
         {railTip && <div className="rail-tooltip" aria-hidden="true" style={{ top: railTip.top, left: railTip.left }}>{railTip.text}</div>}
 
-        <div className="main-column">
-          <header className={cx("topbar", route.page === "home" && "is-home")}>
-            {canGoBack && <IconButton label={strings.back} icon={ArrowLeft} onClick={() => void back()} className="back-button" />}
-            {!canGoBack && <span className="topbar-brand"><BrandMark /></span>}
-            <h1 className="topbar-title truncate">{title}</h1>
-            <div className="topbar-actions">
-              <button type="button" className="search-trigger" onClick={() => openSearch()} aria-label={strings.searchCtrlK} aria-keyshortcuts="Control+K">
-                <Search aria-hidden="true" />
-                <span className="search-trigger-label">{strings.search}</span>
-                <span className="search-trigger-keys"><Kbd>{strings.ctrl}</Kbd><Kbd>{strings.k}</Kbd></span>
-              </button>
-              <IconButton className="narrow-only" label={resolved === "dark" ? codeText.switchToLightTheme : codeText.switchToDarkTheme} icon={resolved === "dark" ? Sun : Moon} onClick={toggleTheme} />
-              <IconButton className="narrow-only" label={strings.lockVault} icon={LockKeyhole} onClick={() => void lock()} />
-            </div>
-          </header>
-          <main id="main-content" className="content" ref={(element) => { scrollElement.current = element; }} tabIndex={-1}>
-            <PaneFrame routeKey={key} enter={direction.current} renderPage={(shown) => <PageFor route={shown} />} />
-          </main>
-        </div>
+        <TopbarProvider>
+          <div className="main-column">
+            <header className="topbar">
+              {canGoBack && <IconButton label={strings.back} icon={ArrowLeft} onClick={() => void back()} className="back-button" />}
+              {!canGoBack && <span className="topbar-brand"><BrandMark /></span>}
+              <h1 className="topbar-title truncate"><TopbarTitle title={title} /></h1>
+              <TopbarToolsSlot />
+              <div className="topbar-actions">
+                <button type="button" className="search-trigger" onClick={() => openSearch()} aria-label={strings.searchCtrlK} aria-keyshortcuts="Control+K">
+                  <Search aria-hidden="true" />
+                  <span className="search-trigger-label">{strings.search}</span>
+                  <span className="search-trigger-keys"><Kbd>{strings.ctrl}</Kbd><Kbd>{strings.k}</Kbd></span>
+                </button>
+                <IconButton className="narrow-only" label={resolved === "dark" ? codeText.switchToLightTheme : codeText.switchToDarkTheme} icon={resolved === "dark" ? Sun : Moon} onClick={toggleTheme} />
+                <IconButton className="narrow-only" label={strings.lockVault} icon={LockKeyhole} onClick={() => void lock()} />
+              </div>
+            </header>
+            <main id="main-content" className="content" ref={(element) => { scrollElement.current = element; }} tabIndex={-1}>
+              <PaneFrame routeKey={key} enter={direction.current} renderPage={(shown) => <PageFor route={shown} />} />
+            </main>
+          </div>
+        </TopbarProvider>
 
         <nav className="bottom-nav" aria-label={strings.quickNavigation}>
           {bottomNav.map((item) => navButton(item, bottomSection, "bottom"))}
+          {/* Below 760 px the topbar's search button moves here, to the bar's right end. */}
+          <button type="button" className="bottom-item bottom-search" onClick={() => openSearch()} aria-label={searchText.everything} aria-keyshortcuts="Control+K">
+            <Search aria-hidden="true" />
+            <span className="nav-label">{strings.search}</span>
+          </button>
         </nav>
       </div>
       <AutoTypePicker />

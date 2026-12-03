@@ -13,12 +13,13 @@ import { useToast } from "../../app/toast";
 import { useVault } from "../../app/vault";
 import { api, type LocalNote, type VaultGroup } from "../../lib/api";
 import { foldersFor, sortItems, type SortMode } from "../../lib/entries";
-import { formatDateTime, plural, relativeTime } from "../../lib/format";
-import { buildIndex, matchesFilter } from "../../lib/search";
+import { formatDateTime, relativeTime } from "../../lib/format";
 import { deleteMessage, restoreDeleted } from "../../lib/trash";
 import { FolderDialog } from "../FolderDialog";
 import { useUnsavedGuard } from "../items/ItemEditor";
-import { FilterInput, FolderPicker, SortPicker } from "../items/Toolbar";
+import { AddButton, FolderPicker, SortPicker } from "../items/Toolbar";
+import { TopbarTools } from "../../app/topbar";
+import { searchText } from "../../text/search";
 import { load, NoteTooLargeError, plainText, sameDocument, storageFields, type Loaded, type RichDocument } from "../../lib/richNote";
 import { toggleChecked } from "../../lib/richNoteEdit";
 import { RichNoteEditor } from "./RichNoteEditor";
@@ -37,34 +38,25 @@ function FormattingNotice({ source, editing }: { source: Loaded["source"]; editi
 export function NotesListPage() {
   const { notes, groups, loaded } = useVault();
   const router = useRouter();
-  const [filter, setFilter] = useRouteState("filter", "");
   const [folderId, setFolderId] = useRouteState("folder", "");
   const [sort, setSort] = useRouteState<SortMode>("sort", "recent");
   const [folderDialog, setFolderDialog] = useState<{ folder: VaultGroup | null } | null>(null);
   const folders = foldersFor(groups, "NOTE");
-  const docs = useMemo(() => buildIndex([], notes), [notes]);
-  const visible = useMemo(() => {
-    const ids = new Set(docs.filter((doc) => matchesFilter(doc, filter)).map((doc) => doc.id));
-    return sortItems(notes.filter((note) => ids.has(note.id) && (!folderId || note.groupIds?.includes(folderId))), sort);
-  }, [docs, notes, filter, folderId, sort]);
+  const visible = useMemo(() => sortItems(notes.filter((note) => !folderId || note.groupIds?.includes(folderId)), sort), [notes, folderId, sort]);
   const fresh = useNewIds(visible.map((note) => note.id));
   const add = () => void router.navigate({ page: "note-edit" });
 
   return (
     <div className="page">
-      <div className="toolbar">
-        <FilterInput value={filter} onChange={setFilter} placeholder={strings.filterNotes} />
-        <div className="toolbar-group">
-          <FolderPicker folders={folders} value={folderId} onChange={setFolderId} allLabel={codeText.allFolders} onNew={() => setFolderDialog({ folder: null })} onEdit={() => setFolderDialog({ folder: folders.find((folder) => folder.id === folderId) ?? null })} />
-          <SortPicker value={sort} onChange={setSort} withFavorites={false} />
-          <Button variant="primary" icon={Plus} onClick={add} className="toolbar-add">{strings.addNote}</Button>
-        </div>
-      </div>
+      <TopbarTools count={loaded && notes.length ? searchText.count(visible.length, notes.length) : undefined}>
+        <SortPicker value={sort} onChange={setSort} withFavorites={false} />
+        <FolderPicker folders={folders} value={folderId} onChange={setFolderId} allLabel={codeText.allFolders} onNew={() => setFolderDialog({ folder: null })} onEdit={() => setFolderDialog({ folder: folders.find((folder) => folder.id === folderId) ?? null })} />
+        <AddButton label={strings.addNote} onClick={add} />
+      </TopbarTools>
       {!loaded ? <div className="card card-padded center"><Spinner label={strings.loading} /></div>
         : notes.length === 0 ? <div className="card"><EmptyState icon={FileText} title={strings.noNotesYet} body={codeText.keepPrivateNotesLikeWiFi} action={<Button variant="primary" icon={Plus} onClick={add}>{strings.addNote}</Button>} /></div>
-        : visible.length === 0 ? <div className="card"><EmptyState icon={SearchX} title={strings.noMatches} action={<Button onClick={() => { setFilter(""); setFolderId(""); }}>{strings.clearFilters}</Button>} /></div>
+        : visible.length === 0 ? <div className="card"><EmptyState icon={SearchX} title={strings.noMatches} body={searchText.noneMatch} action={<Button onClick={() => setFolderId("")}>{strings.clearFilters}</Button>} /></div>
         : <>
-          <p className="list-count">{plural(visible.length, "note")}</p>
           <ul className="card list" aria-label={strings.notes}>
             {visible.map((note) => (
               <ListRow key={note.id} id={note.id} title={note.title || codeText.untitled} subtitle={`${relativeTime(note.updatedAt)} · ${firstLine(note.body)}`}
