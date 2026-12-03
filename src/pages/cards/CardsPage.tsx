@@ -1,22 +1,21 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject } from "react";
-import { CircleCheck, CircleX, Clock3, Copy, Fingerprint, KeyRound, LayoutGrid, Plus, Rows3, SearchX, Star, TriangleAlert } from "lucide-react";
-import { Button, IconButton } from "../../components/Button";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject } from "react";
+import { ChevronsDownUp, ChevronsUpDown, CircleCheck, CircleX, Clock3, Plus, SearchX, TriangleAlert } from "lucide-react";
+import { Button } from "../../components/Button";
 import { EmptyState } from "../../components/Display";
-import { Segmented } from "../../components/Field";
 import { Spinner } from "../../components/Spinner";
-import { StatusChip } from "../../components/Status";
 import { useConfirm } from "../../app/confirm";
 import { useHelloAvailable, useMediaQuery, useNow } from "../../app/hooks";
 import { markUsed } from "../../app/recent";
 import { routeKey, useRouteState, useRouter } from "../../app/router";
 import { useToast } from "../../app/toast";
 import { useVault } from "../../app/vault";
-import { isKeptForRecords, keepForRecords, readUnlinked, relinkRenewal, stopKeeping, unlinkRenewal } from "../../app/cardPrefs";
+import { isKeptForRecords, keepForRecords, readSpread, readUnlinked, relinkRenewal, stopKeeping, unlinkRenewal, writeSpread } from "../../app/cardPrefs";
 import type { VaultEntry, VaultGroup } from "../../lib/api";
 import { DEFAULT_CARD_COLOR } from "../../lib/cardColors";
 import { attentionCard, cardGroup, cardMatches, expiryState, formatExpiry, replacedBy, renewalMap } from "../../lib/cardRules";
 import { foldersFor, sortItems, type SortMode } from "../../lib/entries";
 import { cx } from "../../lib/format";
+import { FADE_IN_FROM, FADE_OUT_SHARE, SPREAD_EASING, SPREAD_MS, bandFor, depthScale, flipFrom, isStack, isStill, staggerDelay } from "../../lib/walletStack";
 import { cardsText as text } from "../../text/cards";
 import { FolderDialog } from "../FolderDialog";
 import { useEntryActions } from "../items/actions";
@@ -24,12 +23,10 @@ import { useUnsavedGuard } from "../items/ItemEditor";
 import { FilterInput, FolderPicker, SortPicker } from "../items/Toolbar";
 import { AddCardPanel, isAddDirty, newAddDraft, type AddDraft, type AddPrefill } from "./AddCardPanel";
 import { CardPanel, RENEW_EXPIRY_ID } from "./CardPanel";
-import { cardTitle, faceLabel, kindWord, lastFour, netWord, renewalReason } from "./labels";
+import { cardTitle, faceLabel, renewalReason } from "./labels";
 import { useCardCodeAccess, useCodeMoment } from "./SecurityCodeGate";
 import { WalletFace } from "./WalletFace";
 import "./cards.css";
-
-type Density = "faces" | "compact";
 
 /**
  * Like useRouteState, but restored only when coming back (from the editor or the item page), so the
@@ -53,7 +50,8 @@ const NAV_KEYS = ["ArrowRight", "ArrowLeft", "ArrowUp", "ArrowDown", "Home", "En
 /**
  * The Cards screen, concept A "a calm wallet": true-proportion faces grouped In use, Expiring soon
  * and Expired, each expired card pointing to its renewal, and a panel beside the gallery (an
- * overlay below 760 px) where the security code shows on the card's back.
+ * overlay below 760 px) where the security code shows on the card's back. Each group of two or more
+ * cards is a stack, like a wallet held in the hand, until Spread deals them out (lib/walletStack).
  */
 export function CardsPage({ card: openCard }: { card?: string }) {
   const { entries, groups, loaded } = useVault();
@@ -62,13 +60,14 @@ export function CardsPage({ card: openCard }: { card?: string }) {
   const confirm = useConfirm();
   const now = useNow(60_000);
   const overlay = useMediaQuery("(max-width: 759px)");
+  const reduceMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
   const access = useCardCodeAccess();
   const helloAvailable = useHelloAvailable();
   const actionsFor = useEntryActions();
   const [filter, setFilter] = useRouteState("filter", "");
   const [folderId, setFolderId] = useRouteState("folder", "");
   const [sort, setSort] = useRouteState<SortMode>("sort", "recent");
-  const [density, setDensity] = useRouteState<Density>("density", "faces");
+  const [spread, setSpread] = useState(readSpread);
   const [selectedId, setSelectedId] = useReturnState<string | null>("selected", null);
   const [detailOpen, setDetailOpen] = useReturnState("panel", false);
   const [addDraft, setAddDraft] = useState<AddDraft | null>(null);
@@ -80,6 +79,9 @@ export function CardsPage({ card: openCard }: { card?: string }) {
   const [message, setMessage] = useState("");
   const titleId = useId();
   const galleryRef = useRef<HTMLDivElement>(null);
+  const ghostRef = useRef<HTMLDivElement>(null);
+  const motion = useRef<Motion>(stillMotion());
+  const stateId = useId();
   const sheetRef = useRef<HTMLDialogElement>(null);
   const addButtonRef = useRef<HTMLButtonElement>(null);
   const pendingFocus = useRef<Focus | null>(null);
@@ -109,7 +111,7 @@ export function CardsPage({ card: openCard }: { card?: string }) {
   }, []);
   useEffect(() => () => window.clearTimeout(flashTimer.current), []);
 
-  const navFor = useCallback((id: string) => `${density === "compact" ? "row" : "face"}:${id}`, [density]);
+  const navFor = useCallback((id: string) => `face:${id}`, []);
   const galleryItem = (nav: string) => galleryRef.current?.querySelector<HTMLElement>(`[data-nav="${CSS.escape(nav)}"]`);
   const panelTitle = () => document.getElementById(titleId);
 
@@ -239,15 +241,17 @@ export function CardsPage({ card: openCard }: { card?: string }) {
     else if (event.key === "Home") next = items[0];
     else if (event.key === "End") next = items[items.length - 1];
     else {
-      const box = current.getBoundingClientRect();
+      // In a stack, a card behind another is only its band, so Down goes to the next card in the stack.
+      const boxOf = (item: HTMLElement) => (item.closest<HTMLElement>(".cw-stack > li") ?? item).getBoundingClientRect();
+      const box = boxOf(current);
       const middle = box.left + box.width / 2;
       const down = event.key === "ArrowDown";
-      const candidates = items.filter((item) => { const other = item.getBoundingClientRect(); return down ? other.top > box.top + box.height / 2 : other.bottom < box.top + box.height / 2; });
+      const candidates = items.filter((item) => { const other = boxOf(item); return down ? other.top > box.top + box.height / 2 : other.bottom < box.top + box.height / 2; });
       if (candidates.length) {
-        const tops = candidates.map((item) => item.getBoundingClientRect().top);
+        const tops = candidates.map((item) => boxOf(item).top);
         const rowTop = down ? Math.min(...tops) : Math.max(...tops);
-        const distance = (item: HTMLElement) => { const other = item.getBoundingClientRect(); return Math.abs(other.left + other.width / 2 - middle); };
-        next = candidates.filter((item) => Math.abs(item.getBoundingClientRect().top - rowTop) < 30).sort((a, b) => distance(a) - distance(b))[0];
+        const distance = (item: HTMLElement) => { const other = boxOf(item); return Math.abs(other.left + other.width / 2 - middle); };
+        next = candidates.filter((item) => Math.abs(boxOf(item).top - rowTop) < 30).sort((a, b) => distance(a) - distance(b))[0];
       }
     }
     event.preventDefault();
@@ -304,25 +308,82 @@ export function CardsPage({ card: openCard }: { card?: string }) {
     const keys: string[] = [];
     const add = (card: VaultEntry, handoff: boolean) => {
       keys.push(navFor(card.id));
-      if (handoff && density === "faces") keys.push(renewals.has(card.id) ? `mini:${card.id}` : `slot:${card.id}`);
+      if (handoff) keys.push(renewals.has(card.id) ? `mini:${card.id}` : `slot:${card.id}`);
     };
     groupsOf.use.forEach((card) => add(card, false));
     groupsOf.soon.forEach((card) => add(card, false));
-    groupsOf.expiredOpen.forEach((card) => add(card, true));
-    groupsOf.expiredKept.forEach((card) => add(card, true));
+    // An expired card's hand-off shows when spread, and always beside a card on its own.
+    const handoffs = (list: VaultEntry[]) => spread || !isStack(list.length);
+    groupsOf.expiredOpen.forEach((card) => add(card, handoffs(groupsOf.expiredOpen)));
+    groupsOf.expiredKept.forEach((card) => add(card, handoffs(groupsOf.expiredKept)));
     return keys;
-  }, [groupsOf, renewals, density, navFor]);
+  }, [groupsOf, renewals, spread, navFor]);
   const activeNav = navOrder.includes(roving) ? roving : navOrder.find((key) => !groupsOf.expiredKept.some((card) => key.endsWith(`:${card.id}`))) ?? navOrder[0] ?? "";
 
   const attention = useMemo(() => attentionCard(cards, now, renewals, (card) => kept.has(card.id)), [cards, now, renewals, kept]);
+
+  // The Spread / Stack button shows while any group of the wallet (not only of the filtered cards,
+  // so the toolbar doesn't shift while typing) has two cards or more.
+  const stackable = useMemo(() => {
+    const counts = { use: 0, soon: 0, expiredOpen: 0, expiredKept: 0 };
+    for (const card of cards) {
+      const state = cardGroup(card.tertiaryValue, now);
+      counts[state === "expired" ? (kept.has(card.id) ? "expiredKept" : "expiredOpen") : state] += 1;
+    }
+    return Object.values(counts).some(isStack);
+  }, [cards, now, kept]);
+
+  // A band's height follows the gallery's width, and grows with the face's title line (200% text).
+  // Measured after every change of the stacks (before the glide reads the new layout) and when the
+  // width changes: the ghost layer is as wide as the gallery and never tall, so setting the band
+  // here can't resize what is observed.
+  const titleLine = useRef(0);
+  const measureBand = useCallback(() => {
+    const gallery = galleryRef.current;
+    if (!gallery) return;
+    const style = getComputedStyle(gallery);
+    const width = gallery.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    const top = gallery.querySelector<HTMLElement>(".cw-stack .wf-top");
+    if (top) titleLine.current = top.offsetTop + top.offsetHeight;
+    const band = `${bandFor(width, titleLine.current)}px`;
+    if (gallery.style.getPropertyValue("--cw-band") !== band) gallery.style.setProperty("--cw-band", band);
+  }, []);
+  useLayoutEffect(measureBand, [measureBand, spread, groupsOf]);
+  useLayoutEffect(() => {
+    const layer = ghostRef.current;
+    if (!layer) return;
+    const observer = new ResizeObserver(() => measureBand());
+    observer.observe(layer);
+    return () => observer.disconnect();
+  }, [measureBand]);
+
+  // Spread / Stack: the cards glide from where they were drawn to their new places (FLIP), dealt out
+  // one after another; under reduced motion the gallery switches at once with a short fade.
+  const toggleSpread = () => {
+    const next = !spread;
+    const gallery = galleryRef.current;
+    if (gallery) motion.current = reduceMotion ? { ...stillMotion(), ready: true, fade: true, running: motion.current.running } : firstDraw(gallery, motion.current.running);
+    writeSpread(next);
+    setSpread(next);
+    announce(next ? text.cardsSpread : text.cardsStacked);
+  };
+  useLayoutEffect(() => {
+    const gallery = galleryRef.current;
+    const pending = motion.current;
+    if (!gallery || !pending.ready) return;
+    for (const animation of pending.running) animation.cancel();
+    ghostRef.current?.replaceChildren();
+    motion.current = { ...stillMotion(), running: pending.fade ? [gallery.animate([{ opacity: 0.4 }, { opacity: 1 }], { duration: 120, easing: "ease-out" })] : playSpread(gallery, ghostRef.current, pending, spread) };
+  }, [spread]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const isSelected = (card: VaultEntry) => panelMode === "detail" && selectedId === card.id;
   const isFlashing = (card: VaultEntry) => flashId === card.id || router.highlight === card.id;
 
   const navProps = (nav: string, cardId?: string) => ({
     "data-nav": nav, "data-card": cardId, tabIndex: nav === activeNav ? 0 : -1, onFocus: () => setRoving(nav),
   });
-  const face = (card: VaultEntry, options: { muted?: boolean } = {}) => (
-    <WalletFace card={card} muted={options.muted} selected={isSelected(card)} flash={isFlashing(card)} label={faceLabel(card, now, renewals.get(card.id))}
+  const face = (card: VaultEntry, options: { muted?: boolean; stack?: "front" | "behind" } = {}) => (
+    <WalletFace card={card} muted={options.muted} stack={options.stack} selected={isSelected(card)} flash={isFlashing(card)} label={faceLabel(card, now, renewals.get(card.id))}
       button={{ ...navProps(navFor(card.id), card.id), className: "cw-nav", "aria-controls": panelMode ? "cw-panel" : undefined, "aria-current": isSelected(card) ? true : undefined,
         onClick: () => { setRoving(navFor(card.id)); void openDetail(card.id); } }} />
   );
@@ -336,28 +397,40 @@ export function CardsPage({ card: openCard }: { card?: string }) {
     if (replaced) return <p className="cw-cap"><span className="badge">{text.renewed}</span>{text.replacesCard(formatExpiry(replaced.tertiaryValue))}</p>;
     return null;
   };
-  const row = (card: VaultEntry) => (
-    <CompactRow key={card.id} card={card} now={now} selected={isSelected(card)} highlighted={isFlashing(card)} checked={access.checked} hasCode={access.has(card)}
-      nav={navProps(navFor(card.id), card.id)} onOpen={() => { setRoving(navFor(card.id)); void openDetail(card.id); }}
-      onCopyNumber={() => copyNumber(card)} onCopyCode={() => void copyCode(card)} />
-  );
-  const handoff = (card: VaultEntry) => {
+  /**
+   * Where a card sits in its group: in a stack (two or more cards, while stacked) the cards behind
+   * show their band and narrow slightly; `motion` tells the glide when this card moves.
+   */
+  const placeIn = (list: VaultEntry[], index: number) => {
+    const stacked = !spread && isStack(list.length);
+    const behind = stacked && index < list.length - 1;
+    return {
+      face: isStack(list.length) ? (behind ? "behind" as const : "front" as const) : undefined,
+      // Later cards draw on top; the band's height comes from the gallery (--cw-band).
+      item: { className: cx(behind && "is-behind"), style: stacked ? { "--cw-i": index, "--cw-depth": depthScale(index, list.length) } as CSSProperties : undefined },
+      motion: { "data-order": index, "data-count": list.length },
+    };
+  };
+  const listClass = (list: VaultEntry[]) => cx(!spread && isStack(list.length) && "cw-stack");
+
+  const handoff = (card: VaultEntry, index: number, list: VaultEntry[]) => {
     const renewal = renewals.get(card.id);
+    const place = placeIn(list, index);
     return (
-      <li key={card.id} className={cx("cw-handoff", !renewal && "is-open")} data-row-id={card.id}>
-        <div className="cw-handoff-old">
-          {face(card, { muted: true })}
+      <li key={card.id} {...place.item} className={cx("cw-handoff", !renewal && "is-open", place.item.className)} data-row-id={card.id}>
+        <div className="cw-handoff-old cw-cell" data-flip={`cell:${card.id}`} {...place.motion}>
+          {face(card, { muted: true, stack: place.face })}
           <p className="cw-cap"><CircleX aria-hidden="true" className="is-error" />{text.expiredOn(formatExpiry(card.tertiaryValue))}</p>
         </div>
-        <div className="cw-handoff-link" aria-hidden="true"><span className="cw-handoff-line" /><span className="cw-handoff-label">{renewal ? text.renewed : text.notRenewedYet}</span></div>
+        <div className="cw-handoff-link" aria-hidden="true" data-flip={`link:${card.id}`} {...place.motion}><span className="cw-handoff-line" /><span className="cw-handoff-label">{renewal ? text.renewed : text.notRenewedYet}</span></div>
         {renewal ? (
-          <div className="cw-handoff-new">
+          <div className="cw-handoff-new" data-flip={`new:${card.id}`} {...place.motion}>
             <WalletFace card={renewal.card} size="sm" label={text.openReplacement(faceLabel(renewal.card, now))}
               button={{ ...navProps(`mini:${card.id}`, renewal.card.id), className: "cw-nav", onClick: () => { setRoving(`mini:${card.id}`); void openDetail(renewal.card.id); } }} />
             <p className="cw-handoff-text"><strong>{cardTitle(renewal.card)}</strong><span>{renewalReason(renewal)}</span></p>
           </div>
         ) : (
-          <div className="cw-handoff-new">
+          <div className="cw-handoff-new" data-flip={`new:${card.id}`} {...place.motion}>
             <button type="button" className="cw-slot cw-slot-sm cw-nav" {...navProps(`slot:${card.id}`)} aria-label={text.updateExpiryFor(cardTitle(card))}
               onClick={() => { setRoving(`slot:${card.id}`); requestRenew(card.id); }}>
               <Plus aria-hidden="true" /><span>{text.gotTheNewCard}</span>
@@ -368,21 +441,26 @@ export function CardsPage({ card: openCard }: { card?: string }) {
       </li>
     );
   };
-  const expiredItems = (list: VaultEntry[]) => density === "compact"
-    ? <ul className="card list cw-compact">{list.map(row)}</ul>
-    : <ul className="cw-handoff-list">{list.map(handoff)}</ul>;
+  const expiredItems = (list: VaultEntry[]) => <ul className={cx("cw-handoff-list", listClass(list))}>{list.map((card, index) => handoff(card, index, list))}</ul>;
   const group = (id: string, title: string, list: VaultEntry[], description = "", body?: ReactNode) => (
     <section className="cw-group" aria-labelledby={`cw-group-${id}`}>
-      <header className="cw-group-head">
+      <header className="cw-group-head" data-flip={`head:${id}`}>
         <h2 id={`cw-group-${id}`}>{title}</h2>
         <span className="cw-group-count" aria-label={text.groupCount(list.length)}>{list.length}</span>
         {description && <p className="cw-group-desc">{description}</p>}
       </header>
-      {body ?? (density === "compact" ? <ul className="card list cw-compact">{list.map(row)}</ul> : (
-        <ul className="cw-grid">
-          {list.map((card) => <li key={card.id} className="cw-grid-item" data-row-id={card.id}>{face(card)}{caption(card)}</li>)}
+      {body ?? (
+        <ul className={cx("cw-grid", listClass(list))}>
+          {list.map((card, index) => {
+            const place = placeIn(list, index);
+            return (
+              <li key={card.id} {...place.item} className={cx("cw-grid-item", place.item.className)} data-row-id={card.id}>
+                <div className="cw-cell" data-flip={`cell:${card.id}`} {...place.motion}>{face(card, { stack: place.face })}{caption(card)}</div>
+              </li>
+            );
+          })}
         </ul>
-      ))}
+      )}
     </section>
   );
 
@@ -408,8 +486,10 @@ export function CardsPage({ card: openCard }: { card?: string }) {
               <FolderPicker folders={folders} value={folderId} onChange={setFolderId} allLabel={text.allFolders}
                 onNew={() => setFolderDialog({ folder: null })} onEdit={() => setFolderDialog({ folder: folders.find((folder) => folder.id === folderId) ?? null })} />
               <SortPicker value={sort} onChange={setSort} />
-              <Segmented label={text.view} size="sm" value={density} onChange={setDensity}
-                options={[{ value: "faces", label: text.faces, icon: LayoutGrid }, { value: "compact", label: text.compact, icon: Rows3 }]} />
+              {stackable && <>
+                <Button size="sm" icon={spread ? ChevronsDownUp : ChevronsUpDown} aria-describedby={stateId} onClick={toggleSpread}>{spread ? text.stack : text.spread}</Button>
+                <span id={stateId} className="sr-only">{spread ? text.cardsSpread : text.cardsStacked}</span>
+              </>}
               <Button ref={addButtonRef} variant="primary" icon={Plus} onClick={() => void openAdd()} className="toolbar-add">{text.addCard}</Button>
             </div>
           </div>
@@ -419,6 +499,7 @@ export function CardsPage({ card: openCard }: { card?: string }) {
 
       <div className={cx("cw-body", panelContent && !overlay && "has-panel")}>
         <div className="cw-gallery" ref={galleryRef} onKeyDown={onGalleryKey}>
+          <div className="cw-ghosts" ref={ghostRef} aria-hidden="true" inert />
           {!loaded ? <div className="card card-padded center"><Spinner label={text.cardsLabel} /></div>
             : empty ? <EmptyWallet checked={access.checked} onAdd={() => void openAdd()} />
             : total === 0 ? (
@@ -430,10 +511,13 @@ export function CardsPage({ card: openCard }: { card?: string }) {
               {groupsOf.expiredOpen.length + groupsOf.expiredKept.length > 0 && group("expired", text.expired, [...groupsOf.expiredOpen, ...groupsOf.expiredKept], text.expiredDescription, <>
                 {groupsOf.expiredOpen.length > 0 && expiredItems(groupsOf.expiredOpen)}
                 {groupsOf.expiredKept.length > 0 && (
-                  <details className="cw-kept" open={groupsOf.expiredKept.some((card) => isSelected(card)) || undefined}>
-                    <summary>{text.keptForRecordsSummary(groupsOf.expiredKept.length)}</summary>
-                    {expiredItems(groupsOf.expiredKept)}
-                  </details>
+                  <div className="cw-kept-wrap">
+                    <div className="cw-kept-rule" data-flip="kept-rule" />
+                    <details className="cw-kept" open={groupsOf.expiredKept.some((card) => isSelected(card)) || undefined}>
+                      <summary data-flip="kept">{text.keptForRecordsSummary(groupsOf.expiredKept.length)}</summary>
+                      {expiredItems(groupsOf.expiredKept)}
+                    </details>
+                  </div>
                 )}
               </>)}
             </>}
@@ -464,32 +548,85 @@ function CalmLine({ count, attention, onShow }: { count: number; attention: Retu
   );
 }
 
-type CompactRowProps = {
-  card: VaultEntry; now: number; selected: boolean; highlighted: boolean; checked: boolean; hasCode: boolean;
-  nav: { "data-nav": string; "data-card"?: string; tabIndex: number; onFocus: () => void };
-  onOpen: () => void; onCopyNumber: () => void; onCopyCode: () => void;
-};
+/**
+ * The spread and gather glide. Before the change, firstDraw notes where every moving part was drawn
+ * ([data-flip]: card cells, group heads, the kept-for-records line and toggle, hand-offs) and which
+ * cards were behind another. After React has laid out the new state, playSpread moves each part back
+ * where it was and lets it glide home; cards start one after another (data-order of data-count).
+ */
+type Motion = { ready: boolean; fade: boolean; first: Map<string, DOMRect>; behind: Set<string>; running: Animation[] };
+const stillMotion = (): Motion => ({ ready: false, fade: false, first: new Map(), behind: new Set(), running: [] });
 
-function CompactRow({ card, now, selected, highlighted, checked, hasCode, nav, onOpen, onCopyNumber, onCopyCode }: CompactRowProps) {
-  const state = expiryState(card.tertiaryValue, now);
-  const title = cardTitle(card);
-  return (
-    <li className={cx("list-row", selected && "is-selected", highlighted && "is-highlighted")} data-row-id={card.id}>
-      <button type="button" className="list-row-main cw-nav" {...nav} aria-label={faceLabel(card, now)} aria-current={selected || undefined} onClick={onOpen}>
-        <WalletFace card={card} size="xs" muted={state === "expired"} />
-        <span className="list-row-text">
-          <span className="list-row-title">{title}{card.favorite && <Star aria-hidden="true" className="fav-star" />}</span>
-          <span className="list-row-subtitle">{text.rowSubtitle(netWord(card), kindWord(card), lastFour(card))}</span>
-        </span>
-        <span className="cw-row-exp mono">{formatExpiry(card.tertiaryValue)}</span>
-        {state === "expired" ? <StatusChip kind="error" label={text.chipExpired} /> : state === "month" ? <StatusChip kind="warning" label={text.chipThisMonth} /> : state === "soon" ? <StatusChip kind="warning" label={text.chipSoon} /> : null}
-      </button>
-      <span className="list-row-actions">
-        <IconButton size="sm" tabIndex={-1} icon={Copy} label={text.copyNumberFor(title)} onClick={onCopyNumber} />
-        {hasCode && <IconButton size="sm" tabIndex={-1} icon={checked ? Fingerprint : KeyRound} label={checked ? text.copyCodeForChecked(title) : text.copyCodeFor(title)} onClick={onCopyCode} />}
-      </span>
-    </li>
-  );
+function firstDraw(gallery: HTMLElement, running: Animation[]): Motion {
+  const first = new Map<string, DOMRect>();
+  const behind = new Set<string>();
+  // Mid-glide, a part is where it is drawn now: the next glide starts from there.
+  for (const element of gallery.querySelectorAll<HTMLElement>("[data-flip]")) {
+    const key = element.dataset.flip ?? "";
+    const box = element.getBoundingClientRect();
+    if (box.width > 0) first.set(key, box);
+    if (element.parentElement?.classList.contains("is-behind")) behind.add(key);
+  }
+  return { ready: true, fade: false, first, behind, running };
+}
+
+function playSpread(gallery: HTMLElement, ghosts: HTMLElement | null, motion: Motion, spreading: boolean): Animation[] {
+  const running: Animation[] = [];
+  const fadeOut = SPREAD_MS * FADE_OUT_SHARE;
+  for (const element of gallery.querySelectorAll<HTMLElement>("[data-flip]")) {
+    const key = element.dataset.flip ?? "";
+    const first = motion.first.get(key);
+    const last = element.getBoundingClientRect();
+    const delay = staggerDelay(Number(element.dataset.order ?? 0), Number(element.dataset.count ?? 1), spreading);
+    if (!last.width) {
+      // Only the spread layout has it (a hand-off): it fades where it was as the card leaves.
+      if (first && ghosts) running.push(ghost(ghosts, element, first, delay, fadeOut));
+      continue;
+    }
+    if (!first) {
+      // New in the spread layout: it fades in as its card arrives.
+      running.push(element.animate([{ opacity: 0 }, { opacity: 0, offset: FADE_IN_FROM }, { opacity: 1 }], { duration: SPREAD_MS, delay, fill: "backwards" }));
+      continue;
+    }
+    const to = element.offsetWidth > 0 ? last.width / element.offsetWidth : 1;
+    const from = flipFrom(first, last, element.offsetWidth);
+    if (!isStill(from, to)) {
+      running.push(element.animate([{ transform: `translate(${from.x}px, ${from.y}px) scale(${from.scale})` }, { transform: `scale(${to})` }],
+        { duration: SPREAD_MS, easing: SPREAD_EASING, delay, fill: "backwards" }));
+    }
+    // The caption under a card behind another shows only when spread.
+    const behind = element.parentElement?.classList.contains("is-behind") ?? false;
+    const caption = element.querySelector<HTMLElement>(":scope > .cw-cap");
+    if (caption && behind !== motion.behind.has(key)) {
+      running.push(behind
+        ? caption.animate([{ opacity: 1 }, { opacity: 0 }], { duration: fadeOut, delay, fill: "backwards" })
+        : caption.animate([{ opacity: 0 }, { opacity: 0, offset: FADE_IN_FROM }, { opacity: 1 }], { duration: SPREAD_MS, delay, fill: "backwards" }));
+    }
+  }
+  return running;
+}
+
+/** A still copy of a part the new layout hides, fading out where it was drawn. Inert and unread. */
+function ghost(layer: HTMLElement, element: HTMLElement, box: DOMRect, delay: number, duration: number): Animation {
+  const host = layer.getBoundingClientRect();
+  const wrap = document.createElement("div");
+  // The row's classes keep the part's look (a dashed line while no renewal is saved).
+  wrap.className = cx(element.closest("li")?.className.replace("is-behind", ""), "cw-ghost");
+  wrap.style.left = `${box.left - host.left}px`;
+  wrap.style.top = `${box.top - host.top}px`;
+  wrap.style.width = `${box.width}px`;
+  wrap.style.height = `${box.height}px`;
+  const copy = element.cloneNode(true) as HTMLElement;
+  for (const node of [copy, ...copy.querySelectorAll<HTMLElement>("*")]) {
+    for (const name of ["id", "data-flip", "data-nav", "data-card", "tabindex", "aria-controls"]) node.removeAttribute(name);
+    node.classList.remove("cw-nav");
+  }
+  wrap.append(copy);
+  layer.append(wrap);
+  const animation = wrap.animate([{ opacity: 1 }, { opacity: 0 }], { duration, delay, easing: "ease-out", fill: "both" });
+  const remove = () => wrap.remove();
+  animation.finished.then(remove, remove);
+  return animation;
 }
 
 function EmptyWallet({ checked, onAdd }: { checked: boolean; onAdd: () => void }) {

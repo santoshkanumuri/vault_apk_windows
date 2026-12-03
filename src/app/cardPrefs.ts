@@ -1,14 +1,17 @@
-// Two per-device choices on the Cards screen, kept like recent.ts: by card id and the time of the
-// choice only (no card field: no number, name, expiry or code), and never synced (concept A, CARD-3).
+// Per-device choices on the Cards screen, never synced (concept A, CARD-3). The two about cards are
+// kept like recent.ts: by card id and the time of the choice only (no card field: no number, name,
+// expiry or code).
 // - "Kept for records": an expired card the user wants to keep. Home stops reminding about it. The
 //   choice holds only while the card's expiry had already passed when it was made
 //   (cardRules.keptStillHolds), so a renewed card is reminded about again.
 // - "Not the replacement": a pair of cards the renewal rule linked wrongly (cardRules.pairKey).
+// - Spread or stacked: how the wallet shows each group of cards (stacked unless the user spread them).
 // If this PC's storage refuses a write, the choice isn't remembered and the screen stays as it was.
 import { keptStillHolds, pairKey } from "../lib/cardRules";
 
 const KEPT_KEY = "nuvori.cards.keptForRecords";
 const UNLINKED_KEY = "nuvori.cards.notReplacement";
+const SPREAD_KEY = "nuvori.cards.spread";
 const MAX_UNLINKED = 200;
 
 type CardRef = { id: string; tertiaryValue: string };
@@ -67,4 +70,20 @@ export function unlinkRenewal(oldId: string, newId: string) {
 export function relinkRenewal(oldId: string, newId: string) {
   const pairs = readUnlinked();
   if (pairs.delete(pairKey(oldId, newId))) writeUnlinked(pairs);
+}
+
+/** True when the user last spread the wallet's stacks out on this PC. Stacked is the default. */
+export function readSpread(): boolean {
+  try {
+    return localStorage.getItem(SPREAD_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function writeSpread(spread: boolean) {
+  try {
+    if (spread) localStorage.setItem(SPREAD_KEY, "1");
+    else localStorage.removeItem(SPREAD_KEY);
+  } catch { /* Not remembered. */ }
 }
