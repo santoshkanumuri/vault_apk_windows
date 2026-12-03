@@ -605,3 +605,123 @@
     notes.delete(fig.id || "nt");
   });
 })();
+
+/* ---------- Filling in apps and websites (autofill/) ----------
+   The sample sites fill from Nuvori's window, the Quick copy notification, and two settings that depend on others.
+   Like the rest, it only answers presses; it copies sample values to the clipboard, as the kit's copy buttons do. */
+(() => {
+  "use strict";
+  const NM = () => window.NuvoriMock;
+  if (!NM()) return;
+  const figOf = (el) => (el && el.closest ? el.closest("figure.mk") : null);
+  const get = (fig, k) => NM().get(fig, k);
+  const set = (fig, k, v) => NM().set(fig, k, v);
+  const on = (v) => !(v === undefined || v === null || v === false || v === "" || v === "0" || v === 0 || v === "false");
+  const picks = new WeakMap(), sessions = new WeakMap(), busy = new WeakSet();
+  const SPOKEN = { Number: "card number", Name: "name on card", CVV: "CVV", Code: "authenticator code" };
+
+  function fillField(fig, name, value) {
+    const f = fig.querySelector(`[data-field="${name}"]`);
+    if (!f) return;
+    f.value = value;
+    f.classList.toggle("is-filled", value !== "");
+    f.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+  function clip(text) {
+    try { if (navigator.clipboard) navigator.clipboard.writeText(text).catch(() => {}); } catch (_) { /* the toast still says what the app would */ }
+  }
+  /** A field's value: its text, or a code made now (Quick copy makes a code when it's copied). */
+  async function valueOf(f) {
+    if (f.v !== undefined) return f.v;
+    let code = null;
+    try { code = await NM().totp(f.totp, { digits: f.digits, algo: f.algo }); } catch (_) { code = null; }
+    return code || "";
+  }
+  function fieldOf(b) {
+    const d = b.dataset;
+    return { label: d.anQf, done: d.anDone, v: d.anV, totp: d.anTotp, digits: Number(d.digits) || 6, algo: d.algo };
+  }
+  // QuickCopy.kt notificationFields: more than three drops the card's Name; at most three.
+  const notifFields = (fields) => (fields.length > 3 ? fields.filter((f) => f.label !== "Name") : fields).slice(0, 3);
+
+  function showSession(fig, s, msg) {
+    set(fig, "qc.title", s.title);
+    set(fig, "qc.msg", msg);
+    fig.querySelectorAll("[data-an-qa]").forEach((b) => {
+      const f = s.notif[Number(b.dataset.anQa)];
+      if (f) { b.textContent = f.label; b.setAttribute("aria-label", `Copy ${SPOKEN[f.label] || f.label.toLowerCase()} for ${s.title}`); }
+    });
+    [0, 1, 2].forEach((i) => set(fig, `qc.f${i}`, !!s.notif[i]));
+    set(fig, "qc.notif", true);
+  }
+
+  async function quickCopy(fig, b) {
+    const item = b.closest("[data-an-qitem]");
+    if (!item) return;
+    const fields = [...item.querySelectorAll("[data-an-qf]")].map(fieldOf), f = fieldOf(b);
+    const value = await valueOf(f);
+    clip(value);
+    if (fields.length < 2) { NM().toast(fig, f.done); return; }
+    const s = { title: item.dataset.anQitem, fields, notif: notifFields(fields), copied: new Set([f.label]) };
+    sessions.set(fig, s);
+    showSession(fig, s, `${f.done}. Tap a field to copy it.`);
+    NM().toast(fig, `${f.done}. The other fields are in your notifications.`);
+  }
+
+  async function notifCopy(fig, b) {
+    const s = sessions.get(fig);
+    if (!s) return;
+    const f = s.notif[Number(b.dataset.anQa)];
+    if (!f) return;
+    clip(await valueOf(f));
+    s.copied.add(f.label);
+    if (s.notif.every((n) => s.copied.has(n.label))) {
+      // Every field is copied: the notification goes away.
+      sessions.delete(fig);
+      set(fig, "qc.notif", false);
+      const none = fig.querySelector(".an-qs__none");
+      if (none) { none.setAttribute("tabindex", "-1"); none.focus(); }
+      NM().toast(fig, `${f.done}. All fields copied.`);
+      return;
+    }
+    set(fig, "qc.msg", `${f.done}. Tap a field to copy it.`);
+    NM().toast(fig, f.done);
+  }
+
+  document.addEventListener("click", (e) => {
+    const t = e.target.closest ? e.target.closest("button") : null, fig = figOf(t);
+    if (!t || !fig) return;
+    if (t.matches("[data-an-pick]")) {
+      picks.set(fig, { user: t.dataset.anUser || "", pass: t.dataset.anPass || "", code: t.hasAttribute("data-an-code") });
+    }
+    if (t.matches("[data-an-fillpick]")) {
+      const p = t.dataset.anFillpick, pick = picks.get(fig);
+      if (pick) {
+        fillField(fig, `${p}-user`, pick.user);
+        fillField(fig, `${p}-pass`, pick.pass);
+        if (pick.code) NM().toast(fig, "Login filled. If the next screen asks for a code, choose Nuvori there.");
+      }
+    }
+    if (t.matches("[data-an-fillcode]")) {
+      const name = t.dataset.anFillcode;
+      NM().totp(t.dataset.anTotp).then((c) => fillField(fig, name, c || "287082"), () => fillField(fig, name, "287082"));
+    }
+    if (t.matches("[data-an-cvc]")) fillField(fig, t.dataset.anCvc, on(get(fig, "cd.code")) ? t.dataset.anCvv : "");
+    if (t.matches("[data-an-qf]")) quickCopy(fig, t);
+    if (t.matches("[data-an-qa]")) notifCopy(fig, t);
+  }, true);
+
+  document.addEventListener("mk:state", (e) => {
+    const fig = e.target, { key } = e.detail || {};
+    if (!key || busy.has(fig)) return;
+    busy.add(fig);
+    try {
+      // Fill the only match right away: never for a code field.
+      if (key === "fl.mode" || key === "fl.one") set(fig, "fl.auto", get(fig, "fl.mode") === "login" && on(get(fig, "fl.one")));
+      // The restart note shows while a browser still fills by itself.
+      if (key === "tn.chrome" || key === "tn.edge") set(fig, "tn.own", !(on(get(fig, "tn.chrome")) && on(get(fig, "tn.edge"))));
+    } finally { busy.delete(fig); }
+  });
+
+  document.addEventListener("mk:reset", (e) => { picks.delete(e.target); sessions.delete(e.target); });
+})();
