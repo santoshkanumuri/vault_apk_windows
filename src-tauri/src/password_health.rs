@@ -6,8 +6,9 @@
 //! never a password or anything worked out from one. Nothing here uses the network.
 //!
 //! - Reused: logins with the same password whose sites differ. A site is the registrable domain of
-//!   the saved website (`sign_ins::site_of_login_url`, the rule website icons and sign-ins use), so
-//!   `mail.example.com` and `example.com/login` are one site. Two accounts on one site with one
+//!   the saved website, read as the shared login matching reads it (`login_match::saved_site_origin`:
+//!   https, a bare host, or http upgraded to https), so `mail.example.com`, `http://example.com` and
+//!   `example.com/login` are one site. Two accounts on one site with one
 //!   password are not reuse on their own; a group is reported once its logins span two sites.
 //! - Weak: [is_weak], the one rule to swap when a stronger estimator is chosen.
 //! - Old: not changed in over a year, by the newest previous password this PC kept
@@ -118,16 +119,20 @@ fn display_site(website: &str) -> String {
     if website.is_empty() {
         return String::new();
     }
-    crate::sign_ins::site_of_login_url(website)
-        .or_else(|| host_of(website))
-        .unwrap_or_default()
+    registrable_site(website).or_else(|| host_of(website)).unwrap_or_default()
+}
+
+/// The registrable domain of a saved website, read by the shared login matching's rule
+/// (`login_match::saved_site_origin`), so the page and autofill agree on what a website is.
+fn registrable_site(website: &str) -> Option<String> {
+    crate::browser::registrable_site(&crate::login_match::saved_site_origin(website)?)
 }
 
 /// What "different sites" compares, as on Android (`loginSiteKey`): the registrable domain of the
 /// website, or the login's name when the website has none (no website, an IP address, a word). So a
 /// copy of one login is not counted as reuse, but two services with no website are.
 fn site_key(entry: &serde_json::Value) -> String {
-    match crate::sign_ins::site_of_login_url(text(entry, "tertiaryValue")) {
+    match registrable_site(text(entry, "tertiaryValue")) {
         Some(site) => format!("site:{site}"),
         None => format!("name:{}", name_key(entry)),
     }
@@ -472,6 +477,26 @@ mod tests {
             login("b", "Example", "https://example.com", "synthetic-shared-5"),
         ];
         assert_eq!(report(&entries, &none(), NOW).reused.len(), 1);
+    }
+
+    #[test]
+    fn a_website_is_read_as_login_matching_reads_it() {
+        // Same reading as `login_match::saved_site_origin`: https, a bare host, or http upgraded.
+        for (website, site) in [
+            ("https://accounts.example.com/login?next=1", Some("example.com")),
+            ("HTTP://Example.COM:80/path", Some("example.com")),
+            ("www.example.co.uk:8443", Some("example.co.uk")),
+            ("  example.com  ", Some("example.com")),
+            ("a.github.io", Some("a.github.io")),
+            ("ftp://example.com", None),
+            ("https://exa mple.com", None),
+            ("example.com\\login", None),
+            ("https://user@example.com", None),
+            ("localhost", None),
+            ("", None),
+        ] {
+            assert_eq!(registrable_site(website).as_deref(), site, "{website}");
+        }
     }
 
     #[test]
