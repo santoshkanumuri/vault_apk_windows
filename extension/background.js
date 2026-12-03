@@ -2014,6 +2014,8 @@ async function handlePageMessage(page, message) {
           ...(choice.related === true ? { related: true } : {}),
           // A passkey for the same account is saved too (hosts with "passkey_mark").
           ...(choice.passkey === true ? { passkey: true } : {}),
+          // One of the logins this PC uses most (apps with "Most used"; older apps never send it).
+          ...(choice.mostUsed === true ? { mostUsed: true } : {}),
         })),
         ...(signIns.length ? { signIns } : {}),
       };

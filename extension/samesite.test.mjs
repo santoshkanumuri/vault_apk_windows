@@ -19,16 +19,16 @@ test("a site label is a host name with an optional port, lowercased; anything el
 
 test("the listing keeps labelled same-site choices with tokens, marks them, and caps the rows", () => {
   const rows = S.listing({ status: "ok", credentials: [
-    { id: "a", title: "Mail", username: "alice", selectionToken: "t1", related: true, site: "mail.example.com", passkey: true },
+    { id: "a", title: "Mail", username: "alice", selectionToken: "t1", related: true, site: "mail.example.com", passkey: true, mostUsed: true },
     { id: "b", title: "Exact", username: "bob", selectionToken: "t2", site: "example.com" },
     { id: "c", title: "No label", username: "carol", selectionToken: "t3", related: true, site: "" },
     { id: "d", title: "No token", username: "dave", related: true, site: "id.example.com" },
     { id: "", title: "No id", selectionToken: "t5", related: true, site: "id.example.com" },
-    { id: "f", title: 5, username: null, selectionToken: "t6", related: true, site: "ID.example.com" },
+    { id: "f", title: 5, username: null, selectionToken: "t6", related: true, site: "ID.example.com", mostUsed: "yes" },
   ] });
   assert.deepEqual(JSON.parse(JSON.stringify(rows)), [
-    { id: "a", title: "Mail", username: "alice", site: "mail.example.com", passkey: true, selectionToken: "t1", sameSite: true },
-    { id: "f", title: "", username: "", site: "id.example.com", passkey: false, selectionToken: "t6", sameSite: true },
+    { id: "a", title: "Mail", username: "alice", site: "mail.example.com", passkey: true, mostUsed: true, selectionToken: "t1", sameSite: true },
+    { id: "f", title: "", username: "", site: "id.example.com", passkey: false, mostUsed: false, selectionToken: "t6", sameSite: true },
   ]);
   const many = Array.from({ length: 40 }, (_, index) => ({ id: `id-${index}`, selectionToken: `t${index}`, related: true, site: "a.example.com" }));
   assert.equal(S.listing({ status: "ok", credentials: many }).length, S.MAX_ROWS);

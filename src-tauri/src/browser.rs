@@ -225,6 +225,10 @@ pub struct CredentialChoice {
     /// "passkey_mark": a passkey for the same account is saved too. Older extensions ignore it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub passkey: bool,
+    /// "Most used" (item_usage.rs): one of the logins this PC uses most. Logins only; older
+    /// extensions ignore it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub most_used: bool,
     /// A card's own color (opaque ARGB) for its suggestion row. Cards only; older extensions ignore it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub color: Option<u64>,
@@ -843,7 +847,7 @@ mod tests {
             id: "record-1".to_owned(),
             title: "Work".to_owned(),
             username: "user@example.com".to_owned(),
-            selection_token: "one-time-token".to_owned(), related: false, passkey: false, color: None, site: None, preview: None }];
+            selection_token: "one-time-token".to_owned(), related: false, passkey: false, most_used: false, color: None, site: None, preview: None }];
         let json = serde_json::to_value(choices).unwrap();
         assert!(json[0].get("password").is_none());
 

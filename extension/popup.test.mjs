@@ -371,6 +371,38 @@ test("account rows offer Fill and copy actions; copying a password uses a one-us
   assert.equal(JSON.stringify(state.messages.filter((entry) => entry.action === "log_event")).includes("alice"), false);
 });
 
+test("Most used: the login the app marks shows a flame named Most used after its title, and only a true value counts", async () => {
+  const state = await popup([], (request) => request.action === "query_credentials"
+    ? { status: "ok", credentials: [
+      { id: "a", title: "Work", username: "alice", selectionToken: "token-1", mostUsed: true },
+      { id: "b", title: "Home", username: "bob", selectionToken: "token-2", mostUsed: "yes" },
+      { id: "c", title: "Old app", username: "carol", selectionToken: "token-3" }] }
+    : { status: "ok" });
+  const marksOf = (row) => {
+    const found = [];
+    const walk = (node) => { for (const child of node.children || []) { if (child.attributes?.role === "img") found.push(child); walk(child); } };
+    walk(row);
+    return found;
+  };
+  const [work, home, old] = state.elements["#choices"].children;
+  const [mark] = marksOf(work);
+  assert.equal(mark.attributes["aria-label"], "Most used");
+  assert.equal(mark.className, "most-used");
+  assert.equal(mark.title, "One of the logins you use most on this PC");
+  assert.match(work.allText(), /Work/);
+  assert.equal(marksOf(home).length, 0);
+  assert.equal(marksOf(old).length, 0);
+});
+
+test("Most used: search results keep the mark from the app's listing", async () => {
+  const state = await searchPopup({ listing: LISTING.map((item) => item.id === "bank" ? { ...item, mostUsed: true } : item) });
+  await state.type("alice");
+  const rows = state.elements["#search-results"].children;
+  const marked = rows.filter((row) => JSON.stringify(row, (key, value) => key === "events" || key === "own" ? undefined : value).includes('"aria-label":"Most used"'));
+  assert.equal(marked.length, 1);
+  assert.match(marked[0].allText(), /My Bank/);
+});
+
 // "copy_secret": Nuvori for Windows copies the password itself, out of clipboard history.
 async function copyPopup(copyReply, { features = ["copy_secret"] } = {}) {
   let listings = 0;

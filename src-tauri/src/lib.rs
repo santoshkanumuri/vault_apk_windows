@@ -34,6 +34,7 @@ pub mod incoming_apply;
 pub mod incoming_store;
 pub mod install_marker;
 pub mod item_copy;
+mod item_usage;
 pub mod join_match;
 pub mod keepass_import;
 pub mod password_import;
@@ -175,6 +176,20 @@ impl BrowserCredentialProvider for VaultBrowserProvider {
             VaultError::BrowserLoginConflict => BrowserIpcError::LoginConflict,
             _ => BrowserIpcError::SaveFailed,
         })
+    }
+
+    fn most_used_logins(&self) -> std::collections::BTreeSet<String> {
+        let Ok(mut app) = self.state.lock() else { return Default::default() };
+        let Some(vault) = app.unlocked.as_mut() else { return Default::default() };
+        item_usage::most_used(vault.connection(), activity::now_millis() as i64).unwrap_or_default()
+    }
+
+    fn record_login_use(&self, id: &str) {
+        if let Ok(mut app) = self.state.lock()
+            && let Some(vault) = app.unlocked.as_mut()
+        {
+            item_usage::record_login(vault.connection(), id, activity::now_millis() as i64);
+        }
     }
 
     fn icon_wanted(&self, origin: &str) -> Result<bool, BrowserIpcError> {
@@ -3814,6 +3829,12 @@ async fn auto_type_login(id: String, app: AppHandle, state: State<'_, ManagedSta
         username.zeroize();
         password.zeroize();
         let target = result?;
+        // "Most used" (item_usage.rs): an auto-type is a fill.
+        if let Ok(mut app_state) = state.lock()
+            && let Some(vault) = app_state.unlocked.as_mut()
+        {
+            item_usage::record_login(vault.connection(), &id, activity::now_millis() as i64);
+        }
         activity::log(Level::Success, Category::Items, format!("Auto-typed a login into {target}"));
         Ok(())
     })
@@ -3965,6 +3986,10 @@ pub fn run() {
             sign_ins::install(&directory, move || {
                 let _ = sign_ins_handle.emit(sign_ins::EVENT, ());
             });
+            let usage_handle = app.handle().clone();
+            item_usage::install(move || {
+                let _ = usage_handle.emit(item_usage::EVENT, ());
+            });
             app.manage(auto_type::AutoType::new(directory.clone()));
             app.state::<auto_type::AutoType>().apply(app.handle());
             // Installer build: "Check for updates once a day", when the user turned it on.
@@ -4027,6 +4052,8 @@ pub fn run() {
             site_icons,
             set_site_icons,
             clear_site_icons,
+            item_usage::most_used_logins,
+            item_usage::record_login_use,
             sign_ins,
             set_sign_ins,
             delete_sign_in,

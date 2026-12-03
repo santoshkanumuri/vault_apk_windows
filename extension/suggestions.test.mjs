@@ -441,6 +441,28 @@ test("locked, offline and empty states are shown with their own message", async 
   }
 });
 
+test("Most used: the login the app marks gets a flame named Most used after its title, and only that one", async () => {
+  const state = await page({ reply: (message) => message.action === "inline_query"
+    ? { status: "ok", accounts: [{ id: "a", title: "Work", username: "alice", mostUsed: true, passkey: true }, { id: "b", title: "Home", username: "bob" }] }
+    : { status: "none" } });
+  await state.focus(state.password);
+  const [dropdown] = state.hosts();
+  const options = state.inside(dropdown).filter((node) => node.attrs.role === "option");
+  const marks = state.inside(dropdown).filter((node) => node.attrs.role === "img");
+  assert.equal(marks.length, 1);
+  assert.equal(marks[0].attrs["aria-label"], "Most used");
+  assert.ok(options[0].contains(marks[0]) && !options[1].contains(marks[0]));
+  // Inline SVG, hidden from screen readers itself: the mark's own label names it.
+  const [svg] = [...marks[0].descendants()];
+  assert.equal(svg.tagName, "SVG");
+  assert.equal(svg.attrs["aria-hidden"], "true");
+  // The title still reads as before, beside the passkey tag.
+  assert.match(textOf(options[0]), /Work/);
+  assert.match(textOf(options[0]), /Passkey/);
+  assert.equal(options[0].children[1].children[0].className, "title-line");
+  assert.equal(options[1].children[1].children[0].className, "title");
+});
+
 test("a site with no saved login gets no popup on focus; the Down key asks for the list", async () => {
   const state = await page({ reply: (message) => message.action === "inline_query" ? { status: "ok", accounts: [] } : { status: "none" } });
   await state.focus(state.password);
