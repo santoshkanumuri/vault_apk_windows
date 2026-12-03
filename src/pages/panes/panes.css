@@ -7,7 +7,9 @@
 .pane-list-column { min-width: 0; min-height: 0; display: flex; }
 .pane-list { flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: var(--s3); }
 
-.pane-list-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: grid; align-content: start; gap: var(--s3); padding-bottom: var(--s5); scrollbar-width: thin; }
+/* Rows as tall as their content (max-content): an automatic row may shrink a list to the space left,
+   because a list clips (overflow: hidden) and so has no minimum height. This box scrolls instead. */
+.pane-list-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: grid; align-content: start; grid-auto-rows: max-content; gap: var(--s3); padding-bottom: var(--s5); scrollbar-width: thin; }
 
 /* Rows: one tab stop, so the row itself takes the focus. Off-screen rows skip layout and paint
    (content-visibility), but stay focusable and readable by screen readers. */
