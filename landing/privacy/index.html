@@ -59,7 +59,7 @@
     <article class="legal">
       <header class="legal__head">
         <h1>Privacy policy</h1>
-        <p class="legal__meta">Effective December 2, 2026.<br>It applies to Nuvori for Android, Nuvori for Wear OS, Nuvori for Windows, the Nuvori Password Fill browser extension, and this website.</p>
+        <p class="legal__meta">Effective December 3, 2026.<br>It applies to Nuvori for Android, Nuvori for Wear OS, Nuvori for Windows, the Nuvori Password Fill browser extension, and this website.</p>
       </header>
 
       <div class="legal__summary">
@@ -68,7 +68,7 @@
           <li><strong>No account, no developer server.</strong> You create a vault on your own device. There is no Nuvori account and no Nuvori server to send it to.</li>
           <li><strong>Encrypted on your devices.</strong> Your passwords, cards, codes, passkeys, notes and photos are encrypted on each of your devices. The developer cannot read them.</li>
           <li><strong>No ads, no analytics, no tracking.</strong> The apps and the extension collect no usage data, crash reports or advertising IDs.</li>
-          <li><strong>The network only for what you turn on, plus website icons and app website checks.</strong> Sync over your Wi-Fi, sync and backup in a hidden folder of your own Google Drive, and codes for your watch. All of it is encrypted before it leaves your device. The browser extension may also fetch the icon of a website you have a login for, without cookies (see section 9). The Windows installer version asks GitHub for its latest version only when you check for updates, or once a day if you turn that on (see section 8). When you open a login saved for an Android app, or an app asks for a passkey, Nuvori may ask the website involved for its public list of apps (see section 7).</li>
+          <li><strong>The network only for what you turn on, plus website icons, app website checks and update checks.</strong> Sync over your Wi-Fi, sync and backup in a hidden folder of your own Google Drive, and codes for your watch. All of it is encrypted before it leaves your device. The browser extension may also fetch the icon of a website you have a login for, without cookies (see section 9). To tell you about updates, the Android app from Google Play asks Google Play on your phone, and the Microsoft Store version of Nuvori for Windows asks the Microsoft Store on your PC (see sections 8 and 13). The Windows installer version asks GitHub for its latest version only when you check for updates, or once a day if you turn that on (see section 8). When you open a login saved for an Android app, or an app asks for a passkey, Nuvori may ask the website involved for its public list of apps (see section 7).</li>
           <li><strong>Nothing is sold or shared.</strong> The developer does not sell, rent or share your data with anyone.</li>
         </ul>
       </div>
@@ -202,8 +202,9 @@
       <section id="windows">
         <h2>8. Nuvori for Windows</h2>
         <ul>
-          <li>The vault is encrypted on your PC, in your Windows user profile. The app uses the network only for the sync described in sections 4 and 5, for the update check below, and for the app website check described in <a href="#app-websites">section 7</a> when you open a login saved for an Android app.</li>
-          <li><strong>Update check (installer version only).</strong> <strong>Check for updates</strong> in Settings &gt; About asks GitHub which version of Nuvori for Windows is the latest. <strong>Check for updates once a day</strong> does the same once a day while Nuvori runs; it is off until you turn it on. GitHub sees your IP address and that the request comes from Nuvori, under <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" rel="noopener" target="_blank">GitHub's privacy statement</a>. Nothing from your vault is sent, and nothing is downloaded or installed. The Microsoft Store version gets its updates from the Store and doesn't do this.</li>
+          <li>The vault is encrypted on your PC, in your Windows user profile. The app uses the network only for the sync described in sections 4 and 5, for the update checks below, and for the app website check described in <a href="#app-websites">section 7</a> when you open a login saved for an Android app.</li>
+          <li><strong>Update check (Microsoft Store version).</strong> Nuvori asks the Microsoft Store on your PC whether an update for Nuvori is waiting: once a day while Nuvori runs, and when you select <strong>Check now</strong> in Settings &gt; About &gt; Check for updates. You can turn off <strong>Check automatically</strong> there. The Store answers the way it does for its own update checks, under Microsoft's privacy statement; Nuvori sends nothing from your vault. When an update is waiting, Nuvori says so once after you unlock and on a card in Settings. <strong>Update</strong> opens Nuvori's page in the Microsoft Store app, and the Store installs it.</li>
+          <li><strong>Update check (installer version).</strong> <strong>Check for updates</strong> in Settings &gt; About asks GitHub which version of Nuvori for Windows is the latest. <strong>Check for updates once a day</strong> does the same once a day while Nuvori runs; it is off until you turn it on. GitHub sees your IP address and that the request comes from Nuvori, under <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" rel="noopener" target="_blank">GitHub's privacy statement</a>. Nothing from your vault is sent, and nothing is downloaded or installed. The Microsoft Store version doesn't ask GitHub.</li>
           <li><strong>Windows Hello</strong> is optional. Turning it on creates a Windows Hello key; Windows keeps its private key and uses it only after your PIN, face or fingerprint. Nuvori never receives your PIN or biometric data.</li>
           <li><strong>Passkeys.</strong> The Microsoft Store version can be a passkey provider in Windows 11. The private keys stay in the encrypted vault.</li>
           <li><strong>Pairing with a camera.</strong> To pair, you can scan your phone's QR code with the PC camera. Camera frames are not saved.</li>
@@ -288,12 +289,13 @@
         <table class="legal__table">
           <thead><tr><th>Company</th><th>When</th></tr></thead>
           <tbody>
-            <tr><td>Google</td><td>Google Play, Google Drive sync and backup, Google sign-in, the Wear OS Data Layer, Android Autofill and Credential Manager, and the tester form.</td></tr>
-            <tr><td>Microsoft</td><td>The Microsoft Store, Windows Hello, Windows passkeys, and the Edge browser.</td></tr>
+            <tr><td>Google</td><td>Google Play (including the Android app's update check, below), Google Drive sync and backup, Google sign-in, the Wear OS Data Layer, Android Autofill and Credential Manager, and the tester form.</td></tr>
+            <tr><td>Microsoft</td><td>The Microsoft Store (including the Store version's update check), Windows Hello, Windows passkeys, and the Edge browser.</td></tr>
             <tr><td>GitHub</td><td>Hosting this website, the app downloads, issue reports, and the Windows installer version's update check when you use it.</td></tr>
             <tr><td>Your browser's maker</td><td>The Chrome Web Store or Firefox Add-ons, and the browser that runs the extension.</td></tr>
           </tbody>
         </table>
+        <p id="play-updates"><strong>Update check (Android app from Google Play).</strong> Only a copy installed from Google Play checks. It asks the Google Play app on your phone whether a newer version of Nuvori is waiting: when Nuvori comes to the front, at most once every 6 hours; when you tap <strong>Check now</strong> in Settings &gt; About &gt; Check for updates; and each time Nuvori opens while an update you started isn't installed yet. You can turn off <strong>Check automatically</strong> there. Google Play answers under Google's privacy statement; Nuvori sends nothing of its own. When an update is waiting, Nuvori says so once after you unlock and on a card in Settings. <strong>Update</strong> runs Google Play's own update screens. A copy installed any other way makes no update check, and the Android app never asks GitHub.</p>
       </section>
 
       <section id="retention">
