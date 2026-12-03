@@ -12,10 +12,13 @@ import { api, type TrashedItem } from "../lib/api";
 import { typeLabel } from "../lib/entries";
 import { formatDateTime, relativeTime } from "../lib/format";
 import { TRASH_DAYS } from "../lib/trash";
+import { isKeptPasskey } from "../lib/passkeyTrash";
+import { passkeyTrashText } from "../text/passkey-trash";
+import { TrashPasskeyRow } from "./TrashPasskeyRow";
 import { codeText, strings } from "../strings";
 
 function label(item: TrashedItem): string {
-  return item.itemType === "NOTE" ? "Note" : typeLabel(item.itemType);
+  return item.itemType === "NOTE" ? "Note" : item.itemType === "PASSKEY" ? passkeyTrashText.passkey : typeLabel(item.itemType);
 }
 
 function daysLeft(item: TrashedItem, now: number): string {
@@ -30,6 +33,7 @@ function daysLeft(item: TrashedItem, now: number): string {
  * (`reason: "join"`). They stay until the person restores or deletes them.
  * And versions from a paired device that had not applied when this PC was removed from the group
  * (`reason: "removal"`, local_recovery.rs). They stay 30 days like a deleted item.
+ * A passkey comes back as itself, under its own credential ID (TrashPasskeyRow, passkey_trash.rs).
  */
 export function TrashPage() {
   const toast = useToast();
@@ -46,7 +50,8 @@ export function TrashPage() {
       const restored = await api.restoreTrashed(item.id);
       await refresh();
       await trash.reload();
-      const open = restored.kind === "note"
+      const open = restored.kind === "passkey" ? () => void router.navigate({ page: "codes" })
+        : restored.kind === "note"
         ? () => void router.navigate({ page: "note", id: restored.id })
         : () => void router.navigate({ page: "item", id: restored.id });
       toast.success(item.reason === "join" ? codeText.thisPcSVersionRestoredAs(label(item).toLowerCase())
@@ -69,7 +74,8 @@ export function TrashPage() {
   };
 
   const empty = async () => {
-    if (!(await confirm({ title: codeText.emptyRecentlyDeleted, message: codeText.thisPcForgetsAllDeletedItems(items.length), confirmLabel: strings.empty, danger: true }))) return;
+    const message = codeText.thisPcForgetsAllDeletedItems(items.length) + (items.some(isKeptPasskey) ? ` ${passkeyTrashText.emptyWarning}` : "");
+    if (!(await confirm({ title: codeText.emptyRecentlyDeleted, message, confirmLabel: strings.empty, danger: true }))) return;
     try {
       await api.emptyTrash();
       await trash.reload();
@@ -93,10 +99,10 @@ export function TrashPage() {
         </StatusBanner>
       )}
       {trash.loading && !trash.data ? <div className="card card-padded center"><Spinner label={strings.loading} /></div>
-        : items.length === 0 ? <div className="card"><EmptyState icon={ArchiveRestore} title={strings.nothingDeletedRecently} body={codeText.deletedPasswordsCardsCodesAndNotes(TRASH_DAYS)} /></div>
+        : items.length === 0 ? <div className="card"><EmptyState icon={ArchiveRestore} title={strings.nothingDeletedRecently} body={passkeyTrashText.emptyBody(TRASH_DAYS)} /></div>
         : (
           <ul className="card list trash-list">
-            {items.map((item) => (
+            {items.map((item) => isKeptPasskey(item) ? <TrashPasskeyRow key={item.id} item={item} now={now} onRestore={() => void restore(item)} onForgotten={trash.reload} /> : (
               <li key={item.id} className="trash-row">
                 <Avatar title={item.title || "?"} />
                 <span className="trash-text">
@@ -116,7 +122,7 @@ export function TrashPage() {
             ))}
           </ul>
         )}
-      <p className="detail-meta">{strings.keptOnThisPcOnlyPhotos}</p>
+      <p className="detail-meta">{passkeyTrashText.footnote}</p>
     </div>
   );
 }

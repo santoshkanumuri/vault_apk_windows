@@ -1104,6 +1104,8 @@ fn materialize(
                 }
                 transaction.execute("INSERT OR IGNORE INTO local_passkeys (id, rp_id, data_json) VALUES (?1, ?2, ?3)",
                     params![operation.entity_id, passkey["rpId"].as_str(), serde_json::to_string(passkey)?])?;
+                // Restored on another device: a copy this PC kept has nothing left to restore.
+                crate::passkey_trash::forget_kept(transaction, &operation.entity_id)?;
             } else if operation.entity_type == "group" {
                 let group = &payload["group"];
                 transaction.execute(
@@ -1237,6 +1239,8 @@ fn materialize(
             } else if operation.entity_type == "photo_cover" {
                 // Android never deletes a cover record; nothing to materialize.
             } else if operation.entity_type == "passkey" {
+                // A paired device deleted it: this PC keeps a copy in Recently deleted.
+                crate::passkey_trash::keep(transaction, &operation.entity_id, local_now(), true)?;
                 transaction.execute(
                     "DELETE FROM local_passkeys WHERE id = ?1",
                     [&operation.entity_id],
