@@ -446,4 +446,90 @@
     if (btn) { e.preventDefault(); btn.click(); }
   });
 
+  /* ---------- Settings and other apps ---------- */
+  /* The engine's own test, for data-enable-when (several expressions, all must hold). */
+  function holds(mock, expr) {
+    var e = expr.trim(), ne = e.indexOf("!="), eq = e.indexOf("=");
+    if (e.charAt(0) === "!") return !on(M.get(mock, e.slice(1)));
+    if (ne > 0) return String(M.get(mock, e.slice(0, ne))) !== e.slice(ne + 2);
+    if (eq > 0) return String(M.get(mock, e.slice(0, eq))) === e.slice(eq + 1);
+    return on(M.get(mock, e));
+  }
+  /* Appearance: each swatch carries its colors in data-pal; the picker and its preview take the chosen ones. */
+  var PAL = { aacc: ["--acc-l", "--onacc-l", "--acc-d", "--onacc-d"],
+    asurf: ["--bg-l", "--card-l", "--line-l", "--text-l", "--muted-l", "--bg-d", "--card-d", "--line-d", "--text-d", "--muted-d"] };
+  function paint(mock) {
+    mock.querySelectorAll("[data-appearance]").forEach(function (box) {
+      Object.keys(PAL).forEach(function (key) {
+        var b = mock.querySelector('[data-set="' + key + "=" + M.get(mock, key) + '"][data-pal]');
+        if (!b) return;
+        b.getAttribute("data-pal").split(" ").forEach(function (v, i) { box.style.setProperty(PAL[key][i], v); });
+      });
+    });
+    mock.querySelectorAll("[data-appearance-reset]").forEach(function (b) { b.hidden = M.get(mock, "aacc") === "green" && M.get(mock, "asurf") === "sage"; });
+  }
+  document.addEventListener("mk:state", function (e) {
+    var mock = e.target, key = e.detail.key;
+    if (key === "aacc" || key === "asurf") paint(mock);
+    /* A toast that names the current value: data-toast-on-tpl="Quick search: {sqsk}". */
+    mock.querySelectorAll("[data-toast-on-tpl]").forEach(function (el) {
+      el.setAttribute("data-toast-on", el.getAttribute("data-toast-on-tpl").replace(/\{(\w+)\}/g, function (_, k) { return M.get(mock, k); }));
+    });
+    mock.querySelectorAll("[data-enable-when]").forEach(function (el) {
+      el.disabled = !el.getAttribute("data-enable-when").split(" ").every(function (x) { return holds(mock, x); });
+    });
+    mock.querySelectorAll("select[data-select]").forEach(function (sel) { sel.value = String(M.get(mock, sel.getAttribute("data-select"))); });
+  });
+  /* Selects: a toast for the new value (data-change-toast, with {v}, and data-change-toast-0 for off), and
+     data-select with data-confirm: that one value asks first, through the hidden button data-confirm-for opens. */
+  document.addEventListener("change", function (e) {
+    var t = e.target instanceof Element ? e.target : null, mock = t && mockOf(t);
+    if (!mock || !t.matches("select")) return;
+    var key = t.getAttribute("data-select");
+    if (key) {
+      var before = String(M.get(mock, key));
+      if (t.value === t.getAttribute("data-confirm") && before !== t.value) {
+        t.value = before;
+        var opener = mock.querySelector('[data-confirm-for="' + key + '"]');
+        if (opener) opener.click();
+        return;
+      }
+      M.set(mock, key, t.value);
+    }
+    var tpl = t.getAttribute("data-change-toast");
+    if (tpl) M.toast(mock, (t.value === "0" && t.getAttribute("data-change-toast-0")) || tpl.replace("{v}", t.value));
+  });
+  /* Change master password: the button waits for the current password, 12 characters and a match, as in the app. */
+  document.addEventListener("input", function (e) {
+    var t = e.target instanceof Element ? e.target : null, form = t && t.closest("[data-mp-form]");
+    if (!form) return;
+    var v = function (k) { var i = form.querySelector('[data-mp="' + k + '"]'); return i ? i.value : ""; };
+    var cur = v("cur"), next = v("new"), conf = v("conf"), mismatch = conf !== "" && conf !== next && conf.length >= next.length;
+    form.querySelectorAll("[data-mp-mismatch]").forEach(function (el) { el.hidden = !mismatch; });
+    form.querySelectorAll("[data-mp-submit]").forEach(function (b) { b.disabled = !cur || next.length < 12 || next !== conf; });
+  });
+  /* Closing it, by Cancel or by changing the password, empties it again. */
+  document.addEventListener("click", function (e) {
+    var t = e.target instanceof Element ? e.target.closest("[data-close]") : null, form = t && t.closest("[data-mp-form]");
+    if (!form) return;
+    form.querySelectorAll("[data-mp]").forEach(function (i) { i.value = ""; });
+    form.querySelectorAll("[data-mp-mismatch]").forEach(function (el) { el.hidden = true; });
+    form.querySelectorAll("[data-mp-submit]").forEach(function (b) { b.disabled = true; });
+  });
+  /* Auto-type: "types" the login into the sample app, and signs in there when Press Enter after typing is on. */
+  document.addEventListener("click", function (e) {
+    var t = e.target instanceof Element ? e.target.closest("[data-autotype]") : null, mock = t && mockOf(t);
+    if (!mock) return;
+    var parts = t.getAttribute("data-autotype").split("|");
+    M.set(mock, "atuser", parts[0]);
+    M.set(mock, "atpw", new Array(parts[1].length + 1).join("•"));
+    M.set(mock, "atsigned", on(M.get(mock, "atenter")));
+  });
+  document.addEventListener("keydown", function (e) {
+    var t = e.target instanceof Element ? e.target : null, mock = t && mockOf(t);
+    if (!mock || !(e.ctrlKey && e.shiftKey) || e.altKey || e.key.toLowerCase() !== "u") return;
+    var btn = Array.prototype.filter.call(mock.querySelectorAll("[data-at-shortcut]"), function (b) { return b.offsetParent !== null || !b.closest("[hidden]"); })[0];
+    if (btn) { e.preventDefault(); btn.click(); }
+  });
+
 })();
