@@ -725,3 +725,252 @@
 
   document.addEventListener("mk:reset", (e) => { picks.delete(e.target); sessions.delete(e.target); });
 })();
+
+/* ---------- Settings, imports and the watch (settings-and-watch/) ----------
+   Light mode and colors repaint the example's frame, the strength line follows what you type, Help keeps one answer open,
+   and two lines count what's left. Like the rest, it only answers presses and typing. */
+(() => {
+  "use strict";
+  const NM = () => window.NuvoriMock;
+  if (!NM()) return;
+  const figOf = (el) => (el && el.closest ? el.closest("figure.mk") : null);
+  const get = (fig, k) => NM().get(fig, k);
+  const set = (fig, k, v) => NM().set(fig, k, v);
+  const on = (v) => !(v === undefined || v === null || v === false || v === "" || v === "0" || v === 0 || v === "false");
+  const busy = new WeakSet();
+
+  // AppearancePalette.kt (generated there from nuvori-appearance-v1.json): dark and light tones.
+  // Accent: primary, onPrimary, primaryContainer, onPrimaryContainer.
+  const ACCENTS = {
+    green: { d: "#78d47b #09210b #173b1b #b9f3b9", l: "#2e7034 #ffffff #b9f3b9 #08210a" },
+    lime: { d: "#80b12c #131f01 #27380a #cfeeaa", l: "#4d6e0e #ffffff #cfeeaa #131f01" },
+    gold: { d: "#b89d1b #211a00 #3b3102 #f2e29f", l: "#766300 #ffffff #f2e29f #211a01" },
+    amber: { d: "#d78e10 #281600 #472b00 #fedbb0", l: "#8a5a08 #ffffff #ffdbaf #281700" },
+    orange: { d: "#f17e32 #2e1101 #4e250a #ffd8c4", l: "#a24b02 #ffffff #ffd8c4 #2e1201" },
+    red: { d: "#fc7367 #300f0c #50211d #ffd6d1", l: "#b8332f #ffffff #ffd6d1 #300f0c" },
+    rose: { d: "#ef7791 #2e0f16 #4e212b #fed5db", l: "#ad3b59 #ffffff #fed5db #2f0e16" },
+    pink: { d: "#e779b0 #2b0f1e #4b2237 #fed3e6", l: "#a24175 #ffffff #ffd3e6 #2d0e1e" },
+    magenta: { d: "#dd78d5 #281027 #462343 #fed0f9", l: "#9b4095 #ffffff #fed0f9 #291027" },
+    purple: { d: "#c084ea #22132d #3d264d #edd8fe", l: "#834ba8 #ffffff #edd7fe #23122e" },
+    violet: { d: "#a48df9 #1b1531 #332a53 #e1dcfe", l: "#6d51bb #ffffff #e1dcfe #1c1532" },
+    indigo: { d: "#8797f6 #141830 #282e52 #d8e0ff", l: "#4f59c1 #ffffff #d9e0fe #141834" },
+    blue: { d: "#64a1ee #0b1b2f #1c3350 #cfe3fe", l: "#1a64b8 #ffffff #cee3ff #071b34" },
+    sky: { d: "#46aad9 #041e2a #103648 #c1e8fe", l: "#076b91 #ffffff #c0e8fe #001e2c" },
+    teal: { d: "#3ab3ad #02201e #0b3a37 #b1efea", l: "#11706c #ffffff #adf0eb #00201f" },
+    graphite: { d: "#999fa6 #191b1c #303235 #dee2e6", l: "#5f656b #ffffff #dde2e7 #191b1d" },
+  };
+  // Surface: background, containerLow, container, containerHigh, containerHighest, hover, text, muted, subtle, outline,
+  // hairline, secondary, onSecondary, secondaryContainer, onSecondaryContainer, tertiary.
+  const SURFACES = {
+    sage: { d: "#050705 #0a0d0a #0c100c #131913 #192019 #202a20 #f0f4ed #bec9bb #8e998b #879184 #2a332a #b8ccb5 #243424 #334832 #d4e8d0 #c6cbb8", l: "#f8faf5 #ffffff #ffffff #eef2eb #e7ede4 #dde5da #181d17 #424940 #5f675d #727970 #d3dbd0 #536451 #ffffff #d6e8d2 #111f11 #5d6253" },
+    neutral: { d: "#060606 #0c0c0c #0f0f0f #171717 #1e1e1e #272727 #f2f2f2 #c5c5c5 #959595 #8d8d8d #303030 #c5c5c5 #2f2f2f #414141 #e1e1e1 #c8c8c8", l: "#f9f9f9 #ffffff #ffffff #f0f0f0 #ebebeb #e2e2e2 #1b1b1b #464646 #646464 #767676 #d8d8d8 #5e5e5e #ffffff #e2e2e2 #1b1b1b #5f5f5f" },
+    slate: { d: "#080c12 #0e1218 #0f151d #131d29 #182331 #1c2b3f #ecf3fc #b8c7d9 #8897a9 #828fa0 #263446 #afc8e7 #19304d #2b4361 #cfe3fe #b2cddb", l: "#f5faff #ffffff #ffffff #eaf1fa #e3ecf7 #d8e3f2 #161c24 #3e4753 #5b6573 #6e7783 #ced9e8 #4c607a #ffffff #cfe4ff #0c1b2f #4d636f" },
+    stone: { d: "#0e0a06 #14100b #18130c #211a10 #292014 #342816 #f7f2ea #cfc3b3 #9f9383 #978c7d #3c3121 #d7c2a6 #3f2b0c #543d1a #f3dec1 #dac3b7", l: "#fcf9f3 #ffffff #ffffff #f5f0e8 #f1eae0 #eae1d4 #201a13 #4d453b #6c6357 #7d756b #e0d7ca #6d5b44 #ffffff #f2dfc5 #251805 #6d5b52" },
+    ocean: { d: "#051013 #091619 #07191e #042229 #042930 #0a313a #e6f6fa #aaccd5 #799ca5 #74949c #143a42 #99d0de #003640 #0f4955 #b4ecfa #a8d2cf", l: "#f1fbfe #ffffff #ffffff #e4f4f8 #daeff5 #cee8ee #0e1e22 #344b51 #506970 #657b81 #c4dee4 #326774 #ffffff #b5edfb #001f26 #446765" },
+    midnight: { d: "#0c111e #111625 #11182c #171f36 #1d253c #242d45 #edf2ff #b9c5e3 #8995b2 #828daa #2b354d #b4c5ed #222d4d #344062 #d5e1fe #b0cce4", l: "#f7f9ff #ffffff #ffffff #ebf0ff #e3ebff #d7e2fd #151b2a #3d465d #5a647d #6d768d #cdd8f3 #505d81 #ffffff #d6e2ff #0f1937 #496377" },
+    plum: { d: "#130c14 #19121b #1d131f #27182a #2f1d31 #37253a #f8effa #d2bdd4 #a18da4 #99869c #3f2d42 #d8b9dd #3d2441 #513755 #f5d5f9 #cbc3e3", l: "#fdf7fe #ffffff #ffffff #f6edf8 #f3e6f4 #ecdcee #211822 #4e4150 #6d5f6f #7e7280 #e2d2e4 #6f5373 #ffffff #f5d5fa #27112a #625b74" },
+    mocha: { d: "#150c06 #1b110b #20130a #2c180a #341e0d #3d2615 #fdf0e7 #dbbfad #ab8f7c #a18877 #462e1d #e5bca1 #46260e #5a3921 #ffd9c0 #e4beb7", l: "#fff8f3 #ffffff #ffffff #fbeee5 #f9e7dc #f3ddcf #241810 #544237 #746052 #857367 #e9d3c5 #79553d #ffffff #fedac2 #2d1300 #765751" },
+  };
+  const ACC_VARS = ["--mk-primary", "--mk-on-primary", "--mk-pc", "--mk-opc"];
+  const SUR_VARS = { 0: "--mk-bg", 2: "--mk-surface", 3: "--mk-surface-high", 4: "--mk-surface-2", 5: "--mk-hover", 6: "--mk-text",
+    7: "--mk-muted", 8: "--mk-subtle", 9: "--mk-outline", 10: "--mk-hairline", 13: "--mk-sc", 14: "--mk-osc" };
+  const html = document.documentElement;
+  const mq = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+  const siteDark = () => html.dataset.theme === "dark" || (html.dataset.theme !== "light" && Boolean(mq && mq.matches));
+  const appDark = (app) => app.classList.contains("mk-dark") || (!app.classList.contains("mk-light") && siteDark());
+  // Android draws light hairlines 10% darker than the palette's (NuvoriDesign.kt), as the kit does for the default colors.
+  const darker = (hex) => "#" + [1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * 0.9).toString(16).padStart(2, "0")).join("");
+  const appOf = (fig) => fig.querySelector(".mk-app[data-an-colors]");
+
+  /** Accent and background: the app's own tones for the frame's light or dark, set on the frame. Green on sage is the kit's own. */
+  function paint(fig) {
+    const app = appOf(fig);
+    if (!app) return;
+    const p = app.dataset.anColors, acc = get(fig, p + ".accent") || "green", sur = get(fig, p + ".surface") || "sage";
+    const custom = acc !== "green" || sur !== "sage";
+    if (on(get(fig, p + ".custom")) !== custom) set(fig, p + ".custom", custom);
+    const names = ACC_VARS.concat(Object.values(SUR_VARS));
+    if (!custom) { names.forEach((n) => app.style.removeProperty(n)); return; }
+    const mode = appDark(app) ? "d" : "l";
+    const a = (ACCENTS[acc] || ACCENTS.green)[mode].split(" "), s = (SURFACES[sur] || SURFACES.sage)[mode].split(" ");
+    ACC_VARS.forEach((n, i) => app.style.setProperty(n, a[i]));
+    Object.keys(SUR_VARS).forEach((i) => {
+      const n = SUR_VARS[i];
+      app.style.setProperty(n, n === "--mk-hairline" && mode === "l" ? darker(s[i]) : s[i]);
+    });
+  }
+  /** Until the visitor flips Light mode, the frame follows the site, and the switch says which it is. */
+  function syncTheme(fig) {
+    const app = appOf(fig);
+    if (!app) return;
+    const p = app.dataset.anColors;
+    if (get(fig, p + ".theme") === undefined && app.querySelector("[data-an-lightsw]")) {
+      const light = !siteDark();
+      if (on(get(fig, p + ".light")) !== light) set(fig, p + ".light", light);
+    }
+    paint(fig);
+  }
+  /** A choice that asks first (After 1 week): checked from the state, not from the press. */
+  function checks(fig) {
+    fig.querySelectorAll("[data-an-check]").forEach((r) => {
+      const at = r.dataset.anCheck.indexOf("="), yes = String(get(fig, r.dataset.anCheck.slice(0, at))) === r.dataset.anCheck.slice(at + 1);
+      r.setAttribute("aria-checked", String(yes));
+      const group = yes ? r.closest('[role="radiogroup"]') : null;
+      if (group) group.querySelectorAll('[role="radio"]').forEach((x) => { x.tabIndex = x === r ? 0 : -1; });
+    });
+  }
+  /** Recently deleted: the empty line, and how many Empty forgets. */
+  function trash(fig, p) {
+    if (get(fig, p + ".t1") === undefined) return;
+    const left = ["t1", "t2", "t3"].filter((k) => !on(get(fig, `${p}.${k}`))).length;
+    if (on(get(fig, p + ".dnone")) !== (left === 0)) set(fig, p + ".dnone", left === 0);
+    const msg = left === 1 ? "This phone forgets 1 deleted item. You can't undo this." : `This phone forgets all ${left} deleted items. You can't undo this.`;
+    if (get(fig, p + ".dmsg") !== msg) set(fig, p + ".dmsg", msg);
+  }
+  function refresh(fig) {
+    const app = appOf(fig);
+    if (!app || busy.has(fig)) return;
+    busy.add(fig);
+    try { syncTheme(fig); checks(fig); trash(fig, app.dataset.anColors); } finally { busy.delete(fig); }
+  }
+
+  /* The master password check. The app runs zxcvbn on the phone with your name and email; this is a short stand-in
+     that knows a few of the same patterns, and gives the app's reasons (MasterPasswordCheckUi.kt). */
+  const MIN = 12;
+  const COMMON = ["password", "qwerty", "letmein", "welcome", "iloveyou", "sunshine", "football", "baseball", "dragon", "monkey", "princess",
+    "starwars", "whatever", "trustno", "superman", "batman", "shadow", "master", "freedom", "admin", "abc", "login", "secret", "summer", "winter"];
+  const NAMES = ["michael", "jennifer", "jessica", "ashley", "daniel", "matthew", "andrew", "joshua", "elizabeth", "christopher", "charlie", "maria"];
+  const REASON = {
+    personal: "Your name, your email or the word Nuvori is easy to guess.",
+    common: "This is one of the most common passwords.",
+    changed: "A common password with a capital or a swap like @ for a is still easy to guess.",
+    year: "A common word plus a year is easy to guess.",
+    numbers: "A common word with numbers or symbols added is easy to guess.",
+    word: "A single word is easy to guess.",
+    names: "Names are easy to guess.",
+    keyboard: "Keyboard patterns like qwerty are easy to guess.",
+    repeats: "Repeats like aaa or abcabc are easy to guess.",
+    sequence: "Sequences like abc or 6543 are easy to guess.",
+    dates: "Dates and years are easy to guess.",
+    simple: "This is too short or simple to hold up to guessing.",
+  };
+  function sequence(s) {
+    for (let i = 0; i + 3 < s.length; i++) {
+      const d = s.charCodeAt(i + 1) - s.charCodeAt(i);
+      if ((d === 1 || d === -1) && s.charCodeAt(i + 2) - s.charCodeAt(i + 1) === d && s.charCodeAt(i + 3) - s.charCodeAt(i + 2) === d && /[a-z0-9]/.test(s[i])) return true;
+    }
+    return false;
+  }
+  function strength(pw) {
+    if (!pw) return { hint: "", ok: false };
+    if (pw.length < MIN) return { hint: `Use at least ${MIN} characters.`, ok: false };
+    const low = pw.toLowerCase();
+    const leet = (x) => x.replace(/[@4]/g, "a").replace(/3/g, "e").replace(/[1!]/g, "i").replace(/0/g, "o").replace(/[$5]/g, "s");
+    const plain = leet(low), raw = low.replace(/[\d\W_]+$/, ""), tail = low.slice(raw.length), core = leet(raw);
+    const parts = plain.split(/[^a-z]+/);
+    let why = null;
+    if (/nuvori|northwind|adapark|ada\.park/.test(plain) || parts.includes("ada") || parts.includes("park")) why = "personal";
+    else if (COMMON.includes(core)) why = raw !== core || pw !== low ? "changed" : tail ? "numbers" : "common";
+    else if (/qwert|asdf|zxcv|yxcv|azerty|1qaz|2wsx|uiop|hjkl/.test(low)) why = "keyboard";
+    else if (/(.)\1\1/.test(low) || /^(.{2,})\1+$/.test(low) || /(.{4,})\1/.test(low)) why = "repeats";
+    else if (sequence(low)) why = "sequence";
+    else if (NAMES.includes(core)) why = "names";
+    else if (/^[a-z]+$/.test(core) && /^[\W_]*(19|20)\d\d[\W_]*$/.test(tail)) why = "year";
+    else if (/^[a-z]+$/.test(core) && tail && core.length < 12) why = "numbers";
+    else if (/^[a-z]+$/.test(plain) && plain.length < 20) why = "word";
+    else if (/^[\d\s/.:-]+$/.test(low)) why = "dates";
+    else if (new Set(low).size < 6) why = "simple";
+    if (why) return { hint: `${REASON[why]} Try four or more random words.`, ok: false };
+    const words = pw.trim().split(/[\s\-._]+/).filter((w) => w.length >= 3).length;
+    return { hint: words >= 4 || pw.length >= 20 ? "Strength: Very strong." : "Strength: Strong.", ok: true };
+  }
+  function checkForm(scope) {
+    const cur = scope.querySelector("[data-an-cur]"), nw = scope.querySelector("[data-an-new]"), cf = scope.querySelector("[data-an-confirm]");
+    if (!nw || !cf) return;
+    const r = strength(nw.value), hint = scope.querySelector("[data-an-new-hint]"), mh = scope.querySelector("[data-an-confirm-hint]");
+    if (hint && hint.textContent !== r.hint) hint.textContent = r.hint;
+    const mismatch = cf.value !== "" && cf.value !== nw.value;
+    if (mh) mh.textContent = mismatch ? "Passwords don't match." : "";
+    cf.setAttribute("aria-invalid", String(mismatch));
+    const ok = (!cur || cur.value !== "") && r.ok && cf.value === nw.value;
+    scope.querySelectorAll("[data-an-submit]").forEach((b) => { b.disabled = !ok; });
+  }
+  function checkAny(scope) {
+    const fields = [...scope.querySelectorAll("[data-an-any]")];
+    scope.querySelectorAll("[data-an-submit]").forEach((b) => { b.disabled = !fields.every((f) => f.value !== ""); });
+  }
+  function clearForm(o) {
+    o.querySelectorAll("[data-an-cur],[data-an-new],[data-an-confirm],[data-an-any]").forEach((i) => {
+      i.value = ""; i.type = "password"; i.removeAttribute("aria-invalid");
+    });
+    o.querySelectorAll("[data-an-showpw]").forEach((b) => {
+      b.setAttribute("aria-label", "Show " + (b.dataset.anWhat || "password"));
+      const i = b.querySelector(".mi"); if (i) i.className = "mi mi-eye";
+    });
+    o.querySelectorAll("[data-an-new-hint],[data-an-confirm-hint]").forEach((h) => { h.textContent = ""; });
+    o.querySelectorAll("[data-an-submit]").forEach((b) => { b.disabled = true; });
+  }
+
+  const quantity = (n, noun) => `${n} ${n === 1 ? noun : noun + "s"}`;
+  /** VaultViewModel.confirmPasswordImport's message, from the sample file and the choices made. */
+  function importDone(fig, p) {
+    const added = ["i1", "i2"].filter((k) => on(get(fig, `${p}.${k}`))).length;
+    const updated = ["d1", "d2"].filter((k) => get(fig, `${p}.${k}`) === "use").length;
+    const codes = on(get(fig, `${p}.i2`)) ? 1 : 0;
+    NM().toast(fig, `Added ${quantity(added, "login")} and updated ${updated}. Skipped ${quantity(1, "duplicate")} and ` +
+      `${quantity(2 - updated, "incoming password change")}. ` + (codes ? `Also added ${quantity(codes, "code")}. ` : "") +
+      "Delete the readable export file after checking your logins.", added + updated + codes > 0 ? "ok" : "info");
+  }
+
+  document.addEventListener("click", (e) => {
+    const t = e.target.closest ? e.target.closest("button") : null, fig = figOf(t);
+    if (!t || !fig) return;
+    if (t.matches("[data-an-lightsw]")) {
+      const p = t.dataset.toggle.replace(/\.light$/, "");
+      set(fig, p + ".theme", on(get(fig, p + ".light")) ? "light" : "dark");
+    }
+    if (t.matches("[data-an-help]")) {
+      const at = t.dataset.anHelp.indexOf("="), k = t.dataset.anHelp.slice(0, at), v = t.dataset.anHelp.slice(at + 1);
+      const open = String(get(fig, k)) === v;
+      set(fig, k, open ? "" : v);
+      fig.querySelectorAll("[data-an-help]").forEach((b) => b.setAttribute("aria-expanded", String(!open && b === t)));
+    }
+    if (t.matches("[data-an-import]")) importDone(fig, t.dataset.anImport);
+  });
+
+  document.addEventListener("input", (e) => {
+    const i = e.target, scope = i.closest ? i.closest("[data-overlay]") : null;
+    if (!scope) return;
+    if (i.matches("[data-an-cur],[data-an-new],[data-an-confirm]")) checkForm(scope);
+    if (i.matches("[data-an-any]")) checkAny(scope);
+  });
+
+  document.addEventListener("mk:state", (e) => {
+    const fig = e.target, key = (e.detail || {}).key;
+    if (!key || busy.has(fig) || !appOf(fig)) return;
+    busy.add(fig);
+    try {
+      checks(fig);
+      if (/\.(accent|surface|theme)$/.test(key)) paint(fig);
+      if (/\.t[123]$/.test(key)) trash(fig, key.slice(0, key.indexOf(".")));
+    } finally { busy.delete(fig); }
+  });
+
+  document.addEventListener("mk:close", (e) => {
+    const fig = e.target, name = (e.detail || {}).overlay;
+    if (!appOf(fig) || !name) return;
+    const o = [...fig.querySelectorAll("[data-overlay]")].find((x) => x.dataset.overlay === name);
+    if (o && o.querySelector("[data-an-new],[data-an-any]")) clearForm(o);
+    // A dialog opened from Android's file picker: the picker has gone, so focus goes back to the button that opened it.
+    const back = [...fig.querySelectorAll("[data-an-return]")].find((b) => b.dataset.anReturn === name && b.getClientRects().length);
+    const a = document.activeElement;
+    if (back && (!a || a === document.body || !a.getClientRects().length || !fig.contains(a))) back.focus({ preventScroll: true });
+  });
+
+  document.addEventListener("mk:reset", (e) => refresh(e.target));
+
+  const all = () => document.querySelectorAll("figure.mk").forEach(refresh);
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", all); else all();
+  new MutationObserver(all).observe(html, { attributes: true, attributeFilter: ["data-theme"] });
+  if (mq) { if (mq.addEventListener) mq.addEventListener("change", all); else if (mq.addListener) mq.addListener(all); }
+})();
