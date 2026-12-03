@@ -28,6 +28,7 @@ import { useToast } from "../app/toast";
 import { useSiteIconsSetting } from "../app/siteIcons";
 import { SignInsSettingRow } from "./signins/SignInsPage";
 import { AuthenticatorImportRow } from "./AuthenticatorImport";
+import { PlainExportRows } from "./PlainExport";
 import { RestoreBackupRow } from "./RestoreBackup";
 import { useVault } from "../app/vault";
 import { api, type Browser, type BrowserFamily, type BrowserStatus, type BuildStatus, type PasskeyProviderState, type AutoTypeStatus, type QuickSearchStatus } from "../lib/api";
@@ -130,6 +131,7 @@ export function SettingsPage({ section }: { section?: string }) {
         <AuthenticatorImportRow />
         <SettingsRow icon={ArchiveRestore} title={strings.recentlyDeleted} description={strings.restoreItemsDeletedInTheLast2} onClick={() => void router.navigate({ page: "trash" })} />
         <BackupRow />
+        <PlainExportRows />
         <SettingsRow icon={CloudUpload} title={driveBackupText.cardTitle} description={driveBackupText.pageRow}
           onClick={() => void router.navigate({ page: "backups" })} />
         <RestoreBackupRow />

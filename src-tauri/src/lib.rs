@@ -54,6 +54,8 @@ pub mod passkey_requests;
 pub mod passkeys;
 pub mod payload;
 pub mod photo_blobs;
+mod plain_export;
+mod plain_export_save;
 pub mod portable_backup;
 pub mod progress;
 pub mod protocol;
@@ -4010,6 +4012,8 @@ pub fn run() {
             forget_trashed,
             empty_trash,
             export_backup,
+            plain_export_save::export_logins_csv,
+            plain_export_save::export_codes_text,
             restore_choose_file,
             restore_open_backup,
             restore_replace_vault,
