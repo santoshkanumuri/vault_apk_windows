@@ -9,7 +9,7 @@ import { useVault } from "../../app/vault";
 import { api, type PasskeySummary, type VaultGroup } from "../../lib/api";
 import { categories, foldersFor, sortItems, type SortMode } from "../../lib/entries";
 import { groupCode, relativeTime } from "../../lib/format";
-import { buildIndex, matchesFilter } from "../../lib/search";
+import { buildIndex } from "../../lib/search";
 import { iconHints } from "../../lib/siteIcons";
 import { codeText, strings } from "../../strings";
 import { TopbarTools } from "../../app/topbar";
@@ -73,7 +73,6 @@ export function EntriesColumn({ category, listKey, controller, apiRef }: ColumnP
   const { entries, groups, passkeyIds, loaded } = useVault();
   const mostUsed = useMostUsedLogins(category === "logins");
   const { navigate } = useRouter();
-  const [filter, setFilter] = useListState(listKey, "filter", "");
   const [folderId, setFolderId] = useListState(listKey, "folder", "");
   const [sort, setSort] = useListState<SortMode>(listKey, "sort", "recent");
   const [source, setSource] = useListState<LoginSource>(listKey, "source", "all");
@@ -87,14 +86,14 @@ export function EntriesColumn({ category, listKey, controller, apiRef }: ColumnP
   const docs = useMemo(() => buildIndex(ofType, []), [ofType]);
   const rows = useMemo<PaneRow[]>(() => {
     const matched = docs.filter((doc) => doc.kind === "entry" && (!folderId || doc.entry.groupIds?.includes(folderId))
-      && matchesLoginSource(doc.entry, bySource) && matchesFilter(doc, filter));
+      && matchesLoginSource(doc.entry, bySource));
     const subtitles = new Map(matched.map((doc) => [doc.id, doc.subtitle]));
     return sortItems(matched.map((doc) => doc.kind === "entry" ? doc.entry : null).filter((entry) => entry !== null), sort).map((entry) => ({
       id: entry.id, title: entry.title || codeText.untitled, subtitle: subtitles.get(entry.id) ?? "", favorite: entry.favorite,
       passkey: entry.type === "PASSWORD" && passkeyIds.has(entry.id), mostUsed: entry.type === "PASSWORD" && mostUsed.has(entry.id), entry,
       avatar: <Avatar title={entry.title || info.label} {...iconHints(entry, entries)} />
     }));
-  }, [docs, folderId, filter, sort, passkeyIds, mostUsed, entries, info.label, bySource]);
+  }, [docs, folderId, sort, passkeyIds, mostUsed, entries, info.label, bySource]);
 
   // A new item replaces what the pane shows (asking first about unsaved changes there).
   const add = () => void navigate({ page: "edit", category }, { above: listKey });
@@ -112,7 +111,7 @@ export function EntriesColumn({ category, listKey, controller, apiRef }: ColumnP
     <PaneColumn listKey={listKey} title={info.label} count={loaded && ofType.length ? searchText.count(rows.length, ofType.length) : undefined} toolbar={toolbar} editing={controller.editing}>
       {!loaded ? <div className="card card-padded center"><Spinner label={strings.loading} /></div>
         : ofType.length === 0 ? <div className="card"><EmptyState icon={info.icon} title={codeText.noYet(info.label.toLowerCase())} body={codeText.addYourFirstToKeepIt(info.singular)} action={<Button variant="primary" icon={Plus} onClick={add}>{codeText.add(info.singular)}</Button>} /></div>
-        : rows.length === 0 ? <div className="card"><EmptyState icon={SearchX} title={strings.noMatches} body={searchText.noneMatch} action={<Button onClick={() => { setFilter(""); setFolderId(""); setSource("all"); }}>{strings.clearFilters}</Button>} /></div>
+        : rows.length === 0 ? <div className="card"><EmptyState icon={SearchX} title={strings.noMatches} body={searchText.noneMatch} action={<Button onClick={() => { setFolderId(""); setSource("all"); }}>{strings.clearFilters}</Button>} /></div>
         : <PaneListbox rows={rows} label={info.label} listKey={listKey} controller={controller} apiRef={apiRef} />}
       <FolderDialog open={folderDialog !== null} folder={folderDialog?.folder} onClose={() => setFolderDialog(null)} scope={info.type} scopeLabel={info.label}
         onSaved={(folder) => { if (!folderDialog?.folder) setFolderId(folder.id); }}

@@ -52,9 +52,3 @@ export function searchDocs(docs: SearchDoc[], query: string, limit = 60): Array<
     .sort((a, b) => b.score - a.score || b.doc.updatedAt - a.doc.updatedAt)
     .slice(0, limit);
 }
-
-/** Simple list filter used by category pages. */
-export function matchesFilter(doc: SearchDoc, query: string): boolean {
-  const tokens = tokenize(query);
-  return !tokens.length || scoreDoc(doc, tokens) > 0;
-}
