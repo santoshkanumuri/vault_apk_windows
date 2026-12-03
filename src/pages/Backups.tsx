@@ -8,6 +8,7 @@ import { Spinner } from "../components/Spinner";
 import { StatusBanner, StatusChip } from "../components/Status";
 import { BackupHealthBanner } from "./BackupHealth";
 import { BackupCheckRow } from "./BackupCheck";
+import { RecoveryKitDriveCard } from "./RecoveryKit";
 import { useConfirm } from "../app/confirm";
 import { usePolling } from "../app/hooks";
 import { useToast } from "../app/toast";
@@ -16,6 +17,7 @@ import { DEFAULT_INTERVAL, INTERVALS, driveBackupIndicator, everyWords } from ".
 import { humanError } from "../lib/errors";
 import { formatDateTime, relativeTime } from "../lib/format";
 import { driveBackupText as text, strings } from "../strings";
+import { recoveryKitText } from "../text/recovery-kit";
 
 /** "12 Nov 2026": the day a master password was entered. */
 function shortDate(at: number): string {
@@ -96,6 +98,7 @@ function DriveBackupCard() {
   const [busy, setBusy] = useState(false);
   const [dialog, setDialog] = useState<"off" | "on" | "renew">("off");
   const [chosen, setChosen] = useState(String(DEFAULT_INTERVAL));
+  const [turnedOn, setTurnedOn] = useState(false);
   const status = backup.data;
 
   if (!status) {
@@ -115,6 +118,7 @@ function DriveBackupCard() {
     try {
       const next = await api.setDriveBackup(password, renewing ? status.intervalMs : Number(chosen));
       toast.success(renewing ? text.passwordSaved : text.backupOn(everyWords(next.intervalMs)));
+      if (!renewing) setTurnedOn(true);
       return "";
     } catch (failure) {
       return humanError(failure, renewing ? text.couldntSavePassword : text.couldntTurnOn);
@@ -216,9 +220,9 @@ function DriveBackupCard() {
           ) : (
             <>
               {status.needsPassword ? (
-                <StatusBanner kind="warning" title={text.passwordChanged}
+                <StatusBanner kind="warning" title={status.kitChanged ? recoveryKitText.driveKitChangedTitle : text.passwordChanged}
                   action={<Button size="sm" onClick={() => setDialog("renew")}>{text.passwordChangedAction}</Button>}>
-                  {text.passwordChangedBody}
+                  {status.kitChanged ? recoveryKitText.driveKitChanged : text.passwordChangedBody}
                 </StatusBanner>
               ) : status.lastError ? (
                 <StatusBanner kind="warning" action={status.needsSignIn
@@ -243,6 +247,7 @@ function DriveBackupCard() {
                 control={<Segmented label={text.howOften} size="sm" value={String(status.intervalMs)}
                   onChange={(value) => void changeInterval(value)} options={INTERVALS} />} />
               <BackupCheckRow status={status} />
+              <RecoveryKitDriveCard turnedOn={turnedOn} />
 
               <div className="button-row">
                 <Button variant="primary" icon={Upload} busy={waiting} disabled={status.needsPassword}

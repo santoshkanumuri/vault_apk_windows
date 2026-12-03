@@ -26,6 +26,7 @@ import { codeText, driveBackupText } from "../strings";
 import { AutoTypePicker } from "../components/AutoTypePicker";
 import { MasterPasswordSwitchPrompt } from "../pages/sync/MasterPasswordSwitch";
 import { WeakMasterPasswordPrompt } from "../pages/MasterPasswordCheck";
+import { RecoveryKitNotice } from "../pages/RecoveryKit";
 import { SearchPalette } from "../pages/SearchPalette";
 import { PaneFrame } from "../pages/panes/PaneFrame";
 import { PasswordHealthPage } from "../pages/PasswordHealth";
@@ -275,6 +276,7 @@ export function Shell() {
       <AutoTypePicker />
       <MasterPasswordSwitchPrompt />
       <WeakMasterPasswordPrompt />
+      <RecoveryKitNotice />
       <SearchPalette open={searchOpen} hideAfterCopy={searchFromShortcut} onClose={() => { setSearchOpen(false); setSearchFromShortcut(false); }} />
     </SearchContext.Provider>
   );

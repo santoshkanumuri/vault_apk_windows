@@ -8,6 +8,7 @@ import { useTheme } from "../app/theme";
 import { useToast } from "../app/toast";
 import { useVault } from "../app/vault";
 import { useForgotOnLockScreen } from "./ForgotPassword";
+import { useRecoveryKitOnLockScreen } from "./RecoveryKitUnlock";
 import { api, usingDevMock, type AppSnapshot } from "../lib/api";
 import { humanError } from "../lib/errors";
 import { cx } from "../lib/format";
@@ -209,6 +210,8 @@ function LockedChoices({ welcome, lastUsedAt, onUnlock, onStartFresh }: { welcom
   const firstRef = useRef<HTMLButtonElement>(null);
   // Behind the link: whether Windows Hello still opens the vault, to set a new password (ForgotPassword.tsx).
   const forgot = useForgotOnLockScreen(!welcome);
+  // "Use your Recovery Kit", when this PC has one (RecoveryKitUnlock.tsx).
+  const kit = useRecoveryKitOnLockScreen(!welcome);
   const helloChoice = !welcome && forgot.choice !== null;
   // The first choice takes the focus. The Windows Hello choice appears once Windows answers, so it
   // takes over only from the focus given here, never from where the person has moved it.
@@ -219,6 +222,7 @@ function LockedChoices({ welcome, lastUsedAt, onUnlock, onStartFresh }: { welcom
     else if (!helloChoice) firstRef.current?.focus();
   }, [welcome, helloChoice, forgot.choiceRef]);
   const waiting = !welcome && forgot.busy;
+  if (kit.screen) return kit.screen;
   return (
     <>
       <div className="auth-heading">
@@ -229,6 +233,7 @@ function LockedChoices({ welcome, lastUsedAt, onUnlock, onStartFresh }: { welcom
       {!welcome && forgot.error && <StatusBanner kind="error">{forgot.error}</StatusBanner>}
       <div className="locked-choices" role="group" aria-label={strings.whatToDoWithThisVault}>
         {!welcome && forgot.choice}
+        {!welcome && kit.choice(waiting)}
         <button ref={firstRef} type="button" className="locked-choice" disabled={waiting} onClick={onUnlock}>
           <span className="row-icon"><LockKeyhole aria-hidden="true" /></span>
           <span className="row-text"><span className="row-title">{strings.unlockIt}</span><span className="row-description">{strings.useItsMasterPasswordEverythingIsKept}</span></span>
