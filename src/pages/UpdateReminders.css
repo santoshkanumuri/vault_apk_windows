@@ -1,0 +1,13 @@
+/* Update reminders (UpdateReminders.tsx). Uses the app's theme tokens only. */
+.update-reminder { align-content: start; }
+.update-reminder-card { display: grid; justify-items: center; gap: var(--s3); padding: var(--s6) var(--s5); text-align: center; }
+.update-reminder-card h2 { font-size: 20px; font-weight: 600; }
+.update-reminder-card p { max-width: 460px; color: var(--muted); font-size: 14px; }
+.update-reminder-card .update-reminder-body { color: var(--text); }
+.update-reminder-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s2); margin-top: var(--s2); }
+.update-reminder-card .update-reminder-later { font-size: 12.5px; }
+.update-note { padding-left: 4px; color: var(--muted); font-size: 13px; }
+
+@media (max-width: 559px) {
+  .update-reminder-card { padding: var(--s5) var(--s4); }
+}

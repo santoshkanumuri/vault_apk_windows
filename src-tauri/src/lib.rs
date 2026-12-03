@@ -79,6 +79,7 @@ pub mod snapshot_import;
 mod start_at_sign_in;
 mod store_build;
 pub mod store_launch;
+mod store_update;
 pub mod sync;
 mod totp;
 pub mod unlock_throttle;
@@ -3970,6 +3971,9 @@ pub fn run() {
             // Installer build: "Check for updates once a day", when the user turned it on.
             app.manage(update_check::UpdateCheck::new(&directory));
             update_check::start(app.handle().clone());
+            // Store build: asks the Microsoft Store once a day whether an update is waiting.
+            app.manage(store_update::StoreUpdate::new(&directory));
+            store_update::start(app.handle().clone());
             let handle = app.handle().clone();
             appearance::install(appearance::AppearanceStore::with_notify(&directory, move |view| {
                 let _ = handle.emit(appearance::EVENT, view);
@@ -4119,6 +4123,12 @@ pub fn run() {
             update_check::set_daily_update_check,
             update_check::take_update_notice,
             update_check::open_release_page,
+            store_update::store_update_status,
+            store_update::check_store_for_updates,
+            store_update::set_store_update_auto,
+            store_update::take_store_update_reminder,
+            store_update::skip_store_update,
+            store_update::open_store_update_page,
             open_windows_settings,
             open_note_link,
             website_links::open_website,
