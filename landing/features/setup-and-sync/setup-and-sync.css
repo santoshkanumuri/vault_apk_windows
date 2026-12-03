@@ -121,3 +121,15 @@
 .mk-sheet > .ss-version + .ss-version { margin-top: 8px; }
 .ss-stepper--who li span { display: block; color: var(--mk-muted); font-size: .6875rem; font-weight: 400; }
 .ss-danger { color: var(--mk-err); }
+/* Backups, restoring, a lost or replaced phone, leaving */
+.ss-chipgrid--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.ss-chipgrid--4 .mk-chip { padding-inline: 4px; }
+.ss-lock .ss-title { margin-top: 4px; }
+.ss-checklist { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
+.ss-step__alt { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 10px; align-items: start; }
+.ss-step__mark { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--mk-surface-2); color: var(--mk-muted); font-size: .8125rem; font-weight: 600; }
+.ss-step__mark.is-done { background: var(--mk-primary); color: var(--mk-on-primary); }
+.ss-step__text { display: grid; gap: 2px; min-width: 0; }
+.ss-step__title { font-weight: 600; font-size: .875rem; }
+.ss-step__state { font-size: .75rem; font-weight: 600; color: var(--mk-muted); }
+.ss-howlist { display: grid; gap: 6px; margin: 8px 0 0; padding-left: 1.2em; font-size: .8125rem; list-style: decimal; }

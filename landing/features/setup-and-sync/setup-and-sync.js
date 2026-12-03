@@ -103,9 +103,10 @@
     else msg = r.level === 3 ? t.very : t.strong;
     const mismatch = confirm && confirm.value && confirm.value !== pw;
     const matched = !confirm || confirm.value === pw;
-    if (!why && pw && !matched) why = t.mismatch;
+    if (!why && pw && !matched) why = (confirm && confirm.dataset.ssMismatch) || t.mismatch;
     if (!pw) why = t.short;
-    M.set(fig, key + ".msg", mismatch && r.level >= 2 ? t.mismatch : msg);
+    const mismatchText = (confirm && confirm.dataset.ssMismatch) || t.mismatch;
+    M.set(fig, key + ".msg", mismatch && r.level >= 2 ? mismatchText : msg);
     M.set(fig, key + ".why", why);
     M.set(fig, key + ".ok", !!pw && r.level >= 2 && matched);
     const out = fig.querySelector("[data-text=\"" + key + ".msg\"]");
@@ -169,6 +170,30 @@
       const [k, v] = pairs(when)[0];
       if (k !== e.detail.key || String(e.detail.value) !== String(v)) return;
       setTimeout(() => { if (String(M.get(fig, k)) === String(v)) setAll(fig, then.replace(/,/g, ";")); }, Number(ms) || 0);
+    });
+  });
+
+  /* ---------- Open an overlay when a key reaches a value: data-ss-open="k=v>overlay; …" (on the figure) ---------- */
+  document.addEventListener("mk:state", (e) => {
+    const fig = e.target, rules = fig.dataset && fig.dataset.ssOpen;
+    if (!rules) return;
+    rules.split(";").forEach((rule) => {
+      const [when, name] = rule.split(">").map((x) => x && x.trim());
+      if (!when || !name) return;
+      const [k, v] = pairs(when)[0];
+      if (k === e.detail.key && String(e.detail.value) === String(v)) M.open(fig, name);
+    });
+  });
+
+  /* ---------- After an overlay closes by any means (Esc too), if k is still v: data-ss-closed="overlay>k=v>k2=v2; …" ---------- */
+  document.addEventListener("mk:close", (e) => {
+    const fig = e.target, rules = fig.dataset && fig.dataset.ssClosed;
+    if (!rules) return;
+    rules.split(";").forEach((rule) => {
+      const [name, when, then] = rule.split(">").map((x) => x && x.trim());
+      if (name !== e.detail.overlay || !when || !then) return;
+      const [k, v] = pairs(when)[0];
+      if (String(M.get(fig, k)) === String(v)) setAll(fig, then.replace(/,/g, ";"));
     });
   });
 
