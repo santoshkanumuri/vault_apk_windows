@@ -22,13 +22,20 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url || steps.retry.outputs.page_url }}
     steps:
-      # Node 24 versions. v4 deploy-pages once failed to find the artifact ("No artifacts named
-      # github-pages") while running on the forced Node 24 runtime.
       - uses: actions/checkout@v5
       - uses: actions/upload-pages-artifact@v5
         with:
           path: landing
+      # deploy-pages sometimes asks for the artifact before GitHub lists it ("No artifacts named
+      # github-pages were found", on 2026-11-22 and 2026-12-03, with v4 and v5 alike). The upload
+      # itself succeeded, so one more try after a short wait deploys it.
       - id: deployment
+        continue-on-error: true
+        uses: actions/deploy-pages@v5
+      - if: steps.deployment.outcome == 'failure'
+        run: sleep 30
+      - id: retry
+        if: steps.deployment.outcome == 'failure'
         uses: actions/deploy-pages@v5
