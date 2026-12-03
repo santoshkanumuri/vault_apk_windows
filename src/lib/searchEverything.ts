@@ -28,7 +28,7 @@ export type RouteLike = { page: string; category?: string; id?: string };
 
 /**
  * The page a route shows, as search sees it: its group comes first in every search, and Ctrl+F
- * searches only `types` (the Codes page also lists the passkeys). Null for a page that isn't a list
+ * searches only `types`. Null for a page that isn't a list
  * of something search finds (Home, Devices & sync, Activity and the like): Ctrl+F there searches
  * everything.
  */
@@ -36,10 +36,11 @@ export type PageScope = { type: ResultType; types: readonly ResultType[] };
 
 export function pageScope(route: RouteLike, typeOf: (id: string) => string | undefined = () => undefined): PageScope | null {
   const of = (type: ResultType | null | undefined): PageScope | null =>
-    !type ? null : { type, types: type === "codes" ? ["codes", "passkeys"] : [type] };
+    !type ? null : { type, types: [type] };
   switch (route.page) {
     case "list": return of(CATEGORY_TYPES[route.category ?? ""]);
     case "codes": return of("codes");
+    case "passkeys": return of("passkeys");
     case "item": return of(route.id ? entryResultType(typeOf(route.id) ?? "") : null);
     case "edit": {
       const type = route.id ? typeOf(route.id) : undefined;

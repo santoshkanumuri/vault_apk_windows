@@ -281,9 +281,9 @@ function QuickActions() {
             <ChevronRight aria-hidden="true" className="row-chevron" />
           </button>
         )}
-        <button type="button" className="action-row" onClick={() => void router.root({ page: "codes" })}>
+        <button type="button" className="action-row" onClick={() => void router.root({ page: "passkeys" })}>
           <span className="row-icon"><Fingerprint aria-hidden="true" /></span>
-          <span className="row-text"><span className="row-title">{strings.codesAndPasskeys}</span><span className="row-description">{strings.twoStepCodesAndSavedPasskeys}</span></span>
+          <span className="row-text"><span className="row-title">{strings.passkeys}</span><span className="row-description">{strings.signInWithoutPasswords}</span></span>
           <ChevronRight aria-hidden="true" className="row-chevron" />
         </button>
       </div>

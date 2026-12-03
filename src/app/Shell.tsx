@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type SyntheticEvent } from "react";
 import { SearchContext, type SearchApi, type SearchScope } from "./search";
-import { Activity, ArchiveRestore, ArrowLeft, Clock3, CircleHelp, CreditCard, Ellipsis, FileText, House, KeyRound, LockKeyhole, LogIn, MonitorSmartphone, Moon, Search, Settings, Sun, UserRound, type LucideIcon } from "lucide-react";
+import { Activity, ArchiveRestore, ArrowLeft, Clock3, CircleHelp, CreditCard, Ellipsis, FileText, Fingerprint, House, KeyRound, LockKeyhole, LogIn, MonitorSmartphone, Moon, Search, Settings, Sun, UserRound, type LucideIcon } from "lucide-react";
 import { IconButton } from "../components/Button";
 import { api, onQuickSearch } from "../lib/api";
 import { Kbd } from "../components/Display";
@@ -11,6 +11,7 @@ import { CardsPage } from "../pages/cards/CardsPage";
 import { ItemDetailPage } from "../pages/items/ItemDetail";
 import { ItemEditorPage } from "../pages/items/ItemEditor";
 import { CodesPage } from "../pages/codes/CodesPage";
+import { PasskeysPage } from "../pages/passkeys/PasskeysPage";
 import { SignInsPage } from "../pages/signins/SignInsPage";
 import { NoteDetailPage, NoteEditorPage, NotesListPage } from "../pages/notes/Notes";
 import { SyncPage } from "../pages/sync/SyncPage";
@@ -51,11 +52,12 @@ const primaryNav: NavItem[] = [
   { id: "home", label: codeText.home, icon: House, route: { page: "home" } },
   { id: "cards", label: codeText.cards, icon: CreditCard, route: { page: "list", category: "cards" } },
   { id: "logins", label: codeText.passwords, icon: KeyRound, route: { page: "list", category: "logins" } },
-  { id: "signins", label: "Sign-ins", icon: LogIn, route: { page: "signins" } },
   { id: "codes", label: strings.codes, icon: Clock3, route: { page: "codes" } },
   { id: "notes", label: strings.notes, icon: FileText, route: { page: "notes" } },
   { id: "questions", label: codeText.questions, icon: CircleHelp, route: { page: "list", category: "questions" } },
-  { id: "autofill", label: codeText.autofill, icon: UserRound, route: { page: "list", category: "autofill" } }
+  { id: "autofill", label: codeText.autofill, icon: UserRound, route: { page: "list", category: "autofill" } },
+  { id: "signins", label: "Sign-ins", icon: LogIn, route: { page: "signins" } },
+  { id: "passkeys", label: strings.passkeys, icon: Fingerprint, route: { page: "passkeys" } }
 ];
 const secondaryNav: NavItem[] = [
   { id: "sync", label: codeText.devicesSync, icon: MonitorSmartphone, route: { page: "sync" } },
@@ -305,6 +307,7 @@ function PageFor({ route }: { route: Route }): ReactNode {
     case "home": return <HomePage />;
     case "list": return route.category === "cards" ? <CardsPage card={route.card} /> : <ItemsListPage category={route.category} />;
     case "codes": return <CodesPage />;
+    case "passkeys": return <PasskeysPage />;
     case "signins": return <SignInsPage />;
     case "item": return <ItemDetailPage id={route.id} />;
     case "edit": return <ItemEditorPage id={route.id} category={route.category} />;
@@ -331,6 +334,7 @@ function useRouteTitle(route: Route): string {
     case "home": return "Home";
     case "list": return categories[route.category].label;
     case "codes": return "Codes";
+    case "passkeys": return strings.passkeys;
     case "signins": return "Sign-ins";
     case "item": {
       const entry = entries.find((item) => item.id === route.id);

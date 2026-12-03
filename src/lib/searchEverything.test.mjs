@@ -14,7 +14,9 @@ test("each list page narrows search to its own group; Codes also covers passkeys
   assert.deepEqual(pageScope({ page: "list", category: "cards" }), { type: "cards", types: ["cards"] });
   assert.deepEqual(pageScope({ page: "list", category: "questions" }), { type: "questions", types: ["questions"] });
   assert.deepEqual(pageScope({ page: "list", category: "autofill" }), { type: "autofill", types: ["autofill"] });
-  assert.deepEqual(pageScope({ page: "codes" }), { type: "codes", types: ["codes", "passkeys"] });
+  // Codes and passkeys are separate pages, so Ctrl+F on each searches only its own.
+  assert.deepEqual(pageScope({ page: "codes" }), { type: "codes", types: ["codes"] });
+  assert.deepEqual(pageScope({ page: "passkeys" }), { type: "passkeys", types: ["passkeys"] });
   for (const page of ["notes", "note", "note-edit"]) assert.equal(pageScope({ page, id: "n" })?.type, "notes");
   assert.equal(pageScope({ page: "signins" })?.type, "signins");
   assert.equal(pageScope({ page: "settings" })?.type, "settings");

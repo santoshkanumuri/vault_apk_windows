@@ -10,7 +10,7 @@
 export const passkeyTrashText = {
   /** The kind in a Recently deleted row, and in "Passkey restored". */
   passkey: "Passkey",
-  /** Codes page: the delete confirmation. */
+  /** Passkeys page: the delete confirmation. */
   deleteMessage: (site: string, account: string) =>
     `You won't be able to sign in to ${site}${account ? ` as ${account}` : ""} with it unless you restore it. It will be removed from this PC and from paired devices on the next sync. This PC keeps a copy in Recently deleted for 30 days.`,
   restoreFailed: "Couldn't restore the passkey. Open Recently deleted.",

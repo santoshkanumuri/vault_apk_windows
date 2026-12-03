@@ -1,7 +1,7 @@
 import { useCallback, useSyncExternalStore } from "react";
 
 /**
- * What a search result asked the page it opened to show: a passkey on Codes, a site on Sign-ins or an
+ * What a search result asked the page it opened to show: a passkey on Passkeys, a site on Sign-ins or an
  * answer on Help. Those pages have no route for one thing, so the palette leaves the request here,
  * opens the page, and the page scrolls to it and takes it (pages/SearchPalette.tsx). A request no page
  * takes within a few seconds (the page couldn't load it) is dropped, so it can't surprise someone later.

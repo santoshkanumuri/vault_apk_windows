@@ -181,7 +181,7 @@ export function SearchPalette({ open, onClose, hideAfterCopy = false }: { open: 
   const openPlace = (place: Place) => {
     const target = place.target;
     switch (target.kind) {
-      case "passkey": showFromSearch("passkey", target.id); goRoot({ page: "codes" }); break;
+      case "passkey": showFromSearch("passkey", target.id); goRoot({ page: "passkeys" }); break;
       case "signin": showFromSearch("signin", target.site); goRoot({ page: "signins" }); break;
       case "help": showFromSearch("help", target.question); goRoot({ page: "help" }); break;
       case "settings": goRoot(target.page === "settings" ? { page: "settings", section: target.section } : { page: target.page }); break;

@@ -3,10 +3,10 @@ import { Clock3, FileText, Plus, SearchX } from "lucide-react";
 import { Button } from "../../components/Button";
 import { Avatar, CountdownRing, EmptyState } from "../../components/Display";
 import { Spinner } from "../../components/Spinner";
-import { useNow, usePolling } from "../../app/hooks";
+import { useNow } from "../../app/hooks";
 import { useRouter } from "../../app/router";
 import { useVault } from "../../app/vault";
-import { api, type PasskeySummary, type VaultGroup } from "../../lib/api";
+import { type VaultGroup } from "../../lib/api";
 import { categories, foldersFor, sortItems, type SortMode } from "../../lib/entries";
 import { groupCode, relativeTime } from "../../lib/format";
 import { buildIndex } from "../../lib/search";
@@ -14,7 +14,6 @@ import { iconHints } from "../../lib/siteIcons";
 import { codeText, strings } from "../../strings";
 import { TopbarTools } from "../../app/topbar";
 import { searchText } from "../../text/search";
-import { Passkeys } from "../codes/CodesPage";
 import { useTotpCodes } from "../codes/useTotp";
 import { FolderDialog } from "../FolderDialog";
 import { AddButton, FolderPicker, LoginSourcePicker, SortPicker } from "../items/Toolbar";
@@ -156,14 +155,13 @@ export function NotesColumn({ listKey, controller, apiRef }: ColumnProps) {
   );
 }
 
-/** Codes, with their live values, then the passkeys, as on the codes page. */
+/** Codes, with their live values, as on the codes page. Passkeys have their own page. */
 export function CodesColumn({ listKey, controller, apiRef }: ColumnProps) {
-  const { entries, unlocked } = useVault();
+  const { entries } = useVault();
   const { navigate } = useRouter();
   const codes = useMemo(() => entries.filter((entry) => entry.type === "AUTHENTICATOR").sort((a, b) => Number(b.favorite) - Number(a.favorite) || a.title.localeCompare(b.title, undefined, { sensitivity: "base" })), [entries]);
   const now = useNow(1000);
   const live = useTotpCodes(codes, now);
-  const passkeys = usePolling<PasskeySummary[]>(api.listPasskeys, 30000, unlocked);
   const rows: PaneRow[] = codes.map((entry) => {
     const code = live.get(entry.id);
     return {
@@ -181,7 +179,6 @@ export function CodesColumn({ listKey, controller, apiRef }: ColumnProps) {
     <PaneColumn listKey={listKey} title={strings.codes} count={codes.length ? `${codes.length}` : undefined} toolbar={<AddButton label={strings.addCode} onClick={add} />} editing={controller.editing}>
       {codes.length === 0 ? <div className="card"><EmptyState icon={Clock3} title={strings.noCodesYet} body={codeText.addTheSetupKeyFromA} action={<Button variant="primary" icon={Plus} onClick={add}>{strings.addCode}</Button>} /></div>
         : <PaneListbox rows={rows} label={strings.authenticatorCodes} listKey={listKey} controller={controller} apiRef={apiRef} />}
-      <Passkeys list={passkeys.data} error={passkeys.error} reload={passkeys.reload} />
     </PaneColumn>
   );
 }
