@@ -11,11 +11,13 @@ import { useVault } from "../../app/vault";
 import { iconHints } from "../../lib/siteIcons";
 import { api, type PasskeySummary, type VaultEntry } from "../../lib/api";
 import { cx, formatDateTime, groupCode, plural } from "../../lib/format";
+import { restoreDeletedPasskey } from "../../lib/passkeyRestore";
 import { buildIndex, matchesFilter } from "../../lib/search";
 import { totpAt } from "../../lib/totp";
 import { FilterInput } from "../items/Toolbar";
 import { useTotpCodes, type LiveCode } from "./useTotp";
 import { codeText, strings } from "../../strings";
+import { passkeyTrashText } from "../../text/passkey-trash";
 
 export function CodesPage() {
   const { entries, unlocked } = useVault();
@@ -86,11 +88,21 @@ export function Passkeys({ list, error, reload }: { list: PasskeySummary[] | nul
   const toast = useToast();
   const [busy, setBusy] = useState("");
   const remove = async (passkey: PasskeySummary) => {
-    if (!(await confirm({ title: codeText.deletePasskeyFor(passkey.rpId), message: codeText.youWonTBeAbleTo(passkey.rpId, passkey.displayName || passkey.username), confirmLabel: codeText.deletePasskey, danger: true }))) return;
+    if (!(await confirm({ title: codeText.deletePasskeyFor(passkey.rpId), message: passkeyTrashText.deleteMessage(passkey.rpId, passkey.displayName || passkey.username), confirmLabel: codeText.deletePasskey, danger: true }))) return;
     setBusy(passkey.id);
     try {
       await api.deletePasskey(passkey.id);
-      toast.success(codeText.passkeyDeleted);
+      // Recently deleted keeps a copy (passkey_trash.rs): Undo saves the same passkey again.
+      const undo = async () => {
+        try {
+          await restoreDeletedPasskey(passkey.id);
+          toast.success(codeText.restored(passkeyTrashText.passkey));
+          await reload();
+        } catch (failure) {
+          toast.error(failure, passkeyTrashText.restoreFailed);
+        }
+      };
+      toast.success(codeText.passkeyDeleted, { action: { label: codeText.undo, run: undo } });
       await reload();
     } catch (failure) {
       toast.error(failure, codeText.couldnTDeleteThePasskey);

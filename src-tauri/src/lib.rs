@@ -51,6 +51,7 @@ pub mod migration_inventory;
 pub mod pairing;
 mod passkey_plugin;
 pub mod passkey_requests;
+pub mod passkey_trash;
 pub mod passkeys;
 pub mod payload;
 pub mod photo_blobs;
