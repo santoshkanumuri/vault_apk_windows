@@ -584,6 +584,46 @@ globalThis.NuvoriAppearancePalette = Object.freeze({
         "onSecondaryContainer": "#2d1300",
         "tertiary": "#765751"
       }
+    },
+    "black": {
+      "name": "Black",
+      "swatch": "#000000",
+      "dark": {
+        "background": "#000000",
+        "containerLow": "#0c0c0c",
+        "container": "#0f0f0f",
+        "containerHigh": "#171717",
+        "containerHighest": "#1e1e1e",
+        "hover": "#272727",
+        "text": "#f2f2f2",
+        "muted": "#c5c5c5",
+        "subtle": "#959595",
+        "outline": "#8d8d8d",
+        "hairline": "#303030",
+        "secondary": "#c5c5c5",
+        "onSecondary": "#2f2f2f",
+        "secondaryContainer": "#414141",
+        "onSecondaryContainer": "#e1e1e1",
+        "tertiary": "#c8c8c8"
+      },
+      "light": {
+        "background": "#ffffff",
+        "containerLow": "#ffffff",
+        "container": "#ffffff",
+        "containerHigh": "#f0f0f0",
+        "containerHighest": "#ebebeb",
+        "hover": "#e2e2e2",
+        "text": "#1b1b1b",
+        "muted": "#464646",
+        "subtle": "#646464",
+        "outline": "#767676",
+        "hairline": "#d8d8d8",
+        "secondary": "#5e5e5e",
+        "onSecondary": "#ffffff",
+        "secondaryContainer": "#e2e2e2",
+        "onSecondaryContainer": "#1b1b1b",
+        "tertiary": "#5f5f5f"
+      }
     }
   }
 });

@@ -1204,6 +1204,37 @@ test("login_edit: the save card's username can be corrected before saving", asyn
   assert.equal(state.requests.find((request) => request.action === "inline_approve").username, "fixed-user");
 });
 
+test("the save card shows the username full width and takes an optional new password", async () => {
+  const prompt = { ...savePrompt, canTitle: false, canEditUsername: true, canEditPassword: true };
+  const state = await page({ reply: (message) => message.action === "inline_pending" ? { status: "ok", prompt } : { status: "saved" } });
+  const [card] = state.hosts();
+  const username = state.find(card, (node) => node.tagName === "INPUT" && node.attrs["aria-label"] === "Username");
+  assert.equal(username.parentElement.className, "name", "the username sits under its label, not in a narrow column");
+  const password = state.find(card, (node) => node.tagName === "INPUT" && node.attrs.type === "password");
+  assert.ok(password, "a password field");
+  assert.equal(password.value, "", "the captured password is never shown");
+  assert.equal(state.find(card, (node) => node.tagName === "DL"), undefined, "no read-only rows when both can be edited");
+  password.value = "corrected-secret";
+  state.clock.now += 450;
+  await state.click(state.find(card, (node) => node.attrs["data-decision"] === "save"));
+  const approve = state.requests.find((request) => request.action === "inline_approve");
+  assert.equal(approve.password, "corrected-secret");
+  assert.equal(password.value, "", "the typed password is cleared after Save");
+});
+
+test("an empty password field sends no password, and an older prompt keeps the masked row", async () => {
+  const state = await page({ reply: (message) => message.action === "inline_pending" ? { status: "ok", prompt: { ...savePrompt, canEditPassword: true } } : { status: "saved" } });
+  const [card] = state.hosts();
+  state.clock.now += 450;
+  await state.click(state.find(card, (node) => node.attrs["data-decision"] === "save"));
+  assert.equal("password" in state.requests.find((request) => request.action === "inline_approve"), false);
+
+  const older = await page({ reply: (message) => message.action === "inline_pending" ? { status: "ok", prompt: savePrompt } : { status: "saved" } });
+  const [oldCard] = older.hosts();
+  assert.equal(older.find(oldCard, (node) => node.tagName === "INPUT" && node.attrs.type === "password"), undefined);
+  assert.match(textOf(oldCard.closedRoot), /••••••••/);
+});
+
 test("frames: a sign-in frame reports its login field with a one-time code and fills only what the extension sends", async () => {
   const listeners = [];
   const posted = [];

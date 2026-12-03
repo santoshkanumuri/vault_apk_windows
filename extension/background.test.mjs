@@ -803,6 +803,45 @@ test("login_edit: the corrected username goes with commit_login", async () => {
   assert.equal(state.requests.find((request) => request.action === "commit_login").username, "real-user");
 });
 
+test("a password typed on the save card is sealed by Nuvori and replaces the captured one", async () => {
+  let seals = 0;
+  const state = await worker((request) => request.action === "status" ? { status: "ok", features: ALL_FEATURES }
+    : request.action === "seal_login" ? { status: "sealed", sealedLogin: `sealed-${++seals}` }
+    : request.action === "review_login" ? { status: "needs_save" } : { status: "saved" });
+  const { prompt } = await state.send({ action: "capture_submitted_login", username: "typo-user", password: "old-typo" }, page());
+  assert.equal(prompt.canEditPassword, true);
+  const result = await state.send({ action: "inline_approve", id: prompt.id, decision: "save", username: " real-user ", password: "corrected-secret" }, page());
+  assert.equal(result.status, "saved");
+  const reseal = state.requests.filter((request) => request.action === "seal_login")[1];
+  assert.equal(reseal.origin, "https://example.com");
+  assert.equal(reseal.username, "real-user", "the new password is sealed with the corrected username");
+  assert.equal(reseal.password, "corrected-secret");
+  const commit = state.requests.find((request) => request.action === "commit_login");
+  assert.equal(commit.sealedLogin, "sealed-2");
+  assert.equal(JSON.stringify(state.data).includes("corrected-secret"), false);
+  assert.equal(JSON.stringify(state.session).includes("corrected-secret"), false);
+});
+
+test("an empty password field keeps the captured login, and a failed seal keeps the card open", async () => {
+  const kept = await worker((request) => request.action === "status" ? { status: "ok", features: ALL_FEATURES } : sealing(() => ({ status: "needs_save" }))(request));
+  const first = (await kept.send({ action: "capture_submitted_login", username: "user", password: "p" }, page())).prompt;
+  await kept.send({ action: "inline_approve", id: first.id, decision: "save", password: "" }, page());
+  assert.equal(kept.requests.filter((request) => request.action === "seal_login").length, 1);
+  assert.equal(kept.requests.find((request) => request.action === "commit_login").sealedLogin, "protected-login");
+
+  let sealOk = true;
+  const failing = await worker((request) => request.action === "status" ? { status: "ok", features: ALL_FEATURES }
+    : request.action === "seal_login" ? (sealOk ? { status: "sealed", sealedLogin: "protected-login" } : { status: "locked" })
+    : request.action === "review_login" ? { status: "needs_save" } : { status: "saved" });
+  const second = (await failing.send({ action: "capture_submitted_login", username: "user", password: "p" }, page())).prompt;
+  sealOk = false;
+  const refused = await failing.send({ action: "inline_approve", id: second.id, decision: "save", password: "new-secret" }, page());
+  assert.equal(refused.status, "error");
+  assert.equal(failing.requests.some((request) => request.action === "commit_login"), false, "nothing is saved with the old password");
+  assert.equal(failing.session.capturedLogins[0].state, "confirm", "the card can try again");
+  assert.equal((await failing.send({ action: "inline_approve", id: second.id, decision: "save", password: "   " }, page())).status, "error");
+});
+
 test("a login saved for another page of the same site is listed after exact ones and marked", async () => {
   const state = await worker((request) => request.action === "query_credentials" ? { status: "ok", credentials: [
     { id: "a", title: "Example", username: "alice", selectionToken: "t1" },

@@ -241,7 +241,8 @@
 .kind{padding:1px 8px;border-radius:999px;background:var(--surface2);color:var(--muted);font-size:11px;font-weight:600}
 .kind:empty{display:none}
 .foot .link+.link{margin-inline-start:auto}
-.input.inline{min-height:28px;padding:4px 8px;max-width:60%;text-align:end}
+.input::placeholder{color:var(--muted);opacity:1}
+.name-row .reveal{padding:0 4px;margin:-2px 0}
 .host{margin-inline-start:auto;max-width:60%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mark,.avatar{display:inline-grid;place-items:center;flex:none;background:var(--pc);color:var(--opc)}
 .mark{width:20px;height:20px;border-radius:6px}.mark svg{width:12px;height:12px}
@@ -1607,7 +1608,7 @@
   // ---------------------------------------------------------------------------
   // Save / update card
 
-  const card = { surface: null, prompt: null, busy: false, hideTimer: 0, body: null, nameInput: null, usernameInput: null, accountInput: null, choice: null, updateButton: null };
+  const card = { surface: null, prompt: null, busy: false, hideTimer: 0, body: null, nameInput: null, usernameInput: null, passwordInput: null, accountInput: null, choice: null, updateButton: null };
 
   function ensureCard() {
     if (card.surface) return;
@@ -1677,17 +1678,45 @@
     return el("div", { class: "choices", role: "radiogroup", "aria-label": "Saved accounts" }, ...rows);
   }
 
-  /** "login_edit": the captured username, editable before saving. Like the name, not a secret. */
-  function usernameField(prompt) {
-    const input = el("input", { class: "input inline", type: "text", maxlength: "1024", autocomplete: "off", spellcheck: "false", "aria-label": "Username", placeholder: "No username" });
-    input.value = prompt.username || "";
+  /** Enter in a card field saves, like the Save button. */
+  function saveOnEnter(input) {
     on(input, "keydown", (event) => {
       if (event.key !== "Enter") return;
       event.preventDefault();
       if (!card.busy && card.surface.canActivate(event, input)) void decide("save");
     });
+  }
+
+  /** "login_edit": the captured username, editable before saving. Like the name, not a secret. */
+  function usernameField(prompt) {
+    const input = el("input", { class: "input", type: "text", maxlength: "1024", autocomplete: "off", spellcheck: "false", "aria-label": "Username", placeholder: "No username" });
+    input.value = prompt.username || "";
+    saveOnEnter(input);
     card.usernameInput = input;
-    return input;
+    // A full-width field under its label, like "Name": a long email address stays readable.
+    return el("label", { class: "name" }, el("span", { class: "name-row" }, el("span", { text: "Username" })), input);
+  }
+
+  /**
+   * An optional new password. Empty keeps the password the user typed on the page: the extension
+   * holds that one only sealed, so the card can't show it. Text typed here replaces it, and the
+   * background has Nuvori seal it before saving. guard.js keeps the keys typed here from the page's
+   * listeners, as for the card's other fields; the field is cleared after Save and when the card closes.
+   */
+  function passwordField() {
+    const input = el("input", { class: "input", type: "password", maxlength: "4096", autocomplete: "new-password", spellcheck: "false",
+      "aria-label": "New password (optional)", placeholder: "Keep the password you typed", "data-1p-ignore": "true", "data-lpignore": "true" });
+    saveOnEnter(input);
+    const reveal = el("button", { class: "link reveal", type: "button", text: "Show", "aria-pressed": "false", onclick: (event) => {
+      if (!card.surface.canActivate(event, reveal)) return;
+      const shown = input.type === "password";
+      input.type = shown ? "text" : "password";
+      reveal.textContent = shown ? "Hide" : "Show";
+      reveal.setAttribute("aria-pressed", String(shown));
+      card.surface.resetActivation(); // Save still needs its own click.
+    } });
+    card.passwordInput = input;
+    return el("div", { class: "name" }, el("span", { class: "name-row" }, el("span", { text: "Password" }), reveal), input);
   }
 
   function renderCard(note) {
@@ -1695,6 +1724,8 @@
     const nodes = [];
     card.nameInput = null;
     card.usernameInput = null;
+    if (card.passwordInput) card.passwordInput.value = "";
+    card.passwordInput = null;
     card.accountInput = null;
     card.choice = null;
     card.updateButton = null;
@@ -1710,9 +1741,12 @@
     } else if (prompt.kind === "save") {
       nodes.push(el("h2", { text: `Save login for ${prompt.host}?` }));
       if (prompt.canTitle) nodes.push(nameField(prompt));
-      nodes.push(el("dl", { class: "fields" },
-        el("div", {}, el("dt", { text: "Username" }), prompt.canEditUsername ? el("dd", {}, usernameField(prompt)) : el("dd", { text: prompt.username || "No username" })),
-        el("div", {}, el("dt", { text: "Password" }), el("dd", { text: "••••••••" }))));
+      if (prompt.canEditUsername) nodes.push(usernameField(prompt));
+      const fixed = [];
+      if (!prompt.canEditUsername) fixed.push(el("div", {}, el("dt", { text: "Username" }), el("dd", { text: prompt.username || "No username" })));
+      if (!prompt.canEditPassword) fixed.push(el("div", {}, el("dt", { text: "Password" }), el("dd", { text: "••••••••" })));
+      if (fixed.length) nodes.push(el("dl", { class: "fields" }, ...fixed));
+      if (prompt.canEditPassword) nodes.push(passwordField());
       if (prompt.locked) nodes.push(stateBox("warning", "Nuvori is locked. Saving finishes after you unlock it on Windows."));
       nodes.push(el("div", { class: "actions" }, cardButton("Save", "save", "primary"), cardButton("Not now", "dismiss"), cardButton("Never for this site", "never", "quiet")));
     } else if (prompt.kind === "signin") {
@@ -1780,6 +1814,8 @@
     card.reminder = false;
     clearTimeout(card.hideTimer);
     card.prompt = null;
+    if (card.passwordInput) card.passwordInput.value = ""; // A typed password never lingers in the page.
+    card.passwordInput = null;
     card.surface?.hide();
   }
 
@@ -1808,6 +1844,7 @@
     const message = { action: "inline_approve", id: prompt.id, decision };
     if (decision === "save" && prompt.canTitle && card.nameInput) message.title = String(card.nameInput.value || "").slice(0, 256);
     if (decision === "save" && prompt.canEditUsername && card.usernameInput) message.username = String(card.usernameInput.value || "").slice(0, 1024);
+    if (decision === "save" && prompt.canEditPassword && card.passwordInput?.value) message.password = String(card.passwordInput.value).slice(0, 4096);
     if (decision === "save" && prompt.kind === "signin" && card.accountInput) message.account = String(card.accountInput.value || "").slice(0, 256);
     if (decision === "update" && prompt.choices?.length > 1) {
       if (!card.choice) return; // Pick an account first.
@@ -1816,6 +1853,7 @@
     card.busy = true;
     for (const button of card.body.querySelectorAll?.("button") || []) button.setAttribute("aria-disabled", "true");
     const result = await send(message);
+    if (message.password && card.passwordInput) card.passwordInput.value = "";
     card.busy = false;
     if (card.prompt !== prompt) return;
     switch (result?.status) {

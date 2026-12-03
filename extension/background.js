@@ -1436,6 +1436,8 @@ function promptView(prompt, item, features = []) {
     title: prompt.title || hostOf(item.origin).replace(/^www\./, ""),
     canTitle: kind === "save" && features.includes("login_title"),
     canEditUsername: kind === "save" && features.includes("login_edit"),
+    // A new password goes through "seal_login", which every Nuvori for Windows host has.
+    canEditPassword: kind === "save",
     locked: Boolean(prompt.locked),
   };
 }
@@ -1786,6 +1788,19 @@ async function handleApprove(page, message) {
 
   // save: approve this capture (with the name the user chose), then try to commit it right away.
   // It stays in memory unless the vault can't take it now.
+  // A password typed on the card replaces the captured one. Nuvori seals it like a capture, so this
+  // worker never keeps a readable password. An empty field keeps the captured password.
+  if (typeof message.password === "string" && message.password !== "") {
+    const password = message.password;
+    if (password.length > 4096 || !password.trim()) return { status: "error", message: "Enter a valid password, or leave the field empty." };
+    const edited = typeof message.username === "string" && (await getFeatures()).includes("login_edit")
+      ? message.username.replace(/\p{Cc}/gu, "").trim() : null;
+    const username = edited !== null && edited.length <= 1024 ? edited : String(prompt.username || "");
+    let sealed;
+    try { sealed = await native("seal_login", item.origin, { username, password }); } catch { sealed = null; }
+    if (sealed?.status !== "sealed" || typeof sealed.sealedLogin !== "string") return { status: "error", message: "Open Nuvori on Windows to save this login." };
+    item.sealed = sealed.sealedLogin;
+  }
   delete item.state;
   setChoices(item, []);
   item.approved = true;
