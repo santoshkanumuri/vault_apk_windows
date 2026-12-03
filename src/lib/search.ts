@@ -1,7 +1,6 @@
 import type { LocalNote, VaultEntry, VaultGroup } from "./api";
 import { entrySubtitle, profileFrom } from "./entries";
 import { cardLast4, hostFromUrl } from "./format";
-import { tokenize } from "./text.ts";
 import { field, scoreFields, type Field } from "./searchEverything.ts";
 
 // Folding, tokenizing and highlighting moved to text.ts, which imports nothing, so the Help page and
@@ -41,14 +40,4 @@ export function buildIndex(entries: VaultEntry[], notes: LocalNote[], groups: Va
 /** Score a doc against tokens. Every token must match some field. Returns 0 when it does not match. */
 export function scoreDoc(doc: SearchDoc, tokens: string[]): number {
   return scoreFields(doc.fields, tokens, doc.title, doc.favorite);
-}
-
-export function searchDocs(docs: SearchDoc[], query: string, limit = 60): Array<{ doc: SearchDoc; score: number }> {
-  const tokens = tokenize(query);
-  if (!tokens.length) return [];
-  return docs
-    .map((doc) => ({ doc, score: scoreDoc(doc, tokens) }))
-    .filter((result) => result.score > 0)
-    .sort((a, b) => b.score - a.score || b.doc.updatedAt - a.doc.updatedAt)
-    .slice(0, limit);
 }
