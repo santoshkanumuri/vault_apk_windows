@@ -941,6 +941,8 @@ fn exchange_gated(
         crate::appearance::flush_installed(vault, &signer);
         crate::site_icon_sync::flush_installed(vault, &signer);
         crate::sign_in_sync::flush_installed(vault, &signer);
+        // This PC's Google account for Drive sync, when it changed (`drive_account.rs`).
+        crate::drive_account::publish_quietly(vault);
         let blobs = vault.photo_blobs();
         let db = vault.connection();
         let (id, transport, content): (String, Vec<u8>, Vec<u8>) = db
@@ -1172,6 +1174,7 @@ fn exchange_gated(
         crate::appearance::flush_installed(vault, &signer);
         crate::site_icon_sync::flush_installed(vault, &signer);
         crate::sign_in_sync::flush_installed(vault, &signer);
+        crate::drive_account::publish_quietly(vault);
         Ok(())
     });
     let rounds = exchange_rounds_role(

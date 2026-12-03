@@ -435,6 +435,8 @@ fn load(state: &ManagedState) -> Result<Context> {
     crate::appearance::flush_installed(vault, &identity_store);
     crate::site_icon_sync::flush_installed(vault, &identity_store);
     crate::sign_in_sync::flush_installed(vault, &identity_store);
+    // This PC's Google account for Drive sync, when it changed, goes out in this pass too.
+    crate::drive_account::publish_quietly(vault);
     let revision = u64::from(vault.local_change_count().map_err(storage_error)?);
     let blobs = vault.photo_blobs();
     let db = vault.connection();
@@ -609,20 +611,78 @@ pub(crate) fn account(db: &Connection) -> Option<Account> {
     .ok()
 }
 
-pub(crate) fn save_account(db: &Connection, account: &str, refresh_token: &str) -> Result<()> {
+/// Drive's `permissionId` of the saved account (one Google account for Drive sync,
+/// `drive_account.rs`), with the email it belongs to: an older build that saves another account
+/// leaves this row behind, and the email tells the two apart. `account_id` may be "" when Google
+/// reported none; no row means it was never read.
+const ACCOUNT_ID_SCHEMA: &str = "CREATE TABLE IF NOT EXISTS cloud_sync_account_id (
+    id INTEGER NOT NULL PRIMARY KEY CHECK (id = 1), account TEXT NOT NULL, account_id TEXT NOT NULL)";
+
+/// Who the saved sign-in is, without its token.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct AccountIdentity {
+    pub email: String,
+    /// `None` until Drive's account ID was read for this account (connections saved before it was).
+    pub id: Option<String>,
+    /// When this PC connected this account, as stored (RFC 3339).
+    pub connected_at: String,
+}
+
+pub(crate) fn account_identity(db: &Connection) -> Option<AccountIdentity> {
+    db.execute_batch(ACCOUNT_SCHEMA).ok()?;
+    db.execute_batch(ACCOUNT_ID_SCHEMA).ok()?;
+    let (email, connected_at): (String, String) = db
+        .query_row("SELECT account, connected_at_utc FROM cloud_sync_account WHERE id = 1 AND provider = 'google-drive'", [], |row| {
+            Ok((row.get(0)?, row.get(1)?))
+        })
+        .ok()?;
+    let id = db
+        .query_row("SELECT account_id FROM cloud_sync_account_id WHERE id = 1 AND account = ?1", [&email], |row| row.get(0))
+        .optional()
+        .ok()
+        .flatten();
+    Some(AccountIdentity { email, id, connected_at })
+}
+
+/// Saves a new sign-in. `connected_at_utc` is kept when it is the account already saved (a sign-in
+/// again), so the group's "connected first" order doesn't change.
+pub(crate) fn save_account(db: &Connection, account: &str, account_id: &str, refresh_token: &str) -> Result<()> {
+    use crate::drive_account_rules::{Account as Claimed, same_account};
     db.execute_batch(ACCOUNT_SCHEMA).map_err(storage_error)?;
+    db.execute_batch(ACCOUNT_ID_SCHEMA).map_err(storage_error)?;
+    let signed_in = Claimed { email: account.to_owned(), id: account_id.to_owned(), since: String::new() };
+    let connected_at = account_identity(db)
+        .filter(|saved| same_account(&Claimed { email: saved.email.clone(), id: saved.id.clone().unwrap_or_default(), since: String::new() }, &signed_in))
+        .map(|saved| saved.connected_at)
+        .filter(|at| !at.is_empty())
+        .unwrap_or_else(now_rfc3339);
     db.execute(
         "INSERT OR REPLACE INTO cloud_sync_account (id, provider, account, refresh_token, connected_at_utc) VALUES (1, 'google-drive', ?1, ?2, ?3)",
-        params![account, refresh_token, now_rfc3339()],
+        params![account, refresh_token, connected_at],
     )
     .map_err(storage_error)?;
+    db.execute("INSERT OR REPLACE INTO cloud_sync_account_id (id, account, account_id) VALUES (1, ?1, ?2)", params![account, account_id])
+        .map_err(storage_error)?;
     forget(db)
+}
+
+/// After a pass with a connection saved before the account ID was read: the email and ID Google
+/// reports now (Google's answer wins). The token, the connection time and the file list stay.
+pub(crate) fn save_account_id(db: &Connection, account: &str, account_id: &str) -> Result<()> {
+    db.execute_batch(ACCOUNT_SCHEMA).map_err(storage_error)?;
+    db.execute_batch(ACCOUNT_ID_SCHEMA).map_err(storage_error)?;
+    db.execute("UPDATE cloud_sync_account SET account = ?1 WHERE id = 1", [account]).map_err(storage_error)?;
+    db.execute("INSERT OR REPLACE INTO cloud_sync_account_id (id, account, account_id) VALUES (1, ?1, ?2)", params![account, account_id])
+        .map_err(storage_error)?;
+    Ok(())
 }
 
 /// Removes the sign-in from this PC and returns it, so the caller can end it at the provider.
 pub(crate) fn remove_account(db: &Connection) -> Result<Option<Account>> {
     let saved = account(db);
     db.execute("DELETE FROM cloud_sync_account", []).map_err(storage_error)?;
+    db.execute_batch(ACCOUNT_ID_SCHEMA).map_err(storage_error)?;
+    db.execute("DELETE FROM cloud_sync_account_id", []).map_err(storage_error)?;
     forget(db)?;
     Ok(saved)
 }
@@ -1545,7 +1605,7 @@ pub(crate) mod tests {
         };
         // Without a Google Drive sign-in nothing is stored.
         assert!(!save_pending_leave(&db, &secret, "vault-a", &request, &[7u8; 64]).unwrap());
-        save_account(&db, "person@example.com", "refresh").unwrap();
+        save_account(&db, "person@example.com", "", "refresh").unwrap();
         assert!(save_pending_leave(&db, &secret, "vault-a", &request, &[7u8; 64]).unwrap());
         let now = request.created_at + 1_000;
         let (name, sealed, account) = pending_leave_upload(&db, now).unwrap();
@@ -1561,6 +1621,42 @@ pub(crate) mod tests {
         save_pending_leave(&db, &secret, "vault-a", &request, &[7u8; 64]).unwrap();
         finish_pending_leave(&db);
         assert!(pending_leave_upload(&db, now + 3 * LEAVE_UPLOAD_RETRY_MILLIS).is_none(), "gone after the upload");
+    }
+
+    /// One Google account for Drive sync: the saved account keeps Drive's ID and when it was
+    /// first connected, and a sign-in again with the same account keeps that time.
+    #[test]
+    fn a_saved_sign_in_keeps_its_account_id_and_first_connection_time() {
+        let db = Connection::open_in_memory().unwrap();
+        assert_eq!(account_identity(&db), None);
+        save_account(&db, "ada@example.com", "111", "refresh-1").unwrap();
+        let first = account_identity(&db).unwrap();
+        assert_eq!((first.email.as_str(), first.id.as_deref()), ("ada@example.com", Some("111")));
+        db.execute("UPDATE cloud_sync_account SET connected_at_utc = '2026-12-01T10:00:00Z'", []).unwrap();
+        // Signing in again with the same account (its email written another way) keeps the time.
+        save_account(&db, "Ada@Example.com", "111", "refresh-2").unwrap();
+        let again = account_identity(&db).unwrap();
+        assert_eq!((again.email.as_str(), again.connected_at.as_str()), ("Ada@Example.com", "2026-12-01T10:00:00Z"));
+        assert_eq!(account(&db).unwrap().refresh_token.as_str(), "refresh-2");
+        // Another account is a new connection.
+        save_account(&db, "bob@example.com", "222", "refresh-3").unwrap();
+        assert_ne!(account_identity(&db).unwrap().connected_at, "2026-12-01T10:00:00Z");
+        // An older build that saves another account leaves the ID row behind: it isn't used.
+        db.execute("UPDATE cloud_sync_account SET account = 'carol@example.com'", []).unwrap();
+        assert_eq!(account_identity(&db).unwrap().id, None, "read again on the next pass");
+        save_account_id(&db, "carol@example.com", "333").unwrap();
+        assert_eq!(account_identity(&db).unwrap().id.as_deref(), Some("333"));
+        // A connection saved before this update has no ID row; Google's answer fills it once.
+        db.execute("DELETE FROM cloud_sync_account_id", []).unwrap();
+        db.execute("UPDATE cloud_sync_account SET connected_at_utc = '2026-12-01T10:00:00Z'", []).unwrap();
+        assert_eq!(account_identity(&db).unwrap().id, None);
+        save_account_id(&db, "carol.new@example.com", "333").unwrap();
+        let read = account_identity(&db).unwrap();
+        assert_eq!((read.email.as_str(), read.id.as_deref(), read.connected_at.as_str()),
+            ("carol.new@example.com", Some("333"), "2026-12-01T10:00:00Z"), "Google's email wins; the time stays");
+        assert!(remove_account(&db).unwrap().is_some());
+        assert_eq!(account_identity(&db), None);
+        assert_eq!(db.query_row("SELECT count(*) FROM cloud_sync_account_id", [], |row| row.get::<_, i64>(0)).unwrap(), 0);
     }
 
     #[test]

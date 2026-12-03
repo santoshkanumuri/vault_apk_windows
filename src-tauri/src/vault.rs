@@ -1132,9 +1132,11 @@ impl UnlockedVault {
     }
 
     /// Android `LocalDeviceNameChangeWriter`: this PC names itself in the sync group. The name goes
-    /// out as a signed `device_name` change, `{"name": ...}` under this PC's own device ID, that each
-    /// paired device applies to its device list; the verified device ID stays the same. Only an
-    /// active member renames itself. Returns false when the name is already the saved one.
+    /// out as a signed `device_name` change, `{"name": ..., "driveAccount": ...}` under this PC's own
+    /// device ID, that each paired device applies to its device list; the verified device ID stays
+    /// the same. `driveAccount` is this PC's Google account for Drive sync (`drive_account.rs`), so a
+    /// rename never erases it. Only an active member renames itself. Returns false when the name is
+    /// already the saved one.
     pub fn rename_this_device(&mut self, name: &str) -> Result<bool, VaultError> {
         let name = name.trim();
         if !valid_device_name(name) {
@@ -1153,8 +1155,6 @@ impl UnlockedVault {
         if self.member_name(&local.device_id).as_deref() == Some(name) {
             return Ok(false);
         }
-        // The same row the incoming change would update on a paired device (`incoming_apply.rs`),
-        // written in the change's own transaction. A missing row is made from the verified member.
         let row = crate::snapshot::SnapshotMember {
             vault_id: verified.vault_id.clone(),
             device_id: member.device_id.clone(),
@@ -1165,13 +1165,55 @@ impl UnlockedVault {
             membership_sequence: member.membership_sequence,
             key_epoch: member.key_epoch,
         };
-        let vault_id = verified.vault_id.clone();
-        let device_id = local.device_id.clone();
+        self.write_device_name(row)?;
+        Ok(true)
+    }
+
+    /// One Google account for Drive sync (`drive_account.rs` decides when): writes this PC's own
+    /// `device_name` change again, with its saved name and its current `driveAccount`. Returns false,
+    /// writing nothing, when this PC is not an active member or has no valid saved name (a change with
+    /// an invalid name would be set aside on every device).
+    pub(crate) fn publish_drive_account(&mut self) -> Result<bool, VaultError> {
+        if !self.is_enrolled()? {
+            return Ok(false);
+        }
+        let Ok(verified) = crate::membership::verify(&self.membership_events()?) else {
+            return Ok(false);
+        };
+        let local = self.identity_store.get_or_create()?;
+        let Some(member) = verified.members.get(&local.device_id).filter(|member| member.active) else {
+            return Ok(false);
+        };
+        let Some(name) = self.member_name(&local.device_id).filter(|name| valid_device_name(name)) else {
+            return Ok(false);
+        };
+        let row = crate::snapshot::SnapshotMember {
+            vault_id: verified.vault_id.clone(),
+            device_id: member.device_id.clone(),
+            display_name: name,
+            identity_public_key: URL_SAFE_NO_PAD.encode(member.public_key),
+            status: "ACTIVE".to_owned(),
+            added_by_device_id: member.added_by_device_id.clone(),
+            membership_sequence: member.membership_sequence,
+            key_epoch: member.key_epoch,
+        };
+        self.write_device_name(row)?;
+        Ok(true)
+    }
+
+    /// Every `device_name` change this PC writes: its name and its Google account for Drive sync.
+    /// The same row the incoming change would update on a paired device (`incoming_apply.rs`) is
+    /// written in the change's own transaction; a missing row is made from the verified member.
+    fn write_device_name(&mut self, row: crate::snapshot::SnapshotMember) -> Result<(), VaultError> {
+        let vault_id = row.vault_id.clone();
+        let device_id = row.device_id.clone();
+        let mut payload = serde_json::json!({ "name": row.display_name });
+        payload[crate::drive_account_rules::KEY] = crate::drive_account::desired_json(&self.connection);
         self.write_change(
             "device_name",
             &device_id,
             ChangeKind::Upsert,
-            serde_json::json!({ "name": name }),
+            payload,
             |transaction| {
                 let saved: Option<String> = transaction
                     .query_row(
@@ -1194,8 +1236,7 @@ impl UnlockedVault {
                 )?;
                 Ok(())
             },
-        )?;
-        Ok(true)
+        )
     }
 
     /// "Mark as lost": the managing phone is gone. This PC keeps the group's membership as it is and
@@ -5861,7 +5902,8 @@ mod tests {
         assert!(verify_signature(&public_key, &change.signing_bytes(), &signature), "signed by this PC's identity");
         assert!(payload::decrypt(&vault.key, change).is_err(), "sealed with the group key, not this PC's vault key");
         let sealed: serde_json::Value = serde_json::from_slice(&payload::decrypt(&[7; 32], change).unwrap()).unwrap();
-        assert_eq!(sealed, serde_json::json!({ "name": "Work laptop" }));
+        // The rename also carries this PC's Google account for Drive sync (here: not connected).
+        assert_eq!(sealed, serde_json::json!({ "name": "Work laptop", "driveAccount": {"v": 1, "email": "", "id": "", "since": ""} }));
 
         // A second rename continues this PC's chain.
         assert!(vault.rename_this_device("Home PC").unwrap());
@@ -5896,6 +5938,127 @@ mod tests {
         drop((vault, other));
         fs::remove_dir_all(directory).unwrap();
         fs::remove_dir_all(other_directory).unwrap();
+    }
+
+    /// The decrypted payloads of this PC's `device_name` changes, oldest first.
+    fn device_name_payloads(vault: &mut UnlockedVault) -> Vec<serde_json::Value> {
+        device_name_changes(vault).iter().map(|change| serde_json::from_slice(&payload::decrypt(&[7; 32], change).unwrap()).unwrap()).collect()
+    }
+
+    /// The managing phone ("host" in [enroll_this_pc]) tells the group its Google account, as a
+    /// signed `device_name` change that arrives through sync.
+    fn receive_host_claim(vault: &mut UnlockedVault, sequence: u64, previous: &str, claim: serde_json::Value) -> ChangeRecord {
+        use ed25519_dalek::{Signer, SigningKey};
+        let host = SigningKey::from_bytes(&[5; 32]);
+        let mutation = Uuid::new_v4().to_string();
+        let body = serde_json::to_vec(&serde_json::json!({ "name": "Pixel 8", "driveAccount": claim })).unwrap();
+        let encrypted = payload::encrypt(&[7; 32], "device_name", "android-vault", &mutation, "host", &body).unwrap();
+        let change = ChangeRecord::create_signed_with("android-vault", "host", sequence, previous, mutation, "device_name", "host",
+            ChangeKind::Upsert, sequence - 1, RecordVersion::from_entries([("host", sequence)]), "2026-12-03T04:05:06Z",
+            encrypted.ciphertext, encrypted.nonce, |message| Ok::<_, VaultError>(host.sign(message).to_bytes())).unwrap();
+        let batch = crate::incoming::IncomingVerifier::new("android-vault", "host", host.verifying_key().to_bytes(), sequence - 1, previous)
+            .unwrap()
+            .verify_batch(vec![change.clone()])
+            .unwrap();
+        crate::incoming_store::IncomingStore::persist_batch(vault.connection(), &batch).unwrap();
+        change
+    }
+
+    /// One Google account for Drive sync: every `device_name` change of this PC carries its claim
+    /// (renames too), and a publish writes only when the account changed, never for `since` alone.
+    #[test]
+    fn every_device_name_change_of_this_pc_carries_its_google_account() {
+        let directory = std::env::temp_dir().join(format!("nuvori-drive-claim-{}", Uuid::new_v4()));
+        let store = VaultStore::new(&directory);
+        let mut vault = store.create("twelve-character-password").unwrap();
+        assert!(!crate::drive_account::publish(&mut vault).unwrap(), "an unpaired PC publishes nothing");
+        crate::lan_sync::cloud::save_account(vault.connection(), "bob@example.com", "222", "refresh-0").unwrap();
+        assert!(!crate::drive_account::publish(&mut vault).unwrap());
+        assert_eq!(crate::drive_account::view(&mut vault), None, "the card shows what it always did");
+        crate::lan_sync::cloud::remove_account(vault.connection()).unwrap();
+        let (device_id, _) = enroll_this_pc(&mut vault, "android-vault", [7; 32], Some("Windows device"));
+        let off = serde_json::json!({"v": 1, "email": "", "id": "", "since": ""});
+
+        // Not connected: published once, then nothing while nothing changes.
+        assert!(crate::drive_account::publish(&mut vault).unwrap());
+        assert!(!crate::drive_account::publish(&mut vault).unwrap());
+        assert_eq!(device_name_payloads(&mut vault), vec![serde_json::json!({"name": "Windows device", "driveAccount": off})]);
+
+        // Connected: the claim names the account, with `since` in whole seconds.
+        crate::lan_sync::cloud::save_account(vault.connection(), "bob@example.com", "222", "refresh-1").unwrap();
+        vault.connection().execute("UPDATE cloud_sync_account SET connected_at_utc = '2026-12-01T10:00:00.25Z'", []).unwrap();
+        assert!(crate::drive_account::publish(&mut vault).unwrap());
+        let bob = serde_json::json!({"v": 1, "email": "bob@example.com", "id": "222", "since": "2026-12-01T10:00:00Z"});
+        assert_eq!(device_name_payloads(&mut vault)[1], serde_json::json!({"name": "Windows device", "driveAccount": bob}));
+
+        // A rename keeps the claim, so nothing needs writing after it.
+        assert!(vault.rename_this_device("Studio PC").unwrap());
+        assert_eq!(device_name_payloads(&mut vault)[2], serde_json::json!({"name": "Studio PC", "driveAccount": bob}));
+        assert!(!crate::drive_account::publish(&mut vault).unwrap(), "the rename already carried it");
+
+        // Signing in again with the same account keeps `since` and writes nothing.
+        crate::lan_sync::cloud::save_account(vault.connection(), "BOB@example.com", "222", "refresh-2").unwrap();
+        assert!(!crate::drive_account::publish(&mut vault).unwrap());
+
+        // Disconnecting publishes "not connected" under the current name.
+        crate::lan_sync::cloud::remove_account(vault.connection()).unwrap();
+        assert!(crate::drive_account::publish(&mut vault).unwrap());
+        assert_eq!(device_name_payloads(&mut vault)[3], serde_json::json!({"name": "Studio PC", "driveAccount": off}));
+        assert!(vault.rename_this_device("Desk PC").unwrap());
+        assert_eq!(device_name_payloads(&mut vault)[4], serde_json::json!({"name": "Desk PC", "driveAccount": off}));
+
+        let changes = device_name_changes(&mut vault);
+        assert!(changes.iter().all(|change| change.entity_id == device_id && change.device_id == device_id));
+        crate::sync::validate_chain(&changes).unwrap();
+        drop(vault);
+        fs::remove_dir_all(directory).unwrap();
+    }
+
+    /// The managing phone uses ada@example.com and this PC bob@example.com: the card says so,
+    /// Connect expects the phone's account, and the phone's claim reaches the view only through its
+    /// signed change. Without the phone's claim (an older build), nothing new shows.
+    #[test]
+    fn a_pc_on_another_account_than_the_managing_phone_is_told_and_offered_the_phones() {
+        use crate::drive_account::{View, check_sign_in, connect_plan, view};
+        let directory = std::env::temp_dir().join(format!("nuvori-drive-view-{}", Uuid::new_v4()));
+        let store = VaultStore::new(&directory);
+        let mut vault = store.create("twelve-character-password").unwrap();
+        enroll_this_pc(&mut vault, "android-vault", [7; 32], Some("Studio PC"));
+        let host_key = ed25519_dalek::SigningKey::from_bytes(&[5; 32]).verifying_key().to_bytes();
+        let phone = serde_json::json!({"vaultId": "android-vault", "deviceId": "host", "displayName": "Pixel 8",
+            "identityPublicKey": URL_SAFE_NO_PAD.encode(host_key), "status": "ACTIVE", "addedByDeviceId": "host",
+            "membershipSequence": 1, "keyEpoch": 1});
+        vault.connection().execute("INSERT INTO sync_memberships (vault_id, device_id, member_json) VALUES ('android-vault', 'host', ?1)",
+            [phone.to_string()]).unwrap();
+        crate::lan_sync::cloud::save_account(vault.connection(), "bob@example.com", "222", "refresh").unwrap();
+        let none = View { state: "none", manager_name: "Pixel 8".into(), ..View::default() };
+        assert_eq!(view(&mut vault), Some(none.clone()), "the phone runs an older build: nothing new shows");
+        assert_eq!(connect_plan(&mut vault).expected, None);
+        assert_eq!(connect_plan(&mut vault).hint.as_deref(), Some("bob@example.com"), "a sign-in again preselects this PC's own account");
+
+        let first = receive_host_claim(&mut vault, 1, GENESIS_HASH,
+            serde_json::json!({"v": 1, "email": "ada@example.com", "id": "111", "since": "2026-12-01T10:00:00Z"}));
+        assert_eq!(view(&mut vault), Some(View { group_email: "ada@example.com".into(), expected_email: "ada@example.com".into(),
+            state: "differs", differing: Vec::new(), manager_name: "Pixel 8".into() }));
+        let plan = connect_plan(&mut vault);
+        assert_eq!((plan.expected.as_ref().map(|account| account.email.as_str()), plan.hint.as_deref()),
+            (Some("ada@example.com"), Some("ada@example.com")));
+        let bob = crate::google_drive::DriveUser { email: "bob@example.com".into(), id: "222".into() };
+        assert!(check_sign_in(plan.expected.as_ref(), &bob).is_err(), "signing in with this PC's own account again is refused");
+
+        // Switched to the phone's account: everything matches.
+        crate::lan_sync::cloud::save_account(vault.connection(), "ada@example.com", "111", "refresh-2").unwrap();
+        assert_eq!(view(&mut vault).unwrap().state, "matches");
+        // Not connected: an offer of the phone's account.
+        crate::lan_sync::cloud::remove_account(vault.connection()).unwrap();
+        assert_eq!(view(&mut vault).unwrap().state, "offer");
+        assert_eq!(view(&mut vault).unwrap().expected_email, "ada@example.com");
+
+        // The phone disconnects: no device connected is left, so no account is expected.
+        receive_host_claim(&mut vault, 2, &first.hash, serde_json::json!({"v": 1, "email": "", "id": "", "since": ""}));
+        assert_eq!(view(&mut vault), Some(none));
+        drop(vault);
+        fs::remove_dir_all(directory).unwrap();
     }
 
     /// A PC whose row was never saved (an older pairing) gets one made from the signed membership.

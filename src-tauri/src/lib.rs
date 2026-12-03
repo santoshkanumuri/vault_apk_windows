@@ -10,6 +10,8 @@ pub mod browser_ipc;
 mod browser_setup;
 mod browsers;
 mod backup_export;
+mod drive_account;
+mod drive_account_rules;
 mod drive_backup;
 mod backup_restore;
 mod clipboard;
@@ -453,6 +455,8 @@ impl CloudController {
                 if full && let Ok(mut listed) = self.listed_all.lock() { *listed = Some(Instant::now()); }
                 self.needs_sign_in.store(false, Ordering::SeqCst);
                 if let Ok(mut error) = self.last_error.lock() { error.clear(); }
+                // A connection saved before this update learns Drive's account ID once.
+                if let Some(store) = drive.as_mut() { drive_account::read_id_once(state, store); }
             }
             Err(error) => {
                 if error == lan_sync::cloud::AUTH_NEEDED {
@@ -1091,6 +1095,10 @@ struct CloudStatus {
     needs_sign_in: bool,
     /// How often automatic sync checks Google Drive; 0 = only on Sync now.
     check_seconds: u64,
+    /// One Google account for Drive sync: the group's account and how this PC stands. Absent when
+    /// this PC isn't in a group with another active device.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    drive_account: Option<drive_account::View>,
 }
 
 fn read_cloud_status(state: &ManagedState, sync: &SyncController) -> Result<CloudStatus, String> {
@@ -1107,6 +1115,7 @@ fn read_cloud_status(state: &ManagedState, sync: &SyncController) -> Result<Clou
         connecting: sync.cloud.connecting.load(Ordering::SeqCst),
         needs_sign_in: sync.cloud.needs_sign_in.load(Ordering::SeqCst),
         check_seconds: lan_sync::schedule(vault.connection()).drive_seconds,
+        drive_account: drive_account::view(vault),
     })
 }
 
@@ -1124,20 +1133,22 @@ async fn cloud_connect(state: State<'_, ManagedState>, pairing: State<'_, Arc<Pa
     if google_drive::client().is_none() {
         return Err("Google Drive sync is not set up in this build of Nuvori.".into());
     }
-    {
+    let plan = {
         // A PC that is not paired may still connect its Drive, for Google Drive backup
         // (`drive_backup.rs`). Sync itself still does nothing without a sync group: a cloud pass
         // returns before it reads anything (`CloudController::pass`).
-        let app = state.lock().map_err(|_| "Vault state unavailable")?;
-        app.unlocked.as_ref().ok_or("Unlock the vault first")?;
-    }
+        let mut app = state.lock().map_err(|_| "Vault state unavailable")?;
+        let vault = app.unlocked.as_mut().ok_or("Unlock the vault first")?;
+        // In a group with a Google account for Drive sync, only that account is accepted (`drive_account.rs`).
+        drive_account::connect_plan(vault)
+    };
     if sync.cloud.connecting.swap(true, Ordering::SeqCst) {
         return Err("Finish the Google sign-in in your browser, or cancel it.".into());
     }
     sync.cloud.cancel.store(false, Ordering::SeqCst);
     let (state, sync, helper) = (state.inner().clone(), sync.inner().clone(), pairing.helper_path.clone());
     tauri::async_runtime::spawn_blocking(move || {
-        let signed_in = google_drive::sign_in(&sync.cloud.cancel, open_address);
+        let signed_in = google_drive::sign_in(&sync.cloud.cancel, plan.hint.as_deref(), open_address);
         sync.cloud.connecting.store(false, Ordering::SeqCst);
         let signed_in = signed_in.map_err(|error| match error {
             lan_sync::cloud::CloudError::Offline => "Can't reach Google. Check the internet connection.".to_owned(),
@@ -1147,10 +1158,18 @@ async fn cloud_connect(state: State<'_, ManagedState>, pairing: State<'_, Arc<Pa
             }
         })?;
         if let Some(signed_in) = signed_in {
+            // Another account than the group's: nothing is saved, and the new token is dropped
+            // (zeroized) without revoking it, because another device may use the same grant.
+            if let Err(refusal) = drive_account::check_sign_in(plan.expected.as_ref(), &signed_in.user) {
+                drop(signed_in);
+                activity::log(Level::Warning, Category::Sync, refusal.log);
+                return Err(refusal.message);
+            }
             {
                 let mut app = state.lock().map_err(|_| "Vault state unavailable")?;
                 let vault = app.unlocked.as_mut().ok_or("The vault locked during sign-in. Unlock it and connect again.")?;
-                lan_sync::cloud::save_account(vault.connection(), &signed_in.account, &signed_in.refresh_token)?;
+                lan_sync::cloud::save_account(vault.connection(), signed_in.user.label(), &signed_in.user.id, &signed_in.refresh_token)?;
+                drive_account::publish_quietly(vault);
             }
             sync.cloud.reset();
             // The address is the user's own account; it is shown in the app anyway.
@@ -1176,7 +1195,9 @@ fn cloud_disconnect(state: State<'_, ManagedState>, sync: State<'_, Arc<SyncCont
     let removed = {
         let mut app = state.lock().map_err(|_| "Vault state unavailable")?;
         let vault = app.unlocked.as_mut().ok_or("Unlock the vault first")?;
-        lan_sync::cloud::remove_account(vault.connection())?
+        let removed = lan_sync::cloud::remove_account(vault.connection())?;
+        drive_account::publish_quietly(vault);
+        removed
     };
     sync.cloud.reset();
     if let Some(account) = removed {
