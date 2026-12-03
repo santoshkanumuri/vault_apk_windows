@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type SyntheticEvent } from "react";
-import { SearchContext } from "./search";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type SyntheticEvent } from "react";
+import { SearchContext, type SearchApi, type SearchScope } from "./search";
 import { Activity, ArchiveRestore, ArrowLeft, Clock3, CircleHelp, CreditCard, Ellipsis, FileText, House, KeyRound, LockKeyhole, LogIn, MonitorSmartphone, Moon, Search, Settings, Sun, UserRound, type LucideIcon } from "lucide-react";
 import { IconButton } from "../components/Button";
 import { api, onQuickSearch } from "../lib/api";
@@ -93,6 +93,8 @@ export function Shell() {
   const [searchOpen, setSearchOpen] = useState(false);
   // The quick search shortcut opened the palette from another app: a copy hides the window again.
   const [searchFromShortcut, setSearchFromShortcut] = useState(false);
+  // Ctrl+K searches everything, Ctrl+F the page it's pressed on (pages/SearchPalette.tsx).
+  const [searchScope, setSearchScope] = useState<SearchScope>("all");
   const key = routeKey(route);
   const entryCategory = useCallback((id: string) => {
     const entry = entries.find((item) => item.id === id);
@@ -101,7 +103,8 @@ export function Shell() {
   const section = sectionFor(route, entryCategory);
   const bottomSection = bottomNav.some((item) => item.id === section) ? section : "more";
 
-  const openSearch = useCallback(() => setSearchOpen(true), []);
+  const openSearch = useCallback((scope: SearchScope = "all") => { setSearchScope(scope); setSearchOpen(true); }, []);
+  const searchApi = useMemo<SearchApi>(() => ({ open: openSearch, scope: searchScope }), [openSearch, searchScope]);
 
   // The system-wide quick search shortcut. The app only tells us it was pressed recently (the
   // window is unlocked here, so the lock was never bypassed). Pressed again with the palette open,
@@ -118,6 +121,7 @@ export function Shell() {
         void api.hideMainWindow().catch(() => {});
       } else if (!document.querySelector("dialog[open]")) {
         setSearchFromShortcut(!hadFocus);
+        setSearchScope("all");
         setSearchOpen(true);
       } else if (!hadFocus && searchOpenRef.current) setSearchFromShortcut(true);
     };
@@ -162,7 +166,7 @@ export function Shell() {
       const lowerKey = event.key.toLowerCase();
       if (ctrl && !event.shiftKey && !event.altKey && (lowerKey === "k" || lowerKey === "f")) {
         event.preventDefault();
-        if (!dialogOpen) setSearchOpen(true);
+        if (!dialogOpen) openSearch(lowerKey === "f" ? "page" : "all");
         return;
       }
       if (ctrl && lowerKey === "l") { event.preventDefault(); void lock(); return; }
@@ -189,7 +193,7 @@ export function Shell() {
     window.addEventListener("keydown", onKey);
     window.addEventListener("mouseup", onMouse);
     return () => { window.removeEventListener("keydown", onKey); window.removeEventListener("mouseup", onMouse); };
-  }, [route, section, back, lock, router]);
+  }, [route, section, back, lock, router, openSearch]);
 
   // Auto-lock after inactivity.
   useEffect(() => {
@@ -227,7 +231,7 @@ export function Shell() {
   );
 
   return (
-    <SearchContext.Provider value={openSearch}>
+    <SearchContext.Provider value={searchApi}>
       <div className="shell">
         <a className="skip-link" href="#main-content">{strings.skipToContent}</a>
         <aside className="sidebar" aria-label={strings.primary} onMouseOver={showRailTip} onMouseLeave={hideRailTip} onFocus={showRailTip} onBlur={hideRailTip}>
@@ -259,7 +263,7 @@ export function Shell() {
             {!canGoBack && <span className="topbar-brand"><BrandMark /></span>}
             <h1 className="topbar-title truncate">{title}</h1>
             <div className="topbar-actions">
-              <button type="button" className="search-trigger" onClick={openSearch} aria-label={strings.searchCtrlK} aria-keyshortcuts="Control+K">
+              <button type="button" className="search-trigger" onClick={() => openSearch()} aria-label={strings.searchCtrlK} aria-keyshortcuts="Control+K">
                 <Search aria-hidden="true" />
                 <span className="search-trigger-label">{strings.search}</span>
                 <span className="search-trigger-keys"><Kbd>{strings.ctrl}</Kbd><Kbd>{strings.k}</Kbd></span>

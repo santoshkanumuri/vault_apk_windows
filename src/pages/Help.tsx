@@ -1,9 +1,10 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { ChevronDown, CircleHelp } from "lucide-react";
 import { Button } from "../components/Button";
 import { EmptyState, Highlighted, SettingsGroup } from "../components/Display";
 import { FilterInput } from "./items/Toolbar";
 import { useRouteState, useRouter } from "../app/router";
+import { revealFromSearch, useSearchTarget } from "../app/searchTarget";
 import { helpSections, helpText, searchHelp } from "../lib/help";
 import { highlight, tokenize } from "../lib/text";
 
@@ -20,9 +21,24 @@ export function HelpPage() {
   const found = useMemo(() => searchHelp(query), [query]);
   const sections = useMemo(() => helpSections(found), [found]);
   const searching = words.length > 0;
+  const page = useRef<HTMLDivElement>(null);
+  const { id: question, done } = useSearchTarget("help");
+
+  // An answer the search palette opened: show it even when this page's own search hides it, open it
+  // and bring it into view.
+  useEffect(() => {
+    if (!question) return;
+    const row = Array.from(page.current?.querySelectorAll<HTMLDetailsElement>("details.help-row") ?? []).find((element) => element.dataset.question === question);
+    if (!row && query) { setQuery(""); return; }
+    done();
+    if (!row) return;
+    row.open = true;
+    const summary = row.querySelector<HTMLElement>("summary");
+    if (summary) revealFromSearch(summary);
+  }, [question, query, setQuery, done]);
 
   return (
-    <div className="page page-narrow">
+    <div className="page page-narrow" ref={page}>
       <div className="toolbar">
         <FilterInput value={query} onChange={setQuery} placeholder={helpText.searchPlaceholder} />
         <span className="toolbar-text">
@@ -34,7 +50,7 @@ export function HelpPage() {
           {found.filter((topic) => topic.section === section).map((topic) => {
             const { go } = topic;
             return (
-              <details key={topic.question} className="help-row" open={searching && found.length <= 3}>
+              <details key={topic.question} className="help-row" data-question={topic.question} open={searching && found.length <= 3}>
                 <summary>
                   <span className="help-question"><Highlighted segments={highlight(topic.question, words)} /></span>
                   <ChevronDown aria-hidden="true" className="help-chevron" />

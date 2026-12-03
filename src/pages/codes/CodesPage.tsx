@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronRight, Clock3, Copy, Fingerprint, Plus, SearchX, Trash2 } from "lucide-react";
 import { Button, IconButton } from "../../components/Button";
 import { Avatar, CountdownRing, EmptyState } from "../../components/Display";
@@ -15,6 +15,7 @@ import { restoreDeletedPasskey } from "../../lib/passkeyRestore";
 import { buildIndex, matchesFilter } from "../../lib/search";
 import { totpAt } from "../../lib/totp";
 import { FilterInput } from "../items/Toolbar";
+import { revealFromSearch, useSearchTarget } from "../../app/searchTarget";
 import { useTotpCodes, type LiveCode } from "./useTotp";
 import { codeText, strings } from "../../strings";
 import { passkeyTrashText } from "../../text/passkey-trash";
@@ -87,6 +88,15 @@ export function Passkeys({ list, error, reload }: { list: PasskeySummary[] | nul
   const confirm = useConfirm();
   const toast = useToast();
   const [busy, setBusy] = useState("");
+  // A passkey chosen in search (pages/SearchPalette.tsx): scroll to its row once the list is here.
+  const { id: targetId, done: targetDone } = useSearchTarget("passkey");
+  const rows = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    if (!targetId || !list) return;
+    const row = rows.current?.querySelector<HTMLElement>(`[data-passkey-id="${CSS.escape(targetId)}"]`);
+    if (row) revealFromSearch(row);
+    targetDone();
+  }, [targetId, list, targetDone]);
   const remove = async (passkey: PasskeySummary) => {
     if (!(await confirm({ title: codeText.deletePasskeyFor(passkey.rpId), message: passkeyTrashText.deleteMessage(passkey.rpId, passkey.displayName || passkey.username), confirmLabel: codeText.deletePasskey, danger: true }))) return;
     setBusy(passkey.id);
@@ -120,9 +130,9 @@ export function Passkeys({ list, error, reload }: { list: PasskeySummary[] | nul
         : !list ? null
         : list.length === 0 ? <div className="card card-padded muted small">{strings.noPasskeysYetPasskeysYouSave}</div>
         : (
-          <ul className="card list">
+          <ul className="card list" ref={rows}>
             {list.map((passkey) => (
-              <li key={passkey.id} className="list-row static">
+              <li key={passkey.id} className="list-row static" data-passkey-id={passkey.id} tabIndex={-1}>
                 <div className="list-row-main">
                   <Avatar title={passkey.rpId} icon={Fingerprint} site={passkey.rpId} />
                   <span className="list-row-text">
