@@ -42,6 +42,7 @@ import { FORGOT_SECTION } from "../lib/forgotPassword";
 import { ForgotPasswordDialog, useForgotPasswordDialog } from "./ForgotPassword";
 import { forgotPasswordText } from "../text/forgot-password";
 import { uninstallText } from "../text/uninstall";
+import { PasswordHealthSettingsGroup } from "./PasswordHealth";
 
 
 export function SettingsPage({ section }: { section?: string }) {
@@ -147,6 +148,7 @@ export function SettingsPage({ section }: { section?: string }) {
         </div>
       </SettingsGroup>
 
+      <PasswordHealthSettingsGroup />
       <DuplicatePasswordsSection />
 
       <DangerZone />

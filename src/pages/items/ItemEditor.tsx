@@ -17,6 +17,7 @@ import { codeLabel, codesToLink } from "../../lib/linkedCode";
 import { LinkedWebsitesField } from "../../components/LinkedWebsites";
 import { cx } from "../../lib/format";
 import { passwordStrength } from "../../lib/strength";
+import { PasswordReuseHint } from "../PasswordHealth";
 import { isValidSecret } from "../../lib/totp";
 import { codeText, strings } from "../../strings";
 
@@ -190,6 +191,7 @@ function LoginFields({ draft, set, errors, codes }: { draft: EntryDraft; set: <K
         <span className="strength-label">{strength.label}</span>
       </div>
     )}
+    <PasswordReuseHint id={draft.id} title={draft.title} website={draft.tertiaryValue} password={draft.secondaryValue} />
     <TextField label={strings.website} value={draft.tertiaryValue} onValue={(v) => set("tertiaryValue", v)} placeholder={strings.httpsExampleCom} type="url" spellCheck={false} />
     <LinkedWebsitesField value={draft.autofillOrigins} website={draft.tertiaryValue} onChange={(v) => set("autofillOrigins", v)} />
     {/* "Linked code", as on the phone: this login shows that code's one-time code too. */}

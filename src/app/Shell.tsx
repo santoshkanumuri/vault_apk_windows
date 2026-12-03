@@ -27,6 +27,8 @@ import { AutoTypePicker } from "../components/AutoTypePicker";
 import { MasterPasswordSwitchPrompt } from "../pages/sync/MasterPasswordSwitch";
 import { SearchPalette } from "../pages/SearchPalette";
 import { PaneFrame } from "../pages/panes/PaneFrame";
+import { PasswordHealthPage } from "../pages/PasswordHealth";
+import { passwordHealthText } from "../text/password-health";
 import { categories, categoryForType, type Category } from "../lib/entries";
 import { cx } from "../lib/format";
 import { useLock } from "./hooks";
@@ -295,6 +297,7 @@ function PageFor({ route }: { route: Route }): ReactNode {
     case "trash": return <TrashPage />;
     case "help": return <HelpPage />;
     case "more": return <MorePage />;
+    case "health": return <PasswordHealthPage />;
   }
 }
 
@@ -324,5 +327,6 @@ function useRouteTitle(route: Route): string {
     case "trash": return strings.recentlyDeleted;
     case "help": return helpText.title;
     case "more": return "More";
+    case "health": return passwordHealthText.title;
   }
 }

@@ -17,6 +17,7 @@ export type Route =
   | { page: "settings"; section?: string }
   | { page: "activity" }
   | { page: "trash" }
+  | { page: "health" }
   | { page: "help" }
   | { page: "more" };
 
