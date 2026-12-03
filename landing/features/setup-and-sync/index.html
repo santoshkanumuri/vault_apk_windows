@@ -1176,7 +1176,7 @@
             <p class="fp-where">In the app: Devices &amp; sync, under Automatic sync (Android) or below Your devices (Windows).</p>
           </div>
           <div class="fp-demo__mock">
-            <figure class="mk" data-mk id="ss-dr" data-state="dr.st=off; dr.int=15 s" aria-label="Interactive example of Nuvori for Android, not the real app">
+            <figure class="mk" data-mk id="ss-dr" data-state="dr.st=off; dr.int=15 s" data-ss-closed="dr-google>dr.st=waiting>dr.st=off" aria-label="Interactive example of Nuvori for Android, not the real app">
               <div class="mk-phone">
                 <div class="mk-app mk-android">
                   <div class="mk-statusbar" aria-hidden="true"><span>10:24</span><span class="mk-statusbar__icons"><span class="mi mi-signal" aria-hidden="true"></span><span class="mi mi-wifi" aria-hidden="true"></span><span class="mi mi-battery" aria-hidden="true"></span></span></div>
@@ -1581,11 +1581,127 @@
         <h2 id="backups-h">Backups</h2>
         <p class="fp-section__lead">Sync keeps devices in step, so a mistake syncs too. A backup is a whole copy from one moment, which you can restore on a new phone. Nuvori can keep one in your own Google Drive on a schedule, or save a .pvault file you keep yourself. Both open only with your master password.</p>
 
-        <div class="fp-demo fp-demo--wide" id="drive-backup">
+        <div class="fp-demo" id="drive-backup">
           <div class="fp-demo__intro">
             <h3>Google Drive backup</h3>
             <p>Turn it on, confirm your master password, and pick how often. Each device backs up on its own schedule and keeps its newest two backups in a hidden Nuvori folder. A phone restores them. A PC's backups restore on a phone too.</p>
             <p class="fp-where">In the app: Settings &gt; Backup and import (Android), or Backups (Windows).</p>
+          </div>
+          <div class="fp-demo__mock">
+            <figure class="mk" data-mk id="ss-db" data-ss-closed="db-google>db.st=waiting>db.st=off" data-state="db.st=off; db.off=true; db.int=Day; db.pw=; db.last=not yet; db.lastck=not yet; ck.st=idle; ck.busy=false; ck.pw=" data-ss-derive="db.off=db.st:off|waiting; ck.busy=ck.st:down|open" data-ss-after="db.st=running>1800>db.st=on, db.last=just now; ck.st=down>1000>ck.st=open; ck.st=open>1000>ck.st=ok, db.lastck=just now" aria-label="Interactive example of Nuvori for Android, not the real app">
+              <div class="mk-phone">
+                <div class="mk-app mk-android">
+                  <div class="mk-statusbar" aria-hidden="true"><span>10:24</span><span class="mk-statusbar__icons"><span class="mi mi-signal" aria-hidden="true"></span><span class="mi mi-wifi" aria-hidden="true"></span><span class="mi mi-battery" aria-hidden="true"></span></span></div>
+                  <div class="mk-viewport">
+                    <div class="mk-screen" data-screen="db-main">
+                      <div class="mk-appbar mk-appbar--back"><span class="mk-iconbtn" aria-hidden="true"><span class="mi mi-back" aria-hidden="true"></span></span><h4 class="mk-appbar__title">Backup and import</h4></div>
+                      <div class="mk-body" aria-live="polite">
+                        <div class="ss-card">
+                          <div class="ss-card__head">
+                            <span class="mk-avatar mk-avatar--sm mk-tint-2" aria-hidden="true"><span class="mi mi-cloud mi--sm" aria-hidden="true"></span></span>
+                            <span class="ss-task__text"><span class="ss-task__title">Google Drive backup</span><span class="ss-task__sub" data-when="db.off">Restore your vault on a new phone if this one is lost.</span><span class="ss-task__sub" data-unless="db.off" hidden>ada.park@northwind.example</span></span>
+                            <span class="mk-tag mk-tone-ok" data-when="db.st=on" hidden>On</span>
+                            <span class="mk-tag mk-tone-info" data-when="db.st=running" hidden>Backing up</span>
+                            <span class="mk-tag mk-tone-warn" data-when="db.st=signin" hidden>Sign in again</span>
+                            <span class="mk-tag mk-tone-warn" data-when="db.st=failed" hidden>Needs attention</span>
+                          </div>
+                          <div class="mk-stack" data-when="db.off">
+                            <p>Nuvori saves an encrypted backup in a hidden folder of your Google Drive. It works without a sync group. On a new phone, sign in with the same Google account and restore it with your master password.</p>
+                          </div>
+                          <div class="mk-stack" data-unless="db.off" hidden>
+                            <div class="mk-banner mk-tone-warn" data-when="db.st=signin" hidden><span class="mi mi-warning" aria-hidden="true"></span><div class="mk-banner__body"><strong>Google needs you to sign in again</strong><span>Access was removed or expired. Your vault on this phone is safe.</span><span><button class="mk-btn mk-btn--outline mk-btn--sm" type="button" data-open="db-google">Sign in again</button></span></div></div>
+                            <div class="mk-banner mk-tone-warn" data-when="db.st=failed" hidden><span class="mi mi-warning" aria-hidden="true"></span><div class="mk-banner__body"><strong>Last backup didn't finish</strong><span>Your Google Drive is full. Free some space, then back up again.</span></div></div>
+                            <p>Last backup: <span data-text="db.last">not yet</span></p>
+                          </div>
+                          <p class="mk-label">Back up every</p>
+                          <div class="ss-chipgrid ss-chipgrid--4" role="radiogroup" aria-label="Back up every">
+                            <button class="mk-chip" type="button" role="radio" aria-checked="false" data-set="db.int=Hour">Hour</button>
+                            <button class="mk-chip" type="button" role="radio" aria-checked="true" data-set="db.int=Day">Day</button>
+                            <button class="mk-chip" type="button" role="radio" aria-checked="false" data-set="db.int=Week">Week</button>
+                            <button class="mk-chip" type="button" role="radio" aria-checked="false" data-set="db.int=Month">Month</button>
+                          </div>
+                          <p class="mk-small mk-muted" data-when="db.off">Backups run while Nuvori is unlocked. If the phone stays locked, the backup runs at the next unlock. Nuvori keeps this phone's newest backup and the one before it.</p>
+                          <p class="mk-small mk-muted" data-unless="db.off" hidden>Backs up <span data-when="db.int=Hour" hidden>every hour</span><span data-when="db.int=Day">every day</span><span data-when="db.int=Week" hidden>every week</span><span data-when="db.int=Month" hidden>every month</span> while Nuvori is unlocked. A backup opens with your master password.</p>
+                          <button class="mk-btn mk-btn--primary mk-btn--block" type="button" data-when="db.st=off" data-set="db.st=waiting" data-open="db-google"><span class="mi mi-cloud" aria-hidden="true"></span>Turn on Google Drive backup</button>
+                          <button class="mk-btn mk-btn--primary mk-btn--block" type="button" data-when="db.st=waiting" disabled hidden><span class="mi mi-cloud" aria-hidden="true"></span>Waiting for Google…</button>
+                          <div class="mk-stack" data-unless="db.off" hidden>
+                            <button class="mk-btn mk-btn--primary mk-btn--block" type="button" data-unless="db.st=running" data-set="db.st=running" data-toast="Backing up to Google Drive…" data-toast-tone="info"><span class="mi mi-upload" aria-hidden="true"></span>Back up now</button>
+                            <button class="mk-btn mk-btn--primary mk-btn--block" type="button" data-when="db.st=running" disabled hidden><span class="mi mi-upload" aria-hidden="true"></span>Backing up…</button>
+                            <p>Last check: <span data-text="db.lastck">not yet</span></p>
+                            <button class="mk-btn mk-btn--outline mk-btn--block" type="button" data-unless="db.st=running" data-set="ck.st=idle; ck.pw=" data-open="db-check"><span class="mi mi-shield" aria-hidden="true"></span>Check a backup</button>
+                            <button class="mk-btn mk-btn--outline mk-btn--block" type="button" data-when="db.st=running" disabled hidden><span class="mi mi-shield" aria-hidden="true"></span>Check a backup</button>
+                            <button class="mk-btn mk-btn--outline mk-btn--block" type="button" data-open="db-off"><span class="mi mi-log-out" aria-hidden="true"></span>Turn off</button>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="mk-sheet" data-overlay="db-google" aria-labelledby="db-google-h" data-static hidden>
+                    <h4 class="mk-sheet__title" id="db-google-h">Google's own sign-in opens here</h4>
+                    <div class="ss-standin">
+                      <p><span class="mk-provider">Google</span></p>
+                      <p class="mk-small mk-muted">In the app, this is Google's screen, not Nuvori's. You choose your account there and allow Nuvori its hidden folder in your Drive.</p>
+                      <button class="mk-row" type="button" data-unless="db.st=signin" data-set="db.st=off" data-close data-open="db-protect"><span class="mk-avatar mk-avatar--sm mk-avatar--neutral" aria-hidden="true">A</span><span class="mk-row__text"><span class="mk-row__title">Ada Park</span><span class="mk-row__sub">ada.park@northwind.example</span></span></button>
+                      <button class="mk-row" type="button" data-when="db.st=signin" data-set="db.st=running" data-close data-toast="Backing up to Google Drive…" data-toast-tone="info" hidden><span class="mk-avatar mk-avatar--sm mk-avatar--neutral" aria-hidden="true">A</span><span class="mk-row__text"><span class="mk-row__title">Ada Park</span><span class="mk-row__sub">ada.park@northwind.example</span></span></button>
+                    </div>
+                    <div class="mk-dialog__actions">
+                      <button class="mk-btn mk-btn--text" type="button" data-unless="db.st=signin" data-set="db.st=off" data-close>Cancel</button>
+                      <button class="mk-btn mk-btn--text" type="button" data-when="db.st=signin" data-close hidden>Cancel</button>
+                    </div>
+                  </div>
+                  <div class="mk-dialog" data-overlay="db-protect" aria-labelledby="db-protect-h" hidden>
+                    <h4 class="mk-dialog__title" id="db-protect-h">Protect Drive backups</h4>
+                    <p>Backups open with your current master password. You need it to restore on a new phone, because Nuvori cannot recover it.</p>
+                    <div class="mk-input-group"><label for="db-pw">Current master password</label><input class="mk-input" id="db-pw" type="password" autocomplete="off" data-bind="db.pw" data-autofocus></div>
+                    <div class="mk-dialog__actions">
+                      <button class="mk-btn mk-btn--text" type="button" data-set="db.pw=" data-close>Cancel</button>
+                      <button class="mk-btn mk-btn--primary" type="button" data-unless="db.pw" disabled>Turn on</button>
+                      <button class="mk-btn mk-btn--primary" type="button" data-when="db.pw" data-set="db.pw=; db.st=running" data-close data-toast="Google Drive backup is on. The first backup is running." hidden>Turn on</button>
+                    </div>
+                  </div>
+                  <div class="mk-dialog" data-overlay="db-off" aria-labelledby="db-off-h" hidden>
+                    <h4 class="mk-dialog__title" id="db-off-h">Turn off Google Drive backup?</h4>
+                    <p>This phone stops making backups. The backups already in your Drive stay there, and you can still restore them. To delete them, remove Nuvori's hidden app data in your Google Drive settings.</p>
+                    <div class="mk-dialog__actions">
+                      <button class="mk-btn mk-btn--text" type="button" data-close>Cancel</button>
+                      <button class="mk-btn mk-btn--text" type="button" data-set="db.st=off; db.last=not yet" data-close data-toast="Google Drive backup is off. Backups already in your Drive stay there.">Turn off</button>
+                    </div>
+                  </div>
+                  <div class="mk-dialog" data-overlay="db-check" aria-labelledby="db-check-h" hidden>
+                    <h4 class="mk-dialog__title" id="db-check-h"><span data-unless="ck.st=ok">Check a backup</span><span data-when="ck.st=ok" hidden>Opens with your password</span></h4>
+                    <div class="mk-stack" data-when="ck.st=idle">
+                      <p>Nuvori downloads this phone's newest Google Drive backup, opens it with the password you enter and counts what it holds. Nothing in your vault changes, and the downloaded copy is deleted right after.</p>
+                      <div class="mk-input-group"><label for="db-ck-pw">Master password of the backup</label><input class="mk-input" id="db-ck-pw" type="password" autocomplete="off" data-bind="ck.pw" data-autofocus aria-describedby="db-ck-hint"><span class="mk-hint" id="db-ck-hint">Usually your current master password. A backup made before a password change opens with the password from then.</span></div>
+                    </div>
+                    <div class="mk-stack" data-when="ck.busy" hidden>
+                      <p data-when="ck.st=down" hidden>Downloading the backup…</p>
+                      <p data-when="ck.st=open" hidden>Opening the backup…</p>
+                      <div class="mk-progress is-indeterminate"><span></span></div>
+                    </div>
+                    <p data-when="ck.st=ok" hidden>20 items, 2 photos, made Dec 3, 2026. The downloaded copy is already deleted.</p>
+                    <div class="mk-dialog__actions">
+                      <button class="mk-btn mk-btn--text" type="button" data-unless="ck.st=ok" data-set="ck.st=idle; ck.pw=" data-close>Cancel</button>
+                      <span data-when="ck.st=idle"><button class="mk-btn mk-btn--primary" type="button" data-unless="ck.pw" disabled>Check</button><button class="mk-btn mk-btn--primary" type="button" data-when="ck.pw" data-set="ck.pw=; ck.st=down" hidden>Check</button></span>
+                      <button class="mk-btn mk-btn--text" type="button" data-when="ck.st=ok" data-set="ck.st=idle" data-close hidden>Done</button>
+                    </div>
+                  </div>
+                  <div class="mk-gesture" aria-hidden="true"></div>
+                </div>
+              </div>
+              <figcaption class="mk-cap">
+                <span>Nuvori for Android, with sample data.</span>
+                <button class="mk-reset" type="button" data-reset><span class="mi mi-start-over mi--sm" aria-hidden="true"></span>Start over</button>
+              </figcaption>
+            </figure>
+            <fieldset class="ss-scn" data-ss-targets="ss-db">
+              <legend>Show another state</legend>
+              <div class="ss-scn__opts">
+                <button type="button" aria-pressed="true" data-ss-scn-reset data-ss-scn="db.st=off">Off</button>
+                <button type="button" aria-pressed="false" data-ss-scn-reset data-ss-scn="db.st=on; db.last=2 hours ago">On</button>
+                <button type="button" aria-pressed="false" data-ss-scn-reset data-ss-scn="db.st=failed; db.last=3 days ago">A backup didn't finish</button>
+                <button type="button" aria-pressed="false" data-ss-scn-reset data-ss-scn="db.st=signin; db.last=5 days ago">Google ended the sign-in</button>
+              </div>
+            </fieldset>
           </div>
           <div class="fp-demo__parts">
             <h4>What each part means</h4>
@@ -1599,10 +1715,64 @@
           </div>
         </div>
 
-        <div class="fp-demo fp-demo--wide" id="backup-health">
+        <div class="fp-demo" id="backup-health">
           <div class="fp-demo__intro">
             <h3>Reminders when a backup is old or failing</h3>
             <p>Home warns when the last backup is much older than its schedule, when there has never been one, or when several in a row didn't finish. A phone that is your only copy of the vault also gets a one-time nudge to keep a second copy.</p>
+          </div>
+          <div class="fp-demo__mock">
+            <figure class="mk" data-mk id="ss-bh" data-state="bh.case=old; bh.run=false" data-ss-after="bh.run=true>1800>bh.run=false, bh.case=fine" aria-label="Interactive example of Nuvori for Android, not the real app">
+              <div class="mk-phone">
+                <div class="mk-app mk-android">
+                  <div class="mk-statusbar" aria-hidden="true"><span>10:24</span><span class="mk-statusbar__icons"><span class="mi mi-signal" aria-hidden="true"></span><span class="mi mi-wifi" aria-hidden="true"></span><span class="mi mi-battery" aria-hidden="true"></span></span></div>
+                  <div class="mk-viewport">
+                    <div class="mk-screen" data-screen="bh-home">
+                      <div class="mk-appbar"><img class="mk-logo" src="../../assets/logo-96.webp" alt="" width="32" height="32"><div class="mk-appbar__text"><h4 class="mk-appbar__title">Good morning</h4><span class="mk-appbar__sub">20 items in your vault</span></div><span class="mk-iconbtn" aria-hidden="true"><span class="mi mi-lock" aria-hidden="true"></span></span></div>
+                      <div class="mk-body" aria-live="polite">
+                        <div class="mk-banner mk-tone-warn" data-when="bh.case=old"><span class="mi mi-warning" aria-hidden="true"></span><div class="mk-banner__body"><strong>Your last backup was 9 days ago</strong><span>A fresh backup keeps your recent changes safe if this phone is lost.</span><span data-unless="bh.run"><button class="mk-btn mk-btn--text mk-btn--sm" type="button" data-set="bh.run=true" data-toast="Backing up to Google Drive…" data-toast-tone="info">Back up now</button></span><span data-when="bh.run" hidden>Backing up…</span></div></div>
+                        <div class="mk-banner mk-tone-warn" data-when="bh.case=never" hidden><span class="mi mi-warning" aria-hidden="true"></span><div class="mk-banner__body"><strong>Your vault hasn't been backed up yet</strong><span>A fresh backup keeps your recent changes safe if this phone is lost.</span><span data-unless="bh.run"><button class="mk-btn mk-btn--text mk-btn--sm" type="button" data-set="bh.run=true" data-toast="Backing up to Google Drive…" data-toast-tone="info">Back up now</button></span><span data-when="bh.run" hidden>Backing up…</span></div></div>
+                        <div class="mk-banner mk-tone-warn" data-when="bh.case=failing" hidden><span class="mi mi-warning" aria-hidden="true"></span><div class="mk-banner__body"><strong>Your last 3 backups didn't finish</strong><span>Google Drive needs you to sign in again.</span><span><button class="mk-btn mk-btn--text mk-btn--sm" type="button" data-toast="In this example, Sign in again opens Backup and import, as in Google Drive backup above." data-toast-tone="info">Sign in again</button></span></div></div>
+                        <div class="mk-banner mk-tone-warn" data-when="bh.case=full" hidden><span class="mi mi-warning" aria-hidden="true"></span><div class="mk-banner__body"><strong>Your last 3 backups didn't finish</strong><span>Your Google Drive is full. Free some space, then back up again.</span><span data-unless="bh.run"><button class="mk-btn mk-btn--text mk-btn--sm" type="button" data-set="bh.run=true" data-toast="Backing up to Google Drive…" data-toast-tone="info">Back up now</button></span><span data-when="bh.run" hidden>Backing up…</span></div></div>
+                        <div class="ss-card" data-when="bh.case=nudge" hidden>
+                          <div class="ss-card__head">
+                            <span class="mk-avatar mk-avatar--sm mk-tint-0" aria-hidden="true"><span class="mi mi-shield mi--sm" aria-hidden="true"></span></span>
+                            <h5 class="ss-task__title">Protect against a lost phone</h5>
+                            <button class="mk-iconbtn" type="button" aria-label="Dismiss" data-set="bh.case=fine"><span class="mi mi-close" aria-hidden="true"></span></button>
+                          </div>
+                          <p>Your 20 items have no recent copy anywhere else. Keep an encrypted backup in Google Drive, or pair a computer so they're on two devices.</p>
+                          <button class="mk-btn mk-btn--primary mk-btn--block" type="button" data-toast="In this example, this opens Backup and import, as in Google Drive backup above." data-toast-tone="info"><span class="mi mi-cloud" aria-hidden="true"></span>Turn on Google Drive backup</button>
+                          <button class="mk-btn mk-btn--outline mk-btn--block" type="button" data-toast="In this example, this opens Devices &amp; sync, as in Add a device above." data-toast-tone="info"><span class="mi mi-monitor" aria-hidden="true"></span>Pair a computer</button>
+                        </div>
+                        <h5 class="mk-section-title">Your vault</h5>
+                        <div class="mk-tiles">
+                          <div class="mk-tile mk-tint-0"><span class="mk-tile__icon"><span class="mi mi-key" aria-hidden="true"></span></span><span class="mk-tile__count">7</span><span class="mk-tile__label">Passwords</span></div>
+                          <div class="mk-tile mk-tint-1"><span class="mk-tile__icon"><span class="mi mi-card" aria-hidden="true"></span></span><span class="mk-tile__count">5</span><span class="mk-tile__label">Cards</span></div>
+                          <div class="mk-tile mk-tint-2"><span class="mk-tile__icon"><span class="mi mi-codes" aria-hidden="true"></span></span><span class="mk-tile__count">4</span><span class="mk-tile__label">Codes</span></div>
+                          <div class="mk-tile mk-tint-3"><span class="mk-tile__icon"><span class="mi mi-note" aria-hidden="true"></span></span><span class="mk-tile__count">2</span><span class="mk-tile__label">Notes</span></div>
+                          <div class="mk-tile mk-tint-4"><span class="mk-tile__icon"><span class="mi mi-question" aria-hidden="true"></span></span><span class="mk-tile__count">1</span><span class="mk-tile__label">Questions</span></div>
+                          <div class="mk-tile mk-tint-5"><span class="mk-tile__icon"><span class="mi mi-user" aria-hidden="true"></span></span><span class="mk-tile__count">1</span><span class="mk-tile__label">Autofill</span></div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="mk-gesture" aria-hidden="true"></div>
+                </div>
+              </div>
+              <figcaption class="mk-cap">
+                <span>Nuvori for Android, with sample data.</span>
+                <button class="mk-reset" type="button" data-reset><span class="mi mi-start-over mi--sm" aria-hidden="true"></span>Start over</button>
+              </figcaption>
+            </figure>
+            <fieldset class="ss-scn" data-ss-targets="ss-bh">
+              <legend>Show another message</legend>
+              <div class="ss-scn__opts">
+                <button type="button" aria-pressed="true" data-ss-scn-reset data-ss-scn="bh.case=old">An old backup</button>
+                <button type="button" aria-pressed="false" data-ss-scn-reset data-ss-scn="bh.case=never">No backup yet</button>
+                <button type="button" aria-pressed="false" data-ss-scn-reset data-ss-scn="bh.case=failing">Google asks to sign in again</button>
+                <button type="button" aria-pressed="false" data-ss-scn-reset data-ss-scn="bh.case=full">Google Drive is full</button>
+                <button type="button" aria-pressed="false" data-ss-scn-reset data-ss-scn="bh.case=nudge">Only copy of the vault</button>
+              </div>
+            </fieldset>
           </div>
           <div class="fp-demo__parts">
             <h4>What each message means</h4>
@@ -1615,10 +1785,82 @@
           </div>
         </div>
 
-        <div class="fp-demo fp-demo--wide" id="check-backup">
+        <div class="fp-demo" id="check-backup">
           <div class="fp-demo__intro">
             <h3>Check a backup</h3>
             <p>Check a backup downloads this device's newest Google Drive backup, opens it with the password you type and counts what it holds. Nothing in your vault changes, and nothing of the backup is kept. It's worth doing after a password change, and every few months.</p>
+          </div>
+          <div class="fp-demo__mock">
+            <figure class="mk" data-mk id="ss-ck" data-state="ck.st=idle; ck.res=ok; ck.pw=; ck.last=3 months ago; ck.busy=false; ck.done=false; ck.ok=true; ck.bad=false; ck.not=false; ck.early=false" data-ss-derive="ck.busy=ck.st:down|down1|open; ck.done=ck.st:done; ck.ok=ck.res:ok; ck.bad=ck.res:damaged|newer; ck.not=ck.res:none|signin; ck.early=ck.res:none|signin" data-ss-after="ck.st=down>1000>ck.st=open; ck.st=down1>1000>ck.st=done; ck.st=open>1000>ck.st=done" data-ss-all="ck.done ck.ok>ck.last=just now" aria-label="Interactive example of Nuvori for Android, not the real app">
+              <div class="mk-phone">
+                <div class="mk-app mk-android">
+                  <div class="mk-statusbar" aria-hidden="true"><span>10:24</span><span class="mk-statusbar__icons"><span class="mi mi-signal" aria-hidden="true"></span><span class="mi mi-wifi" aria-hidden="true"></span><span class="mi mi-battery" aria-hidden="true"></span></span></div>
+                  <div class="mk-viewport">
+                    <div class="mk-screen" data-screen="ck-main">
+                      <div class="mk-appbar mk-appbar--back"><span class="mk-iconbtn" aria-hidden="true"><span class="mi mi-back" aria-hidden="true"></span></span><h4 class="mk-appbar__title">Backup and import</h4></div>
+                      <div class="mk-body" aria-live="polite">
+                        <div class="ss-card">
+                          <div class="ss-card__head">
+                            <span class="mk-avatar mk-avatar--sm mk-tint-2" aria-hidden="true"><span class="mi mi-cloud mi--sm" aria-hidden="true"></span></span>
+                            <span class="ss-task__text"><span class="ss-task__title">Google Drive backup</span><span class="ss-task__sub">ada.park@northwind.example</span></span>
+                            <span class="mk-tag mk-tone-ok">On</span>
+                          </div>
+                          <p>Last backup: 2 hours ago</p>
+                          <p class="mk-small mk-muted">Backs up every day while Nuvori is unlocked. A backup opens with your master password.</p>
+                          <p>Last check: <span data-text="ck.last">3 months ago</span></p>
+                          <button class="mk-btn mk-btn--outline mk-btn--block" type="button" data-set="ck.st=idle; ck.pw=" data-open="ck-dialog"><span class="mi mi-shield" aria-hidden="true"></span>Check a backup</button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="mk-dialog" data-overlay="ck-dialog" aria-labelledby="ck-dialog-h" hidden>
+                    <h4 class="mk-dialog__title" id="ck-dialog-h"><span data-unless="ck.done">Check a backup</span><span data-when="ck.done" hidden><span data-when="ck.ok">Opens with your password</span><span data-when="ck.res=wrong" hidden>That password doesn't open this backup</span><span data-when="ck.bad" hidden>The backup didn't open</span><span data-when="ck.not" hidden>Couldn't check a backup</span></span></h4>
+                    <div class="mk-stack" data-when="ck.st=idle">
+                      <p>Nuvori downloads this phone's newest Google Drive backup, opens it with the password you enter and counts what it holds. Nothing in your vault changes, and the downloaded copy is deleted right after.</p>
+                      <div class="mk-input-group"><label for="ck-pw">Master password of the backup</label><input class="mk-input" id="ck-pw" type="password" autocomplete="off" data-bind="ck.pw" data-autofocus aria-describedby="ck-hint"><span class="mk-hint" id="ck-hint">Usually your current master password. A backup made before a password change opens with the password from then.</span></div>
+                    </div>
+                    <div class="mk-stack" data-when="ck.busy" hidden>
+                      <p data-unless="ck.st=open">Downloading the backup…</p>
+                      <p data-when="ck.st=open" hidden>Opening the backup…</p>
+                      <div class="mk-progress is-indeterminate"><span></span></div>
+                    </div>
+                    <div data-when="ck.done" hidden>
+                      <p data-when="ck.ok">20 items, 2 photos, made Dec 3, 2026. The downloaded copy is already deleted.</p>
+                      <p data-when="ck.res=wrong" hidden>Try the master password this phone had when the backup was made.</p>
+                      <p data-when="ck.res=damaged" hidden>This backup is damaged or incomplete. Tap Back up now, then check again.</p>
+                      <p data-when="ck.res=newer" hidden>A newer version of Nuvori made this backup. Update Nuvori, then check again.</p>
+                      <p data-when="ck.res=none" hidden>This phone has no backup in Google Drive yet. Tap Back up now first.</p>
+                      <p data-when="ck.res=signin" hidden>Google Drive needs you to sign in again. Tap Sign in again above, then check again.</p>
+                    </div>
+                    <div class="mk-dialog__actions">
+                      <button class="mk-btn mk-btn--text" type="button" data-unless="ck.done" data-set="ck.st=idle; ck.pw=" data-close>Cancel</button>
+                      <span data-when="ck.st=idle"><button class="mk-btn mk-btn--primary" type="button" data-unless="ck.pw" disabled>Check</button><span data-when="ck.pw" hidden><button class="mk-btn mk-btn--primary" type="button" data-unless="ck.early" data-set="ck.pw=; ck.st=down">Check</button><button class="mk-btn mk-btn--primary" type="button" data-when="ck.early" data-set="ck.pw=; ck.st=down1" hidden>Check</button></span></span>
+                      <span data-when="ck.done" hidden>
+                        <button class="mk-btn mk-btn--text" type="button" data-when="ck.ok" data-set="ck.st=idle" data-close>Done</button>
+                        <button class="mk-btn mk-btn--text" type="button" data-when="ck.res=none" data-set="ck.st=idle" data-close hidden>Close</button>
+                        <span data-unless="ck.ok"><span data-unless="ck.res=none"><button class="mk-btn mk-btn--text" type="button" data-set="ck.st=idle" data-close>Close</button><button class="mk-btn mk-btn--text" type="button" data-set="ck.st=idle">Try again</button></span></span>
+                      </span>
+                    </div>
+                  </div>
+                  <div class="mk-gesture" aria-hidden="true"></div>
+                </div>
+              </div>
+              <figcaption class="mk-cap">
+                <span>Nuvori for Android, with sample data.</span>
+                <button class="mk-reset" type="button" data-reset><span class="mi mi-start-over mi--sm" aria-hidden="true"></span>Start over</button>
+              </figcaption>
+            </figure>
+            <fieldset class="ss-scn" data-ss-targets="ss-ck">
+              <legend>Show another result</legend>
+              <div class="ss-scn__opts">
+                <button type="button" aria-pressed="true" data-ss-scn-reset data-ss-scn="ck.res=ok">It opens</button>
+                <button type="button" aria-pressed="false" data-ss-scn-reset data-ss-scn="ck.res=wrong">Wrong password</button>
+                <button type="button" aria-pressed="false" data-ss-scn-reset data-ss-scn="ck.res=damaged">Damaged backup</button>
+                <button type="button" aria-pressed="false" data-ss-scn-reset data-ss-scn="ck.res=newer">Made by a newer Nuvori</button>
+                <button type="button" aria-pressed="false" data-ss-scn-reset data-ss-scn="ck.res=none">No backup yet</button>
+                <button type="button" aria-pressed="false" data-ss-scn-reset data-ss-scn="ck.res=signin">Google asks to sign in again</button>
+              </div>
+            </fieldset>
           </div>
           <div class="fp-demo__parts">
             <h4>What each result means</h4>
@@ -1645,11 +1887,100 @@
         <h2 id="restore-h">Restoring a backup</h2>
         <p class="fp-section__lead">Restoring replaces the vault on this device with the backup's contents. You see what the backup holds before anything is replaced, and the device keeps its own current master password.</p>
 
-        <div class="fp-demo fp-demo--wide" id="restore-backup">
+        <div class="fp-demo" id="restore-backup">
           <div class="fp-demo__intro">
             <h3>Replace this vault with the backup?</h3>
             <p>On a phone, Find backups in Google Drive lists the backups from all your phones, with their date and size. Pick one, type the master password it was made with, and Check backup. On either app you can also restore a .pvault file. A review then says what the backup holds before you replace anything.</p>
             <p>A restored vault starts fresh: it isn't paired with any device. Pair your other devices again afterwards. A managing phone is asked to hand over its role first.</p>
+          </div>
+          <div class="fp-demo__mock">
+            <figure class="mk" data-mk id="ss-rs" data-state="rs.st=idle; rs.role=none; rs.pick=1; rs.pw=; rs.unl=; rs.ack=false; rs.list=false; rs.look=false; rs.grp=false" data-ss-derive="rs.list=rs.st:list|dl; rs.look=rs.st:look; rs.grp=rs.role:member|manager" data-ss-after="rs.st=look>1000>rs.st=list; rs.st=dl>1400>rs.st=review" data-ss-open="rs.st=list>rs-dialog" aria-label="Interactive example of Nuvori for Android, not the real app">
+              <div class="mk-phone">
+                <div class="mk-app mk-android">
+                  <div class="mk-statusbar" aria-hidden="true"><span>10:24</span><span class="mk-statusbar__icons"><span class="mi mi-signal" aria-hidden="true"></span><span class="mi mi-wifi" aria-hidden="true"></span><span class="mi mi-battery" aria-hidden="true"></span></span></div>
+                  <div class="mk-viewport">
+                    <div class="mk-screen" data-screen="rs-main">
+                      <div class="mk-appbar mk-appbar--back"><span class="mk-iconbtn" aria-hidden="true"><span class="mi mi-back" aria-hidden="true"></span></span><h4 class="mk-appbar__title">Backup and import</h4></div>
+                      <div class="mk-body">
+                        <h5 class="mk-section-title">Restore from Google Drive</h5>
+                        <p class="mk-small mk-muted">Use a backup that Nuvori saved in your Google Drive. Sign in with the Google account of your old phone.</p>
+                        <button class="mk-btn mk-btn--outline mk-btn--block" type="button" data-unless="rs.look" data-open="rs-google"><span class="mi mi-cloud" aria-hidden="true"></span>Find backups in Google Drive</button>
+                        <button class="mk-btn mk-btn--outline mk-btn--block" type="button" data-when="rs.look" disabled hidden><span class="mi mi-cloud" aria-hidden="true"></span>Looking in Google Drive…</button>
+                      </div>
+                    </div>
+                    <div class="mk-screen" data-screen="rs-lock" hidden>
+                      <div class="mk-body">
+                        <div class="ss-box ss-lock">
+                          <div class="ss-brand"><img src="../../assets/logo-96.webp" alt="" width="40" height="40"><span><strong>NUVORI</strong><small>Yours, by design</small></span></div>
+                          <h4 class="ss-title">Unlock vault</h4>
+                          <p class="mk-small mk-muted">The backup was restored. Unlock with your current master password, not the backup's.</p>
+                          <div class="mk-input-group"><label for="rs-unl">Master password</label><input class="mk-input" id="rs-unl" type="password" autocomplete="off" data-bind="rs.unl"></div>
+                          <button class="mk-btn mk-btn--primary mk-btn--block" type="button" data-unless="rs.unl" disabled>Unlock</button>
+                          <button class="mk-btn mk-btn--primary mk-btn--block" type="button" data-when="rs.unl" data-set="rs.unl=" data-tab="rs-sync" hidden>Unlock</button>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="mk-screen" data-screen="rs-sync" hidden>
+                      <div class="mk-appbar"><h4 class="mk-appbar__title">Devices &amp; sync</h4></div>
+                      <div class="mk-body" aria-live="polite">
+                        <div class="mk-banner mk-tone-info" data-unless="rs.ack"><span class="mi mi-info" aria-hidden="true"></span><div class="mk-banner__body"><strong>Reconnect your other devices</strong><span>This vault came from a backup, so it isn't paired with any device yet. If another phone or tablet manages your devices, tap Create QR there and Scan QR here. Otherwise, tap Create QR here. On each other phone or tablet, first tap Mark [phone] as lost for the device that managed it, then Scan QR. On a Windows PC, choose Mark as lost next to Lost [phone]?, then Scan phone's QR. Each device keeps its items, with no duplicates.</span><span><button class="mk-btn mk-btn--text mk-btn--sm" type="button" data-set="rs.ack=true">Got it</button></span></div></div>
+                        <h5 class="mk-section-title">Devices in this vault</h5>
+                        <div class="ss-peer"><div class="ss-peer__head"><span class="mk-avatar mk-avatar--sm mk-tint-0" aria-hidden="true"><span class="mi mi-phone mi--sm" aria-hidden="true"></span></span><span><span class="mk-small mk-muted">This device</span><span class="ss-peer__name">Ada's phone</span></span></div></div>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="mk-sheet" data-overlay="rs-google" aria-labelledby="rs-google-h" data-static hidden>
+                    <h4 class="mk-sheet__title" id="rs-google-h">Google's own sign-in opens here</h4>
+                    <div class="ss-standin">
+                      <p><span class="mk-provider">Google</span></p>
+                      <p class="mk-small mk-muted">In the app, this is Google's screen, not Nuvori's. Choose the account your old phone backed up to.</p>
+                      <button class="mk-row" type="button" data-set="rs.st=look" data-close><span class="mk-avatar mk-avatar--sm mk-avatar--neutral" aria-hidden="true">A</span><span class="mk-row__text"><span class="mk-row__title">Ada Park</span><span class="mk-row__sub">ada.park@northwind.example</span></span></button>
+                    </div>
+                    <div class="mk-dialog__actions"><button class="mk-btn mk-btn--text" type="button" data-close>Cancel</button></div>
+                  </div>
+                  <div class="mk-dialog" data-overlay="rs-dialog" aria-labelledby="rs-dialog-h" data-static hidden>
+                    <h4 class="mk-dialog__title" id="rs-dialog-h"><span data-when="rs.list" hidden>Restore a backup</span><span data-when="rs.st=review" hidden>Replace this vault with the backup?</span></h4>
+                    <div class="mk-stack" data-when="rs.list" hidden>
+                      <div class="mk-stack">
+                        <p>Choose a backup. It replaces this vault after you review it.</p>
+                        <div role="radiogroup" aria-label="Backups">
+                          <button class="mk-choice" type="button" role="radio" aria-checked="true" data-set="rs.pick=1"><span class="ss-choice"><span class="ss-choice__title">Dec 3, 2026, 9:12 AM</span><span class="ss-choice__sub">1.8 MB · Phone 1</span></span></button>
+                          <button class="mk-choice" type="button" role="radio" aria-checked="false" data-set="rs.pick=2"><span class="ss-choice"><span class="ss-choice__title">Dec 2, 2026, 9:05 AM</span><span class="ss-choice__sub">1.8 MB · Phone 1</span></span></button>
+                          <button class="mk-choice" type="button" role="radio" aria-checked="false" data-set="rs.pick=3"><span class="ss-choice"><span class="ss-choice__title">Nov 30, 2026, 8:47 PM</span><span class="ss-choice__sub">1.7 MB · Phone 2</span></span></button>
+                        </div>
+                        <div class="mk-input-group"><label for="rs-pw">Master password of the backup</label><input class="mk-input" id="rs-pw" type="password" autocomplete="off" data-bind="rs.pw" aria-describedby="rs-pw-hint"><span class="mk-hint" id="rs-pw-hint">This is the master password of your old phone when the backup was made.</span></div>
+                      </div>
+                    </div>
+                    <div class="mk-stack" data-when="rs.st=review" hidden>
+                      <p>The backup has 20 items, including 4 authenticators. It also has 2 groups, 2 photos and 2 passkeys.<span data-when="rs.role=member" hidden> This device will leave its sync group. Nuvori tells the managing device, which removes it. The restored items don't sync. To share them, pair your devices again.</span><span data-when="rs.role=manager" hidden> This device manages its sync group. After the restore, the other 2 devices stay in the group without a managing device, so nobody can add or remove devices. Move the managing role to another phone first, or restore anyway.</span></p>
+                      <div class="mk-banner mk-tone-warn" data-when="rs.grp" hidden><span class="mi mi-warning" aria-hidden="true"></span><div class="mk-banner__body"><span data-when="rs.role=member">This device will leave its sync group.</span><span data-when="rs.role=manager" hidden>This device will leave its sync group without a managing device.</span></div></div>
+                      <button class="mk-btn mk-btn--outline mk-btn--block" type="button" data-when="rs.role=manager" data-toast="In this example, Move managing role first opens Managing role, as in Handing over the managing role above." data-toast-tone="info" hidden>Move managing role first</button>
+                      <p>Everything in this vault now is replaced, and you can't undo it.</p>
+                      <p>Afterward, unlock with your current master password, not the backup's. Then turn on fingerprint or face unlock again.</p>
+                      <button class="mk-btn mk-btn--outline mk-btn--block" type="button" data-toast="In this example, Export a backup first saves a .pvault file, as in Encrypted backup files above." data-toast-tone="info">Export a backup first</button>
+                    </div>
+                    <div class="mk-dialog__actions">
+                      <button class="mk-btn mk-btn--text" type="button" data-set="rs.st=idle; rs.pw=" data-close>Cancel</button>
+                      <span data-when="rs.list" hidden><button class="mk-btn mk-btn--primary" type="button" data-unless="rs.pw" disabled>Check backup</button><button class="mk-btn mk-btn--primary" type="button" data-when="rs.pw" data-set="rs.pw=; rs.st=dl" data-toast="Downloading the backup…" data-toast-tone="info" hidden>Check backup</button></span>
+                      <span data-when="rs.st=review" hidden><button class="mk-btn mk-btn--primary" type="button" data-unless="rs.role=manager" data-set="rs.st=done" data-close data-tab="rs-lock" data-toast="Backup restored. Unlock with your current master password, not the backup's. Then turn on fingerprint or face unlock again. If you use other devices, reconnect them in Devices &amp; sync.">Replace vault</button><button class="mk-btn mk-btn--primary" type="button" data-when="rs.role=manager" data-set="rs.st=done" data-close data-tab="rs-lock" data-toast="Backup restored. Unlock with your current master password, not the backup's. Then turn on fingerprint or face unlock again. If you use other devices, reconnect them in Devices &amp; sync." hidden>Restore anyway</button></span>
+                    </div>
+                  </div>
+                  <div class="mk-gesture" aria-hidden="true"></div>
+                </div>
+              </div>
+              <figcaption class="mk-cap">
+                <span>Nuvori for Android, with sample data.</span>
+                <button class="mk-reset" type="button" data-reset><span class="mi mi-start-over mi--sm" aria-hidden="true"></span>Start over</button>
+              </figcaption>
+            </figure>
+            <fieldset class="ss-scn" data-ss-targets="ss-rs">
+              <legend>This phone before the restore</legend>
+              <div class="ss-scn__opts">
+                <button type="button" aria-pressed="true" data-ss-scn-reset data-ss-scn="rs.role=none">Not in a sync group</button>
+                <button type="button" aria-pressed="false" data-ss-scn-reset data-ss-scn="rs.role=member">In a sync group</button>
+                <button type="button" aria-pressed="false" data-ss-scn-reset data-ss-scn="rs.role=manager">Manages a sync group</button>
+              </div>
+            </fieldset>
           </div>
           <div class="fp-demo__parts">
             <h4>What each part means</h4>
@@ -1671,11 +2002,117 @@
         <h2 id="forgot-h">Forgot your master password</h2>
         <p class="fp-section__lead">Nuvori can't reset a forgotten master password. But while fingerprint or face unlock (on a phone) or Windows Hello (on a PC) is still turned on and valid, it can stand in for the password once, so you can set a new one.</p>
 
-        <div class="fp-demo fp-demo--wide" id="forgot-password">
+        <div class="fp-demo" id="forgot-password">
           <div class="fp-demo__intro">
             <h3>Forgot it?</h3>
             <p>On the phone's lock screen, Forgot it? offers Unlock with fingerprint or face when that unlock is still valid. Confirm it's you, then set a new master password. Everything on the device is kept. On a PC, Forgot the password or starting over? offers Unlock with Windows Hello in the same way.</p>
             <p>In a group, only the managing phone sets the new password, and the other devices then ask for it. Any other device sends you to the managing device. Without a valid fingerprint, face or Windows Hello, the password can't be recovered.</p>
+          </div>
+          <div class="fp-demo__mock">
+            <figure class="mk" data-mk id="ss-fp" data-state="fp.bio=true; fp.role=solo; fp.pr=unlock; fp.want=false; fp.chk=false; fp.pw=" data-ss-after="fp.chk=true>800>fp.chk=false" aria-label="Interactive example of Nuvori for Android, not the real app">
+              <div class="mk-phone">
+                <div class="mk-app mk-android">
+                  <div class="mk-statusbar" aria-hidden="true"><span>10:24</span><span class="mk-statusbar__icons"><span class="mi mi-signal" aria-hidden="true"></span><span class="mi mi-wifi" aria-hidden="true"></span><span class="mi mi-battery" aria-hidden="true"></span></span></div>
+                  <div class="mk-viewport">
+                    <div class="mk-screen" data-screen="fp-lock">
+                      <div class="mk-body">
+                        <div class="ss-box ss-lock">
+                          <div class="ss-brand"><img src="../../assets/logo-96.webp" alt="" width="40" height="40"><span><strong>NUVORI</strong><small>Yours, by design</small></span></div>
+                          <h4 class="ss-title">Unlock vault</h4>
+                          <p class="mk-small mk-muted" data-when="fp.bio">Use fingerprint or face, or enter the master password.</p>
+                          <p class="mk-small mk-muted" data-unless="fp.bio" hidden>Enter the master password to unlock.</p>
+                          <button class="mk-btn mk-btn--outline mk-btn--block" type="button" data-when="fp.bio" data-set="fp.pr=unlock; fp.want=false" data-open="fp-bio">Use fingerprint or face</button>
+                          <div class="mk-input-group"><label for="fp-pw">Master password</label><input class="mk-input" id="fp-pw" type="password" autocomplete="off" data-bind="fp.pw"></div>
+                          <button class="mk-btn mk-btn--primary mk-btn--block" type="button" data-unless="fp.pw" disabled>Unlock</button>
+                          <button class="mk-btn mk-btn--primary mk-btn--block" type="button" data-when="fp.pw" data-set="fp.pw=" data-tab="fp-home" hidden>Unlock</button>
+                          <button class="mk-btn mk-btn--text" type="button" data-open="fp-forgot">Forgot it?</button>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="mk-screen" data-screen="fp-home" hidden>
+                      <div class="mk-appbar"><img class="mk-logo" src="../../assets/logo-96.webp" alt="" width="32" height="32"><div class="mk-appbar__text"><h4 class="mk-appbar__title">Good morning</h4><span class="mk-appbar__sub">20 items in your vault</span></div><button class="mk-iconbtn" type="button" aria-label="Lock vault" data-tab="fp-lock"><span class="mi mi-lock" aria-hidden="true"></span></button></div>
+                      <div class="mk-body">
+                        <h5 class="mk-section-title">Your vault</h5>
+                        <div class="mk-tiles">
+                          <div class="mk-tile mk-tint-0"><span class="mk-tile__icon"><span class="mi mi-key" aria-hidden="true"></span></span><span class="mk-tile__count">7</span><span class="mk-tile__label">Passwords</span></div>
+                          <div class="mk-tile mk-tint-1"><span class="mk-tile__icon"><span class="mi mi-card" aria-hidden="true"></span></span><span class="mk-tile__count">5</span><span class="mk-tile__label">Cards</span></div>
+                          <div class="mk-tile mk-tint-2"><span class="mk-tile__icon"><span class="mi mi-codes" aria-hidden="true"></span></span><span class="mk-tile__count">4</span><span class="mk-tile__label">Codes</span></div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="mk-dialog" data-overlay="fp-forgot" aria-labelledby="fp-forgot-h" hidden>
+                    <h4 class="mk-dialog__title" id="fp-forgot-h">Forgot your master password?</h4>
+                    <div class="mk-stack" data-when="fp.bio">
+                      <p>Fingerprint or face unlock still works on this phone, so you can set a new master password without the old one. Unlock with your fingerprint or face first, and Nuvori then asks for the new password.</p>
+                      <p class="mk-small">If this phone syncs with other devices, only the managing device can set a new one.</p>
+                    </div>
+                    <div class="mk-stack" data-unless="fp.bio" hidden>
+                      <p>Nuvori can't recover or reset your master password: only you know it. Setting a new one without it needs fingerprint or face unlock, which is off or has ended on this phone.</p>
+                      <p class="mk-small">If another of your phones, tablets or PCs still opens this vault, your items are there. If your managing phone still opens with fingerprint or face, choose Forgot it? on its lock screen to set a new master password.</p>
+                      <p class="mk-small">Google Drive backups and backup files open with the master password they were made with. If you remember an older password, a backup made with it may still open.</p>
+                      <p class="mk-small">To restore a backup or pair this phone again, first clear Nuvori's storage in Android Settings, under Apps. That permanently deletes the vault on this phone, so do it only when nothing else works.</p>
+                    </div>
+                    <div class="mk-dialog__actions">
+                      <button class="mk-btn mk-btn--text" type="button" data-when="fp.bio" data-close>Cancel</button>
+                      <button class="mk-btn mk-btn--primary" type="button" data-when="fp.bio" data-set="fp.pr=unlock; fp.want=true" data-close data-open="fp-bio">Unlock with fingerprint or face</button>
+                      <button class="mk-btn mk-btn--primary" type="button" data-unless="fp.bio" data-close hidden>OK</button>
+                    </div>
+                  </div>
+                  <div class="mk-dialog" data-overlay="fp-set" aria-labelledby="fp-set-h" data-static hidden>
+                    <h4 class="mk-dialog__title" id="fp-set-h">Forgot your master password?</h4>
+                    <p data-when="fp.chk" hidden>Checking this phone…</p>
+                    <div class="mk-stack" data-unless="fp.chk">
+                      <div class="mk-stack" data-unless="fp.role=member">
+                        <p>Confirm it's you with your fingerprint or face, and Nuvori saves your vault under a new master password. You don't need the old one.</p>
+                        <p data-when="fp.role=manager" hidden>Your other devices then ask for the new password the next time they open and sync.</p>
+                        <div class="mk-input-group"><label for="fp-new">New master password</label><input class="mk-input" id="fp-new" type="password" autocomplete="off" data-ss-strength="fpn" data-ss-lang="android" data-autofocus></div>
+                        <div class="mk-input-group"><label for="fp-new2">Confirm new password</label><input class="mk-input" id="fp-new2" type="password" autocomplete="off" data-ss-confirm="fpn" data-ss-mismatch="Passwords don't match."></div>
+                        <p class="ss-msg" data-text="fpn.msg" aria-live="polite"></p>
+                        <div class="mk-banner mk-tone-warn"><span class="mi mi-warning" aria-hidden="true"></span><div class="mk-banner__body"><span>Nuvori can't reset this password either. Choose one you'll remember.</span></div></div>
+                        <p class="mk-small">Fingerprint or face unlock keeps working until Nuvori next asks for the master password, and no longer.</p>
+                        <p class="mk-small">Backup files you saved yourself still open with your old password.</p>
+                      </div>
+                      <p data-when="fp.role=member" hidden>Your synced devices share one master password, and only Ada's phone, your managing device, can set a new one. Choose Forgot it? on its lock screen. This phone then asks for the new password after you unlock it.</p>
+                    </div>
+                    <div class="mk-dialog__actions">
+                      <span data-unless="fp.role=member">
+                        <button class="mk-btn mk-btn--text" type="button" data-set="fp.want=false" data-close>Cancel</button>
+                        <button class="mk-btn mk-btn--primary" type="button" data-unless="fpn.ok" disabled>Set new password</button>
+                        <button class="mk-btn mk-btn--primary" type="button" data-when="fpn.ok" data-set="fp.pr=set" data-open="fp-bio" hidden>Set new password</button>
+                      </span>
+                      <button class="mk-btn mk-btn--primary" type="button" data-when="fp.role=member" data-set="fp.want=false" data-close hidden>OK</button>
+                    </div>
+                  </div>
+                  <div class="mk-sheet" data-overlay="fp-bio" aria-labelledby="fp-bio-h" data-static hidden>
+                    <h4 class="mk-sheet__title" id="fp-bio-h">Android's fingerprint or face check opens here</h4>
+                    <div class="ss-standin">
+                      <p class="mk-small mk-muted">In the app, this is Android's own prompt, not Nuvori's<span data-when="fp.pr=set" hidden>, titled Set a new master password, with Confirm it's you under it</span>.</p>
+                      <button class="mk-btn mk-btn--tonal mk-btn--block" type="button" data-when="fp.pr=unlock" data-close data-tab="fp-home" data-set="fp.chk=true" data-open="fp-set" data-open-when="fp.want"><span class="mi mi-unlock" aria-hidden="true"></span>Confirm with fingerprint</button>
+                      <span data-when="fp.pr=set" hidden>
+                        <button class="mk-btn mk-btn--tonal mk-btn--block" type="button" data-unless="fp.role=manager" data-set="fp.want=false" data-close="fp-set" data-toast="New master password saved. Fingerprint or face unlock keeps working until Nuvori next asks for the master password: then use the new one. Backup files you saved yourself keep their original password."><span class="mi mi-unlock" aria-hidden="true"></span>Confirm with fingerprint</button>
+                        <button class="mk-btn mk-btn--tonal mk-btn--block" type="button" data-when="fp.role=manager" data-set="fp.want=false" data-close="fp-set" data-toast="New master password saved. Fingerprint or face unlock keeps working until Nuvori next asks for the master password: then use the new one. Backup files you saved yourself keep their original password. Your other devices ask for the new password the next time they open and sync." hidden><span class="mi mi-unlock" aria-hidden="true"></span>Confirm with fingerprint</button>
+                      </span>
+                    </div>
+                    <div class="mk-dialog__actions"><button class="mk-btn mk-btn--text" type="button" data-close>Cancel</button></div>
+                  </div>
+                  <div class="mk-gesture" aria-hidden="true"></div>
+                </div>
+              </div>
+              <figcaption class="mk-cap">
+                <span>Nuvori for Android, with sample data.</span>
+                <button class="mk-reset" type="button" data-reset><span class="mi mi-start-over mi--sm" aria-hidden="true"></span>Start over</button>
+              </figcaption>
+            </figure>
+            <fieldset class="ss-scn" data-ss-targets="ss-fp">
+              <legend>Show another case</legend>
+              <div class="ss-scn__opts">
+                <button type="button" aria-pressed="true" data-ss-scn-reset data-ss-scn="fp.bio=true; fp.role=solo">Fingerprint or face still works</button>
+                <button type="button" aria-pressed="false" data-ss-scn-reset data-ss-scn="fp.bio=true; fp.role=manager">This phone manages a sync group</button>
+                <button type="button" aria-pressed="false" data-ss-scn-reset data-ss-scn="fp.bio=true; fp.role=member">Another device manages the group</button>
+                <button type="button" aria-pressed="false" data-ss-scn-reset data-ss-scn="fp.bio=false">Fingerprint or face has ended</button>
+              </div>
+            </fieldset>
           </div>
           <div class="fp-demo__parts">
             <h4>What each part means</h4>
@@ -1700,6 +2137,111 @@
             <p>When a device hasn't been seen for over a week, its card offers Mark as lost. Your other devices then stop taking changes from it. If it was the managing device, one of your phones or tablets becomes the managing device and starts a new group, and your PC pairs with it. You can undo this if it turns up.</p>
             <p>If no device with your vault is left, start on the new phone with <a href="#phone-gone">My old phone is gone</a>.</p>
           </div>
+          <div class="fp-demo__mock">
+            <div class="ss-duo">
+              <div>
+                <p class="ss-duo__label">Living room tablet</p>
+                <figure class="mk" data-mk id="ss-mla" data-state="ml.a=none" aria-label="Interactive example of Nuvori for Android, not the real app">
+                  <div class="mk-phone">
+                    <div class="mk-app mk-android">
+                      <div class="mk-statusbar" aria-hidden="true"><span>10:24</span><span class="mk-statusbar__icons"><span class="mi mi-signal" aria-hidden="true"></span><span class="mi mi-wifi" aria-hidden="true"></span><span class="mi mi-battery" aria-hidden="true"></span></span></div>
+                      <div class="mk-viewport">
+                        <div class="mk-screen" data-screen="mla-main">
+                          <div class="mk-appbar"><h4 class="mk-appbar__title">Devices &amp; sync</h4></div>
+                          <div class="mk-body" aria-live="polite">
+                            <div class="mk-stack" data-unless="ml.a=new">
+                              <h5 class="mk-section-title">Devices in this vault</h5>
+                              <div class="ss-peer">
+                                <div class="ss-peer__head"><span class="mk-avatar mk-avatar--sm mk-tint-0" aria-hidden="true"><span class="mi mi-phone mi--sm" aria-hidden="true"></span></span><span><span class="ss-peer__name">Ada's phone</span><span class="ss-peer__sub">Last seen 34 days ago</span></span><span><span class="mk-tag mk-tone-info">Managing device</span></span></div>
+                                <div class="mk-stack" data-when="ml.a=none">
+                                  <span><button class="mk-btn mk-btn--outline mk-btn--sm" type="button" data-open="mla-mark"><span class="mi mi-shield" aria-hidden="true"></span>Mark Ada's phone as lost</button></span>
+                                  <p class="mk-small mk-muted">Not seen for over a week. If you lost or reset it, mark it as lost so another of your devices can manage the group. You can undo this.</p>
+                                </div>
+                                <p class="mk-small mk-muted" data-when="ml.a=lost" hidden>Marked as lost. Next, tap Make this the managing device below, or Scan QR to join the device that now manages your devices.</p>
+                              </div>
+                              <div class="ss-card">
+                                <h5 class="ss-danger">Leave the group</h5>
+                                <p>This device keeps its vault copy and stops syncing. Ada's phone removes it from the group; no one needs to approve.</p>
+                                <div class="mk-stack" data-when="ml.a=lost" hidden>
+                                  <div class="mk-banner mk-tone-warn"><span class="mi mi-warning" aria-hidden="true"></span><div class="mk-banner__body"><strong>Ada's phone is marked as lost</strong><span>This device no longer takes changes from it. Make this device the managing device of a new group, or scan the QR of a device that already did.</span></div></div>
+                                  <button class="mk-btn mk-btn--primary mk-btn--block" type="button" data-open="mla-new"><span class="mi mi-shield" aria-hidden="true"></span>Make this the managing device</button>
+                                  <button class="mk-btn mk-btn--text" type="button" data-set="ml.a=none" data-toast="The managing device is trusted again." data-toast-tone="info">Ada's phone is back</button>
+                                </div>
+                              </div>
+                            </div>
+                            <div class="mk-stack" data-when="ml.a=new" hidden>
+                              <h5 class="mk-section-title">Devices in this vault</h5>
+                              <div class="ss-peer"><div class="ss-peer__head"><span class="mk-avatar mk-avatar--sm mk-tint-4" aria-hidden="true"><span class="mi mi-phone mi--sm" aria-hidden="true"></span></span><span><span class="mk-small mk-muted">This device</span><span class="ss-peer__name">Living room tablet</span><span class="ss-peer__sub">Adds and removes devices · ID 51d0c7ae</span></span></div></div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                      <div class="mk-dialog" data-overlay="mla-mark" aria-labelledby="mla-mark-h" hidden>
+                        <h4 class="mk-dialog__title" id="mla-mark-h">Mark Ada's phone as lost?</h4>
+                        <p>This device stops taking changes from Ada's phone. Your items stay. You can undo this.</p>
+                        <div class="mk-dialog__actions">
+                          <button class="mk-btn mk-btn--text" type="button" data-close>Cancel</button>
+                          <button class="mk-btn mk-btn--text ss-danger" type="button" data-set="ml.a=lost" data-close data-toast="Marked as lost. This device no longer takes changes from it.">Mark as lost</button>
+                        </div>
+                      </div>
+                      <div class="mk-dialog" data-overlay="mla-new" aria-labelledby="mla-new-h" hidden>
+                        <h4 class="mk-dialog__title" id="mla-new-h">Start a new group here?</h4>
+                        <p>This device keeps its items and manages a new group. Then pair your other devices with it. They keep their items too, with no duplicates. Ada's phone can't read anything you add after that.</p>
+                        <div class="mk-dialog__actions">
+                          <button class="mk-btn mk-btn--text" type="button" data-close>Cancel</button>
+                          <button class="mk-btn mk-btn--text" type="button" data-set="ml.a=new" data-close data-toast="This device now manages a new group and keeps its items. Pair your other devices with it. They keep their items too.">Start new group</button>
+                        </div>
+                      </div>
+                      <div class="mk-gesture" aria-hidden="true"></div>
+                    </div>
+                  </div>
+                  <figcaption class="mk-cap">
+                    <span>Nuvori for Android, with sample data.</span>
+                    <button class="mk-reset" type="button" data-reset><span class="mi mi-start-over mi--sm" aria-hidden="true"></span>Start over</button>
+                  </figcaption>
+                </figure>
+              </div>
+              <div>
+                <p class="ss-duo__label">Ada's PC</p>
+                <figure class="mk" data-mk id="ss-mlw" data-state="ml.w=none" aria-label="Interactive example of Nuvori for Windows, not the real app">
+                  <div class="mk-window">
+                    <div class="mk-window__frame mk-app mk-win">
+                      <div class="mk-titlebar" aria-hidden="true"><img src="../../assets/logo-96.webp" alt="" width="16" height="16"><span class="mk-titlebar__name">Nuvori</span><span class="mk-titlebar__controls"><span><span class="mi mi-minus" aria-hidden="true"></span></span><span><span class="mi mi-square" aria-hidden="true"></span></span><span><span class="mi mi-close" aria-hidden="true"></span></span></span></div>
+                      <div class="mk-viewport">
+                        <div class="mk-screen" data-screen="mlw-sync">
+                          <div class="mk-topbar"><h4 class="mk-topbar__title">Devices &amp; sync</h4></div>
+                          <div class="mk-body" aria-live="polite">
+                            <div class="mk-banner mk-tone-warn" data-when="ml.w=lost" hidden><span class="mi mi-warning" aria-hidden="true"></span><div class="mk-banner__body"><strong>Ada's phone is marked as lost</strong><span>This PC no longer takes changes from it. On the phone or tablet that now manages your devices, tap Create QR. Then pair this PC with it below. This PC keeps its items, with no duplicates.</span><span><button class="mk-btn mk-btn--text mk-btn--sm" type="button" data-set="ml.w=none" data-toast="The managing phone is trusted again." data-toast-tone="info">It's back</button></span></div></div>
+                            <div class="mk-group">
+                              <h5>Devices</h5>
+                              <p class="mk-small mk-muted">Only the managing device adds and removes devices; this PC can't. To remove a device, open Nuvori on Ada's phone, go to Settings &gt; Devices &amp; sync, and tap Remove on that device's card. The device doesn't need to be on.</p>
+                              <div class="mk-list">
+                                <div class="mk-setting"><span class="mk-setting__icon"><span class="mi mi-phone" aria-hidden="true"></span></span><span class="mk-setting__text"><span class="mk-setting__title">Ada's phone <span class="mk-tag mk-tone-info">Managing device</span></span><span class="mk-setting__desc">Android · Not seen for 34 days. Only this phone can add or remove devices, so keep it, or move the managing role to another phone. If it's lost or reset, choose Mark as lost below.</span></span><span class="mk-tag mk-tone-warn">Not seen recently</span></div>
+                                <div class="mk-setting"><span class="mk-setting__icon"><span class="mi mi-monitor" aria-hidden="true"></span></span><span class="mk-setting__text"><span class="mk-setting__title">Ada's PC (this PC)</span><span class="mk-setting__desc">Windows</span></span><span class="mk-tag mk-tone-ok">Active</span></div>
+                                <div class="mk-setting" data-when="ml.w=none"><span class="mk-setting__icon"><span class="mi mi-shield-alert" aria-hidden="true"></span></span><span class="mk-setting__text"><span class="mk-setting__title">Lost Ada's phone?</span><span class="mk-setting__desc">Mark it as lost. This PC then stops taking changes from it, and can join a new group with its items.</span></span><button class="mk-btn mk-btn--text mk-btn--sm" type="button" data-open="mlw-mark">Mark as lost</button></div>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                      <div class="mk-dialog" data-overlay="mlw-mark" aria-labelledby="mlw-mark-h" hidden>
+                        <h4 class="mk-dialog__title" id="mlw-mark-h">Mark Ada's phone as lost?</h4>
+                        <p>This PC stops taking changes from Ada's phone. Your items stay. You can undo this.</p>
+                        <div class="mk-dialog__actions">
+                          <button class="mk-btn mk-btn--text" type="button" data-close>Cancel</button>
+                          <button class="mk-btn mk-btn--danger" type="button" data-set="ml.w=lost" data-close data-toast="Marked as lost. Pair this PC with your new managing phone to move.">Mark as lost</button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <figcaption class="mk-cap">
+                    <span>Nuvori for Windows, with sample data.</span>
+                    <button class="mk-reset" type="button" data-reset><span class="mi mi-start-over mi--sm" aria-hidden="true"></span>Start over</button>
+                  </figcaption>
+                </figure>
+              </div>
+            </div>
+          </div>
           <div class="fp-demo__parts">
             <h4>What each part means</h4>
             <dl class="fp-parts">
@@ -1716,6 +2258,176 @@
             <h3>Replace this phone</h3>
             <p>A six-step checklist on the managing phone for moving to a new one: pair the new phone, make it the managing device, connect Google Drive sync and backup there, pair your watch, then leave the group and empty the old phone. Each step says Done, To do, or which phone it's on.</p>
             <p class="fp-where">In the app: Devices &amp; sync &gt; Replace this phone. It shows on its own while a handover is under way.</p>
+          </div>
+          <div class="fp-demo__mock">
+            <div class="ss-duo ss-duo--phones">
+              <div>
+                <p class="ss-duo__label">Ada's phone, the old phone</p>
+                <figure class="mk" data-mk id="ss-rpa" data-ss-link="rp" data-ss-keys="rp.at" data-state="rp.at=paired; rp.open=false; rp.hid=false; rp.auto=false" data-ss-derive="rp.auto=rp.at:offered|accepted|done" data-ss-after="rp.at=offered>0>rp.open=true; rp.at=accepted>0>rp.open=true; rp.at=done>0>rp.open=true" aria-label="Interactive example of Nuvori for Android, not the real app">
+                  <div class="mk-phone">
+                    <div class="mk-app mk-android">
+                      <div class="mk-statusbar" aria-hidden="true"><span>10:24</span><span class="mk-statusbar__icons"><span class="mi mi-signal" aria-hidden="true"></span><span class="mi mi-wifi" aria-hidden="true"></span><span class="mi mi-battery" aria-hidden="true"></span></span></div>
+                      <div class="mk-viewport">
+                        <div class="mk-screen" data-screen="rpa-main">
+                          <div class="mk-appbar"><h4 class="mk-appbar__title">Devices &amp; sync</h4></div>
+                          <div class="mk-body" aria-live="polite">
+                            <div class="mk-stack" data-unless="rp.hid">
+                              <h5 class="mk-section-title">Replace this phone</h5>
+                              <p class="mk-small mk-muted">Moving to a new phone? Keep this one until the new phone has everything. Each step shows when it's done.</p>
+                              <button class="mk-btn mk-btn--outline mk-btn--block" type="button" data-unless="rp.open" data-set="rp.open=true"><span class="mi mi-phone" aria-hidden="true"></span>Show the steps</button>
+                              <div class="mk-stack" data-when="rp.open" hidden>
+                                <ol class="ss-steps" aria-label="Steps">
+                                    <li class="ss-step">
+                                      <span class="ss-step__alt" data-when="rp.at=start" hidden><span class="ss-step__mark">1</span><span class="ss-step__text"><span class="ss-step__title">Pair the new phone</span><span class="ss-step__state">To do</span><span class="mk-small">On the new phone, choose Join an existing vault and enter this vault's master password. Then tap Create QR here and Scan QR there.</span></span></span>
+                                      <span class="ss-step__alt" data-when="rp.at=paired"><span class="ss-step__mark is-done"><span class="mi mi-check mi--sm" aria-hidden="true"></span></span><span class="ss-step__text"><span class="ss-step__title">Pair the new phone</span><span class="ss-step__state">Done</span><span class="mk-small">Newest phone or tablet: Ada's new phone. If that isn't the new phone, pair the new one first.</span></span></span>
+                                      <span class="ss-step__alt" data-when="rp.auto" hidden><span class="ss-step__mark is-done"><span class="mi mi-check mi--sm" aria-hidden="true"></span></span><span class="ss-step__text"><span class="ss-step__title">Pair the new phone</span><span class="ss-step__state">Done</span><span class="mk-small">Ada's new phone is paired.</span></span></span>
+                                    </li>
+                                    <li class="ss-step">
+                                      <span class="ss-step__alt" data-when="rp.at=start" hidden><span class="ss-step__mark">2</span><span class="ss-step__text"><span class="ss-step__title">Make it the managing device</span><span class="ss-step__state">To do</span><span class="mk-small">Once the new phone is paired, tap Offer to [new phone] under Managing role.</span></span></span>
+                                      <span class="ss-step__alt" data-when="rp.at=paired"><span class="ss-step__mark">2</span><span class="ss-step__text"><span class="ss-step__title">Make it the managing device</span><span class="ss-step__state">To do</span><span class="mk-small">Under Managing role below, tap Offer to Ada's new phone.</span></span></span>
+                                      <span class="ss-step__alt" data-when="rp.at=offered" hidden><span class="ss-step__mark">2</span><span class="ss-step__text"><span class="ss-step__title">Make it the managing device</span><span class="ss-step__state">To do</span><span class="mk-small">Waiting for Ada's new phone to accept. On it, open Devices &amp; sync and tap Accept managing role.</span></span></span>
+                                      <span class="ss-step__alt" data-when="rp.at=accepted" hidden><span class="ss-step__mark">2</span><span class="ss-step__text"><span class="ss-step__title">Make it the managing device</span><span class="ss-step__state">To do</span><span class="mk-small">Ada's new phone accepted. Let both phones sync, then tap Complete transfer under Managing role below.</span></span></span>
+                                      <span class="ss-step__alt" data-when="rp.at=done" hidden><span class="ss-step__mark is-done"><span class="mi mi-check mi--sm" aria-hidden="true"></span></span><span class="ss-step__text"><span class="ss-step__title">Make it the managing device</span><span class="ss-step__state">Done</span><span class="mk-small">Ada's new phone manages your devices now.</span></span></span>
+                                    </li>
+                                    <li class="ss-step">
+                                      <span class="ss-step__alt" data-when="rp.at=start" hidden><span class="ss-step__mark is-other"><span class="mi mi-phone mi--sm" aria-hidden="true"></span></span><span class="ss-step__text"><span class="ss-step__title">Connect Google Drive sync</span><span class="ss-step__state">On the new phone</span><span class="mk-small">Do this on the new phone. It shows as done there.</span></span></span>
+                                      <span class="ss-step__alt" data-unless="rp.at=start"><span class="ss-step__mark is-other"><span class="mi mi-phone mi--sm" aria-hidden="true"></span></span><span class="ss-step__text"><span class="ss-step__title">Connect Google Drive sync</span><span class="ss-step__state">On Ada's new phone</span><span class="mk-small">Do this on Ada's new phone. It shows as done there.</span></span></span>
+                                    </li>
+                                    <li class="ss-step">
+                                      <span class="ss-step__alt" data-when="rp.at=start" hidden><span class="ss-step__mark is-other"><span class="mi mi-phone mi--sm" aria-hidden="true"></span></span><span class="ss-step__text"><span class="ss-step__title">Turn on Google Drive backup</span><span class="ss-step__state">On the new phone</span><span class="mk-small">Do this on the new phone. It shows as done there.</span></span></span>
+                                      <span class="ss-step__alt" data-unless="rp.at=start"><span class="ss-step__mark is-other"><span class="mi mi-phone mi--sm" aria-hidden="true"></span></span><span class="ss-step__text"><span class="ss-step__title">Turn on Google Drive backup</span><span class="ss-step__state">On Ada's new phone</span><span class="mk-small">Do this on Ada's new phone. It shows as done there.</span></span></span>
+                                    </li>
+                                    <li class="ss-step">
+                                      <span class="ss-step__alt" data-when="rp.at=start" hidden><span class="ss-step__mark is-other"><span class="mi mi-phone mi--sm" aria-hidden="true"></span></span><span class="ss-step__text"><span class="ss-step__title">Pair your watch</span><span class="ss-step__state">On the new phone</span><span class="mk-small">Do this on the new phone. It shows as done there.</span></span></span>
+                                      <span class="ss-step__alt" data-unless="rp.at=start"><span class="ss-step__mark is-other"><span class="mi mi-phone mi--sm" aria-hidden="true"></span></span><span class="ss-step__text"><span class="ss-step__title">Pair your watch</span><span class="ss-step__state">On Ada's new phone</span><span class="mk-small">Do this on Ada's new phone. It shows as done there.</span></span></span>
+                                    </li>
+                                    <li class="ss-step">
+                                      <span class="ss-step__alt" data-unless="rp.at=done"><span class="ss-step__mark">6</span><span class="ss-step__text"><span class="ss-step__title">Leave and empty this phone</span><span class="ss-step__state">To do</span><span class="mk-small">Last, once the new phone manages your devices. Then tap Remove this device from the group below and choose Leave and empty this device.</span></span></span>
+                                      <span class="ss-step__alt" data-when="rp.at=done" hidden><span class="ss-step__mark">6</span><span class="ss-step__text"><span class="ss-step__title">Leave and empty this phone</span><span class="ss-step__state">To do</span><span class="mk-small">Tap Remove this device from the group below, choose Leave and empty this device, then Leave and empty. If it asks you to sync first, tap Sync now and try again.</span></span></span>
+                                    </li>
+                                </ol>
+                                <p class="mk-small mk-muted">Emptied items stay in Recently deleted on the old phone for 30 days, so uninstall Nuvori or reset it before you give it away.</p>
+                                <button class="mk-btn mk-btn--text" type="button" data-unless="rp.auto" data-set="rp.open=false">Hide the steps</button>
+                                <button class="mk-btn mk-btn--text" type="button" data-when="rp.auto" data-set="rp.hid=true" hidden>Not replacing a phone? Hide this checklist</button>
+                              </div>
+                            </div>
+                            <div class="mk-stack" data-unless="rp.at=start">
+                              <h5 class="mk-section-title">Managing role</h5>
+                              <button class="mk-btn mk-btn--outline mk-btn--block" type="button" data-when="rp.at=paired" data-open="rpa-offer"><span class="mi mi-phone" aria-hidden="true"></span>Offer to Ada's new phone</button>
+                              <div class="mk-banner mk-tone-info" data-when="rp.at=offered" hidden><span class="mi mi-sync mk-spin" aria-hidden="true"></span><div class="mk-banner__body"><strong>Waiting for Ada's new phone to accept</strong><span>Open Devices &amp; sync on Ada's new phone and accept. Keep both devices syncing.</span></div></div>
+                              <div class="mk-stack" data-when="rp.at=accepted" hidden>
+                                <div class="mk-banner mk-tone-ok"><span class="mi mi-success" aria-hidden="true"></span><div class="mk-banner__body"><strong>Complete transfer</strong><span>Ada's new phone accepted. Sync both devices, then complete the transfer.</span></div></div>
+                                <button class="mk-btn mk-btn--primary mk-btn--block" type="button" data-set="rp.at=done"><span class="mi mi-check" aria-hidden="true"></span>Complete transfer</button>
+                              </div>
+                              <button class="mk-btn mk-btn--outline mk-btn--block" type="button" data-when="rp.auto" data-unless="rp.at=done" data-set="rp.at=paired; rp.open=false; rp.hid=false" hidden><span class="mi mi-close" aria-hidden="true"></span>Cancel transfer</button>
+                              <p class="mk-small" data-when="rp.at=done" hidden>Ada's new phone manages your devices now.</p>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                      <div class="mk-dialog" data-overlay="rpa-offer" aria-labelledby="rpa-offer-h" hidden>
+                        <h4 class="mk-dialog__title" id="rpa-offer-h">Offer the managing role to Ada's new phone?</h4>
+                        <p>Step 1 of 3. Ada's new phone must be up to date and accept. Then you complete the handoff here. You can cancel at any step. This device keeps syncing items afterwards.</p>
+                        <div class="mk-dialog__actions">
+                          <button class="mk-btn mk-btn--text" type="button" data-close>Cancel</button>
+                          <button class="mk-btn mk-btn--text" type="button" data-set="rp.at=offered" data-close>Offer</button>
+                        </div>
+                      </div>
+                      <div class="mk-gesture" aria-hidden="true"></div>
+                    </div>
+                  </div>
+                  <figcaption class="mk-cap">
+                    <span>Nuvori for Android, with sample data.</span>
+                    <button class="mk-reset" type="button" data-reset><span class="mi mi-start-over mi--sm" aria-hidden="true"></span>Start over</button>
+                  </figcaption>
+                </figure>
+              </div>
+              <div>
+                <p class="ss-duo__label">Ada's new phone</p>
+                <figure class="mk" data-mk id="ss-rpb" data-ss-link="rp" data-ss-keys="rp.at" data-state="rp.at=paired; rp.hid=false; rp.auto=false" data-ss-derive="rp.auto=rp.at:offered|accepted|done" aria-label="Interactive example of Nuvori for Android, not the real app">
+                  <div class="mk-phone">
+                    <div class="mk-app mk-android">
+                      <div class="mk-statusbar" aria-hidden="true"><span>10:24</span><span class="mk-statusbar__icons"><span class="mi mi-signal" aria-hidden="true"></span><span class="mi mi-wifi" aria-hidden="true"></span><span class="mi mi-battery" aria-hidden="true"></span></span></div>
+                      <div class="mk-viewport">
+                        <div class="mk-screen" data-screen="rpb-main">
+                          <div class="mk-body" data-when="rp.at=start" hidden>
+                            <div class="ss-brand"><img src="../../assets/logo-96.webp" alt="" width="40" height="40"><span><strong>NUVORI</strong><small>Yours, by design</small></span></div>
+                            <h5 class="mk-section-title">How do you want to start?</h5>
+                            <div class="ss-cards">
+                              <div class="mk-choice"><span class="ss-choice"><span class="ss-choice__title">Join an existing vault</span><span class="ss-choice__sub">Copy your vault from another phone or tablet</span></span></div>
+                            </div>
+                          </div>
+                          <div data-unless="rp.at=start">
+                            <div class="mk-appbar"><h4 class="mk-appbar__title">Devices &amp; sync</h4></div>
+                            <div class="mk-body" aria-live="polite">
+                              <div class="mk-stack" data-when="rp.auto" hidden>
+                                <div class="mk-stack" data-unless="rp.hid">
+                                  <h5 class="mk-section-title">Replacing Ada's phone</h5>
+                                  <p class="mk-small mk-muted">This phone is taking over from Ada's phone. Each step shows when it's done.</p>
+                                  <ol class="ss-steps" aria-label="Steps">
+                                    <li class="ss-step">
+                                      <span class="ss-step__alt"None><span class="ss-step__mark is-done"><span class="mi mi-check mi--sm" aria-hidden="true"></span></span><span class="ss-step__text"><span class="ss-step__title">Pair the new phone</span><span class="ss-step__state">Done</span><span class="mk-small">This phone is paired.</span></span></span>
+                                    </li>
+                                    <li class="ss-step">
+                                      <span class="ss-step__alt" data-when="rp.at=offered" hidden><span class="ss-step__mark">2</span><span class="ss-step__text"><span class="ss-step__title">Make it the managing device</span><span class="ss-step__state">To do</span><span class="mk-small">Under Managing role below, tap Accept managing role.</span></span></span>
+                                      <span class="ss-step__alt" data-when="rp.at=accepted" hidden><span class="ss-step__mark">2</span><span class="ss-step__text"><span class="ss-step__title">Make it the managing device</span><span class="ss-step__state">To do</span><span class="mk-small">Waiting for Ada's phone to tap Complete transfer.</span></span></span>
+                                      <span class="ss-step__alt" data-when="rp.at=done" hidden><span class="ss-step__mark is-done"><span class="mi mi-check mi--sm" aria-hidden="true"></span></span><span class="ss-step__text"><span class="ss-step__title">Make it the managing device</span><span class="ss-step__state">Done</span><span class="mk-small">This phone manages your devices now.</span></span></span>
+                                    </li>
+                                    <li class="ss-step">
+                                      <span class="ss-step__alt"None><span class="ss-step__mark">3</span><span class="ss-step__text"><span class="ss-step__title">Connect Google Drive sync</span><span class="ss-step__state">To do</span><span class="mk-small">If you use it, tap Connect Google Drive on this page with the same Google account as your other devices.</span></span></span>
+                                    </li>
+                                    <li class="ss-step">
+                                      <span class="ss-step__alt"None><span class="ss-step__mark">4</span><span class="ss-step__text"><span class="ss-step__title">Turn on Google Drive backup</span><span class="ss-step__state">To do</span><span class="mk-small">Open Backup and import and tap Turn on Google Drive backup.</span></span></span>
+                                    </li>
+                                    <li class="ss-step">
+                                      <span class="ss-step__alt"None><span class="ss-step__mark">5</span><span class="ss-step__text"><span class="ss-step__title">Pair your watch</span><span class="ss-step__state">To do</span><span class="mk-small">If you use one, open Watch codes and tap Connect watch and sync codes.</span></span></span>
+                                    </li>
+                                    <li class="ss-step">
+                                      <span class="ss-step__alt"None><span class="ss-step__mark">6</span><span class="ss-step__text"><span class="ss-step__title">Leave and empty Ada's phone</span><span class="ss-step__state">To do</span><span class="mk-small">On Ada's phone, open Devices &amp; sync, tap Remove this device from the group and choose Leave and empty this device.</span></span></span>
+                                    </li>
+                                  </ol>
+                                  <button class="mk-btn mk-btn--text" type="button" data-set="rp.hid=true">Not replacing a phone? Hide this checklist</button>
+                                </div>
+                                <h5 class="mk-section-title">Managing role</h5>
+                                <div class="mk-stack" data-when="rp.at=offered">
+                                  <div class="mk-banner mk-tone-info"><span class="mi mi-info" aria-hidden="true"></span><div class="mk-banner__body"><strong>Accept managing role?</strong><span>Ada's phone offered this device the managing role. Both devices must finish syncing before you accept.</span></div></div>
+                                  <button class="mk-btn mk-btn--primary mk-btn--block" type="button" data-open="rpb-accept"><span class="mi mi-check" aria-hidden="true"></span>Accept managing role</button>
+                                </div>
+                                <div class="mk-banner mk-tone-info" data-when="rp.at=accepted" hidden><span class="mi mi-sync mk-spin" aria-hidden="true"></span><div class="mk-banner__body"><strong>Accepted</strong><span>Waiting for Ada's phone to complete the handoff.</span></div></div>
+                                <p class="mk-small" data-when="rp.at=done" hidden>This phone manages your devices now.</p>
+                              </div>
+                              <h5 class="mk-section-title">Devices in this vault</h5>
+                              <div class="ss-peer"><div class="ss-peer__head"><span><span class="mk-small mk-muted">This device</span><span class="ss-peer__name">Ada's new phone</span></span><span data-when="rp.at=done" hidden><span class="mk-tag mk-tone-info">Managing device</span></span></div></div>
+                              <div class="ss-peer"><div class="ss-peer__head"><span><span class="ss-peer__name">Ada's phone</span><span class="ss-peer__sub">Last seen just now</span></span><span data-unless="rp.at=done"><span class="mk-tag mk-tone-info">Managing device</span></span></div></div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                      <div class="mk-dialog" data-overlay="rpb-accept" aria-labelledby="rpb-accept-h" hidden>
+                        <h4 class="mk-dialog__title" id="rpb-accept-h">Accept managing role?</h4>
+                        <p>Step 2 of 3. This device will add and remove devices after Ada's phone completes the signed handoff. Vault items keep syncing on every device.</p>
+                        <div class="mk-dialog__actions">
+                          <button class="mk-btn mk-btn--text" type="button" data-close>Cancel</button>
+                          <button class="mk-btn mk-btn--text" type="button" data-set="rp.at=accepted" data-close>Accept</button>
+                        </div>
+                      </div>
+                      <div class="mk-gesture" aria-hidden="true"></div>
+                    </div>
+                  </div>
+                  <figcaption class="mk-cap">
+                    <span>Nuvori for Android, with sample data.</span>
+                    <button class="mk-reset" type="button" data-reset><span class="mi mi-start-over mi--sm" aria-hidden="true"></span>Start over</button>
+                  </figcaption>
+                </figure>
+              </div>
+            </div>
+            <fieldset class="ss-scn" data-ss-targets="ss-rpa ss-rpb">
+              <legend>Start from</legend>
+              <div class="ss-scn__opts">
+                <button type="button" aria-pressed="false" data-ss-scn-reset data-ss-scn="rp.at=start">Before the new phone is paired</button>
+                <button type="button" aria-pressed="true" data-ss-scn-reset data-ss-scn="rp.at=paired">The new phone is paired</button>
+              </div>
+            </fieldset>
           </div>
           <div class="fp-demo__parts">
             <h4>What each part means</h4>
@@ -1737,6 +2449,143 @@
           <div class="fp-demo__intro">
             <h3>Leave the group</h3>
             <p>Any device except the managing one can leave. The managing device hands its role over first, or starts a separate group of its own instead.</p>
+          </div>
+          <div class="fp-demo__mock">
+            <div class="ss-duo">
+              <div>
+                <p class="ss-duo__label">Living room tablet</p>
+                <figure class="mk" data-mk id="ss-lva" data-state="lv.role=member; lv.can=true; lv.empty=false; lv.left=false" aria-label="Interactive example of Nuvori for Android, not the real app">
+                  <div class="mk-phone">
+                    <div class="mk-app mk-android">
+                      <div class="mk-statusbar" aria-hidden="true"><span>10:24</span><span class="mk-statusbar__icons"><span class="mi mi-signal" aria-hidden="true"></span><span class="mi mi-wifi" aria-hidden="true"></span><span class="mi mi-battery" aria-hidden="true"></span></span></div>
+                      <div class="mk-viewport">
+                        <div class="mk-screen" data-screen="lva-main">
+                          <div class="mk-appbar"><h4 class="mk-appbar__title">Devices &amp; sync</h4></div>
+                          <div class="mk-body" aria-live="polite">
+                            <h5 class="mk-section-title">Devices in this vault</h5>
+                            <div class="ss-peer"><div class="ss-peer__head"><span class="mk-avatar mk-avatar--sm mk-tint-4" aria-hidden="true"><span class="mi mi-phone mi--sm" aria-hidden="true"></span></span><span><span class="mk-small mk-muted">This device</span><span class="ss-peer__name">Living room tablet</span><span class="ss-peer__sub" data-when="lv.role=manager" hidden>Adds and removes devices · ID 51d0c7ae</span><span class="ss-peer__sub" data-when="lv.role=member" data-unless="lv.left">Member · ID 51d0c7ae</span></span></div></div>
+                            <div class="mk-stack" data-unless="lv.left">
+                              <div class="ss-peer"><div class="ss-peer__head"><span class="mk-avatar mk-avatar--sm mk-tint-0" aria-hidden="true"><span class="mi mi-phone mi--sm" aria-hidden="true"></span></span><span><span class="ss-peer__name">Ada's phone</span><span class="ss-peer__sub">Last seen 2 minutes ago</span></span><span data-when="lv.role=member"><span class="mk-tag mk-tone-info">Managing device</span></span></div></div>
+                              <div class="ss-card">
+                                <h5 class="ss-danger">Leave the group</h5>
+                                <div class="mk-stack" data-when="lv.role=member">
+                                  <p>This device keeps its vault copy and stops syncing. Ada's phone removes it from the group; no one needs to approve.</p>
+                                  <button class="mk-btn mk-btn--danger mk-btn--block" type="button" data-set="lv.empty=false" data-open="lva-leave"><span class="mi mi-log-out" aria-hidden="true"></span>Remove this device from the group</button>
+                                </div>
+                                <div class="mk-stack" data-when="lv.role=manager" hidden>
+                                  <p>This device manages the group, so it can't leave yet. Transfer the managing role to another device first.</p>
+                                  <button class="mk-btn mk-btn--danger mk-btn--block" type="button" disabled><span class="mi mi-log-out" aria-hidden="true"></span>Remove this device from the group</button>
+                                  <button class="mk-btn mk-btn--outline mk-btn--block" type="button" data-toast="In this example, the handover is shown in Handing over the managing role above." data-toast-tone="info"><span class="mi mi-shield" aria-hidden="true"></span>Transfer managing role</button>
+                                  <button class="mk-btn mk-btn--text ss-danger" type="button" data-open="lva-separate">Start a separate group on this device instead</button>
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                      <div class="mk-dialog" data-overlay="lva-leave" aria-labelledby="lva-leave-h" hidden>
+                        <h4 class="mk-dialog__title" id="lva-leave-h">Remove this device from the group?</h4>
+                        <p>This device stops syncing with the group. Ada's phone removes it the next time they connect; no approval is needed. Changes waiting to arrive here must finish first. Pair the watch again for codes.</p>
+                        <div class="ss-cards" role="radiogroup" aria-label="What happens to this device's items">
+                          <button class="mk-choice" type="button" role="radio" aria-checked="true" data-set="lv.empty=false"><span class="ss-choice"><span class="ss-choice__title">Keep this device's items</span><span class="ss-choice__sub">Everything stays here as a separate vault. You can pair this device again later; its items are added as new copies.</span></span></button>
+                          <button class="mk-choice" type="button" role="radio" aria-checked="false" data-when="lv.can" data-set="lv.empty=true"><span class="ss-choice"><span class="ss-choice__title">Leave and empty this device</span><span class="ss-choice__sub">Ready to join a sync group again. Items move to Recently deleted on this device for 30 days. Passkeys and folders are deleted here. Your other devices keep their copies.</span></span></button>
+                          <button class="mk-choice" type="button" role="radio" aria-checked="false" data-unless="lv.can" disabled hidden><span class="ss-choice"><span class="ss-choice__title">Leave and empty this device</span><span class="ss-choice__sub">Ready to join a sync group again. Items move to Recently deleted on this device for 30 days. Passkeys and folders are deleted here. Your other devices keep their copies.</span></span></button>
+                        </div>
+                        <p class="mk-small ss-danger" data-unless="lv.can" hidden>To empty this device, sync first: some changes from it have not reached another device yet.</p>
+                        <div class="mk-dialog__actions">
+                          <button class="mk-btn mk-btn--text" type="button" data-close>Cancel</button>
+                          <button class="mk-btn mk-btn--text ss-danger" type="button" data-unless="lv.empty" data-set="lv.left=true" data-close data-toast="This device left the sync group and keeps its items. The managing device is told when it can be reached.">Leave group</button>
+                          <button class="mk-btn mk-btn--text ss-danger" type="button" data-when="lv.empty" data-set="lv.left=true" data-close data-toast="This device left the sync group and is empty, ready to pair again. Its items are in Recently deleted for 30 days. The managing device is told when it can be reached." hidden>Leave and empty</button>
+                        </div>
+                      </div>
+                      <div class="mk-dialog" data-overlay="lva-separate" aria-labelledby="lva-separate-h" hidden>
+                        <h4 class="mk-dialog__title" id="lva-separate-h">Start a separate group?</h4>
+                        <p>This device keeps its vault and starts a separate sync group with new keys. The other devices keep their copies, but nobody can add or remove members in the old group until it has a managing device again. Pair the watch again for codes.</p>
+                        <div class="mk-dialog__actions">
+                          <button class="mk-btn mk-btn--text" type="button" data-close>Cancel</button>
+                          <button class="mk-btn mk-btn--text ss-danger" type="button" data-set="lv.left=true" data-close data-toast="This device started a separate sync group and keeps its items. Your other devices stay in the old group until they leave it.">Start separate group</button>
+                        </div>
+                      </div>
+                      <div class="mk-gesture" aria-hidden="true"></div>
+                    </div>
+                  </div>
+                  <figcaption class="mk-cap">
+                    <span>Nuvori for Android, with sample data.</span>
+                    <button class="mk-reset" type="button" data-reset><span class="mi mi-start-over mi--sm" aria-hidden="true"></span>Start over</button>
+                  </figcaption>
+                </figure>
+                <fieldset class="ss-scn" data-ss-targets="ss-lva">
+                  <legend>Show another case</legend>
+                  <div class="ss-scn__opts">
+                    <button type="button" aria-pressed="true" data-ss-scn-reset data-ss-scn="lv.role=member">A member</button>
+                    <button type="button" aria-pressed="false" data-ss-scn-reset data-ss-scn="lv.role=member; lv.can=false">Changes still to sync</button>
+                    <button type="button" aria-pressed="false" data-ss-scn-reset data-ss-scn="lv.role=manager">The managing device</button>
+                  </div>
+                </fieldset>
+              </div>
+              <div>
+                <p class="ss-duo__label">Ada's PC</p>
+                <figure class="mk" data-mk id="ss-lvw" data-state="lvw.keep=keep; lvw.left=none" aria-label="Interactive example of Nuvori for Windows, not the real app">
+                  <div class="mk-window">
+                    <div class="mk-window__frame mk-app mk-win">
+                      <div class="mk-titlebar" aria-hidden="true"><img src="../../assets/logo-96.webp" alt="" width="16" height="16"><span class="mk-titlebar__name">Nuvori</span><span class="mk-titlebar__controls"><span><span class="mi mi-minus" aria-hidden="true"></span></span><span><span class="mi mi-square" aria-hidden="true"></span></span><span><span class="mi mi-close" aria-hidden="true"></span></span></span></div>
+                      <div class="mk-viewport">
+                        <div class="mk-screen" data-screen="lvw-sync">
+                          <div class="mk-topbar"><h4 class="mk-topbar__title">Devices &amp; sync</h4></div>
+                          <div class="mk-body" aria-live="polite">
+                            <div class="mk-group" data-when="lvw.left=none">
+                              <h5>Devices</h5>
+                              <div class="mk-list">
+                                <div class="mk-setting"><span class="mk-setting__icon"><span class="mi mi-phone" aria-hidden="true"></span></span><span class="mk-setting__text"><span class="mk-setting__title">Ada's phone <span class="mk-tag mk-tone-info">Managing device</span></span><span class="mk-setting__desc">Android · Last seen 2 minutes ago. The last check finished with no known changes waiting.</span></span><span class="mk-tag mk-tone-ok">Active</span></div>
+                                <div class="mk-setting"><span class="mk-setting__icon"><span class="mi mi-monitor" aria-hidden="true"></span></span><span class="mk-setting__text"><span class="mk-setting__title">Ada's PC (this PC)</span><span class="mk-setting__desc">Windows</span></span><span class="mk-tag mk-tone-ok">Active</span></div>
+                                <div class="mk-setting"><span class="mk-setting__icon is-danger"><span class="mi mi-log-out" aria-hidden="true"></span></span><span class="mk-setting__text"><span class="mk-setting__title ss-danger">Leave group</span><span class="mk-setting__desc">Stop syncing. Keep this PC's items or start with an empty vault.</span></span><button class="mk-btn mk-btn--text mk-btn--sm ss-danger" type="button" data-set="lvw.keep=keep" data-open="lvw-leave">Leave group</button></div>
+                              </div>
+                            </div>
+                            <div class="mk-stack" data-unless="lvw.left=none" hidden>
+                              <div class="mk-banner mk-tone-info" data-when="lvw.left=keep" hidden><span class="mi mi-info" aria-hidden="true"></span><div class="mk-banner__body"><strong>You left the sync group</strong><span>This PC keeps its items. Your phone is told the next time this PC reaches it.</span><span><span class="mk-tag mk-tone-info">Leave request pending</span></span></div></div>
+                              <div class="mk-group">
+                                <h5>Add this PC to your vault</h5>
+                                <ol class="ss-howlist">
+                                  <li><strong>Connect.</strong> Scan the QR from your phone, or show a QR for your phone to scan. Both must be on the same Wi-Fi.</li>
+                                  <li><strong>Confirm the code.</strong> Make sure both screens show the same code. Same Wi-Fi never grants trust on its own.</li>
+                                  <li><strong>Import.</strong> This PC receives an encrypted copy and keeps any items it already has. Items already on your phone are not added twice.</li>
+                                </ol>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                      <div class="mk-dialog" data-overlay="lvw-leave" aria-labelledby="lvw-leave-h" hidden>
+                        <h4 class="mk-dialog__title" id="lvw-leave-h">Leave the sync group?</h4>
+                        <p>This PC stops syncing. Your phone and other devices keep their copies.</p>
+                        <div class="ss-cards" role="radiogroup" aria-label="What happens to this PC's items">
+                          <button class="mk-choice" type="button" role="radio" aria-checked="true" data-set="lvw.keep=keep"><span class="ss-choice"><span class="ss-choice__title">Keep this PC's items</span><span class="ss-choice__sub">Everything stays here as a separate vault. If this PC pairs again later, these items are added as new copies.</span></span></button>
+                          <button class="mk-choice" type="button" role="radio" aria-checked="false" data-set="lvw.keep=empty"><span class="ss-choice"><span class="ss-choice__title">Start with an empty vault</span><span class="ss-choice__sub">Remove every item from this PC, ready to join another sync group. Your master password stays the same.</span></span></button>
+                        </div>
+                        <div class="mk-banner mk-tone-info"><span class="mi mi-info" aria-hidden="true"></span><div class="mk-banner__body"><span>Ada's phone is told at 192.168.1.24:47390, now or the next time this PC reaches it.</span></div></div>
+                        <div class="mk-dialog__actions">
+                          <button class="mk-btn mk-btn--text" type="button" data-close>Cancel</button>
+                          <button class="mk-btn mk-btn--danger" type="button" data-when="lvw.keep=keep" data-set="lvw.left=keep" data-close data-toast="Left the sync group. This PC keeps its items.">Leave group</button>
+                          <button class="mk-btn mk-btn--danger" type="button" data-when="lvw.keep=empty" data-open="lvw-empty" hidden>Leave and empty this PC</button>
+                        </div>
+                      </div>
+                      <div class="mk-dialog" data-overlay="lvw-empty" aria-labelledby="lvw-empty-h" hidden>
+                        <h4 class="mk-dialog__title" id="lvw-empty-h">Remove every item from this PC?</h4>
+                        <p>Passwords, cards, codes, notes, passkeys, and photos are deleted from this PC. Your phone and other devices keep their copies. This can't be undone on this PC.</p>
+                        <div class="mk-dialog__actions">
+                          <button class="mk-btn mk-btn--text" type="button" data-close>Cancel</button>
+                          <button class="mk-btn mk-btn--danger" type="button" data-set="lvw.left=empty" data-close="lvw-leave" data-toast="Left the sync group. This PC's vault is empty and ready to pair again.">Leave and empty this PC</button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <figcaption class="mk-cap">
+                    <span>Nuvori for Windows, with sample data.</span>
+                    <button class="mk-reset" type="button" data-reset><span class="mi mi-start-over mi--sm" aria-hidden="true"></span>Start over</button>
+                  </figcaption>
+                </figure>
+              </div>
+            </div>
           </div>
           <div class="fp-demo__parts">
             <h4>What each part means</h4>
