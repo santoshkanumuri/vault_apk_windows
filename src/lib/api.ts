@@ -101,6 +101,8 @@ export type DriveBackupStatus = {
   running: boolean;
   /** The master password changed after the backup key was made, so it is needed once more. */
   needsPassword: boolean;
+  /** This PC's Recovery Kit changed since the backup key was made (part of needsPassword). */
+  kitChanged?: boolean;
   /** The Drive sign-in no longer works, so the card offers to connect again. */
   needsSignIn: boolean;
   /** When the password that opens these backups was entered. */

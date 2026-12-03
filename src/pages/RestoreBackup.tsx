@@ -11,12 +11,17 @@ import { api } from "../lib/api";
 import { backupContents, localDate, restoredMessage, type BackupReview } from "../lib/backupFile";
 import { humanError } from "../lib/errors";
 import { restoreText, strings } from "../strings";
+import { recoveryKitApi as kitApi } from "../lib/recoveryKitApi";
+import { recoveryKitText as kitText } from "../text/recovery-kit";
+import { AddRestoredKitDialog, KitKeyField, kitReady, useKitScreenProtection } from "./RecoveryKit";
 
 /**
  * Restore from backup (backup_restore.rs), as Nuvori for Android restores: choose a .pvault file,
  * open it with its password and see what it holds, then replace this vault. Nothing changes until
  * "Replace vault", which the current master password confirms. "Save this vault first" exports the
  * vault as it is now. A PC in a sync group leaves it first, so the old items can't sync back.
+ * "Use Recovery Kit instead" opens a backup made while a kit was on with that kit (Recovery Kit
+ * spec 5.3); after the restore, the kit is offered once for this PC too.
  */
 export function RestoreBackupRow() {
   const toast = useToast();
@@ -28,11 +33,21 @@ export function RestoreBackupRow() {
   const [saved, setSaved] = useState("");
   const [busy, setBusy] = useState<"" | "choose" | "open" | "save" | "replace">("");
   const [error, setError] = useState("");
+  const [withKit, setWithKit] = useState(false);
+  const [kitKey, setKitKey] = useState("");
+  const [kitSubmitted, setKitSubmitted] = useState(false);
+  const [openedWithKit, setOpenedWithKit] = useState(false);
+  const [offerKit, setOfferKit] = useState(false);
+  useKitScreenProtection(fileName !== null && withKit && !review);
 
-  const reset = () => {
+  const forgetKitField = () => { setWithKit(false); setKitKey(""); setKitSubmitted(false); };
+  /** `keepKit`: the kit that opened the backup waits for the one offer to add it to this PC. */
+  const reset = (keepKit = false) => {
     setFileName(null); setReview(null); setBackupPassword(""); setPassword(""); setSaved(""); setError("");
-    // The opened backup goes from memory too.
+    forgetKitField(); setOpenedWithKit(false);
+    // The opened backup goes from memory too, and the kit that opened it.
     void api.restoreCancel().catch(() => { /* Locking the vault forgets it as well. */ });
+    if (!keepKit) void kitApi.forgetRestored().catch(() => { /* Locking forgets it as well. */ });
   };
   const close = () => { if (!busy) reset(); };
 
@@ -41,7 +56,7 @@ export function RestoreBackupRow() {
     setBusy("choose");
     try {
       const name = await api.restoreChooseFile();
-      if (name) { setReview(null); setBackupPassword(""); setPassword(""); setSaved(""); setError(""); setFileName(name); }
+      if (name) { setReview(null); setBackupPassword(""); setPassword(""); setSaved(""); setError(""); forgetKitField(); setFileName(name); }
     } catch (failure) {
       toast.error(failure, restoreText.couldntOpenTheFile);
     } finally {
@@ -49,12 +64,30 @@ export function RestoreBackupRow() {
     }
   };
 
+  const openWithKit = async () => {
+    setKitSubmitted(true);
+    if (!kitReady(kitKey)) return;
+    setBusy("open"); setError("");
+    try {
+      setReview(await kitApi.restoreOpen(kitKey));
+      setOpenedWithKit(true);
+      forgetKitField();
+    } catch (failure) {
+      setError(humanError(failure, restoreText.couldntOpenTheBackup));
+    } finally {
+      setBusy("");
+    }
+  };
+
   const open = async (event: FormEvent) => {
     event.preventDefault();
+    if (withKit) { await openWithKit(); return; }
     if (!backupPassword) { setError(restoreText.enterTheBackupPassword); return; }
     setBusy("open"); setError("");
     try {
       setReview(await api.restoreOpenBackup(backupPassword));
+      setOpenedWithKit(false);
+      void kitApi.forgetRestored().catch(() => {});
     } catch (failure) {
       setError(humanError(failure, restoreText.couldntOpenTheBackup));
     } finally {
@@ -89,7 +122,10 @@ export function RestoreBackupRow() {
       if (unlocked) await refresh();
       toast.success(restoredMessage(review, unlocked));
       setBusy("");
-      reset();
+      // A restore that locked the vault to finish has already forgotten the kit.
+      const offer = openedWithKit && unlocked;
+      reset(offer);
+      if (offer) setOfferKit(true);
     } catch (failure) {
       setPassword("");
       setError(humanError(failure, restoreText.couldntRestore));
@@ -114,9 +150,18 @@ export function RestoreBackupRow() {
         </>}>
         {error && <StatusBanner kind="error">{error}</StatusBanner>}
         {!review ? (
-          <form id="restore-open-form" className="form-stack" onSubmit={(event) => void open(event)}>
-            <PasswordField label={strings.backupPassword} value={backupPassword} onValue={setBackupPassword} autoComplete="off"
-              hint={strings.theMasterPasswordTheVaultHadWhen} capsLockWarning disabled={working} data-autofocus />
+          <form id="restore-open-form" className="form-stack" onSubmit={(event) => void open(event)} noValidate>
+            {withKit ? (
+              <KitKeyField value={kitKey} onValue={(value) => { setKitKey(value); setError(""); }} submitted={kitSubmitted}
+                hint={kitText.restoreKeyHint} disabled={working} autoFocus />
+            ) : (
+              <PasswordField label={strings.backupPassword} value={backupPassword} onValue={setBackupPassword} autoComplete="off"
+                hint={strings.theMasterPasswordTheVaultHadWhen} capsLockWarning disabled={working} data-autofocus />
+            )}
+            <button type="button" className="link-button" disabled={working}
+              onClick={() => { setError(""); setBackupPassword(""); if (withKit) forgetKitField(); else setWithKit(true); }}>
+              {withKit ? kitText.usePasswordInstead : kitText.useKitInstead}
+            </button>
             <p className="field-hint">{strings.openingTheBackupChecksAllOf}</p>
           </form>
         ) : (
@@ -136,6 +181,7 @@ export function RestoreBackupRow() {
           </form>
         )}
       </Dialog>
+      <AddRestoredKitDialog open={offerKit} onClose={() => setOfferKit(false)} />
     </>
   );
 }

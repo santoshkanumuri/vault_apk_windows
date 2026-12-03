@@ -19,6 +19,7 @@ import { StartAtSignInRow } from "./StartAtSignInRow";
 import { DuplicatePasswordsSection } from "./DuplicatePasswords";
 import { useRouter } from "../app/router";
 import { ScreenCaptureRow } from "./ScreenCaptureRow";
+import { RECOVERY_KIT_SECTION, RecoveryKitRow } from "./RecoveryKit";
 import { autoLockChoices, clipboardChoices, usePreferences } from "../app/settings";
 import { AccentPicker, AppearancePreview, SurfacePicker } from "../components/AppearancePicker";
 import { capInterval, confirmsFirst, DAY_MS, WEEK_MS } from "../lib/helloWindow";
@@ -83,6 +84,7 @@ export function SettingsPage({ section }: { section?: string }) {
         <SettingsRow icon={LockKeyhole} title={strings.lockNow} description={strings.shortcutCtrlL} control={<Button size="sm" icon={LockKeyhole} onClick={() => void lock()}>{strings.lock}</Button>} />
         <HelloRow />
         <ChangePasswordRow forgot={section === FORGOT_SECTION} change={section === CHANGE_PASSWORD_SECTION} />
+        <RecoveryKitRow request={section === RECOVERY_KIT_SECTION} />
         <QuickSearchRow />
         <AutoTypeRow />
         {build && <PasskeyProviderRow state={build.passkeyProvider} />}

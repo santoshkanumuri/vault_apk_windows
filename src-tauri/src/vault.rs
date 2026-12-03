@@ -203,6 +203,26 @@ impl VaultStore {
         Ok(vault)
     }
 
+    /// The vault directory, where this PC's Recovery Kit record lives (`recovery_kit_record.rs`).
+    pub(crate) fn directory(&self) -> &Path {
+        &self.directory
+    }
+
+    /// Opens the vault with the key that this PC's Recovery Kit record released (Recovery Kit spec
+    /// 5.1, step 5), the way a Windows Hello unlock opens it, but without its window: a kit unlock
+    /// never starts, ends or extends a Windows Hello window. A key that doesn't fit the database
+    /// (a record left by an earlier vault) is [`VaultError::WrongPasswordOrCorruptKey`].
+    pub fn unlock_with_recovery_key(&self, key: &[u8; 32]) -> Result<UnlockedVault, VaultError> {
+        match open_database(&self.directory.join(DATABASE_FILE), key, false) {
+            Ok(connection) => drop(connection),
+            Err(VaultError::Sqlite(rusqlite::Error::SqliteFailure(failure, _))) if failure.code == rusqlite::ErrorCode::NotADatabase => {
+                return Err(VaultError::WrongPasswordOrCorruptKey);
+            }
+            Err(other) => return Err(other),
+        }
+        self.open_with_key(key)
+    }
+
     /// What the lock screen does about Windows Hello now: `off`, `ready` (offer it), `password`
     /// (the master password first, then Hello works again) or `everyUnlock`. Only for the screen:
     /// [VaultStore::unlock_hello] checks the window in the database.

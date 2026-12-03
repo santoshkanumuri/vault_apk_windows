@@ -67,6 +67,8 @@ pub mod protocol;
 pub mod pvault;
 pub mod quick_search;
 pub mod recovery_kit;
+mod recovery_kit_commands;
+mod recovery_kit_record;
 pub mod refusal;
 mod screen_capture;
 pub mod site_icon_sync;
@@ -2161,6 +2163,7 @@ async fn unlock_vault(
                 Err(error) => activity::diagnostic(Category::Security, "Could not record the master password switch", &error),
             }
         }
+        recovery_kit_commands::after_unlock(&app.store, &vault);
         app.unlocked = Some(vault);
         // Received changes that wait apply now, before the vault is shown (H5).
         if let Some(vault) = app.unlocked.as_mut() { let _ = lan_sync::apply_received(vault); }
@@ -2266,6 +2269,7 @@ async fn unlock_hello(
             activity::log(Level::Warning, Category::Security, "Windows Hello unlock failed");
             public_vault_error(error)
         })?;
+        recovery_kit_commands::after_unlock(&app.store, &vault);
         app.unlocked = Some(vault);
         // Received changes that wait apply now, before the vault is shown (H5).
         if let Some(vault) = app.unlocked.as_mut() { let _ = lan_sync::apply_received(vault); }
@@ -2369,8 +2373,9 @@ fn lock(state: &ManagedState, browser: &BrowserIpcServer, pairing: &PairingContr
     pairing.cancel()?;
     let mut app = state.lock().map_err(|_| "Vault state is unavailable")?;
     let was_unlocked = app.unlocked.take().is_some();
-    // A backup opened to restore goes with the vault.
+    // A backup opened to restore goes with the vault, and so do a kit screen and a kit being made.
     backup_restore::forget();
+    recovery_kit_commands::forget();
     let snapshot = app.snapshot();
     drop(app);
     browser.set_provider(None);
@@ -2385,6 +2390,8 @@ fn lock(state: &ManagedState, browser: &BrowserIpcServer, pairing: &PairingContr
 /// H-03: the backend's auto-lock (idle, Windows session lock, sleep). Runs on the auto-lock
 /// threads, never the UI thread; a vault that is already locked is left alone.
 fn auto_lock_vault(app: &AppHandle, reason: auto_lock::Reason) {
+    // A Recovery Kit screen on the lock screen holds the vault key without unlocking (spec 5.2).
+    recovery_kit_commands::forget();
     let state = app.state::<ManagedState>();
     let unlocked = state.lock().is_ok_and(|state| state.unlocked.is_some());
     if !unlocked {
@@ -2759,6 +2766,7 @@ async fn switch_master_password(password: String, app_handle: AppHandle, state: 
             activity::diagnostic(Category::Security, "Master password switch failed", &error);
             "Couldn't switch to the new master password. Your current password still works.".to_owned()
         })?;
+        recovery_kit_commands::after_master_password_switch();
         // From here the vault opens with the new password. If the switch can't be recorded now, the
         // next unlock with it records it (`unlock_vault`).
         if let Err(error) = vault.record_master_password_switch(pending.current.check.epoch) {
@@ -3307,23 +3315,25 @@ async fn export_backup(
     let state = state.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
         let password = Zeroizing::new(password);
-        let kdf = {
+        let (kdf, kit) = {
             let app = state.lock().map_err(|_| "Vault state is unavailable")?;
-            if app.unlocked.is_none() {
+            let Some(vault) = app.unlocked.as_ref() else {
                 return Err("Unlock the vault first".to_owned());
-            }
+            };
             app.store.verify_password(&password).map_err(|error| {
                 activity::log(Level::Warning, Category::Security, "Encrypted backup blocked: wrong password");
                 public_vault_error(error)
             })?;
-            app.store.backup_kdf().map_err(public_vault_error)?
+            // With a Recovery Kit, the file opens with the kit too (Recovery Kit spec 4.7).
+            let kit = recovery_kit_record::current(app.store.directory(), vault.key_for_hello());
+            (app.store.backup_kdf().map_err(public_vault_error)?, kit)
         };
         let date = backup_export::parse_date(&today).unwrap_or_else(|| time::OffsetDateTime::now_utc().date());
         // No vault lock while the dialog is open or the key is derived (Argon2id).
         let Some(path) = backup_export::choose_path(owner, &backup_export::default_file_name(date), "Save encrypted backup")? else {
             return Ok(None);
         };
-        let key = pvault::BackupKey::new(&password, kdf).map_err(|error| backup_error(error.into()))?;
+        let key = pvault::BackupKey::new_with_kit(&password, kdf, kit.slot()).map_err(|error| backup_error(error.into()))?;
         drop(password);
         let appearance = appearance::installed().map(|store| {
             let stored = store.load();
@@ -4086,6 +4096,23 @@ pub fn run() {
             change_master_password,
             switch_master_password,
             forgot_password::set_master_password_with_hello,
+            recovery_kit_commands::recovery_kit_on_lock_screen,
+            recovery_kit_commands::unlock_with_recovery_kit,
+            recovery_kit_commands::recovery_kit_session,
+            recovery_kit_commands::end_recovery_kit_session,
+            recovery_kit_commands::set_master_password_with_recovery_kit,
+            recovery_kit_commands::recovery_kit_status,
+            recovery_kit_commands::recovery_kit_notices,
+            recovery_kit_commands::prepare_recovery_kit,
+            recovery_kit_commands::confirm_recovery_kit,
+            recovery_kit_commands::cancel_recovery_kit,
+            recovery_kit_commands::check_recovery_kit,
+            recovery_kit_commands::remove_recovery_kit,
+            recovery_kit_commands::add_recovery_kit,
+            recovery_kit_commands::restore_open_backup_with_kit,
+            recovery_kit_commands::add_restored_recovery_kit,
+            recovery_kit_commands::forget_restored_recovery_kit,
+            recovery_kit_commands::protect_recovery_kit_screen,
             start_fresh,
             list_notes,
             save_note,
