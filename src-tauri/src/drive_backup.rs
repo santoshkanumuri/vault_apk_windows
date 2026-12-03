@@ -213,6 +213,12 @@ fn forget_key(db: &Connection) -> Result<(), rusqlite::Error> {
     Ok(())
 }
 
+/// This PC's backup ID, which names its files in the Drive, and when the password its backups open
+/// with was entered. For "Check a backup" (`backup_check.rs`). `None` before backups were first on.
+pub(crate) fn backup_identity(db: &Connection) -> Result<Option<(String, i64)>, rusqlite::Error> {
+    Ok(read(db)?.filter(|saved| plan::valid_backup_id(&saved.backup_id)).map(|saved| (saved.backup_id, saved.password_set_at)))
+}
+
 /// 16 hexadecimal characters, 64 bits, as Android's `newBackupId`.
 fn new_backup_id() -> String {
     uuid::Uuid::new_v4().as_bytes()[..8].iter().map(|byte| format!("{byte:02x}")).collect()
