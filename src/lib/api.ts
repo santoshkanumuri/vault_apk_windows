@@ -190,7 +190,9 @@ export type PairingStatus = { stage: PairingStage | string; confirmation: string
   /** After a join: this PC's items that differ from the phone's, now in Recently deleted. */
   needsReview?: number;
   /** After a join that kept item IDs: items with the same ID and other content, waiting in Sync conflicts. */
-  conflicts?: number };
+  conflicts?: number;
+  /** A failed join where the phone never answered: the card suggests the phone's hotspot. */
+  phoneUnreachable?: boolean };
 
 export type ActivityLevel = "info" | "success" | "warning" | "error" | "progress";
 export type ActivityCategory = "vault" | "items" | "sync" | "pairing" | "browser" | "security";

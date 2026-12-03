@@ -29,6 +29,8 @@ test("the PC says that devices are removed on the managing phone", () => {
   assert.match(removeHelp(""), /your managing phone/);
   assert.match(staleHint(device("Tablet", { lastSeen: now - 40 * DAY }), "Pixel 8", now), /^Not seen for 40 days\. If you no longer use it, remove it on Pixel 8/);
   assert.match(staleHint(device("Pixel 8", { isManager: true, lastSeen: now - 40 * DAY }), "Pixel 8", now), /managing role/);
+  // A lost or reset managing phone can't hand over its role: this PC's way on is Mark as lost.
+  assert.match(staleHint(device("Pixel 8", { isManager: true, lastSeen: now - 40 * DAY }), "Pixel 8", now), /^Not seen for 40 days\..*If it's lost or reset, choose Mark as lost below\.$/);
 });
 
 test("a new name for this PC follows Android's device-name rule", () => {

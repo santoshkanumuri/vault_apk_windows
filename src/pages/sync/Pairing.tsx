@@ -12,6 +12,7 @@ import { useVault } from "../../app/vault";
 import { api, type PairingStatus } from "../../lib/api";
 import { forgetPairingPassword, heldPairingPassword, keepPairingPassword, releasePairingPassword } from "../../lib/firstRun";
 import { firstRunText } from "../../text/first-run";
+import { PairingNetworkHint } from "./PairingNetworkHint";
 import { humanError } from "../../lib/errors";
 import { cx } from "../../lib/format";
 import { authenticatorImportText, codeText, strings } from "../../strings";
@@ -293,6 +294,7 @@ export function PairingCard() {
       {statusError && <StatusBanner kind="warning">{statusError}</StatusBanner>}
       {stage === "failed" && <StatusBanner kind="error" title={strings.pairingDidnTFinish}>{pairing.message || codeText.startAgainFromYourPhone}</StatusBanner>}
       {error && <StatusBanner kind="error">{error}</StatusBanner>}
+      <PairingNetworkHint status={pairing} />
 
       {stage === "confirm" ? (
         <div className="pairing-confirm">

@@ -475,12 +475,50 @@ pub enum EnrollmentError {
     Identity(#[from] IdentityError),
 }
 
+impl EnrollmentError {
+    /// The phone didn't answer at all. Often the Wi-Fi network keeps its devices from reaching each
+    /// other (guest, hotel and many office networks), and the pairing screen says so and suggests the
+    /// phone's hotspot. A refused connection is not this: the phone answered, with its QR closed.
+    pub fn phone_unreachable(&self) -> bool {
+        match self {
+            Self::ConnectionTimedOut(_) => true,
+            Self::ConnectionFailed(_, error) => matches!(
+                error.kind(),
+                io::ErrorKind::TimedOut | io::ErrorKind::HostUnreachable | io::ErrorKind::NetworkUnreachable
+            ),
+            _ => false,
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::net::TcpListener;
 
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn only_a_phone_that_never_answered_counts_as_unreachable() {
+        let phone: SocketAddr = "192.168.1.20:41234".parse().unwrap();
+        let failed = |kind: io::ErrorKind| EnrollmentError::ConnectionFailed(phone, io::Error::from(kind));
+        assert!(EnrollmentError::ConnectionTimedOut(phone).phone_unreachable());
+        for kind in [io::ErrorKind::TimedOut, io::ErrorKind::HostUnreachable, io::ErrorKind::NetworkUnreachable] {
+            assert!(failed(kind).phone_unreachable(), "{kind:?}");
+        }
+        for kind in [io::ErrorKind::ConnectionRefused, io::ErrorKind::ConnectionReset, io::ErrorKind::AddrNotAvailable, io::ErrorKind::Other] {
+            assert!(!failed(kind).phone_unreachable(), "{kind:?}");
+        }
+        for error in [
+            EnrollmentError::OfferExpired,
+            EnrollmentError::Canceled,
+            EnrollmentError::PasswordMismatch,
+            EnrollmentError::Io(io::Error::from(io::ErrorKind::TimedOut)),
+            EnrollmentError::PhoneSentNothing,
+        ] {
+            assert!(!error.phone_unreachable(), "{error:?}");
+        }
+    }
 
     #[test]
     fn reverse_offer_accepts_phone_dial_and_bounded_vault_preface() {
