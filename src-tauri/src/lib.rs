@@ -1011,6 +1011,8 @@ fn windows_settings_uri(page: &str) -> Option<&'static str> {
         "passkeys" => Some("ms-settings:passkeys-advancedoptions"),
         // Settings > Apps > Installed apps.
         "apps" => Some("ms-settings:appsfeatures"),
+        // Settings > Network & internet > Wi-Fi, to join the phone's hotspot when pairing can't reach it.
+        "wifi" => Some("ms-settings:network-wifi"),
         _ => None,
     }
 }
@@ -1453,6 +1455,8 @@ struct PairingStatus {
     needs_review: u32,
     /// After a join that kept item IDs: items waiting in Sync conflicts (`merge_join.rs`).
     conflicts: u32,
+    /// A failed join where the phone never answered (`EnrollmentError::phone_unreachable`).
+    phone_unreachable: bool,
 }
 
 #[derive(Default)]
@@ -1463,6 +1467,7 @@ struct PairingProgress {
     canceled: bool,
     socket: Option<TcpStream>,
     joined: Option<join_match::JoinSummary>,
+    phone_unreachable: bool,
 }
 
 struct PairingController {
@@ -1630,6 +1635,7 @@ impl PairingController {
                 PairingStatus {
                     stage: "failed".to_owned(),
                     message,
+                    phone_unreachable: progress.phone_unreachable,
                     ..Default::default()
                 }
             } else {
@@ -1650,6 +1656,15 @@ impl PairingController {
                     ..Default::default()
                 }
             };
+        }
+    }
+
+    /// The phone never answered, so a failure explains Wi-Fi networks that keep devices apart.
+    fn note_unreachable(&self, error: &enrollment::EnrollmentError) {
+        if error.phone_unreachable()
+            && let Ok(mut progress) = self.progress.lock()
+        {
+            progress.phone_unreachable = true;
         }
     }
 
@@ -1708,7 +1723,10 @@ fn join_android(
         &identity_store,
         |socket| controller.attach_socket(socket),
     )
-    .map_err(|error| error.to_string())?;
+    .map_err(|error| {
+        controller.note_unreachable(&error);
+        error.to_string()
+    })?;
     finish_join(state, controller, &identity_store, &mut session, password)
 }
 
@@ -4318,6 +4336,7 @@ mod activity_tests {
     fn only_two_windows_settings_pages_can_be_opened() {
         assert_eq!(windows_settings_uri("passkeys"), Some("ms-settings:passkeys-advancedoptions"));
         assert_eq!(windows_settings_uri("apps"), Some("ms-settings:appsfeatures"));
+        assert_eq!(windows_settings_uri("wifi"), Some("ms-settings:network-wifi"));
         for page in ["", "ms-settings:privacy", "file:///C:/Windows", "https://example.com"] {
             assert_eq!(windows_settings_uri(page), None, "{page}");
         }

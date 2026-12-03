@@ -2,6 +2,7 @@
 // devices: only the managing phone signs those changes, so this PC tells the user where to do it.
 import type { MemberDevice } from "./api";
 import { accountText, codeText, strings } from "../strings.ts";
+import { lostManagerText } from "../text/lost-manager.ts";
 
 /** An active device not seen for this long is shown as possibly unused. */
 export const STALE_AFTER_DAYS = 30;
@@ -39,7 +40,7 @@ export function splitDevices(devices: MemberDevice[]): { active: MemberDevice[];
 /** The one-line hint under a device that may be lost or unused. */
 export function staleHint(device: MemberDevice, managerName?: string, now = Date.now()): string {
   const days = daysSinceSeen(device, now);
-  if (device.isManager) return codeText.notSeenForDaysOnlyThis(days);
+  if (device.isManager) return lostManagerText.staleManager(days);
   return codeText.notSeenForDaysIfYou(days, managerLabel(managerName));
 }
 
