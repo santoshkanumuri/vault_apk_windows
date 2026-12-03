@@ -93,13 +93,15 @@ The MSIX for the Microsoft Store is built without pinning, because the Store sig
 
 ### Signed update channel
 
-Nuvori does not check for updates by itself, so the release page is the update channel. To let people check a download against a key you control, as well as against the Authenticode signature:
+The release page is the update channel. The installer build never downloads or installs an update by itself. **Settings > About > Check for updates** asks GitHub's latest-release API for this repository (`api.github.com/repos/santoshkanumuri/vault_apk_windows/releases/latest`) and compares the release's tag, such as `v2.4.0`, with the running version. **Check for updates once a day** repeats that while Nuvori runs; it is off by default, because GitHub sees the PC's IP address. **Release page** opens the latest release in the browser. So tag each installer release `v<version>`, and don't mark it as a pre-release. The Store build updates through the Store and has neither setting.
+
+To let people check a download against a key you control, as well as against the Authenticode signature:
 
 1. Once, make a key pair: `npm run tauri -- signer generate -w "$env:USERPROFILE\.tauri\nuvori.key"`. Keep the private key and its password offline, and publish the public key in this file and on the release page.
 2. Before each release build, set `TAURI_SIGNING_PRIVATE_KEY` (the key or its path) and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
 3. `npm run package:windows` then writes `SHA256SUMS-<version>.txt.sig` next to the checksum list. Upload both.
 
-If Nuvori later gets the Tauri updater, the same key pair signs its update files, and its public key goes into `tauri.conf.json` under `plugins.updater.pubkey`. That adds a network check, so the privacy policy needs updating first.
+If Nuvori later gets the Tauri updater, the same key pair signs its update files, and its public key goes into `tauri.conf.json` under `plugins.updater.pubkey`. That downloads and installs updates, so the privacy policy needs updating first.
 
 SmartScreen warnings can still depend on reputation after signing. See [Tauri's Windows signing guide](https://v2.tauri.app/distribute/sign/windows/).
 

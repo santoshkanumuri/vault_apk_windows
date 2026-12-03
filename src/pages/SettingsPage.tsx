@@ -9,6 +9,7 @@ import { Dialog } from "../components/Dialog";
 import { ExtensionDeveloperNote, GetExtensionLine, GetExtensionNote, GetExtensionRow, InstallExtensionStep } from "./GetExtension";
 import { CloudUpload, DatabaseBackup } from "lucide-react";
 import { driveBackupText } from "../strings";
+import { UpdateCheckRows } from "./UpdateCheck";
 import { PasswordField, Segmented, TextField, Toggle } from "../components/Field";
 import { StatusBanner, StatusChip, type StatusKind } from "../components/Status";
 import { useConfirm } from "../app/confirm";
@@ -139,6 +140,7 @@ export function SettingsPage({ section }: { section?: string }) {
       <SettingsGroup title={strings.about} id="settings-about">
         <SettingsRow icon={Info} title={strings.nuvoriForWindows} description={build ? `Version ${build.version} · ${build.storeBuild ? "Microsoft Store build" : "Installer build"}` : strings.nuvoriForWindows} />
         {build?.storeBuild && build.installerBuildInstalled && <InstallerBuildRow />}
+        {build && !build.storeBuild && <UpdateCheckRows />}
         <div className="about-text">
           <p>{strings.yourVaultIsEncryptedWithA}</p>
           <p>{strings.theBrowserExtensionNeverSeesYour}</p>
