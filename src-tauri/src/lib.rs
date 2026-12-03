@@ -66,6 +66,7 @@ pub mod progress;
 pub mod protocol;
 pub mod pvault;
 pub mod quick_search;
+pub mod recovery_kit;
 pub mod refusal;
 mod screen_capture;
 pub mod site_icon_sync;
@@ -4218,8 +4219,8 @@ mod start_fresh_tests {
 
     const PASSWORD: &str = "synthetic-test-password";
 
-    /// A locked vault with a note, a photo blob folder, a Hello file and a device identity, as an
-    /// earlier install left it.
+    /// A locked vault with a note, a photo blob folder, a Hello file, a Recovery Kit record and a
+    /// device identity, as an earlier install left it.
     fn earlier_vault() -> (PathBuf, AppState, identity::DeviceIdentity) {
         let directory = std::env::temp_dir().join(format!("nuvori-start-fresh-{}", uuid::Uuid::new_v4()));
         let store = VaultStore::new(&directory);
@@ -4230,6 +4231,7 @@ mod start_fresh_tests {
         std::fs::create_dir_all(directory.join("photo-blobs")).unwrap();
         std::fs::write(directory.join("photo-blobs").join("blob"), b"photo").unwrap();
         std::fs::write(directory.join("hello-unlock-v1.bin"), b"sealed").unwrap();
+        std::fs::write(directory.join("vault-recovery-v1.bin"), b"NVRK\x01 a Recovery Kit record").unwrap();
         InstallMarker::new(&directory, Install { id: "exe:earlier".into(), installed_at: 1 }).record().unwrap();
         (directory, AppState { store, unlocked: None }, old)
     }
@@ -4260,7 +4262,7 @@ mod start_fresh_tests {
         let snapshot = app.start_fresh().unwrap();
         assert_eq!(snapshot.vault_state, "notConfigured");
         assert!(!snapshot.welcome_back);
-        for name in ["vault.db", "vault.db-wal", "vault-key-v1.json", "device-identity-v1.json", "hello-unlock-v1.bin", "photo-blobs"] {
+        for name in ["vault.db", "vault.db-wal", "vault-key-v1.json", "device-identity-v1.json", "hello-unlock-v1.bin", "vault-recovery-v1.bin", "photo-blobs"] {
             assert!(!directory.join(name).exists(), "{name} is deleted");
         }
         assert!(directory.join("diagnostics.log").exists(), "files outside the vault stay");
@@ -4303,7 +4305,7 @@ mod start_fresh_tests {
         let other = VaultStore::new(&directory).unlock(PASSWORD).unwrap();
         assert_eq!(app.start_fresh().err().unwrap(), START_FRESH_IN_USE);
         assert!(app.store.is_initialized());
-        for name in ["vault.db", "device-identity-v1.json", "hello-unlock-v1.bin", "photo-blobs"] {
+        for name in ["vault.db", "device-identity-v1.json", "hello-unlock-v1.bin", "vault-recovery-v1.bin", "photo-blobs"] {
             assert!(directory.join(name).exists(), "{name} stays");
         }
         drop(other);

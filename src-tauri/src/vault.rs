@@ -377,6 +377,7 @@ impl VaultStore {
             HELLO_FILE,
             BOOTSTRAP_FILE,
             crate::unlock_throttle::FILE_NAME,
+            crate::recovery_kit::FILE_NAME,
         ] {
             let path = self.directory.join(name);
             if path.exists() {
@@ -402,6 +403,12 @@ impl VaultStore {
         let database_path = self.directory.join(DATABASE_FILE);
         if bootstrap_path.exists() || database_path.exists() {
             return Err(VaultError::AlreadyInitialized);
+        }
+        // A Recovery Kit record left by an earlier vault (an older app's "start fresh" keeps it)
+        // belongs to that vault's key, never to the new one.
+        let recovery_record = self.directory.join(crate::recovery_kit::FILE_NAME);
+        if recovery_record.exists() {
+            fs::remove_file(recovery_record)?;
         }
 
         let vault_key = Zeroizing::new(random_array()?);
@@ -5063,11 +5070,29 @@ mod tests {
         ));
         assert!(store.is_initialized());
         store.verify_password("twelve-character-password").unwrap();
+        let recovery_record = directory.join(crate::recovery_kit::FILE_NAME);
+        fs::write(&recovery_record, b"NVRK\x01 a Recovery Kit record").unwrap();
         store.reset_files().unwrap();
         assert!(!store.is_initialized());
+        assert!(!recovery_record.exists(), "the Recovery Kit record goes with the vault");
         let fresh = store.create("another-long-password").unwrap();
         assert!(fresh.list_notes().unwrap().is_empty());
         drop(fresh);
+        fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn a_new_vault_never_keeps_a_recovery_kit_record_from_an_earlier_one() {
+        // An older Nuvori's "start fresh" doesn't know the record and leaves it behind.
+        let directory = std::env::temp_dir().join(format!("nuvori-recovery-leftover-{}", Uuid::new_v4()));
+        fs::create_dir_all(&directory).unwrap();
+        let recovery_record = directory.join(crate::recovery_kit::FILE_NAME);
+        fs::write(&recovery_record, b"NVRK\x01 a Recovery Kit record").unwrap();
+        let store = VaultStore::new(&directory);
+        assert!(!store.is_initialized(), "a record alone is not a vault");
+        let vault = store.create("twelve-character-password").unwrap();
+        assert!(!recovery_record.exists());
+        drop(vault);
         fs::remove_dir_all(directory).unwrap();
     }
 

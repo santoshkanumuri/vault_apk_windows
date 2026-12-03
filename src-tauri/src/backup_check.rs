@@ -130,6 +130,11 @@ fn reading_failure(error: RestoreError) -> Failure {
         RestoreError::Damaged => Failure::Damaged,
         RestoreError::TooLarge => Failure::TooLarge,
         RestoreError::Invalid(why) => Failure::Invalid(why),
+        // A password read gives only `NoPasswordSlot`: a backup that only a Recovery Kit opens,
+        // which this version can't take yet (and no Nuvori writes). The others need a kit.
+        RestoreError::NoPasswordSlot | RestoreError::NoKitSlot | RestoreError::DifferentKit(_) | RestoreError::WrongKitOrDamaged => {
+            Failure::Unsupported
+        }
         RestoreError::Io(error) => match error.into_inner().map(|inner| inner.downcast::<Stopped>()) {
             Some(Ok(stopped)) => stopped.0,
             _ => Failure::Drive(CloudError::Other("the backup couldn't be read".into())),
@@ -597,6 +602,18 @@ mod tests {
     fn a_file_that_is_not_a_backup_is_unsupported() {
         let drive = FakeDrive { piece: 1000, ..FakeDrive::default() }.backup(THIS, 1, vec![b'x'; 4000]);
         assert!(matches!(check(&drive, PASSWORD, &go()), Err(Failure::Unsupported)));
+    }
+
+    #[test]
+    fn a_backup_with_a_recovery_kit_slot_checks_with_its_password() {
+        let vectors: Value = serde_json::from_str(include_str!("../fixtures/recovery-kit-v1.json")).unwrap();
+        let (backup, password) = (&vectors["backup"], vectors["backup"]["password"].as_str().unwrap());
+        let drive = FakeDrive { piece: 100, ..FakeDrive::default() }.backup(THIS, 1, hex::decode(backup["fileV3Hex"].as_str().unwrap()).unwrap());
+        assert_eq!(check(&drive, password, &go()).unwrap().1.items, 1);
+        assert!(matches!(check(&drive, PASSWORD, &go()), Err(Failure::WrongPassword)));
+        let recovery_only = vectors["headerCases"].as_array().unwrap().iter().find(|case| case["withPassword"] == "no-password-slot").unwrap();
+        let drive = FakeDrive { piece: 100, ..FakeDrive::default() }.backup(THIS, 1, hex::decode(recovery_only["fileHex"].as_str().unwrap()).unwrap());
+        assert!(matches!(check(&drive, password, &go()), Err(Failure::Unsupported)));
     }
 
     #[test]
