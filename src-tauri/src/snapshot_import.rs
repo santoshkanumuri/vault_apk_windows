@@ -1264,7 +1264,12 @@ fn merge_inventory(
         let decision = outcome("passkey", &passkey.id, &mine, theirs);
         match decision {
             Outcome::Same | Outcome::KeepHost => summary.already_there += 1,
-            Outcome::Drop => summary.deleted_in_group += 1,
+            Outcome::Drop => {
+                // Deleted in the group: this PC keeps its copy in Recently deleted, as for an item.
+                let data = Zeroizing::new(serde_json::to_string(passkey)?);
+                crate::passkey_trash::keep_record(transaction, &passkey.id, &passkey.rp_id, &data, now, true)?;
+                summary.deleted_in_group += 1;
+            }
             Outcome::Add | Outcome::Conflict => {
                 transaction.execute(
                     "INSERT OR REPLACE INTO local_passkeys (id, rp_id, data_json) VALUES (?1, ?2, ?3)",
