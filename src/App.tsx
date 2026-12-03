@@ -1,5 +1,6 @@
 import { ConfirmProvider } from "./app/confirm";
 import { useEffect } from "react";
+import { UpdateNotice } from "./pages/UpdateCheck";
 import { RouterProvider, useRouter } from "./app/router";
 import { PreferencesProvider } from "./app/settings";
 import { Shell } from "./app/Shell";
@@ -15,7 +16,7 @@ function Gate() {
   // Forget history, scroll positions, and filters whenever the vault closes.
   useEffect(() => { if (!unlocked) reset(); }, [unlocked, reset]);
   if (!ready) return <SplashScreen />;
-  return unlocked ? <Shell /> : <UnlockPage />;
+  return unlocked ? <><Shell /><UpdateNotice /></> : <UnlockPage />;
 }
 
 export default function App() {

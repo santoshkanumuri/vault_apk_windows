@@ -66,6 +66,7 @@ pub mod store_launch;
 pub mod sync;
 mod totp;
 pub mod unlock_throttle;
+mod update_check;
 pub mod vault;
 pub mod wire;
 
@@ -3686,6 +3687,9 @@ pub fn run() {
             });
             app.manage(auto_type::AutoType::new(directory.clone()));
             app.state::<auto_type::AutoType>().apply(app.handle());
+            // Installer build: "Check for updates once a day", when the user turned it on.
+            app.manage(update_check::UpdateCheck::new(&directory));
+            update_check::start(app.handle().clone());
             let handle = app.handle().clone();
             appearance::install(appearance::AppearanceStore::with_notify(&directory, move |view| {
                 let _ = handle.emit(appearance::EVENT, view);
@@ -3813,6 +3817,11 @@ pub fn run() {
             list_browsers,
             set_browser,
             build_status,
+            update_check::update_check_status,
+            update_check::check_for_updates,
+            update_check::set_daily_update_check,
+            update_check::take_update_notice,
+            update_check::open_release_page,
             open_windows_settings,
             open_note_link,
             cloud_status,
