@@ -723,6 +723,201 @@
             <p>A device that already has items keeps them. Items that differ show up for review.</p>
             <p class="fp-where">In the app: Devices &amp; sync, on Home or in the navigation rail (Android), or in the sidebar (Windows).</p>
           </div>
+          <div class="fp-demo__mock">
+            <div class="ss-duo">
+              <div>
+                <p class="ss-duo__label">Ada's phone manages the vault</p>
+                <figure class="mk" data-mk id="ss-pra" data-ss-link="pair" data-ss-keys="pr.step pr.fail pr.okA pr.okW pr.scanned" data-state="pr.step=idle; pr.fail=none; a.rest=true; a.rev=false" data-ss-derive="a.rest=pr.step:idle|failed|pcqr|paired; a.qr=pr.step:phoneqr|connecting; a.hint=pr.fail:expired|wifi" data-ss-after="pr.step=connecting>1200>pr.step=confirm; pr.step=reverse>1200>pr.step=confirm; pr.step=copying>1800>pr.step=done" data-ss-all="pr.okA pr.okW>pr.step=copying" data-ss-countdown="pr.step=phoneqr>pr.left>120>pr.fail=expired, pr.step=failed" aria-label="Interactive example of Nuvori for Android, not the real app">
+                  <div class="mk-phone">
+                    <div class="mk-app mk-android">
+                      <div class="mk-statusbar" aria-hidden="true"><span>10:24</span><span class="mk-statusbar__icons"><span class="mi mi-signal" aria-hidden="true"></span><span class="mi mi-wifi" aria-hidden="true"></span><span class="mi mi-battery" aria-hidden="true"></span></span></div>
+                      <div class="mk-viewport">
+                        <div class="mk-screen" data-screen="pra-sync">
+                          <div class="mk-appbar"><h4 class="mk-appbar__title">Devices &amp; sync</h4></div>
+                          <div class="mk-body" aria-live="polite">
+                            <h5 class="mk-section-title">Add a device</h5>
+                            <div class="mk-banner mk-tone-info" data-when="a.qr" hidden><span class="mi mi-info" aria-hidden="true"></span><div class="mk-banner__body"><span>Scan this QR on the new device, or copy its link to Windows, within two minutes.</span></div></div>
+                            <div class="mk-banner mk-tone-info" data-when="pr.step=reverse" hidden><span class="mi mi-sync mk-spin" aria-hidden="true"></span><div class="mk-banner__body"><span>Connecting to Windows on the local network…</span></div></div>
+                            <div class="mk-banner mk-tone-info" data-when="pr.step=confirm" hidden><span class="mi mi-info" aria-hidden="true"></span><div class="mk-banner__body"><span>Check that both devices show this code, then confirm on each device within two minutes.</span></div></div>
+                            <div class="mk-banner mk-tone-info" data-when="pr.step=copying" hidden><span class="mi mi-sync mk-spin" aria-hidden="true"></span><div class="mk-banner__body"><span>Sending the encrypted vault copy…</span></div></div>
+                            <div class="mk-banner mk-tone-ok" data-when="pr.step=done" hidden><span class="mi mi-success" aria-hidden="true"></span><div class="mk-banner__body"><span>The new device has the vault copy.</span></div></div>
+                            <div class="mk-stack" data-when="pr.step=failed" hidden>
+                              <div class="mk-banner mk-tone-err"><span class="mi mi-error" aria-hidden="true"></span><div class="mk-banner__body">
+                                <span data-when="pr.fail=password" hidden>The master passwords do not match. Use the same password on both devices.</span>
+                                <span data-when="pr.fail=mismatch" hidden>The confirm connection closed on the other phone. Check its pairing message and retry.</span>
+                                <span data-when="a.hint" hidden>The offering step timed out. Keep both devices unlocked and retry with a new QR.</span>
+                              </div></div>
+                              <div class="mk-banner mk-tone-info" data-when="a.hint" hidden><span class="mi mi-wifi" aria-hidden="true"></span><div class="mk-banner__body"><strong>Try a phone's hotspot</strong><span>Guest, hotel and office Wi-Fi often stop devices from reaching each other. Turn on the hotspot on one phone, connect the other device to it, then try again with a new QR.</span><span><button class="mk-btn mk-btn--outline mk-btn--sm" type="button" data-toast="Opens the phone's hotspot settings." data-toast-tone="neutral">Open hotspot settings</button></span></div></div>
+                            </div>
+                            <div class="mk-stack" data-when="a.qr" hidden>
+                              <h5>1. Scan this QR on the new device</h5>
+                              <span class="ss-qr" role="img" aria-label="Temporary pairing QR code (a sample pattern; it can't be scanned)"></span>
+                              <p class="mk-small">Phone Wi-Fi address: 192.168.1.24</p>
+                              <p class="mk-small mk-muted">On another Android phone, start with an empty vault. On Windows, scan this QR with the PC camera or use Copy link. The phone and PC must be able to reach each other across their local networks. Enter this phone's master password on Windows, then confirm the matching code before copying the vault.</p>
+                              <div class="mk-row-line">
+                                <button class="mk-btn mk-btn--outline mk-btn--sm" type="button" data-copy="nuvori-pair://v3/sample-link-from-a-web-page" data-copy-toast=""><span class="mi mi-copy" aria-hidden="true"></span>Copy link</button>
+                                <button class="mk-btn mk-btn--outline mk-btn--sm" type="button" data-set="pr.step=idle; pr.scanned=false">Cancel</button>
+                              </div>
+                            </div>
+                            <div class="mk-stack" data-when="pr.step=reverse" hidden>
+                              <h5>Connecting to the new device</h5>
+                              <div class="mk-progress is-indeterminate"><span></span></div>
+                            </div>
+                            <div class="mk-stack" data-when="pr.step=confirm" hidden>
+                              <h5>2. Compare the code on both devices</h5>
+                              <p class="ss-code">3F9A C21B</p>
+                              <div class="mk-row-line" data-unless="pr.okA">
+                                <button class="mk-btn mk-btn--primary mk-btn--sm" type="button" data-set="pr.okA=true"><span class="mi mi-check" aria-hidden="true"></span>Codes match</button>
+                                <button class="mk-btn mk-btn--outline mk-btn--sm" type="button" data-set="pr.step=idle; pr.scanned=false">Cancel</button>
+                              </div>
+                            </div>
+                            <div class="mk-stack" data-when="pr.step=copying" hidden>
+                              <h5>3. Copying the vault</h5>
+                              <div class="mk-progress is-indeterminate"><span></span></div>
+                            </div>
+                            <div data-when="pr.step=done" hidden>
+                              <button class="mk-btn mk-btn--primary" type="button" data-set="pr.step=paired"><span class="mi mi-check" aria-hidden="true"></span>Done</button>
+                            </div>
+                            <div class="mk-stack" data-when="a.rest">
+                              <span data-when="pr.step=failed" hidden><button class="mk-btn mk-btn--text mk-btn--sm" type="button" data-set="pr.step=idle; pr.fail=none">Dismiss error</button></span>
+                              <ol class="ss-steps mk-small" data-unless="pr.step=paired">
+                                <li><strong>Create a QR on the managing device</strong><br>Open Devices &amp; sync there and tap Create QR.</li>
+                                <li><strong>Scan it here</strong><br>On the empty device, tap Scan QR and point the camera at the code.</li>
+                                <li><strong>Compare the codes</strong><br>Confirm the same code appears on both devices before the vault copy starts.</li>
+                              </ol>
+                              <p class="mk-small mk-muted" data-unless="pr.step=paired">Keep both devices unlocked during setup. A device that already has items keeps them. Items that differ show up for review.</p>
+                              <div class="mk-row-line">
+                                <button class="mk-btn mk-btn--primary mk-btn--sm" type="button" data-set="a.rev=false" data-open="pra-verify"><span class="mi mi-qr" aria-hidden="true"></span>Create QR</button>
+                                <button class="mk-btn mk-btn--outline mk-btn--sm" type="button" data-unless="pr.step=paired" data-toast="In this example the PC joins, so Ada's phone creates the QR. Scan QR is for a device that joins." data-toast-tone="info"><span class="mi mi-scan" aria-hidden="true"></span>Scan QR</button>
+                              </div>
+                              <span data-when="pr.step=pcqr" hidden><button class="mk-btn mk-btn--outline mk-btn--sm" type="button" data-set="a.rev=true" data-open="pra-verify"><span class="mi mi-scan" aria-hidden="true"></span>Scan Windows QR if the PC cannot reach this phone</button></span>
+                              <span data-unless="pr.step=pcqr"><button class="mk-btn mk-btn--outline mk-btn--sm" type="button" data-toast="In this example, first choose Show QR to phone on the PC, then press this again." data-toast-tone="info"><span class="mi mi-scan" aria-hidden="true"></span>Scan Windows QR if the PC cannot reach this phone</button></span>
+                            </div>
+                            <div class="mk-stack" data-when="pr.step=paired" hidden>
+                              <h5 class="mk-section-title">Devices in this vault</h5>
+                              <div class="ss-peer"><div class="ss-peer__head"><span class="mk-avatar mk-avatar--sm mk-tint-0" aria-hidden="true"><span class="mi mi-phone mi--sm" aria-hidden="true"></span></span><span><span class="ss-peer__name">Ada's phone</span><span class="ss-peer__sub">This device · Adds and removes devices</span></span></div></div>
+                              <div class="ss-peer"><div class="ss-peer__head"><span class="mk-avatar mk-avatar--sm mk-tint-1" aria-hidden="true"><span class="mi mi-monitor mi--sm" aria-hidden="true"></span></span><span><span class="ss-peer__name">Ada's PC</span><span class="ss-peer__sub">Last seen just now</span></span><span class="mk-tag mk-tone-ok">Up to date</span></div></div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                      <div class="mk-dialog" data-overlay="pra-verify" aria-labelledby="pra-verify-h" hidden>
+                        <h4 class="mk-dialog__title" id="pra-verify-h">Verify before connecting</h4>
+                        <p>Enter this vault's master password. The new device must use the same password before it can receive a copy.</p>
+                        <div class="mk-input-group"><label for="pra-verify-pw">Master password</label><input class="mk-input" id="pra-verify-pw" type="password" autocomplete="off" data-autofocus></div>
+                        <div class="mk-dialog__actions">
+                          <button class="mk-btn mk-btn--text" type="button" data-close>Cancel</button>
+                          <button class="mk-btn mk-btn--primary" type="button" data-unless="a.rev" data-close data-set="pr.fail=none; pr.okA=false; pr.okW=false; pr.scanned=false; pr.step=phoneqr">Verify and connect</button>
+                          <button class="mk-btn mk-btn--primary" type="button" data-when="a.rev" data-close data-set="pr.fail=none; pr.okA=false; pr.okW=false; pr.step=reverse" hidden>Verify and connect</button>
+                        </div>
+                      </div>
+                      <div class="mk-gesture" aria-hidden="true"></div>
+                    </div>
+                  </div>
+                  <figcaption class="mk-cap">
+                    <span>Nuvori for Android, with sample data.</span>
+                    <button class="mk-reset" type="button" data-reset><span class="mi mi-start-over mi--sm" aria-hidden="true"></span>Start over</button>
+                  </figcaption>
+                </figure>
+              </div>
+              <div>
+                <p class="ss-duo__label">Ada's PC joins</p>
+                <figure class="mk" data-mk id="ss-prw" data-ss-link="pair" data-ss-keys="pr.step pr.fail pr.okA pr.okW pr.scanned" data-state="pr.step=idle; pr.fail=none; pr.way=scan; w.form=true" data-ss-derive="w.form=pr.step:idle|failed|phoneqr; w.busy=pr.step:connecting|reverse; w.ok=pr.step:done|paired; w.err=pr.fail:password|wifi" aria-label="Interactive example of Nuvori for Windows, not the real app">
+                  <div class="mk-window">
+                    <div class="mk-window__frame mk-app mk-win">
+                      <div class="mk-titlebar" aria-hidden="true"><img src="../../assets/logo-96.webp" alt="" width="16" height="16"><span class="mk-titlebar__name">Nuvori</span><span class="mk-titlebar__controls"><span><span class="mi mi-minus" aria-hidden="true"></span></span><span><span class="mi mi-square" aria-hidden="true"></span></span><span><span class="mi mi-close" aria-hidden="true"></span></span></span></div>
+                      <div class="mk-viewport">
+                        <div class="mk-screen" data-screen="prw-sync">
+                          <div class="mk-topbar"><h4 class="mk-topbar__title">Devices &amp; sync</h4></div>
+                          <div class="mk-body" aria-live="polite">
+                            <div>
+                              <h5 class="mk-section-title">Pair with your phone</h5>
+                              <p class="mk-small mk-muted">Both devices confirm the same code before this PC receives a copy of your vault.</p>
+                            </div>
+                            <ol class="ss-stepper" aria-label="Pairing steps" data-ss-progress="pr.step" data-ss-order="idle|phoneqr|pcqr|connecting|reverse|failed confirm copying done|paired"><li class="is-on" aria-current="step">Connect</li><li>Confirm code</li><li>Import vault</li></ol>
+                            <div data-when="pr.step=failed" hidden>
+                              <div class="mk-stack" data-when="w.err" hidden>
+                                <div class="mk-banner mk-tone-err"><span class="mi mi-error" aria-hidden="true"></span><div class="mk-banner__body"><strong>Pairing didn't finish</strong>
+                                  <span data-when="pr.fail=password" hidden>The master passwords do not match.</span>
+                                  <span data-when="pr.fail=wifi" hidden>The phone at 192.168.1.24:47390 did not answer within 10 seconds. Keep its QR open and check that this PC and phone can reach each other on the same local network; guest Wi-Fi may block connections.</span>
+                                </div></div>
+                                <div class="mk-banner mk-tone-info" data-when="pr.fail=wifi" hidden><span class="mi mi-wifi" aria-hidden="true"></span><div class="mk-banner__body"><strong>Some Wi-Fi networks keep devices apart</strong><span>Guest, hotel and many office networks block devices from reaching each other, even on the same Wi-Fi. Turn on your phone's hotspot and connect this PC to it. Then create a new QR on your phone and pair again.</span><span class="mk-small">While this PC is on the hotspot, it uses your phone's mobile data. Switch back to your usual Wi-Fi after pairing.</span><span><button class="mk-btn mk-btn--outline mk-btn--sm" type="button" data-toast="Opens Wi-Fi in Windows Settings." data-toast-tone="neutral"><span class="mi mi-external" aria-hidden="true"></span>Open Wi-Fi settings</button></span></div></div>
+                              </div>
+                            </div>
+                            <div class="mk-stack" data-when="pr.step=confirm" hidden>
+                              <p data-unless="pr.okW">Compare this code with the one on your phone. Confirm on both devices.</p>
+                              <p data-when="pr.okW" hidden>Code confirmed. Waiting for your phone…</p>
+                              <output class="ss-code" aria-label="Pairing code 3 F 9 A C 2 1 B">3F9A C21B</output>
+                              <div class="mk-row-line" data-unless="pr.okW">
+                                <button class="mk-btn mk-btn--primary" type="button" data-set="pr.okW=true"><span class="mi mi-check" aria-hidden="true"></span>Codes match</button>
+                                <button class="mk-btn mk-btn--outline" type="button" data-set="pr.fail=mismatch; pr.step=failed">They don't match</button>
+                              </div>
+                            </div>
+                            <div class="mk-stack" data-when="pr.step=pcqr" hidden>
+                              <span class="ss-qr" role="img" aria-label="Pairing QR for your phone to scan (a sample pattern; it can't be scanned)"></span>
+                              <p><strong>On your phone:</strong> open Devices &amp; sync, tap <em>Scan Windows QR</em>, and point it at this code.</p>
+                              <span><button class="mk-btn mk-btn--outline mk-btn--sm" type="button" data-set="pr.step=idle"><span class="mi mi-close" aria-hidden="true"></span>Cancel</button></span>
+                            </div>
+                            <div class="mk-stack" data-when="w.busy" hidden>
+                              <p class="mk-small"><span class="mi mi-sync mk-spin" aria-hidden="true"></span> Connecting…</p>
+                              <div class="mk-progress is-indeterminate" role="progressbar" aria-label="Pairing progress"><span></span></div>
+                              <span><button class="mk-btn mk-btn--outline mk-btn--sm" type="button" data-set="pr.step=idle; pr.scanned=false"><span class="mi mi-close" aria-hidden="true"></span>Cancel</button></span>
+                            </div>
+                            <div class="mk-stack" data-when="pr.step=copying" hidden>
+                              <p class="mk-small"><span class="mi mi-sync mk-spin" aria-hidden="true"></span> Receiving the encrypted vault copy…</p>
+                              <div class="mk-progress is-indeterminate" role="progressbar" aria-label="Pairing progress"><span></span></div>
+                            </div>
+                            <div class="mk-banner mk-tone-ok" data-when="w.ok" hidden><span class="mi mi-success" aria-hidden="true"></span><div class="mk-banner__body"><strong>Paired</strong><span>Vault copied. Windows and Android now keep their own local copies.</span></div></div>
+                            <div class="mk-stack" data-when="w.form">
+                              <div class="mk-segmented" role="radiogroup" aria-label="Pairing method">
+                                <button type="button" role="radio" aria-checked="true" data-set="pr.way=scan"><span class="mi mi-scan" aria-hidden="true"></span>Scan phone's QR</button>
+                                <button type="button" role="radio" aria-checked="false" data-set="pr.way=show"><span class="mi mi-qr" aria-hidden="true"></span>Show QR to phone</button>
+                              </div>
+                              <div class="mk-stack" data-when="pr.way=scan">
+                                <p class="mk-small mk-muted">On your phone, open <strong>Devices &amp; sync</strong> and choose <strong>Create QR</strong>. Scan it with this PC's camera, or copy the link and paste it below.</p>
+                                <div class="mk-row-line" data-when="pr.step=phoneqr" hidden>
+                                  <button class="mk-btn mk-btn--outline mk-btn--sm" type="button" data-set="pr.scanned=true" data-fill="prw-link=nuvori-pair://v3/sample-link-from-a-web-page" data-toast="Pairing QR read" data-toast-tone="ok"><span class="mi mi-camera" aria-hidden="true"></span>Use camera</button>
+                                  <button class="mk-btn mk-btn--outline mk-btn--sm" type="button" data-set="pr.scanned=true" data-fill="prw-link=nuvori-pair://v3/sample-link-from-a-web-page" data-toast="Pairing QR read" data-toast-tone="ok"><span class="mi mi-image-plus" aria-hidden="true"></span>Read QR image</button>
+                                </div>
+                                <div class="mk-row-line" data-unless="pr.step=phoneqr">
+                                  <button class="mk-btn mk-btn--outline mk-btn--sm" type="button" data-toast="In this example the camera finds no QR yet: tap Create QR on the phone first." data-toast-tone="info"><span class="mi mi-camera" aria-hidden="true"></span>Use camera</button>
+                                  <button class="mk-btn mk-btn--outline mk-btn--sm" type="button" data-toast="Couldn't read a QR from this image. Paste the setup link instead." data-toast-tone="err"><span class="mi mi-image-plus" aria-hidden="true"></span>Read QR image</button>
+                                </div>
+                                <p class="mk-small" data-when="pr.scanned" hidden>QR read. Enter your phone's master password to continue.</p>
+                                <div class="mk-input-group"><label for="prw-link">Setup link</label><input class="mk-input" id="prw-link" type="password" autocomplete="off" data-field="prw-link"><span class="mk-hint">Starts with nuvori-pair://v3/. It contains a one-time secret.</span></div>
+                                <div class="mk-input-group"><label for="prw-pw">Phone's master password</label><input class="mk-input" id="prw-pw" type="password" autocomplete="off"><span class="mk-hint">Use the phone's master password. Paired devices keep the same master password, so this PC opens with it too after pairing.</span></div>
+                                <span data-when="pr.scanned" hidden><button class="mk-btn mk-btn--primary" type="button" data-set="pr.okA=false; pr.okW=false; pr.step=connecting">Continue</button></span>
+                                <span data-unless="pr.scanned"><button class="mk-btn mk-btn--primary" type="button" data-toast="Scan the QR or paste the setup link from your phone." data-toast-tone="warn">Continue</button></span>
+                              </div>
+                              <div class="mk-stack" data-when="pr.way=show" hidden>
+                                <p class="mk-small mk-muted">Use this if your phone can't reach this PC. This PC shows a QR; your phone scans it with <strong>Scan Windows QR</strong>.</p>
+                                <div class="mk-input-group"><label for="prw-pw2">Phone's master password</label><input class="mk-input" id="prw-pw2" type="password" autocomplete="off"><span class="mk-hint">Use the phone's master password. Paired devices keep the same master password, so this PC opens with it too after pairing.</span></div>
+                                <span><button class="mk-btn mk-btn--primary" type="button" data-set="pr.fail=none; pr.step=pcqr"><span class="mi mi-qr" aria-hidden="true"></span>Show QR</button></span>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <figcaption class="mk-cap">
+                    <span>Nuvori for Windows, with sample data.</span>
+                    <button class="mk-reset" type="button" data-reset><span class="mi mi-start-over mi--sm" aria-hidden="true"></span>Start over</button>
+                  </figcaption>
+                </figure>
+              </div>
+            </div>
+            <fieldset class="ss-scn" data-ss-targets="ss-pra ss-prw">
+              <legend>Try what can go wrong</legend>
+              <div class="ss-scn__opts">
+                <button type="button" aria-pressed="false" data-ss-scn-reset data-ss-scn="pr.step=idle">Start again</button>
+                <button type="button" aria-pressed="false" data-ss-scn-reset data-ss-scn="pr.fail=password; pr.step=failed">Passwords don't match</button>
+                <button type="button" aria-pressed="false" data-ss-scn-reset data-ss-scn="pr.fail=wifi; pr.step=failed">Guest Wi-Fi keeps them apart</button>
+                <button type="button" aria-pressed="false" data-ss-scn-reset data-ss-scn="pr.fail=mismatch; pr.step=failed">Codes don't match</button>
+                <button type="button" aria-pressed="false" data-ss-scn-reset data-ss-scn="pr.fail=expired; pr.step=failed">The QR expired</button>
+              </div>
+            </fieldset>
+          </div>
           <div class="fp-demo__parts">
             <h4>What each part means</h4>
             <dl class="fp-parts">
@@ -763,10 +958,111 @@
         <h2 id="devices-sync-h">Devices &amp; sync</h2>
         <p class="fp-section__lead">Once paired, devices check for each other on their own. Devices &amp; sync says whether every device has your latest changes, lists the devices in your group, and holds the sync settings.</p>
 
-        <div class="fp-demo fp-demo--wide" id="sync-status">
+        <div class="fp-demo" id="sync-status">
           <div class="fp-demo__intro">
             <h3>Is everything in sync?</h3>
             <p>The card at the top gives one answer, such as Up to date or Waiting for Ada's PC, with a line on why. Sync now checks at once. Wi-Fi and Google Drive count as two ways to carry the same changes: a success on either is a success. Home shows the same answer in one calm line, and raises only what needs you.</p>
+          </div>
+          <div class="fp-demo__mock">
+            <figure class="mk" data-mk id="ss-ds" data-state="ds.state=up; ds.phase=idle; ds.name=Ada's phone; ds.draft=Ada's phone; ds.adv=false; ds.help=false; ds.busy=false" data-ss-derive="ds.busy=ds.phase:verify|sync; ds.end=ds.phase:done" data-ss-after="ds.phase=find>700>ds.phase=verify; ds.phase=verify>900>ds.phase=sync; ds.phase=sync>1300>ds.phase=done" data-ss-all="ds.fix ds.end>ds.state=up, ds.fix=false" aria-label="Interactive example of Nuvori for Android, not the real app">
+              <div class="mk-phone">
+                <div class="mk-app mk-android">
+                  <div class="mk-statusbar" aria-hidden="true"><span>10:24</span><span class="mk-statusbar__icons"><span class="mi mi-signal" aria-hidden="true"></span><span class="mi mi-wifi" aria-hidden="true"></span><span class="mi mi-battery" aria-hidden="true"></span></span></div>
+                  <div class="mk-viewport">
+                    <div class="mk-screen" data-screen="ds-main">
+                      <div class="mk-appbar"><h4 class="mk-appbar__title">Devices &amp; sync</h4></div>
+                      <div class="mk-body">
+                        <div class="ss-status" aria-live="polite">
+                          <div data-when="ds.busy" hidden>
+                            <p class="ss-status__title mk-tone-info"><span class="mi mi-sync mk-spin" aria-hidden="true"></span>Syncing changes</p>
+                          </div>
+                          <div data-unless="ds.busy">
+                            <div data-when="ds.state=up"><p class="ss-status__title mk-tone-ok"><span class="mi mi-success" aria-hidden="true"></span>Up to date</p><p class="mk-small">Last synced 2 minutes ago</p><p class="mk-small">Every device has your latest changes.</p></div>
+                            <div data-when="ds.state=waiting" hidden><p class="ss-status__title mk-tone-info"><span class="mi mi-info" aria-hidden="true"></span>Waiting for Ada's PC</p><p class="mk-small">Last synced 2 minutes ago</p><p class="mk-small">Ada's PC hasn't confirmed 3 changes yet.</p></div>
+                            <div data-when="ds.state=conflicts" hidden><p class="ss-status__title mk-tone-warn"><span class="mi mi-warning" aria-hidden="true"></span>Conflicts to review</p><p class="mk-small">Last synced 2 minutes ago</p><p class="mk-small">2 records were changed on two devices. Choose which version to keep.</p></div>
+                            <div data-when="ds.state=stale" hidden><p class="ss-status__title mk-tone-warn"><span class="mi mi-warning" aria-hidden="true"></span>Devices haven't synced in 9 days</p><p class="mk-small">Last synced 2 minutes ago</p><p class="mk-small">Open Nuvori on your other device on the same Wi-Fi.</p></div>
+                            <div data-when="ds.state=attention" hidden><p class="ss-status__title mk-tone-err"><span class="mi mi-error" aria-hidden="true"></span>Sync needs attention</p><p class="mk-small">Last synced 2 minutes ago</p><p class="mk-small">Google Drive needs you to sign in again. Until then, changes don't go through Drive.</p></div>
+                          </div>
+                          <div class="mk-progress is-indeterminate" data-when="ds.busy" hidden><span></span></div>
+                          <div class="ss-counters">
+                            <div><strong data-when="ds.state=waiting" hidden>3</strong><strong data-unless="ds.state=waiting">0</strong><span>Waiting</span></div>
+                            <div><strong data-when="ds.state=up">2</strong><strong data-unless="ds.state=up">1</strong><span>Connected</span></div>
+                            <div><strong>2</strong><span>Devices</span></div>
+                          </div>
+                          <span data-when="ds.state=waiting" hidden><button class="mk-btn mk-btn--primary mk-btn--block" type="button" data-unless="ds.busy" data-set="ds.fix=true; ds.phase=find"><span class="mi mi-sync" aria-hidden="true"></span>Sync now</button></span>
+                          <span data-unless="ds.state=waiting"><button class="mk-btn mk-btn--primary mk-btn--block" type="button" data-unless="ds.busy" data-set="ds.phase=find"><span class="mi mi-sync" aria-hidden="true"></span>Sync now</button></span>
+                        </div>
+                        <div class="mk-stack" data-when="ds.state=conflicts" hidden>
+                          <div class="mk-banner mk-tone-warn"><span class="mi mi-warning" aria-hidden="true"></span><div class="mk-banner__body"><strong>Conflicts to review</strong><span>2 records were changed on two devices. Choose which version to keep.</span></div></div>
+                          <div class="ss-peer"><div class="ss-peer__head"><span><span class="ss-peer__name">Entry conflict</span><span class="ss-peer__sub">Northwind Mail</span></span><button class="mk-btn mk-btn--outline mk-btn--sm" type="button" data-toast="The review is shown under Conflicts, further down this page." data-toast-tone="info">Review</button></div></div>
+                          <div class="ss-peer"><div class="ss-peer__head"><span><span class="ss-peer__name">Entry conflict</span><span class="ss-peer__sub">Travel checklist</span></span><button class="mk-btn mk-btn--outline mk-btn--sm" type="button" data-toast="The review is shown under Conflicts, further down this page." data-toast-tone="info">Review</button></div></div>
+                        </div>
+                        <div class="mk-section-head"><h5>Devices in this vault</h5><span class="mk-small">3 of 8</span></div>
+                        <p class="mk-small">Up to 6 mobile devices and 2 Windows PCs share this vault. Each keeps its own copy and catches up when connected. <span data-text="ds.name">Ada's phone</span> manages the group.</p>
+                        <span><button class="mk-btn mk-btn--text mk-btn--sm" type="button" data-toggle="ds.adv" aria-pressed="false" data-label-on="Hide connection details" data-label-off="Show connection details">Show connection details</button></span>
+                        <div class="mk-stack" data-when="ds.adv" hidden>
+                          <p class="mk-small">2 nearby Nuvori services found on Wi-Fi. Nearby does not mean paired.</p>
+                          <p class="mk-small">Counts describe known changes at the last contact. Another device may have newer changes until the next check.</p>
+                        </div>
+                        <div class="ss-peer">
+                          <div class="ss-peer__head"><span class="mk-avatar mk-avatar--sm mk-tint-0" aria-hidden="true"><span class="mi mi-phone mi--sm" aria-hidden="true"></span></span><span><span class="mk-small mk-muted">This device</span><span class="ss-peer__name" data-text="ds.name">Ada's phone</span><span class="ss-peer__sub">Adds and removes devices · ID 7c1e4a90</span></span><button class="mk-btn mk-btn--text mk-btn--sm" type="button" data-ss-copy="ds.name>ds.draft" data-open="ds-rename">Rename</button></div>
+                        </div>
+                        <div class="ss-peer">
+                          <div class="ss-peer__head"><span class="mk-avatar mk-avatar--sm mk-tint-1" aria-hidden="true"><span class="mi mi-monitor mi--sm" aria-hidden="true"></span></span><span><span class="ss-peer__name">Ada's PC</span><span class="ss-peer__sub">Last seen 2 minutes ago</span></span></div>
+                          <div data-when="ds.phase=verify" hidden><span class="mk-tag mk-tone-info">Verifying</span><p class="mk-small">Confirming this is your paired device.</p></div>
+                          <div data-when="ds.phase=sync" hidden><span class="mk-tag mk-tone-info">Syncing</span><p class="mk-small">Sending and receiving encrypted changes.</p><div class="mk-progress is-indeterminate"><span></span></div></div>
+                          <div data-unless="ds.busy">
+                            <div data-when="ds.state=waiting" hidden><span class="mk-tag mk-tone-info">Waiting</span><p class="mk-small">Waiting for Ada's PC to confirm 3 changes.</p></div>
+                            <div data-unless="ds.state=waiting"><span class="mk-tag mk-tone-ok">Up to date</span><p class="mk-small">Has all your changes.</p></div>
+                          </div>
+                          <div class="mk-stack" data-when="ds.adv" hidden>
+                            <ol class="ss-trail" aria-label="Sync progress" data-ss-progress="ds.phase" data-ss-order="find verify sync done|idle"><li>Find</li><li>Verify</li><li>Sync</li><li>Done</li></ol>
+                            <p class="mk-small">Last connected: 12/3/26, 10:22 AM<br>Last synced: 12/3/26, 10:22 AM<br>Waiting to send: <span data-when="ds.state=waiting" hidden>3</span><span data-unless="ds.state=waiting">0</span>. Waiting to apply here: 0.<br>Waiting to apply there: 0. Waiting to arrive here: 0.</p>
+                            <span><button class="mk-btn mk-btn--text mk-btn--sm" type="button" data-toggle="ds.help" aria-pressed="false" data-label-on="Hide connection help" data-label-off="Connection help">Connection help</button></span>
+                            <div class="mk-stack" data-when="ds.help" hidden>
+                              <p class="mk-small">If discovery cannot find this device, enter its current address from Android Wi-Fi settings. Addresses can change.</p>
+                              <div class="mk-input-group"><label for="ds-addr">Device Wi-Fi IP address</label><input class="mk-input" id="ds-addr" type="text" inputmode="decimal" autocomplete="off" value="192.168.1.31"></div>
+                              <span><button class="mk-btn mk-btn--outline mk-btn--sm" type="button" data-toast="Saved. Nuvori tries this address on the next check." data-toast-tone="ok">Try this address</button></span>
+                            </div>
+                          </div>
+                          <span><button class="mk-btn mk-btn--danger mk-btn--sm" type="button" data-toast="Removing a device is shown under The managing device, further down this page." data-toast-tone="info"><span class="mi mi-trash" aria-hidden="true"></span>Remove Ada's PC</button></span>
+                        </div>
+                        <div class="ss-peer">
+                          <div class="ss-peer__head"><span class="mk-avatar mk-avatar--sm mk-tint-4" aria-hidden="true"><span class="mi mi-phone mi--sm" aria-hidden="true"></span></span><span><span class="ss-peer__name">Living room tablet</span><span class="ss-peer__sub" data-unless="ds.state=stale">Last seen 2 minutes ago</span><span class="ss-peer__sub" data-when="ds.state=stale" hidden>Last seen 11/24/26, 8:05 PM</span></span></div>
+                          <div data-when="ds.state=stale" hidden><span class="mk-tag mk-tone-err">Not syncing</span><p class="mk-small">Hasn't synced in 9 days. Open Nuvori on it to catch up.</p></div>
+                          <div data-unless="ds.state=stale"><span class="mk-tag mk-tone-ok">Up to date</span><p class="mk-small">Has all your changes.</p></div>
+                          <span><button class="mk-btn mk-btn--danger mk-btn--sm" type="button" data-toast="Removing a device is shown under The managing device, further down this page." data-toast-tone="info"><span class="mi mi-trash" aria-hidden="true"></span>Remove Living room tablet</button></span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="mk-dialog" data-overlay="ds-rename" aria-labelledby="ds-rename-h" hidden>
+                    <h4 class="mk-dialog__title" id="ds-rename-h">Name this device</h4>
+                    <p>This name appears on paired devices. Your verified device ID stays the same.</p>
+                    <div class="mk-input-group"><label for="ds-name">Device name</label><input class="mk-input" id="ds-name" type="text" maxlength="40" autocomplete="off" data-bind="ds.draft" data-autofocus></div>
+                    <div class="mk-dialog__actions">
+                      <button class="mk-btn mk-btn--text" type="button" data-close>Cancel</button>
+                      <button class="mk-btn mk-btn--text" type="button" data-ss-copy="ds.draft>ds.name" data-close>Save name</button>
+                    </div>
+                  </div>
+                  <div class="mk-gesture" aria-hidden="true"></div>
+                </div>
+              </div>
+              <figcaption class="mk-cap">
+                <span>Nuvori for Android, with sample data.</span>
+                <button class="mk-reset" type="button" data-reset><span class="mi mi-start-over mi--sm" aria-hidden="true"></span>Start over</button>
+              </figcaption>
+            </figure>
+            <fieldset class="ss-scn" data-ss-targets="ss-ds">
+              <legend>Show another state</legend>
+              <div class="ss-scn__opts">
+                <button type="button" aria-pressed="true" data-ss-scn="ds.phase=idle; ds.state=up">Up to date</button>
+                <button type="button" aria-pressed="false" data-ss-scn="ds.phase=idle; ds.state=waiting">Waiting for a device</button>
+                <button type="button" aria-pressed="false" data-ss-scn="ds.phase=idle; ds.state=conflicts">Conflicts</button>
+                <button type="button" aria-pressed="false" data-ss-scn="ds.phase=idle; ds.state=stale">A device went quiet</button>
+                <button type="button" aria-pressed="false" data-ss-scn="ds.phase=idle; ds.state=attention">Needs attention</button>
+              </div>
+            </fieldset>
           </div>
           <div class="fp-demo__parts">
             <h4>What each state means</h4>
@@ -801,10 +1097,59 @@
           </div>
         </div>
 
-        <div class="fp-demo fp-demo--wide" id="auto-sync">
+        <div class="fp-demo" id="auto-sync">
           <div class="fp-demo__intro">
             <h3>Automatic sync</h3>
             <p>Nuvori checks your paired devices while it can reach them on Wi-Fi. You choose how often, and whether it checks as soon as Nuvori opens. Paused, it still checks once when you save a change or press Sync now.</p>
+          </div>
+          <div class="fp-demo__mock">
+            <figure class="mk" data-mk id="ss-as" data-state="as.on=true; as.open=true; as.int=30 seconds" aria-label="Interactive example of Nuvori for Android, not the real app">
+              <div class="mk-phone">
+                <div class="mk-app mk-android">
+                  <div class="mk-statusbar" aria-hidden="true"><span>10:24</span><span class="mk-statusbar__icons"><span class="mi mi-signal" aria-hidden="true"></span><span class="mi mi-wifi" aria-hidden="true"></span><span class="mi mi-battery" aria-hidden="true"></span></span></div>
+                  <div class="mk-viewport">
+                    <div class="mk-screen" data-screen="as-main">
+                      <div class="mk-appbar"><h4 class="mk-appbar__title">Devices &amp; sync</h4></div>
+                      <div class="mk-body">
+                        <div>
+                          <h5 class="mk-section-title">Automatic sync</h5>
+                          <p class="mk-small mk-muted">Nuvori checks your paired devices while it can reach them on Wi-Fi.</p>
+                        </div>
+                        <div class="mk-switch-row">
+                          <span id="as-sw-1"><span class="mk-switch-row__title">Automatic sync</span>
+                            <span class="mk-switch-row__sub" data-when="as.on">On. Checks every <span data-text="as.int">30 seconds</span>.</span>
+                            <span class="mk-switch-row__sub" data-unless="as.on" hidden>Paused. Saving a change or tapping Sync now still checks once. Keep it on for one device, or use Google Drive, so changes always reach your other devices.</span></span>
+                          <button class="mk-switch" type="button" role="switch" aria-checked="true" aria-labelledby="as-sw-1" data-toggle="as.on"></button>
+                        </div>
+                        <div class="mk-switch-row">
+                          <span id="as-sw-2"><span class="mk-switch-row__title">Sync when Nuvori opens</span>
+                            <span class="mk-switch-row__sub" data-when="as.open">On. Opening Nuvori checks nearby devices and Google Drive, also while automatic sync is paused.</span>
+                            <span class="mk-switch-row__sub" data-unless="as.open" hidden>Off. Opening Nuvori doesn't start a check.</span></span>
+                          <button class="mk-switch" type="button" role="switch" aria-checked="true" aria-labelledby="as-sw-2" data-toggle="as.open" data-toast-on="Nuvori syncs each time you open it" data-toast-off="Opening Nuvori no longer starts a sync" data-toast-tone="ok"></button>
+                        </div>
+                        <p class="mk-label">Check every</p>
+                        <div class="ss-chipgrid" role="radiogroup" aria-label="Check every">
+                          <button class="mk-chip" type="button" role="radio" aria-checked="true" data-set="as.int=30 seconds">30 s</button>
+                          <button class="mk-chip" type="button" role="radio" aria-checked="false" data-set="as.int=1 minute">1 min</button>
+                          <button class="mk-chip" type="button" role="radio" aria-checked="false" data-set="as.int=5 minutes">5 min</button>
+                          <button class="mk-chip" type="button" role="radio" aria-checked="false" data-set="as.int=15 minutes">15 min</button>
+                        </div>
+                        <span><button class="mk-btn mk-btn--outline mk-btn--sm" type="button" data-toast="Android asks whether to add the tile to Quick Settings." data-toast-tone="info"><span class="mi mi-plus" aria-hidden="true"></span>Add Auto sync tile</button></span>
+                        <div class="mk-stack" data-when="as.on">
+                          <p class="mk-small mk-muted">Android shows a notification while Auto sync is on. To hide it, turn off the Auto sync notification. Sync keeps running, and the Auto sync tile still shows On or Paused.</p>
+                          <span><button class="mk-btn mk-btn--outline mk-btn--sm" type="button" data-toast="Opens Android's notification settings for Nuvori." data-toast-tone="neutral"><span class="mi mi-bell" aria-hidden="true"></span>Hide Auto sync notification</button></span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="mk-gesture" aria-hidden="true"></div>
+                </div>
+              </div>
+              <figcaption class="mk-cap">
+                <span>Nuvori for Android, with sample data.</span>
+                <button class="mk-reset" type="button" data-reset><span class="mi mi-start-over mi--sm" aria-hidden="true"></span>Start over</button>
+              </figcaption>
+            </figure>
           </div>
           <div class="fp-demo__parts">
             <h4>What each part means</h4>
@@ -824,11 +1169,104 @@
         <h2 id="drive-sync-h">Google Drive sync</h2>
         <p class="fp-section__lead">Wi-Fi sync needs your devices on the same network. To sync when they're apart, connect your own Google Drive on each device. It's optional and uses no Nuvori server.</p>
 
-        <div class="fp-demo fp-demo--wide" id="drive-sync-card">
+        <div class="fp-demo" id="drive-sync-card">
           <div class="fp-demo__intro">
             <h3>Sync when your devices are apart</h3>
             <p>Each device encrypts its changes before they leave it and puts them in a hidden Nuvori folder in your Drive. The others fetch them from there. Nuvori can't see your other Drive files, and Google can't read what Nuvori stores. Connect the same Google account on each device.</p>
             <p class="fp-where">In the app: Devices &amp; sync, under Automatic sync (Android) or below Your devices (Windows).</p>
+          </div>
+          <div class="fp-demo__mock">
+            <figure class="mk" data-mk id="ss-dr" data-state="dr.st=off; dr.int=15 s" aria-label="Interactive example of Nuvori for Android, not the real app">
+              <div class="mk-phone">
+                <div class="mk-app mk-android">
+                  <div class="mk-statusbar" aria-hidden="true"><span>10:24</span><span class="mk-statusbar__icons"><span class="mi mi-signal" aria-hidden="true"></span><span class="mi mi-wifi" aria-hidden="true"></span><span class="mi mi-battery" aria-hidden="true"></span></span></div>
+                  <div class="mk-viewport">
+                    <div class="mk-screen" data-screen="dr-main">
+                      <div class="mk-appbar"><h4 class="mk-appbar__title">Devices &amp; sync</h4></div>
+                      <div class="mk-body" aria-live="polite">
+                        <div class="ss-card">
+                          <div class="ss-card__head">
+                            <span class="mk-avatar mk-avatar--sm mk-tint-2" aria-hidden="true"><span class="mi mi-cloud mi--sm" aria-hidden="true"></span></span>
+                            <span class="ss-task__text" data-when="dr.st=off"><span class="ss-task__title">Sync when your devices are apart</span><span class="ss-task__sub">Optional. Uses your own Google Drive, not a Nuvori server.</span></span>
+                            <span class="ss-task__text" data-when="dr.st=waiting" hidden><span class="ss-task__title">Sync when your devices are apart</span><span class="ss-task__sub">Optional. Uses your own Google Drive, not a Nuvori server.</span></span>
+                            <span class="ss-task__text" data-when="dr.st=on" hidden><span class="ss-task__title">Google Drive</span><span class="ss-task__sub">ada.park@northwind.example</span></span>
+                            <span class="ss-task__text" data-when="dr.st=signin" hidden><span class="ss-task__title">Google Drive</span><span class="ss-task__sub">ada.park@northwind.example</span></span>
+                            <span class="mk-tag mk-tone-ok" data-when="dr.st=on" hidden>On</span>
+                            <span class="mk-tag mk-tone-warn" data-when="dr.st=signin" hidden>Sign in again</span>
+                          </div>
+                          <div class="mk-stack" data-unless="dr.st=on">
+                            <div class="mk-stack" data-unless="dr.st=signin">
+                              <dl class="ss-points">
+                                <div><dt>Works anywhere</dt><dd>Your devices sync through your Drive when they are not on the same Wi-Fi.</dd></div>
+                                <div><dt>Google can't read it</dt><dd>Every change is encrypted on this device before it is uploaded.</dd></div>
+                                <div><dt>Only a hidden Nuvori folder</dt><dd>Nuvori can't see or change your other Drive files.</dd></div>
+                                <div><dt>One account for all devices</dt><dd>Use the same Google account on every device.</dd></div>
+                              </dl>
+                              <button class="mk-btn mk-btn--primary mk-btn--block" type="button" data-when="dr.st=off" data-set="dr.st=waiting" data-open="dr-google"><span class="mi mi-cloud" aria-hidden="true"></span>Connect Google Drive</button>
+                              <button class="mk-btn mk-btn--primary mk-btn--block" type="button" data-when="dr.st=waiting" disabled hidden><span class="mi mi-cloud" aria-hidden="true"></span>Waiting for Google…</button>
+                            </div>
+                          </div>
+                          <div class="mk-stack" data-when="dr.st=signin" hidden>
+                            <div class="mk-banner mk-tone-warn"><span class="mi mi-warning" aria-hidden="true"></span><div class="mk-banner__body"><strong>Google needs you to sign in again</strong><span>Access was removed or expired. Nothing is lost. Sync over Wi-Fi keeps working.</span><span><button class="mk-btn mk-btn--outline mk-btn--sm" type="button" data-open="dr-google">Sign in again</button></span></div></div>
+                          </div>
+                          <div class="mk-stack" data-when="dr.st=on" hidden>
+                            <p>Last Drive sync: just now</p>
+                          </div>
+                          <div class="mk-stack" data-unless="dr.st=off">
+                            <div class="mk-stack" data-unless="dr.st=waiting">
+                              <p class="mk-label">Check Google Drive every</p>
+                              <div class="ss-chipgrid" role="radiogroup" aria-label="Check Google Drive every">
+                                <button class="mk-chip" type="button" role="radio" aria-checked="true" data-set="dr.int=15 s">15 s</button>
+                                <button class="mk-chip" type="button" role="radio" aria-checked="false" data-set="dr.int=1 min">1 min</button>
+                                <button class="mk-chip" type="button" role="radio" aria-checked="false" data-set="dr.int=5 min">5 min</button>
+                                <button class="mk-chip" type="button" role="radio" aria-checked="false" data-set="dr.int=Sync now only">Sync now only</button>
+                              </div>
+                              <p class="mk-small mk-muted" data-unless="dr.int=Sync now only">While Nuvori is open, and about every 15 minutes in the background. Shorter means other devices' changes arrive sooner. This phone's own changes upload right away.</p>
+                              <p class="mk-small mk-muted" data-when="dr.int=Sync now only" hidden>Checks when you open or unlock Nuvori and when you tap Sync now. This phone's own changes still upload right away.</p>
+                              <p class="mk-small mk-muted">Your Drive stores encrypted changes only. On your other devices, connect the same Google account. Changes then sync through Drive whenever a device is unlocked and online.</p>
+                              <span><button class="mk-btn mk-btn--outline mk-btn--sm" type="button" data-open="dr-disconnect"><span class="mi mi-log-out" aria-hidden="true"></span>Disconnect</button></span>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="mk-sheet" data-overlay="dr-google" aria-labelledby="dr-google-h" data-static hidden>
+                    <h4 class="mk-sheet__title" id="dr-google-h">Google's own sign-in opens here</h4>
+                    <div class="ss-standin">
+                      <p><span class="mk-provider">Google</span></p>
+                      <p class="mk-small mk-muted">In the app, this is Google's screen, not Nuvori's. You choose your account there and allow Nuvori its hidden folder in your Drive.</p>
+                      <button class="mk-row" type="button" data-set="dr.st=on" data-close><span class="mk-avatar mk-avatar--sm mk-avatar--neutral" aria-hidden="true">A</span><span class="mk-row__text"><span class="mk-row__title">Ada Park</span><span class="mk-row__sub">ada.park@northwind.example</span></span></button>
+                    </div>
+                    <div class="mk-dialog__actions">
+                      <button class="mk-btn mk-btn--text" type="button" data-unless="dr.st=signin" data-set="dr.st=off" data-close>Cancel</button>
+                      <button class="mk-btn mk-btn--text" type="button" data-when="dr.st=signin" data-close hidden>Cancel</button>
+                    </div>
+                  </div>
+                  <div class="mk-dialog" data-overlay="dr-disconnect" aria-labelledby="dr-disconnect-h" hidden>
+                    <h4 class="mk-dialog__title" id="dr-disconnect-h">Disconnect Google Drive on this device?</h4>
+                    <p>This device stops syncing through Google Drive. Sync over Wi-Fi keeps working. The encrypted files stay in your Drive for your other devices.</p>
+                    <div class="mk-dialog__actions">
+                      <button class="mk-btn mk-btn--text" type="button" data-close>Cancel</button>
+                      <button class="mk-btn mk-btn--text" type="button" data-set="dr.st=off" data-close>Disconnect</button>
+                    </div>
+                  </div>
+                  <div class="mk-gesture" aria-hidden="true"></div>
+                </div>
+              </div>
+              <figcaption class="mk-cap">
+                <span>Nuvori for Android, with sample data.</span>
+                <button class="mk-reset" type="button" data-reset><span class="mi mi-start-over mi--sm" aria-hidden="true"></span>Start over</button>
+              </figcaption>
+            </figure>
+            <fieldset class="ss-scn" data-ss-targets="ss-dr">
+              <legend>Show another state</legend>
+              <div class="ss-scn__opts">
+                <button type="button" aria-pressed="false" data-ss-scn-reset data-ss-scn="dr.st=off">Not connected</button>
+                <button type="button" aria-pressed="false" data-ss-scn-reset data-ss-scn="dr.st=on">Connected</button>
+                <button type="button" aria-pressed="false" data-ss-scn-reset data-ss-scn="dr.st=signin">Google ended the sign-in</button>
+              </div>
+            </fieldset>
           </div>
           <div class="fp-demo__parts">
             <h4>What each part means</h4>
@@ -849,10 +1287,82 @@
         <h2 id="conflicts-h">Conflicts</h2>
         <p class="fp-section__lead">When the same item changes on two devices before they sync, Nuvori keeps both versions and asks you which one to keep. Nothing is lost while it waits.</p>
 
-        <div class="fp-demo fp-demo--wide" id="conflict-review">
+        <div class="fp-demo" id="conflict-review">
           <div class="fp-demo__intro">
             <h3>Conflicts to review</h3>
             <p>Devices &amp; sync and Home say how many records were changed on two devices. Review shows the two versions side by side: the one on this device and the incoming one. Pick one and confirm. For a note, you can also keep both edits.</p>
+          </div>
+          <div class="fp-demo__mock">
+            <figure class="mk" data-mk id="ss-cf" data-state="cf.a=false; cf.b=false; cf.clear=false; cfa.pick=none; cfb.pick=none" data-ss-all="cf.a cf.b>cf.clear=true" aria-label="Interactive example of Nuvori for Android, not the real app">
+              <div class="mk-phone">
+                <div class="mk-app mk-android">
+                  <div class="mk-statusbar" aria-hidden="true"><span>10:24</span><span class="mk-statusbar__icons"><span class="mi mi-signal" aria-hidden="true"></span><span class="mi mi-wifi" aria-hidden="true"></span><span class="mi mi-battery" aria-hidden="true"></span></span></div>
+                  <div class="mk-viewport">
+                    <div class="mk-screen" data-screen="cf-main">
+                      <div class="mk-appbar"><h4 class="mk-appbar__title">Devices &amp; sync</h4></div>
+                      <div class="mk-body" aria-live="polite">
+                        <div class="ss-status">
+                          <p class="ss-status__title mk-tone-warn" data-unless="cf.clear"><span class="mi mi-warning" aria-hidden="true"></span>Conflicts to review</p>
+                          <p class="ss-status__title mk-tone-ok" data-when="cf.clear" hidden><span class="mi mi-success" aria-hidden="true"></span>Up to date</p>
+                          <p class="mk-small" data-unless="cf.clear"><span data-unless="cf.a"><span data-unless="cf.b">2 records were</span><span data-when="cf.b" hidden>1 record was</span></span><span data-when="cf.a" hidden>1 record was</span> changed on two devices. Choose which version to keep.</p>
+                          <p class="mk-small" data-when="cf.clear" hidden>Every device has your latest changes.</p>
+                        </div>
+                        <div class="mk-stack" data-unless="cf.clear">
+                          <div class="mk-banner mk-tone-warn"><span class="mi mi-warning" aria-hidden="true"></span><div class="mk-banner__body"><strong>Conflicts to review</strong><span><span data-unless="cf.a"><span data-unless="cf.b">2 records were</span><span data-when="cf.b" hidden>1 record was</span></span><span data-when="cf.a" hidden>1 record was</span> changed on two devices. Choose which version to keep.</span></div></div>
+                          <div class="ss-peer" data-unless="cf.a"><div class="ss-peer__head"><span><span class="ss-peer__name">Entry conflict</span><span class="ss-peer__sub">Northwind Mail</span></span><button class="mk-btn mk-btn--outline mk-btn--sm" type="button" data-open="cf-sheet-a">Review</button></div></div>
+                          <div class="ss-peer" data-unless="cf.b"><div class="ss-peer__head"><span><span class="ss-peer__name">Entry conflict</span><span class="ss-peer__sub">Travel checklist</span></span><button class="mk-btn mk-btn--outline mk-btn--sm" type="button" data-open="cf-sheet-b">Review</button></div></div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="mk-sheet" data-overlay="cf-sheet-a" aria-labelledby="cf-sheet-a-h" hidden>
+                    <div class="mk-section-head"><h4 class="mk-sheet__title" id="cf-sheet-a-h">Entry conflict</h4><button class="mk-btn mk-btn--text mk-btn--sm" type="button" data-close data-set="cfa.pick=none">Close</button></div>
+                    <p>Choose the version to keep across paired devices.</p>
+                    <div class="ss-version"><p class="ss-version__label">On this device</p><p class="mk-small">Ada's phone · 7c1e4a90</p><p class="mk-small">Changed 2026-12-03T09:41:12Z</p><p>Northwind Mail<br>Username: ada.park@northwind.example<br>Different: Password</p></div>
+                    <div class="ss-version"><p class="ss-version__label">Incoming version</p><p class="mk-small">Ada's PC · 3b9f02d1</p><p class="mk-small">Changed 2026-12-03T09:43:57Z</p><p>Northwind Mail<br>Username: ada.park@northwind.example<br>Different: Password</p></div>
+                    <p class="mk-small">Times may differ. Secret values stay hidden.</p>
+                    <div class="mk-stack" data-when="cfa.pick=none">
+                      <button class="mk-btn mk-btn--outline mk-btn--block" type="button" data-set="cfa.pick=mine">Keep this device's version</button>
+                      <button class="mk-btn mk-btn--primary mk-btn--block" type="button" data-set="cfa.pick=theirs">Use incoming version</button>
+                    </div>
+                    <div class="mk-banner mk-tone-info" data-unless="cfa.pick=none" hidden><div class="mk-banner__body">
+                      <strong data-when="cfa.pick=theirs" hidden>Use the incoming version?</strong><strong data-when="cfa.pick=mine" hidden>Keep this device's version?</strong>
+                      <span>This replaces the current whole record on paired devices.</span>
+                      <span class="mk-row-line"><button class="mk-btn mk-btn--text mk-btn--sm" type="button" data-set="cfa.pick=none">Go back</button><button class="mk-btn mk-btn--primary mk-btn--sm" type="button" data-set="cf.a=true" data-close>Confirm choice</button></span>
+                    </div></div>
+                  </div>
+                  <div class="mk-sheet" data-overlay="cf-sheet-b" aria-labelledby="cf-sheet-b-h" hidden>
+                    <div class="mk-section-head"><h4 class="mk-sheet__title" id="cf-sheet-b-h">Entry conflict</h4><button class="mk-btn mk-btn--text mk-btn--sm" type="button" data-close data-set="cfb.pick=none">Close</button></div>
+                    <p>Choose the version to keep across paired devices.</p>
+                    <div class="ss-version"><p class="ss-version__label">On this device</p><p class="mk-small">Ada's phone · 7c1e4a90</p><p class="mk-small">Changed 2026-12-03T08:15:04Z</p><p>Travel checklist<br>Different: Note text, Formatting</p></div>
+                    <div class="ss-version"><p class="ss-version__label">Incoming version</p><p class="mk-small">Living room tablet · 51d0c7ae</p><p class="mk-small">Changed 2026-12-03T08:16:40Z</p><p>Travel checklist<br>Different: Note text, Formatting</p></div>
+                    <p class="mk-small">Times may differ. Secret values stay hidden.</p>
+                    <div class="mk-stack" data-when="cfb.pick=none">
+                      <button class="mk-btn mk-btn--primary mk-btn--block" type="button" data-set="cfb.pick=both">Keep both edits</button>
+                      <button class="mk-btn mk-btn--outline mk-btn--block" type="button" data-set="cfb.pick=mine">Keep this device's version</button>
+                      <button class="mk-btn mk-btn--primary mk-btn--block" type="button" data-set="cfb.pick=theirs">Use incoming version</button>
+                    </div>
+                    <div class="mk-banner mk-tone-info" data-when="cfb.pick=both" hidden><div class="mk-banner__body">
+                      <strong>Keep both edits?</strong>
+                      <span>The note keeps the lines and formatting of both versions, with text found in both shown once. Check it afterwards and tidy anything repeated.</span>
+                      <span class="mk-row-line"><button class="mk-btn mk-btn--text mk-btn--sm" type="button" data-set="cfb.pick=none">Go back</button><button class="mk-btn mk-btn--primary mk-btn--sm" type="button" data-set="cf.b=true" data-close>Keep both</button></span>
+                    </div></div>
+                    <div data-unless="cfb.pick=none">
+                      <div class="mk-banner mk-tone-info" data-unless="cfb.pick=both"><div class="mk-banner__body">
+                        <strong data-when="cfb.pick=theirs" hidden>Use the incoming version?</strong><strong data-when="cfb.pick=mine" hidden>Keep this device's version?</strong>
+                        <span>This replaces the current whole record on paired devices.</span>
+                        <span class="mk-row-line"><button class="mk-btn mk-btn--text mk-btn--sm" type="button" data-set="cfb.pick=none">Go back</button><button class="mk-btn mk-btn--primary mk-btn--sm" type="button" data-set="cf.b=true" data-close>Confirm choice</button></span>
+                      </div></div>
+                    </div>
+                  </div>
+                  <div class="mk-gesture" aria-hidden="true"></div>
+                </div>
+              </div>
+              <figcaption class="mk-cap">
+                <span>Nuvori for Android, with sample data.</span>
+                <button class="mk-reset" type="button" data-reset><span class="mi mi-start-over mi--sm" aria-hidden="true"></span>Start over</button>
+              </figcaption>
+            </figure>
           </div>
           <div class="fp-demo__parts">
             <h4>What each part means</h4>
@@ -879,6 +1389,109 @@
             <p>To move the role to another phone or tablet, offer it from the managing device, accept it on the other one, then complete the transfer on the managing device. Each step needs that device, so the role can't move by accident. Either side can cancel until the end.</p>
             <p class="fp-where">In the app: Devices &amp; sync &gt; Managing role.</p>
           </div>
+          <div class="fp-demo__mock">
+            <div class="ss-duo ss-duo--phones">
+              <div>
+                <p class="ss-duo__label">Ada's phone manages the group</p>
+                <figure class="mk" data-mk id="ss-mra" data-ss-link="role" data-ss-keys="mr.step" data-state="mr.step=none" data-ss-notify="mr.step=accepted>Living room tablet accepted. Complete the transfer to finish.>ok" aria-label="Interactive example of Nuvori for Android, not the real app">
+                  <div class="mk-phone">
+                    <div class="mk-app mk-android">
+                      <div class="mk-statusbar" aria-hidden="true"><span>10:24</span><span class="mk-statusbar__icons"><span class="mi mi-signal" aria-hidden="true"></span><span class="mi mi-wifi" aria-hidden="true"></span><span class="mi mi-battery" aria-hidden="true"></span></span></div>
+                      <div class="mk-viewport">
+                        <div class="mk-screen" data-screen="mra-main">
+                          <div class="mk-appbar"><h4 class="mk-appbar__title">Devices &amp; sync</h4></div>
+                          <div class="mk-body" aria-live="polite">
+                            <div class="mk-stack" data-unless="mr.step=done">
+                              <div>
+                                <h5 class="mk-section-title">Managing role</h5>
+                                <p class="mk-small mk-muted">The managing device adds and removes devices and holds pairing invitations. Vault items sync the same on every device.</p>
+                              </div>
+                              <ol class="ss-stepper ss-stepper--who" aria-label="Managing role handoff" data-ss-progress="mr.step" data-ss-order="none offered accepted done"><li class="is-on" aria-current="step">Offer<span>Managing device</span></li><li>Accept<span>Other device</span></li><li>Complete<span>Managing device</span></li></ol>
+                              <div class="mk-stack" data-when="mr.step=none">
+                                <p class="mk-small">Choose the device that should take over. It accepts, then this device completes the handoff. Keep both devices syncing.</p>
+                                <p class="mk-small mk-muted">Only an Android phone or tablet can manage the group. A Windows PC can't take this role.</p>
+                                <button class="mk-btn mk-btn--outline mk-btn--block" type="button" data-open="mra-offer"><span class="mi mi-phone" aria-hidden="true"></span>Offer to Living room tablet</button>
+                              </div>
+                              <div class="mk-stack" data-when="mr.step=offered" hidden>
+                                <div class="mk-banner mk-tone-info"><span class="mi mi-sync mk-spin" aria-hidden="true"></span><div class="mk-banner__body"><strong>Waiting for Living room tablet to accept</strong><span>Open Devices &amp; sync on Living room tablet and accept. Keep both devices syncing.</span></div></div>
+                              </div>
+                              <div class="mk-stack" data-when="mr.step=accepted" hidden>
+                                <div class="mk-banner mk-tone-ok"><span class="mi mi-success" aria-hidden="true"></span><div class="mk-banner__body"><strong>Complete transfer</strong><span>Living room tablet accepted. Sync both devices, then complete the transfer.</span></div></div>
+                                <button class="mk-btn mk-btn--primary mk-btn--block" type="button" data-set="mr.step=done"><span class="mi mi-check" aria-hidden="true"></span>Complete transfer</button>
+                              </div>
+                              <button class="mk-btn mk-btn--outline mk-btn--block" type="button" data-unless="mr.step=none" data-set="mr.step=none" hidden><span class="mi mi-close" aria-hidden="true"></span>Cancel transfer</button>
+                            </div>
+                            <div class="mk-stack" data-when="mr.step=done" hidden>
+                              <h5 class="mk-section-title">Devices in this vault</h5>
+                              <div class="ss-peer"><div class="ss-peer__head"><span><span class="mk-small mk-muted">This device</span><span class="ss-peer__name">Ada's phone</span><span class="ss-peer__sub">Member · ID 7c1e4a90</span></span></div></div>
+                              <div class="ss-peer"><div class="ss-peer__head"><span><span class="ss-peer__name">Living room tablet</span><span class="ss-peer__sub">Last seen just now</span></span></div><span><span class="mk-tag mk-tone-info">Managing device</span></span></div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                      <div class="mk-dialog" data-overlay="mra-offer" aria-labelledby="mra-offer-h" hidden>
+                        <h4 class="mk-dialog__title" id="mra-offer-h">Offer the managing role to Living room tablet?</h4>
+                        <p>Step 1 of 3. Living room tablet must be up to date and accept. Then you complete the handoff here. You can cancel at any step. This device keeps syncing items afterwards.</p>
+                        <div class="mk-dialog__actions">
+                          <button class="mk-btn mk-btn--text" type="button" data-close>Cancel</button>
+                          <button class="mk-btn mk-btn--text" type="button" data-set="mr.step=offered" data-close>Offer</button>
+                        </div>
+                      </div>
+                      <div class="mk-gesture" aria-hidden="true"></div>
+                    </div>
+                  </div>
+                  <figcaption class="mk-cap">
+                    <span>Nuvori for Android, with sample data.</span>
+                    <button class="mk-reset" type="button" data-reset><span class="mi mi-start-over mi--sm" aria-hidden="true"></span>Start over</button>
+                  </figcaption>
+                </figure>
+              </div>
+              <div>
+                <p class="ss-duo__label">Living room tablet takes over</p>
+                <figure class="mk" data-mk id="ss-mrb" data-ss-link="role" data-ss-keys="mr.step" data-state="mr.step=none" data-ss-notify="mr.step=offered>Ada's phone offered this device the managing role. Open Devices &amp; sync to accept.>info; mr.step=none>The managing-role offer was cancelled.>info; mr.step=done>This device now manages the sync group.>ok" aria-label="Interactive example of Nuvori for Android, not the real app">
+                  <div class="mk-phone">
+                    <div class="mk-app mk-android">
+                      <div class="mk-statusbar" aria-hidden="true"><span>10:24</span><span class="mk-statusbar__icons"><span class="mi mi-signal" aria-hidden="true"></span><span class="mi mi-wifi" aria-hidden="true"></span><span class="mi mi-battery" aria-hidden="true"></span></span></div>
+                      <div class="mk-viewport">
+                        <div class="mk-screen" data-screen="mrb-main">
+                          <div class="mk-appbar"><h4 class="mk-appbar__title">Devices &amp; sync</h4></div>
+                          <div class="mk-body" aria-live="polite">
+                            <div class="mk-stack" data-when="mr.step=offered" hidden>
+                              <h5 class="mk-section-title">Managing role</h5>
+                              <div class="mk-banner mk-tone-info"><span class="mi mi-info" aria-hidden="true"></span><div class="mk-banner__body"><strong>Accept managing role?</strong><span>Ada's phone offered this device the managing role. Both devices must finish syncing before you accept.</span></div></div>
+                              <button class="mk-btn mk-btn--primary mk-btn--block" type="button" data-open="mrb-accept"><span class="mi mi-check" aria-hidden="true"></span>Accept managing role</button>
+                              <p class="mk-small mk-muted">To decline or cancel, use Cancel transfer on Ada's phone.</p>
+                            </div>
+                            <div class="mk-stack" data-when="mr.step=accepted" hidden>
+                              <h5 class="mk-section-title">Managing role</h5>
+                              <div class="mk-banner mk-tone-info"><span class="mi mi-sync mk-spin" aria-hidden="true"></span><div class="mk-banner__body"><strong>Accepted</strong><span>Waiting for Ada's phone to complete the handoff.</span></div></div>
+                              <p class="mk-small mk-muted">To decline or cancel, use Cancel transfer on Ada's phone.</p>
+                            </div>
+                            <h5 class="mk-section-title">Devices in this vault</h5>
+                            <div class="ss-peer"><div class="ss-peer__head"><span><span class="mk-small mk-muted">This device</span><span class="ss-peer__name">Living room tablet</span><span class="ss-peer__sub" data-unless="mr.step=done">Member · ID 51d0c7ae</span><span class="ss-peer__sub" data-when="mr.step=done" hidden>Adds and removes devices · ID 51d0c7ae</span></span></div></div>
+                            <div class="ss-peer"><div class="ss-peer__head"><span><span class="ss-peer__name">Ada's phone</span><span class="ss-peer__sub">Last seen just now</span></span></div><span data-unless="mr.step=done"><span class="mk-tag mk-tone-info">Managing device</span></span></div>
+                          </div>
+                        </div>
+                      </div>
+                      <div class="mk-dialog" data-overlay="mrb-accept" aria-labelledby="mrb-accept-h" hidden>
+                        <h4 class="mk-dialog__title" id="mrb-accept-h">Accept managing role?</h4>
+                        <p>Step 2 of 3. This device will add and remove devices after Ada's phone completes the signed handoff. Vault items keep syncing on every device.</p>
+                        <div class="mk-dialog__actions">
+                          <button class="mk-btn mk-btn--text" type="button" data-close>Cancel</button>
+                          <button class="mk-btn mk-btn--text" type="button" data-set="mr.step=accepted" data-close>Accept</button>
+                        </div>
+                      </div>
+                      <div class="mk-gesture" aria-hidden="true"></div>
+                    </div>
+                  </div>
+                  <figcaption class="mk-cap">
+                    <span>Nuvori for Android, with sample data.</span>
+                    <button class="mk-reset" type="button" data-reset><span class="mi mi-start-over mi--sm" aria-hidden="true"></span>Start over</button>
+                  </figcaption>
+                </figure>
+              </div>
+            </div>
+          </div>
           <div class="fp-demo__parts">
             <h4>What each part means</h4>
             <dl class="fp-parts">
@@ -892,10 +1505,65 @@
           </div>
         </div>
 
-        <div class="fp-demo fp-demo--wide" id="remove-device">
+        <div class="fp-demo" id="remove-device">
           <div class="fp-demo__intro">
             <h3>Removing a device</h3>
             <p>The managing device can remove any other device. The removed device doesn't need to approve, and it keeps what it already had, but it can't read anything you add later: the group moves to new sync keys. It shows Removed from sync and works on its own.</p>
+          </div>
+          <div class="fp-demo__mock">
+            <figure class="mk" data-mk id="ss-rm" data-state="rm.gone=false; rm.old=false" aria-label="Interactive example of Nuvori for Android, not the real app">
+              <div class="mk-phone">
+                <div class="mk-app mk-android">
+                  <div class="mk-statusbar" aria-hidden="true"><span>10:24</span><span class="mk-statusbar__icons"><span class="mi mi-signal" aria-hidden="true"></span><span class="mi mi-wifi" aria-hidden="true"></span><span class="mi mi-battery" aria-hidden="true"></span></span></div>
+                  <div class="mk-viewport">
+                    <div class="mk-screen" data-screen="rm-main">
+                      <div class="mk-appbar"><h4 class="mk-appbar__title">Devices &amp; sync</h4></div>
+                      <div class="mk-body" aria-live="polite">
+                        <div class="mk-section-head"><h5>Devices in this vault</h5><span class="mk-small" data-unless="rm.gone">3 of 8</span><span class="mk-small" data-when="rm.gone" hidden>2 of 8</span></div>
+                        <div class="ss-peer"><div class="ss-peer__head"><span class="mk-avatar mk-avatar--sm mk-tint-0" aria-hidden="true"><span class="mi mi-phone mi--sm" aria-hidden="true"></span></span><span><span class="mk-small mk-muted">This device</span><span class="ss-peer__name">Ada's phone</span><span class="ss-peer__sub">Adds and removes devices · ID 7c1e4a90</span></span></div></div>
+                        <div class="ss-peer">
+                          <div class="ss-peer__head"><span class="mk-avatar mk-avatar--sm mk-tint-1" aria-hidden="true"><span class="mi mi-monitor mi--sm" aria-hidden="true"></span></span><span><span class="ss-peer__name">Ada's PC</span><span class="ss-peer__sub">Last seen 2 minutes ago</span></span></div>
+                          <div><span class="mk-tag mk-tone-ok">Up to date</span><p class="mk-small">Has all your changes.</p></div>
+                          <span><button class="mk-btn mk-btn--danger mk-btn--sm" type="button" data-toast="In this example, try removing Living room tablet." data-toast-tone="info"><span class="mi mi-trash" aria-hidden="true"></span>Remove Ada's PC</button></span>
+                        </div>
+                        <div class="ss-peer" data-unless="rm.gone">
+                          <div class="ss-peer__head"><span class="mk-avatar mk-avatar--sm mk-tint-4" aria-hidden="true"><span class="mi mi-phone mi--sm" aria-hidden="true"></span></span><span><span class="ss-peer__name">Living room tablet</span><span class="ss-peer__sub">Last seen 2 minutes ago</span></span></div>
+                          <div><span class="mk-tag mk-tone-ok">Up to date</span><p class="mk-small">Has all your changes.</p></div>
+                          <span><button class="mk-btn mk-btn--danger mk-btn--sm" type="button" data-open="rm-confirm"><span class="mi mi-trash" aria-hidden="true"></span>Remove Living room tablet</button></span>
+                        </div>
+                        <div class="mk-list" data-when="rm.gone" hidden>
+                          <div class="mk-row"><span class="mi mi-phone" aria-hidden="true"></span><span class="mk-row__text"><span class="mk-row__title">Living room tablet</span></span><span class="mk-tag mk-tone-neutral">Removed</span></div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="mk-dialog" data-overlay="rm-confirm" aria-labelledby="rm-confirm-h" hidden>
+                    <h4 class="mk-dialog__title" id="rm-confirm-h">Remove Living room tablet?</h4>
+                    <p>Living room tablet doesn't need to approve. It keeps its own copy of the vault. Your devices stop accepting its changes, and it sees a notice the next time it reaches any of your devices.</p>
+                    <p data-unless="rm.old">Living room tablet can't read anything you add from now on.</p>
+                    <p class="ss-danger" data-when="rm.old" hidden>Ada's PC needs an update before Nuvori can change the sync keys. Living room tablet can't send changes, but it could still read new ones.</p>
+                    <p class="mk-small">If Living room tablet was connected to Google Drive sync, also remove Nuvori's access in your Google account.</p>
+                    <div class="mk-dialog__actions">
+                      <button class="mk-btn mk-btn--text" type="button" data-close>Cancel</button>
+                      <button class="mk-btn mk-btn--text ss-danger" type="button" data-unless="rm.old" data-set="rm.gone=true" data-close data-toast="Removing Living room tablet…" data-toast-tone="info">Remove</button>
+                      <button class="mk-btn mk-btn--text ss-danger" type="button" data-when="rm.old" data-set="rm.gone=true" data-close data-toast="Removing Living room tablet…" data-toast-tone="info" hidden>Remove anyway</button>
+                    </div>
+                  </div>
+                  <div class="mk-gesture" aria-hidden="true"></div>
+                </div>
+              </div>
+              <figcaption class="mk-cap">
+                <span>Nuvori for Android, with sample data.</span>
+                <button class="mk-reset" type="button" data-reset><span class="mi mi-start-over mi--sm" aria-hidden="true"></span>Start over</button>
+              </figcaption>
+            </figure>
+            <fieldset class="ss-scn" data-ss-targets="ss-rm">
+              <legend>Show another case</legend>
+              <div class="ss-scn__opts">
+                <button type="button" aria-pressed="true" data-ss-scn-reset data-ss-scn="rm.old=false">Every device is up to date</button>
+                <button type="button" aria-pressed="false" data-ss-scn-reset data-ss-scn="rm.old=true">Another device needs an update</button>
+              </div>
+            </fieldset>
           </div>
           <div class="fp-demo__parts">
             <h4>What each part means</h4>
