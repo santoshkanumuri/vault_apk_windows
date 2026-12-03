@@ -1,0 +1,60 @@
+/* Lists beside the item on wide windows (pages/panes). Built from the tokens and list styles in
+   styles.css. This file loads before styles.css, so its overrides carry one more class. */
+
+/* The two columns fill the content area and scroll on their own; the page itself doesn't scroll. */
+.content-inner.two-pane-inner { height: 100%; padding: var(--s4) var(--s5) 0; }
+.two-pane { height: 100%; min-height: 0; display: grid; grid-template-columns: clamp(320px, 38%, 380px) minmax(0, 1fr); gap: var(--s4); }
+.pane-list-column { min-width: 0; min-height: 0; display: flex; }
+.pane-list { flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: var(--s3); }
+
+/* Filter on the first line; folder, sort and an icon-only Add button share the second. */
+.two-pane .pane-toolbar { flex: 0 0 auto; }
+.two-pane .pane-toolbar > .filter-input { flex: 1 1 200px; }
+.two-pane .pane-toolbar .toolbar-group:has(.folder-picker) { width: 100%; margin-left: 0; flex-wrap: nowrap; }
+.two-pane .pane-toolbar .folder-picker { flex: 1 1 0; min-width: 0; }
+.two-pane .pane-toolbar .toolbar-group select { flex: 1 1 0; min-width: 0; }
+.two-pane .pane-toolbar .toolbar-add { flex: 0 0 auto; width: 36px; padding: 0; }
+.two-pane .pane-toolbar .toolbar-add > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.pane-list-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: grid; align-content: start; gap: var(--s3); padding-bottom: var(--s5); scrollbar-width: thin; }
+.two-pane .pane-list-scroll .list-count { margin: 0 0 -4px 2px; }
+
+/* Rows: one tab stop, so the row itself takes the focus. Off-screen rows skip layout and paint
+   (content-visibility), but stay focusable and readable by screen readers. */
+.two-pane .pane-row { gap: 12px; padding: 8px 8px 8px 14px; cursor: default; user-select: none; content-visibility: auto; contain-intrinsic-size: auto 40px; }
+.two-pane .pane-row:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.two-pane .pane-row.is-selected { background: var(--primary-container); }
+.two-pane .pane-row.is-selected .list-row-title { color: var(--on-primary-container); }
+.two-pane .pane-row.is-selected::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 0 3px 3px 0; background: var(--primary); }
+.two-pane .pane-row.is-selected .list-row-actions { opacity: 1; }
+.two-pane .pane-row .list-row-text { flex: 1 1 auto; }
+
+/* A code's live value, as on the codes page but sized for a row. */
+.pane-code { display: inline-flex; align-items: center; gap: 8px; }
+.pane-code-value { font-size: 17px; font-weight: 600; letter-spacing: .04em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.two-pane .pane-row.is-urgent .pane-code-value { color: var(--warning-accent); }
+
+/* The pane: the item's own page, centred, scrolling on its own. */
+.pane-detail { min-width: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: var(--s6); border-radius: var(--r-card); scrollbar-width: thin; }
+.pane-detail:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.pane-empty { min-height: 100%; display: grid; place-items: center; }
+.pane-keys { display: grid; grid-template-columns: auto auto; justify-content: center; gap: 6px 12px; margin-top: var(--s2); text-align: left; }
+.pane-key { display: contents; }
+.pane-key-caps { display: inline-flex; gap: 2px; justify-content: flex-end; }
+
+/* A row's context menu: the app's menu, fixed at the pointer or under the row. */
+.row-menu-layer { position: fixed; z-index: 60; }
+.row-menu-layer .menu { position: static; transform-origin: top left; }
+.row-menu-layer .menu-text { flex: 1 1 auto; display: flex; align-items: baseline; justify-content: space-between; gap: var(--s4); }
+.menu .menu-item.is-danger { color: var(--error); }
+.menu .menu-item.is-danger .menu-icon { color: var(--error); }
+
+/* An editor keeps this layout if the window narrows while it is open. */
+@media (max-width: 1099px) {
+  .two-pane { grid-template-columns: minmax(240px, 34%) minmax(0, 1fr); gap: var(--s3); }
+  .content-inner.two-pane-inner { padding: var(--s3) var(--s3) 0; }
+}
+
+@media (forced-colors: active) {
+  .two-pane .pane-row.is-selected::before { forced-color-adjust: none; background: Highlight; }
+}
