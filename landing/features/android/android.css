@@ -248,6 +248,114 @@
 .an-gentry__title { margin: 0; font-size: 15px; font-weight: 600; }
 .an-gfoot { flex: none; padding: 10px 16px; border-top: 1px solid var(--mk-hairline); background: var(--mk-surface); }
 
+/* ---------- Filling in apps and websites (autofill/) ---------- */
+/* A page in the phone's browser: a neutral address line over a sample site */
+.an-web { background: var(--mk-site-bg); }
+.an-url { flex: none; display: flex; align-items: center; gap: 6px; margin: 6px 10px 0; min-height: 34px; padding: 0 12px; border-radius: 999px; background: var(--mk-chrome); color: var(--mk-site-text); font-size: 13px; }
+.an-url > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.an-web .mk-site { padding: 20px 16px; }
+.an-web .mk-site__card { padding: 16px; }
+.an-web .mk-site__card h5 { margin-bottom: 6px; font-size: 18px; font-weight: 600; text-align: center; }
+.an-web .mk-site__card > p + .mk-site__btn { margin-top: 14px; }
+.an-web .mk-site__card .an-two { gap: 8px; }
+.an-web .mk-site__card .an-two .mk-site__field { min-width: 0; }
+.an-or { margin-top: 12px; color: var(--mk-site-muted); font-size: 12px; text-align: center; }
+.an-sitebtn { display: grid; place-items: center; height: 38px; margin-top: 8px; border: 1px solid var(--mk-site-line); border-radius: 6px; font-weight: 600; }
+
+/* Android's autofill list under a field: Android draws it, Nuvori fills in the rows */
+.an-afdrop { max-width: none; border-radius: 4px; background: var(--mk-surface-high); }
+.an-afdrop .mk-drop__list { padding: 0; }
+.an-afdrop .mk-drop__option + .mk-drop__option { border-top: 1px solid var(--mk-hairline); }
+.an-afdrop__logo { flex: none; display: grid; place-items: center; width: 32px; height: 32px; }
+.an-afdrop__logo img { border-radius: 6px; }
+.an-provider { flex: none; }
+
+/* Nuvori's picker: a window over the app, which stays dimmed behind it */
+.an-pickscreen { background: color-mix(in srgb, var(--mk-site-bg) 40%, #000); }
+.an-pick { flex: 1 1 auto; min-height: 0; display: flex; align-items: center; padding: 8px; }
+.an-pick__card { width: 100%; max-height: 100%; display: flex; flex-direction: column; gap: 10px; padding: 16px 16px 8px; border-radius: 28px; background: var(--mk-surface-high); color: var(--mk-text); box-shadow: var(--mk-shadow); }
+.an-pick__head { flex: none; display: flex; align-items: center; gap: 10px; }
+.an-pick__head img { flex: none; border-radius: 7px; }
+.an-pick__title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 20px; font-weight: 500; }
+.an-pick__body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; display: grid; gap: 10px; align-content: start; padding: 2px; }
+.an-pick__foot { flex: none; display: flex; justify-content: flex-end; }
+.an-dest { flex: none; display: flex; align-items: center; gap: 10px; min-width: 0; }
+.an-dest__icon { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--mk-sc); color: var(--mk-osc); }
+.an-dest__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 600; }
+.an-pickhead { font-size: 14px; font-weight: 600; color: var(--mk-primary); }
+.an-pickhint { color: var(--mk-muted); font-size: 12.5px; }
+.an-pick__body .mk-search { min-height: 44px; }
+.an-pick__body .mk-search input { height: 40px; }
+
+/* A login, card or passkey to pick: a card with the action word at the end */
+.an-acct { width: 100%; display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 10px 14px; border-radius: 12px; background: var(--mk-surface-2); color: var(--mk-text); text-align: left; }
+.an-acct:hover { background: var(--mk-hover); }
+.an-acct__text { flex: 1 1 auto; min-width: 0; display: grid; gap: 1px; }
+.an-acct__name { overflow-wrap: anywhere; font-size: 15px; font-weight: 500; }
+.an-acct__action { flex: none; color: var(--mk-primary); font-size: 14px; font-weight: 600; }
+.an-small { font-size: 11.5px; }
+.an-codechip { justify-self: start; margin-top: 4px; }
+.an-keybadge { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--mk-pc); color: var(--mk-opc); }
+.an-remind { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 12px; background: var(--mk-sc); color: var(--mk-osc); }
+.an-lv { display: grid; gap: 2px; }
+.an-lv__label { color: var(--mk-muted); font-size: 12px; font-weight: 500; }
+.an-lv__row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+
+/* A card in its own color with its last four digits (the picker's mini card) */
+.an-mini { position: relative; flex: none; width: 56px; height: 36px; border-radius: 7px; background: var(--mk-card); box-shadow: inset 0 0 0 1px rgb(0 0 0 / .12); }
+.an-mini__chip { position: absolute; left: 6px; top: 4px; width: 11px; height: 8px; border-radius: 2px; background: #d9bc72; }
+.an-mini__num { position: absolute; right: 6px; bottom: 3px; color: var(--mk-card-ink); font-family: var(--mono); font-size: 10px; font-weight: 600; }
+
+/* Browsers on Autofill and codes */
+.an-brows { display: grid; gap: 4px; }
+.an-brow { display: flex; align-items: center; gap: 12px; min-height: 48px; }
+.an-brow__ic { flex: none; display: grid; place-items: center; color: var(--mk-tone-fg, var(--mk-muted)); }
+.an-brow__ic.mk-tone-ok { color: var(--mk-ok); }
+.an-brow__ic.mk-tone-warn { color: var(--mk-warn); }
+.an-brow__text { flex: 1 1 auto; min-width: 0; font-size: 14px; }
+
+/* A setting simulated under the phone: outside the app frame, so it takes the site's colors, not the app's */
+.an-sim--out { display: grid; justify-items: center; gap: 8px; margin-top: 12px; padding: 0; border-top: 0; text-align: center; }
+.an-sim--out .an-sim__label { margin: 0; color: var(--muted); font-size: .9375rem; }
+.an-sim--out .mk-chips { flex-wrap: wrap; justify-content: center; overflow: visible; }
+.an-sim--out .mk-chip { height: auto; min-height: 36px; border-color: var(--stone-strong); background: transparent; color: var(--ink); }
+.an-sim--out .mk-chip:hover { background: color-mix(in oklab, var(--leaf) 12%, transparent); }
+.an-sim--out .mk-chip[aria-checked="true"] { border-color: var(--leaf); background: color-mix(in oklab, var(--leaf) 24%, transparent); color: var(--ink); }
+.an-sim--out .mk-chip:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+/* Quick Settings and notifications, drawn by Android */
+.an-shade { background: color-mix(in srgb, var(--mk-bg) 82%, #000); }
+.an-qs { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: grid; align-content: start; gap: 12px; padding: 12px 14px 20px; }
+.an-qs__time { font-size: 28px; font-weight: 400; }
+.an-qs__tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.an-qs__tile { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 56px; padding: 8px 14px; border-radius: 999px; background: var(--mk-surface-2); color: var(--mk-text); font-size: 14px; font-weight: 500; text-align: left; }
+.an-qs__tile > span:last-child { min-width: 0; display: grid; }
+.an-qs__tile small { color: var(--mk-muted); font-size: 12px; font-weight: 400; }
+.an-qs__tile.is-on { background: var(--mk-pc); color: var(--mk-opc); }
+.an-qs__tile.is-on small { color: inherit; opacity: .85; }
+button.an-qs__tile:hover { filter: brightness(.96); }
+.an-qs__head { margin-top: 6px; color: var(--mk-muted); font-size: 13px; font-weight: 600; }
+.an-qs__none { color: var(--mk-muted); font-size: 13px; text-align: center; }
+.an-notif { display: grid; gap: 4px; padding: 12px 14px; border-radius: 20px; background: var(--mk-surface-high); }
+.an-notif__app { display: flex; align-items: center; gap: 6px; color: var(--mk-muted); font-size: 12px; }
+.an-notif__app img { border-radius: 4px; }
+.an-notif__title { font-size: 15px; font-weight: 600; }
+.an-notif__text { color: var(--mk-muted); font-size: 13px; }
+.an-notif__actions { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 4px; }
+.an-notif__act { min-height: 40px; padding: 0 4px; color: var(--mk-primary); font-size: 14px; font-weight: 600; }
+
+/* Quick copy: categories, items and their copy buttons */
+.an-cats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.an-cat { display: grid; justify-items: center; gap: 4px; min-width: 0; min-height: 60px; padding: 8px 4px; border-radius: 12px; background: color-mix(in srgb, var(--mk-surface-2) 70%, transparent); color: var(--mk-muted); font-size: 12px; font-weight: 500; }
+.an-cat > span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.an-cat[aria-selected="true"] { background: var(--mk-pc); color: var(--mk-opc); }
+.an-qitem { display: grid; gap: 10px; padding: 12px; border-radius: 12px; background: var(--mk-surface-2); }
+.an-qitem__head { display: flex; align-items: center; gap: 12px; }
+.an-qbtns { display: flex; gap: 8px; }
+.an-qbtns > .an-qbtn { flex: 1 1 0; min-width: 0; padding: 0 8px; }
+.an-qbtns--grid { display: grid; grid-template-columns: 1fr 1fr; }
+.an-qcode { background: var(--mk-surface-2); border-radius: 12px; }
+
 /* Lucide 0.544.0 glyphs the kit does not have (ISC licence). */
 .an-i-undo { --mi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 7v6h6'/%3E%3Cpath d='M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13'/%3E%3C/svg%3E"); }
 .an-i-redo { --mi: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 7v6h-6'/%3E%3Cpath d='M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3l3 2.7'/%3E%3C/svg%3E"); }
