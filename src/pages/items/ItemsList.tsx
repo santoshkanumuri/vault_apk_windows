@@ -16,7 +16,7 @@ import { buildIndex, matchesFilter } from "../../lib/search";
 import { FolderDialog } from "../FolderDialog";
 import { EntryQuickActions } from "./actions";
 import { FilterInput, FolderPicker, LoginSourcePicker, SortPicker } from "./Toolbar";
-import { matchesLoginSource, type LoginSource } from "../../lib/appLogins";
+import { isAndroidAppLogin, matchesLoginSource, type LoginSource } from "../../lib/appLogins";
 import { codeText, strings } from "../../strings";
 
 export function ItemsListPage({ category }: { category: Exclude<Category, "codes"> }) {
@@ -26,9 +26,9 @@ export function ItemsListPage({ category }: { category: Exclude<Category, "codes
   const [filter, setFilter] = useRouteState("filter", "");
   const [folderId, setFolderId] = useRouteState("folder", "");
   const [sort, setSort] = useRouteState<SortMode>("sort", "recent");
-  // Passwords only: logins saved for websites, for Android apps ("android://…"), or both.
+  // Logins saved for websites, for Android apps ("android://…"), or both; offered only when there are app logins.
   const [source, setSource] = useRouteState<LoginSource>("source", "all");
-  const logins = info.type === "PASSWORD";
+
   // Cards show as a wallet of card faces by default; the compact list stays one click away.
   const [view, setView] = useRouteState<"cards" | "list">("view", "cards");
   const wallet = info.type === "CARD" && view === "cards";
@@ -36,6 +36,7 @@ export function ItemsListPage({ category }: { category: Exclude<Category, "codes
 
   const folders = foldersFor(groups, info.type);
   const ofType = useMemo(() => entries.filter((entry) => entry.type === info.type), [entries, info.type]);
+  const logins = useMemo(() => ofType.some(isAndroidAppLogin), [ofType]);
   const docs = useMemo(() => buildIndex(ofType, []), [ofType]);
   const subtitles = useMemo(() => new Map(docs.map((doc) => [doc.id, doc.subtitle])), [docs]);
   const visible = useMemo(() => {

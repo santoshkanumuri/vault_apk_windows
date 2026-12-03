@@ -33,14 +33,14 @@ export function FolderPicker({ folders, value, onChange, onNew, onEdit, allLabel
 /** Passwords: logins saved for websites, for Android apps, or both (lib/appLogins.ts). */
 export function LoginSourcePicker({ value, onChange }: { value: LoginSource; onChange: (value: LoginSource) => void }) {
   return (
-    <>
+    <div className="login-source">
       <label className="sr-only" htmlFor="login-source">{appLoginsText.source}</label>
       <select id="login-source" className="input select select-compact" value={value} onChange={(event) => onChange(event.target.value as LoginSource)}>
         <option value="all">{appLoginsText.allLogins}</option>
         <option value="websites">{appLoginsText.websites}</option>
         <option value="apps">{appLoginsText.apps}</option>
       </select>
-    </>
+    </div>
   );
 }
 

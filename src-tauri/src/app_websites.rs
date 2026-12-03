@@ -200,25 +200,28 @@ mod tests {
         }
     }
 
+    /// A stand-in for the network: notes each host asked, and only `at` answers, with hulu.com's file.
+    fn answering<'a>(asked: &'a Mutex<Vec<String>>, at: Option<&'static str>) -> impl Fn(&str) -> Option<serde_json::Value> + 'a {
+        move |host: &str| {
+            asked.lock().unwrap().push(host.to_owned());
+            (Some(host) == at).then(hulu)
+        }
+    }
+
     #[test]
     fn asks_the_guessed_site_then_its_www_name_and_nothing_else() {
         let asked = Mutex::new(Vec::new());
-        let ask = |answer: Option<(&'static str, serde_json::Value)>| {
-            move |host: &str| {
-                asked.lock().unwrap().push(host.to_owned());
-                answer.as_ref().filter(|(at, _)| *at == host).map(|(_, value)| value.clone())
-            }
-        };
-        assert_eq!(confirmed_origin("com.hulu.plus", ask(Some(("hulu.com", hulu())))).as_deref(), Some("https://hulu.com"));
-        assert_eq!(asked.lock().unwrap().drain(..).collect::<Vec<_>>(), ["hulu.com"]);
+        let taken = || asked.lock().unwrap().drain(..).collect::<Vec<_>>();
+        assert_eq!(confirmed_origin("com.hulu.plus", answering(&asked, Some("hulu.com"))).as_deref(), Some("https://hulu.com"));
+        assert_eq!(taken(), ["hulu.com"]);
 
-        assert_eq!(confirmed_origin("com.hulu.plus", ask(Some(("www.hulu.com", hulu())))).as_deref(), Some("https://www.hulu.com"));
-        assert_eq!(asked.lock().unwrap().drain(..).collect::<Vec<_>>(), ["hulu.com", "www.hulu.com"]);
+        assert_eq!(confirmed_origin("com.hulu.plus", answering(&asked, Some("www.hulu.com"))).as_deref(), Some("https://www.hulu.com"));
+        assert_eq!(taken(), ["hulu.com", "www.hulu.com"]);
 
-        assert_eq!(confirmed_origin("com.hulu.other", ask(Some(("hulu.com", hulu())))), None, "the site doesn't name this app");
-        assert_eq!(confirmed_origin("com.hulu.plus", ask(None)), None, "offline or no file");
-        asked.lock().unwrap().clear();
-        assert_eq!(confirmed_origin("air.com.example.game", ask(None)), None);
-        assert!(asked.lock().unwrap().is_empty(), "no guess, no request");
+        assert_eq!(confirmed_origin("com.hulu.other", answering(&asked, Some("hulu.com"))), None, "the site doesn't name this app");
+        assert_eq!(confirmed_origin("com.hulu.plus", answering(&asked, None)), None, "offline or no file");
+        taken();
+        assert_eq!(confirmed_origin("air.com.example.game", answering(&asked, None)), None);
+        assert!(taken().is_empty(), "no guess, no request");
     }
 }

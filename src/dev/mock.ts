@@ -30,6 +30,7 @@ const state = {
     entry({ type: "PASSWORD", title: "Café Münster", primaryValue: "guest", secondaryValue: "latte4ever", tertiaryValue: "https://cafe-muenster.de", notes: "Wi-Fi portal login" }, 600),
     entry({ type: "PASSWORD", title: "Netflix", primaryValue: "family@example.com", secondaryValue: "popcorn-night-42", tertiaryValue: "netflix.com" }, 2000),
     entry({ type: "PASSWORD", title: "hulu.com", primaryValue: "viewer@example.com", secondaryValue: "couch-time-9", tertiaryValue: "android://HMsJiG_cnrBs4KjclEzYvQp4qTr3qAsZnaXQIlpxvcmQPKdP8psjPWjzNLFIiffIAMwsRgrk_HbAciMA-gAutA==@com.hulu.plus/" }, 3000),
+    entry({ type: "PASSWORD", title: "Netflix app", primaryValue: "family@example.com", secondaryValue: "popcorn-night-42", tertiaryValue: "android://GQqHx0Xjj0a@com.netflix.mediaclient/" }, 3100),
     entry({ type: "PASSWORD", title: "Bank of Example", primaryValue: "jdoe", secondaryValue: "vault-door-77", tertiaryValue: "https://online.bank.example", favorite: true, tags: "finance" }, 4000),
     // Two copies an import left behind, so "Check for duplicates" has something to find.
     entry({ type: "PASSWORD", title: "Netflix", primaryValue: "family@example.com", secondaryValue: "popcorn-night-42", tertiaryValue: "netflix.com" }, 1800),
