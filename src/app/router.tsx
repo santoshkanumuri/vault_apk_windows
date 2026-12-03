@@ -43,8 +43,11 @@ type RouterValue = {
   route: Route;
   stack: Route[];
   canGoBack: boolean;
-  /** Push a route (or replace the current one). */
-  navigate: (route: Route, options?: { replace?: boolean }) => Promise<boolean>;
+  /**
+   * Push a route (or replace the current one). With `above`, the routes above the last one with
+   * that key go first: a two-pane list's new selection replaces the old one (pages/panes).
+   */
+  navigate: (route: Route, options?: { replace?: boolean; above?: string }) => Promise<boolean>;
   /** Top-level navigation: resets history to this route. */
   root: (route: Route) => Promise<boolean>;
   back: () => Promise<boolean>;
@@ -99,13 +102,14 @@ export function RouterProvider({ children }: { children: ReactNode }) {
     if (id) highlightTimer.current = window.setTimeout(() => setHighlight(null), 1800);
   }, []);
 
-  const navigate = useCallback(async (route: Route, options?: { replace?: boolean }) => {
+  const navigate = useCallback(async (route: Route, options?: { replace?: boolean; above?: string }) => {
     if (!(await allow())) return false;
     saveScroll();
     direction.current = "forward";
     flash(null);
     setStack((current) => {
-      const next = options?.replace ? current.slice(0, -1) : current;
+      const keep = options?.above === undefined ? -1 : current.map(routeKey).lastIndexOf(options.above);
+      const next = keep >= 0 ? current.slice(0, keep + 1) : options?.replace ? current.slice(0, -1) : current;
       return [...next, route];
     });
     return true;
