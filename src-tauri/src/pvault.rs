@@ -24,7 +24,9 @@
 //! magic. `PVLT0003` (Recovery Kit spec, section 4) is a list of up to four slots that each open
 //! the same keyset: a password slot, which is a v2 header without its magic and opens as one, and
 //! a recovery slot, the keyset sealed to a Recovery Kit (recovery_kit.rs). Unknown slot types are
-//! skipped. This app writes only `PVLT0002` so far: the release that makes kits writes v3.
+//! skipped. A key made while this PC has a Recovery Kit (spec 4.7) has a `PVLT0003` header with a
+//! password slot and then a recovery slot ([`BackupKey::new_with_kit`]); every other key is
+//! `PVLT0002`, as before.
 
 use std::{
     collections::{HashMap, HashSet},
@@ -159,6 +161,13 @@ impl Kdf {
     }
 }
 
+/// The public half of this PC's Recovery Kit, for the recovery slot of a new backup key.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct KitSlot {
+    pub id: [u8; crate::recovery_kit::KIT_ID_BYTES],
+    pub public: [u8; 32],
+}
+
 /// One backup key: the file header, which holds the wrapped keyset, and the key material.
 pub struct BackupKey {
     header: Vec<u8>,
@@ -169,6 +178,14 @@ impl BackupKey {
     /// A new key wrapped with `password` under `kdf`. Slow on purpose (one Argon2id run): call it
     /// off the UI thread. A new key for every file, as Android's manual export makes.
     pub fn new(password: &str, kdf: Kdf) -> Result<Self, BackupError> {
+        Self::new_with_kit(password, kdf, None)
+    }
+
+    /// [`BackupKey::new`], with a recovery slot for `kit` when there is one (Recovery Kit spec
+    /// 4.7): `PVLT0003`, the password slot first, then the kit ID and the keyset sealed to the kit.
+    /// `kit` must come from this PC's record right after its MAC checked out with the open vault
+    /// key (`recovery_kit_record::current`). Without a kit the header is `PVLT0002`, as before.
+    pub fn new_with_kit(password: &str, kdf: Kdf, kit: Option<&KitSlot>) -> Result<Self, BackupError> {
         if !kdf.valid() {
             return Err(BackupError::InvalidSettings);
         }
@@ -181,7 +198,19 @@ impl BackupKey {
         };
         let keyset = keyset_bytes(&material, key_id);
         let header = wrap_keyset(&keyset, password, kdf)?;
+        let Some(kit) = kit else { return Ok(Self { header, material }) };
+        let sealed = crate::recovery_kit::seal(&kit.public, crate::recovery_kit::Purpose::Backup, &keyset, &recovery_slot_ad(&kit.id))
+            .ok_or(BackupError::Random)?;
+        let recovery = [kit.id.as_slice(), &sealed].concat();
+        let header = v3_header(&[(SLOT_PASSWORD, &header[MAGIC.len()..]), (SLOT_RECOVERY, &recovery)])?;
         Ok(Self { header, material })
+    }
+
+    /// The kit ID of the header's recovery slot, or `None` for a `PVLT0001` or `PVLT0002` header (or
+    /// one this app can't read). Google Drive backup uses only a key whose kit is this PC's kit now
+    /// (spec 4.7, `drive_backup.rs`). The kit ID is public: it is in every file the key writes.
+    pub fn kit_id(&self) -> Option<[u8; crate::recovery_kit::KIT_ID_BYTES]> {
+        read::read_slots(&mut self.header.as_slice()).ok()?.kit_id()
     }
 
     /// The file header and the key material, to keep one key for the backups that follow
@@ -742,6 +771,13 @@ pub(crate) mod read {
         password: Option<PasswordWrap>,
         /// A v3 recovery slot: the kit ID, and the keyset sealed to that kit.
         recovery: Option<([u8; KIT_ID_BYTES], Vec<u8>)>,
+    }
+
+    impl Slots {
+        /// The kit ID of the recovery slot, if there is one.
+        pub(super) fn kit_id(&self) -> Option<[u8; KIT_ID_BYTES]> {
+            self.recovery.as_ref().map(|(kit_id, _)| *kit_id)
+        }
     }
 
     /// Reads the header up to the stream: v1 and v2 exactly as before, v3 by spec 4.5.
@@ -1594,6 +1630,57 @@ mod tests {
         // A stored header may now be as large as the largest v3 header.
         assert!(BackupKey::from_parts(vec![0; MAX_V3_HEADER], &material).is_ok());
         assert!(matches!(BackupKey::from_parts(vec![0; MAX_V3_HEADER + 1], &material), Err(BackupError::InvalidSettings)));
+    }
+
+    #[test]
+    fn a_key_made_with_a_kit_writes_backups_that_open_with_its_password_and_its_kit() {
+        let vectors = kit_vectors();
+        let (key, other) = (kit_key(&vectors, "main"), kit_key(&vectors, "other"));
+        let kit = recovery_kit::derive(&key);
+        let made = BackupKey::new_with_kit(PASSWORD, Kdf::LEGACY, Some(&KitSlot { id: kit.id, public: kit.public })).unwrap();
+        let (header, material) = made.parts();
+        // Spec 4.7: two slots, the password slot first.
+        assert_eq!(&header[..MAGIC_V3.len()], MAGIC_V3);
+        assert_eq!((header[8], header[9]), (2, SLOT_PASSWORD));
+        assert_eq!(made.kit_id(), Some(kit.id));
+        // Google Drive keeps the key as its parts; the saved key still names its kit.
+        let saved = BackupKey::from_parts(header.clone(), &material).unwrap();
+        assert_eq!(saved.kit_id(), Some(kit.id));
+        let mut writer = EncryptingWriter::new(Vec::new(), &saved).unwrap();
+        writer.write_all(b"a backup with a kit").unwrap();
+        let file = writer.finish().unwrap();
+        assert_eq!(decrypt(&file, PASSWORD).unwrap(), b"a backup with a kit");
+        assert_eq!(read_all(open_with_kit(file.as_slice(), &key)), b"a backup with a kit");
+        assert!(matches!(open_with_kit(file.as_slice(), &other), Err(BackupError::DifferentKit { .. })));
+
+        // Without a kit the key is v2, exactly as before, and names no kit.
+        let plain = BackupKey::new(PASSWORD, Kdf::LEGACY).unwrap();
+        assert_eq!(&plain.parts().0[..MAGIC.len()], MAGIC);
+        assert_eq!(plain.kit_id(), None);
+        let mut writer = EncryptingWriter::new(Vec::new(), &plain).unwrap();
+        writer.write_all(b"a backup").unwrap();
+        let file = writer.finish().unwrap();
+        assert!(matches!(open_with_kit(file.as_slice(), &key), Err(BackupError::NoKitSlot)));
+    }
+
+    /// Spec 4.8 expects a Windows build from before the reader release to refuse a v3 Drive key
+    /// (after a downgrade). It doesn't: its `from_parts` checked only the length, up to the prefix
+    /// plus 128 KiB, and its writer puts the stored header before a stream from the same material.
+    /// So it keeps uploading backups that open with the password and with the kit, as here.
+    #[test]
+    fn an_older_windows_build_would_keep_writing_readable_backups_with_a_v3_key() {
+        const OLDER_MAX_STORED_HEADER: usize = HEADER_PREFIX_BYTES + 128 * 1024;
+        let key = kit_key(&kit_vectors(), "main");
+        let kit = recovery_kit::derive(&key);
+        let (header, material) = BackupKey::new_with_kit(PASSWORD, Kdf::LEGACY, Some(&KitSlot { id: kit.id, public: kit.public })).unwrap().parts();
+        assert!(header.len() > HEADER_PREFIX_BYTES && header.len() <= OLDER_MAX_STORED_HEADER, "{}", header.len());
+        let older = BackupKey { header: header.clone(), material: Zeroizing::new(material.as_slice().try_into().unwrap()) };
+        let mut writer = EncryptingWriter::new(Vec::new(), &older).unwrap();
+        writer.write_all(b"written by an older build").unwrap();
+        let file = writer.finish().unwrap();
+        assert_eq!(&file[..header.len()], header.as_slice());
+        assert_eq!(decrypt(&file, PASSWORD).unwrap(), b"written by an older build");
+        assert_eq!(read_all(open_with_kit(file.as_slice(), &key)), b"written by an older build");
     }
 
     #[test]

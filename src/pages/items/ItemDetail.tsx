@@ -21,6 +21,7 @@ import { formatDateTime, groupCardNumber, groupCode, hostFromUrl, maskCard, rela
 import { totpAt } from "../../lib/totp";
 import { useTotpCodes } from "../codes/useTotp";
 import { markUsed } from "../../app/recent";
+import { recordLoginUse } from "../../app/mostUsed";
 import { LoginSignIns } from "../signins/SignInsPage";
 import { codeText, strings } from "../../strings";
 import { StatusBanner } from "../../components/Status";
@@ -221,7 +222,7 @@ function EntryFields({ entry, entries }: { entry: VaultEntry; entries: VaultEntr
   switch (entry.type) {
     case "PASSWORD": return <>
       <DetailField label={strings.username} value={entry.primaryValue} />
-      <DetailField label={strings.password} value={entry.secondaryValue} secret mono />
+      <DetailField label={strings.password} value={entry.secondaryValue} secret mono onCopied={() => recordLoginUse(entry.id)} />
       <LoginWebsites entry={entry} />
       {code && <LiveCodeField entry={code} label={strings.linkedCode} note={codeLabel(code)} />}
     </>;

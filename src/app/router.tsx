@@ -18,6 +18,9 @@ export type Route =
   | { page: "activity" }
   | { page: "trash" }
   | { page: "health" }
+  | { page: "updates" }
+  /** After unlock, in place of Home, when an update is waiting (pages/UpdateReminders.tsx). */
+  | { page: "update-reminder"; source: "store" | "github"; version: string | null; current: string }
   | { page: "help" }
   | { page: "more" };
 

@@ -1,6 +1,7 @@
 import { ConfirmProvider } from "./app/confirm";
 import { useEffect } from "react";
 import { UpdateNotice } from "./pages/UpdateCheck";
+import { useUpdateReminderAtUnlock } from "./pages/UpdateReminders";
 import { RouterProvider, useRouter } from "./app/router";
 import { PreferencesProvider } from "./app/settings";
 import { Shell } from "./app/Shell";
@@ -16,8 +17,11 @@ function Gate() {
   const { reset } = useRouter();
   // Forget history, scroll positions, and filters whenever the vault closes.
   useEffect(() => { if (!unlocked) reset(); }, [unlocked, reset]);
+  // An update reminder, when one is waiting, opens in place of Home right after unlock.
+  const homeReady = useUpdateReminderAtUnlock(unlocked);
   if (!ready) return <SplashScreen />;
-  return unlocked ? <><Shell /><UpdateNotice /></> : <UnlockPage />;
+  if (!unlocked) return <UnlockPage />;
+  return homeReady ? <><Shell /><UpdateNotice /></> : null;
 }
 
 export default function App() {

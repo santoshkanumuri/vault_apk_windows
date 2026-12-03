@@ -11,6 +11,12 @@
 //! - Changing the master password leaves the saved key wrapped with the old one. The pass notices
 //!   (the vault key file has a new salt), stops, and the card asks for the password once. After the
 //!   first backup with the new key, this PC's backups that open with the old password are deleted.
+//! - With a Recovery Kit on this PC, the key also gets a recovery slot for the kit (Recovery Kit spec
+//!   4.7), so the backups open with the kit too. A key is used only while its kit is this PC's kit
+//!   now (the kit match rule): after a kit change that didn't finish, the card asks for the master
+//!   password, as after a password change. Every kit change makes a new key with a new keyset
+//!   ([`rebuild_for_kit`]), and replacing or removing a kit counts as a password change, so the
+//!   backups that open with the old kit go once a new one is up.
 //! - Only this PC writes and deletes its own files; another device's backups are never touched.
 //!   `drive_backup_plan.rs` holds the naming and scheduling rules, as Android has them.
 //!
@@ -40,6 +46,7 @@ use crate::{
     lan_sync::cloud::{self, CloudError, CloudFile, CloudStore},
     pvault::BackupKey,
     public_vault_error,
+    recovery_kit_record,
 };
 
 #[path = "drive_backup_plan.rs"]
@@ -99,6 +106,8 @@ pub struct Status {
     pub running: bool,
     /// The master password changed after the backup key was made, so it is needed once more.
     pub needs_password: bool,
+    /// The password is needed because this PC's Recovery Kit changed (spec 4.7), not the password.
+    pub kit_changed: bool,
     /// The Drive sign-in no longer works, so the card offers to connect again.
     pub needs_sign_in: bool,
     /// When the password that opens these backups was entered.
@@ -355,6 +364,12 @@ fn write_then_upload(state: &ManagedState, force: bool) -> Pass {
         if app.store.password_salt().ok().as_deref() != Some(saved.password_salt.as_str()) {
             return Pass::Idle;
         }
+        // The kit match rule (Recovery Kit spec 4.7): a key made for another kit, or for none, waits
+        // for the password too, so no backup opens with a kit this PC no longer has.
+        let kit = app.unlocked.as_ref().map(|vault| recovery_kit_record::current(app.store.directory(), vault.key_for_hello()));
+        if !kit.is_some_and(|kit| recovery_kit_record::kit_matches(key.kit_id(), &kit)) {
+            return Pass::Idle;
+        }
         let appearance = crate::appearance::installed().map(|store| {
             let stored = store.load();
             (stored.accent, stored.surface)
@@ -451,7 +466,9 @@ fn with_vault<T>(state: &ManagedState, work: impl FnOnce(&Connection) -> Result<
 fn read_status(state: &ManagedState) -> Result<Status, String> {
     let mut app = state.lock().map_err(|_| "Vault state unavailable".to_owned())?;
     let salt = app.store.password_salt().map_err(public_vault_error)?;
+    let directory = app.store.directory().to_path_buf();
     let vault = app.unlocked.as_mut().ok_or("Unlock the vault first")?;
+    let kit = recovery_kit_record::current(&directory, vault.key_for_hello());
     save_held(vault.connection());
     let account = cloud::account(vault.connection());
     let saved = read(vault.connection()).map_err(storage)?;
@@ -468,6 +485,9 @@ fn read_status(state: &ManagedState) -> Result<Status, String> {
         last_error: String::new(),
     });
     let enabled = saved.enabled && saved.key.is_some();
+    let kit_changed = enabled
+        && saved.password_salt == salt
+        && !saved.key.as_ref().is_some_and(|key| recovery_kit_record::kit_matches(key.kit_id(), &kit));
     Ok(Status {
         available: google_drive::client().is_some(),
         connected: account.is_some(),
@@ -476,11 +496,70 @@ fn read_status(state: &ManagedState) -> Result<Status, String> {
         interval_ms: saved.interval_ms,
         last_backup_at: saved.last_backup_at,
         running: RUNNING.load(Ordering::SeqCst),
-        needs_password: enabled && saved.password_salt != salt,
+        needs_password: enabled && (saved.password_salt != salt || kit_changed),
+        kit_changed,
         needs_sign_in: saved.last_error == cloud::AUTH_NEEDED,
         password_set_at: saved.password_set_at,
         last_error: saved.last_error,
     })
+}
+
+/// Whether Google Drive backup is on: a Recovery Kit change then makes a new Drive key (spec 6.1).
+pub(crate) fn backup_on(db: &Connection) -> bool {
+    read(db).ok().flatten().is_some_and(|saved| saved.enabled && saved.key.is_some())
+}
+
+/// A new Drive key from `password` (checked by the caller), with a recovery slot for `kit` when
+/// there is one. A new keyset every time: the old one may sit under an old kit's slot in files that
+/// are already in the Drive (spec 6.1, step 2). One Argon2id run, so never under the vault lock.
+pub(crate) fn new_key(password: &str, kdf: crate::pvault::Kdf, kit: Option<&crate::pvault::KitSlot>) -> Result<BackupKey, String> {
+    BackupKey::new_with_kit(password, kdf, kit).map_err(|error| {
+        activity::diagnostic(Category::Vault, "Drive backup key failed", &error);
+        "Couldn't prepare the backup key. Try again.".to_owned()
+    })
+}
+
+/// `drive_backup::rebuild_for_kit` in the Recovery Kit spec (6.1, steps 4 and 5), once the record
+/// change is saved: saves `key`, the Drive key made for the kit that remains (when backup is on),
+/// and when an old kit went (Make a new kit, Remove, or Add over another kit), counts the change as
+/// a password change, enabled or not, so this PC's older Drive backups, which may open with the old
+/// kit, are deleted once a new one is up (L-16). A first kit deletes nothing.
+pub(crate) fn rebuild_for_kit(db: &Connection, key: Option<&BackupKey>, salt: &str, old_kit_gone: bool, now: i64) -> Result<(), rusqlite::Error> {
+    if let Some(key) = key {
+        let interval_ms = read(db)?.map_or(plan::DEFAULT_INTERVAL, |saved| saved.interval_ms);
+        save_key(db, key, salt, interval_ms, now)?;
+    }
+    if old_kit_gone {
+        db.execute_batch(SCHEMA)?;
+        db.execute("UPDATE drive_backup_settings SET password_changed_at = ?1 WHERE id = 1 AND last_backup_at > 0", [now])?;
+    }
+    Ok(())
+}
+
+/// After a new master password was set with the Recovery Kit (spec 5.2): when backup is on, a new
+/// Drive key at once from the new password, as `set_drive_backup` makes one (the salt changed, so
+/// `save_key` records the change). A failure is only logged: the card then asks for the password.
+pub(crate) fn take_new_password(state: &ManagedState, password: &str) {
+    let prepared = (|| {
+        let mut app = state.lock().ok()?;
+        let directory = app.store.directory().to_path_buf();
+        let (kdf, salt) = (app.store.backup_kdf().ok()?, app.store.password_salt().ok()?);
+        let vault = app.unlocked.as_mut()?;
+        if !backup_on(vault.connection()) {
+            return None;
+        }
+        Some((kdf, salt, recovery_kit_record::current(&directory, vault.key_for_hello())))
+    })();
+    let Some((kdf, salt, kit)) = prepared else { return };
+    let Ok(key) = new_key(password, kdf, kit.slot()) else { return };
+    let now = activity::now_millis() as i64;
+    let saved = with_vault(state, |db| {
+        let interval_ms = read(db)?.map_or(plan::DEFAULT_INTERVAL, |saved| saved.interval_ms);
+        save_key(db, &key, &salt, interval_ms, now)
+    });
+    if saved.is_ok() {
+        activity::log(Level::Success, Category::Vault, "Google Drive backup uses the new master password");
+    }
 }
 
 #[tauri::command]
@@ -502,19 +581,21 @@ pub async fn set_drive_backup(
     let state = state.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
         let password = Zeroizing::new(password);
-        let (kdf, salt) = {
+        let (kdf, salt, kit) = {
             let app = state.lock().map_err(|_| "Vault state unavailable")?;
-            if app.unlocked.is_none() {
+            let Some(vault) = app.unlocked.as_ref() else {
                 return Err("Unlock the vault first".to_owned());
-            }
+            };
             app.store.verify_password(&password).map_err(|error| {
                 activity::log(Level::Warning, Category::Security, "Google Drive backup blocked: wrong password");
                 public_vault_error(error)
             })?;
-            (app.store.backup_kdf().map_err(public_vault_error)?, app.store.password_salt().map_err(public_vault_error)?)
+            // Checked with the open vault key now, never a copy from earlier (spec 3.5).
+            let kit = recovery_kit_record::current(app.store.directory(), vault.key_for_hello());
+            (app.store.backup_kdf().map_err(public_vault_error)?, app.store.password_salt().map_err(public_vault_error)?, kit)
         };
         // No vault lock while the key is derived.
-        let key = BackupKey::new(&password, kdf).map_err(|error| {
+        let key = BackupKey::new_with_kit(&password, kdf, kit.slot()).map_err(|error| {
             activity::diagnostic(Category::Vault, "Drive backup key failed", &error);
             "Couldn't prepare the backup key. Try again.".to_owned()
         })?;

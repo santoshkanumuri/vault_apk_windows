@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, type ReactNode } from "react";
 import { ChevronRight, Fingerprint, Star } from "lucide-react";
 import { cx } from "../lib/format";
 import { strings } from "../strings";
+import { MostUsedMark } from "./MostUsedMark";
 
 type ListRowProps = {
   id: string;
@@ -11,6 +12,8 @@ type ListRowProps = {
   favorite?: boolean;
   /** A passkey for the same account is saved too ("passkey_mark"). */
   passkey?: boolean;
+  /** One of the logins this PC uses most (src/app/mostUsed.ts). */
+  mostUsed?: boolean;
   onOpen: () => void;
   /** Quick actions, shown on hover or keyboard focus. */
   actions?: ReactNode;
@@ -22,7 +25,7 @@ type ListRowProps = {
   chevron?: boolean;
 };
 
-export function ListRow({ id, title, subtitle, leading, favorite, passkey, onOpen, actions, trailing, highlighted, entering, openLabel, chevron = true }: ListRowProps) {
+export function ListRow({ id, title, subtitle, leading, favorite, passkey, mostUsed, onOpen, actions, trailing, highlighted, entering, openLabel, chevron = true }: ListRowProps) {
   return (
     <li className={cx("list-row", highlighted && "is-highlighted", entering && "is-entering")} data-row-id={id}>
       <button type="button" className="list-row-main" onClick={onOpen} aria-label={openLabel}>
@@ -32,6 +35,7 @@ export function ListRow({ id, title, subtitle, leading, favorite, passkey, onOpe
             <span className="truncate">{title}</span>
             {favorite && <Star className="fav-star" aria-label={strings.favorite} />}
             {passkey && <span className="passkey-mark" title={strings.aPasskeyForThisAccountIs}><Fingerprint aria-label={strings.passkeySaved} /></span>}
+            {mostUsed && <MostUsedMark />}
           </span>
           {subtitle && <span className="list-row-subtitle truncate">{subtitle}</span>}
         </span>

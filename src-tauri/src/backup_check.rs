@@ -78,6 +78,8 @@ enum Failure {
     Damaged,
     /// Not a backup this version reads.
     Unsupported,
+    /// A backup with no password slot: only its Recovery Kit opens it (Recovery Kit spec 4.6).
+    KitOnly,
     TooLarge,
     /// It opens, but a restore would refuse it, for this reason (`backup_restore.rs`).
     Invalid(&'static str),
@@ -93,6 +95,7 @@ impl Failure {
             Self::WrongPassword => "That password doesn't open this backup.".to_owned(),
             Self::Damaged => "This backup is damaged. Back up now to make a new one, then check again.".to_owned(),
             Self::Unsupported => "This version of Nuvori can't read this backup. Update Nuvori, then check again.".to_owned(),
+            Self::KitOnly => "This backup opens only with its Recovery Kit, so a password can't check it.".to_owned(),
             Self::TooLarge => "This backup is too large to restore on this PC, so it can't be checked here.".to_owned(),
             Self::Invalid(why) => format!("This backup can't be restored: {why}. Back up now to make a new one, then check again."),
             Self::Drive(CloudError::Auth) => cloud::AUTH_NEEDED.to_owned(),
@@ -130,9 +133,10 @@ fn reading_failure(error: RestoreError) -> Failure {
         RestoreError::Damaged => Failure::Damaged,
         RestoreError::TooLarge => Failure::TooLarge,
         RestoreError::Invalid(why) => Failure::Invalid(why),
-        // A password read gives only `NoPasswordSlot`: a backup that only a Recovery Kit opens,
-        // which this version can't take yet (and no Nuvori writes). The others need a kit.
-        RestoreError::NoPasswordSlot | RestoreError::NoKitSlot | RestoreError::DifferentKit(_) | RestoreError::WrongKitOrDamaged => {
+        // A password read gives only `NoPasswordSlot`: a backup that only a Recovery Kit opens (no
+        // Nuvori writes one; the spec's readers accept it). The others come only from a kit read.
+        RestoreError::NoPasswordSlot => Failure::KitOnly,
+        RestoreError::NoKitSlot | RestoreError::DifferentKit(_) | RestoreError::WrongKitOrDamaged => {
             Failure::Unsupported
         }
         RestoreError::Io(error) => match error.into_inner().map(|inner| inner.downcast::<Stopped>()) {
@@ -613,7 +617,7 @@ mod tests {
         assert!(matches!(check(&drive, PASSWORD, &go()), Err(Failure::WrongPassword)));
         let recovery_only = vectors["headerCases"].as_array().unwrap().iter().find(|case| case["withPassword"] == "no-password-slot").unwrap();
         let drive = FakeDrive { piece: 100, ..FakeDrive::default() }.backup(THIS, 1, hex::decode(recovery_only["fileHex"].as_str().unwrap()).unwrap());
-        assert!(matches!(check(&drive, password, &go()), Err(Failure::Unsupported)));
+        assert!(matches!(check(&drive, password, &go()), Err(Failure::KitOnly)));
     }
 
     #[test]
@@ -648,6 +652,7 @@ mod tests {
             Failure::WrongPassword,
             Failure::Damaged,
             Failure::Unsupported,
+            Failure::KitOnly,
             Failure::TooLarge,
             Failure::Invalid("a photo in it is incomplete"),
             Failure::Canceled,

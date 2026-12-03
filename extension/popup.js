@@ -49,6 +49,7 @@ const ICON = {
   info: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>',
   clock: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>',
   card: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect width="20" height="14" x="2" y="5" rx="2"/><path d="M2 10h20"/></svg>',
+  flame: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>',
 };
 
 let tabId;
@@ -746,7 +747,7 @@ function accountRow(choice, fill = fillSelected) {
   username.textContent = choice.searched || choice.sameSite
     ? [choice.username || "No username", choice.site || "No website saved"].join(" · ")
     : choice.username || "No username";
-  text.append(title, username);
+  text.append(choice.mostUsed === true ? mostUsedLine(title) : title, username);
   const actions = document.createElement("span");
   actions.className = "row-actions";
   actions.append(...[
@@ -766,6 +767,21 @@ function accountRow(choice, fill = fillSelected) {
   }
   item.append(actions);
   return item;
+}
+
+/**
+ * "Most used": the title with a flame after it, as in the Windows app's Passwords list, for a login
+ * the app marks as one this PC uses most. The flame is an image named "Most used".
+ */
+function mostUsedLine(title) {
+  const line = document.createElement("span");
+  line.className = "title-line";
+  const mark = iconNode("flame", "most-used");
+  mark.setAttribute("role", "img");
+  mark.setAttribute("aria-label", "Most used");
+  mark.title = "One of the logins you use most on this PC";
+  line.append(title, mark);
+  return line;
 }
 
 // ---------------------------------------------------------------------------
@@ -812,7 +828,8 @@ async function loadSearchListing() {
     searchListing = response.credentials
       .filter((choice) => typeof choice?.id === "string" && typeof choice.selectionToken === "string")
       .map((choice) => ({ id: choice.id, title: String(choice.title || ""), username: String(choice.username || ""),
-        site: typeof choice.site === "string" ? choice.site : "", selectionToken: choice.selectionToken, searched: true }));
+        site: typeof choice.site === "string" ? choice.site : "", selectionToken: choice.selectionToken, searched: true,
+        mostUsed: choice.mostUsed === true }));
     searchListingFor = forOrigin;
     return searchListing;
   })().finally(() => { searchLoading = null; });

@@ -1,0 +1,747 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Recovery Kit, step by step · Nuvori</title>
+  <meta name="description" content="Make a Nuvori Recovery Kit, the key on paper that opens a device's vault and its backups if you forget your master password, and try each step on sample data.">
+  <link rel="canonical" href="https://nuvori.santoshkanumuri.com/features/recovery-kit/">
+  <meta name="theme-color" content="#101b15" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f3f5f1" media="(prefers-color-scheme: light)">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="Nuvori">
+  <meta property="og:locale" content="en_US">
+  <meta property="og:title" content="Nuvori Recovery Kit, step by step">
+  <meta property="og:description" content="Make a Recovery Kit, open a vault with it after a forgotten master password, restore a backup with it and keep it safe, on sample data.">
+  <meta property="og:url" content="https://nuvori.santoshkanumuri.com/features/recovery-kit/">
+  <meta property="og:image" content="https://nuvori.santoshkanumuri.com/assets/og-image.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="The Nuvori padlock logo and the words: Nuvori, your offline password vault for Windows.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Nuvori Recovery Kit, step by step">
+  <meta name="twitter:description" content="Make a Recovery Kit, open a vault with it after a forgotten master password, restore a backup with it and keep it safe, on sample data.">
+  <meta name="twitter:image" content="https://nuvori.santoshkanumuri.com/assets/og-image.jpg">
+  <meta name="twitter:image:alt" content="The Nuvori padlock logo and the words: Nuvori, your offline password vault for Windows.">
+  <link rel="icon" href="../../favicon.ico" sizes="48x48">
+  <link rel="icon" type="image/png" sizes="32x32" href="../../assets/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="48x48" href="../../assets/favicon-48.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="../../assets/logo-192.png">
+  <link rel="apple-touch-icon" href="../../assets/apple-touch-icon.png">
+  <link rel="manifest" href="../../site.webmanifest">
+  <link rel="preload" href="../../assets/fonts/atkinson-hyperlegible-next.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../site.css?v=20261203">
+  <link rel="stylesheet" href="../mock.css?v=20261203">
+  <link rel="stylesheet" href="recovery-kit.css?v=20261203">
+  <script>
+    document.documentElement.classList.add("js");
+    try { var t = localStorage.getItem("nuvori.site.theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {}
+  </script>
+  <script type="application/ld+json">
+  { "@context": "https://schema.org", "@graph": [
+    { "@type": "WebPage", "@id": "https://nuvori.santoshkanumuri.com/features/recovery-kit/#webpage",
+      "url": "https://nuvori.santoshkanumuri.com/features/recovery-kit/", "name": "Recovery Kit, step by step · Nuvori",
+      "description": "Make a Nuvori Recovery Kit, the key on paper that opens a device's vault and its backups if you forget your master password, and try each step on sample data.",
+      "inLanguage": "en", "isPartOf": { "@id": "https://nuvori.santoshkanumuri.com/#website" },
+      "breadcrumb": { "@id": "https://nuvori.santoshkanumuri.com/features/recovery-kit/#breadcrumb" },
+      "about": [ { "@id": "https://nuvori.santoshkanumuri.com/#android" }, { "@id": "https://nuvori.santoshkanumuri.com/#windows" } ] },
+    { "@type": "BreadcrumbList", "@id": "https://nuvori.santoshkanumuri.com/features/recovery-kit/#breadcrumb",
+      "itemListElement": [
+        { "@type": "ListItem", "position": 1, "name": "Nuvori", "item": "https://nuvori.santoshkanumuri.com/" },
+        { "@type": "ListItem", "position": 2, "name": "Features", "item": "https://nuvori.santoshkanumuri.com/features/" },
+        { "@type": "ListItem", "position": 3, "name": "Setup and sync", "item": "https://nuvori.santoshkanumuri.com/features/setup-and-sync/" },
+        { "@type": "ListItem", "position": 4, "name": "Recovery Kit", "item": "https://nuvori.santoshkanumuri.com/features/recovery-kit/" } ] } ] }
+  </script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="top">
+    <div class="wrap top__inner">
+      <a class="brand" href="../../"><img src="../../assets/logo-96.webp" alt="" width="30" height="30">Nuvori</a>
+      <nav class="top__nav" aria-label="Site">
+        <a href="../../features/">Features</a>
+        <a href="../../browsers/">Browsers</a>
+        <a href="../../import-passwords/">Import</a>
+        <a href="../../android/">Android</a>
+        <a href="../../faq/">FAQ</a>
+      </nav>
+      <button class="theme" id="theme" type="button" aria-label="Use dark theme"><svg class="i i--sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2m-7.07-17.07 1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg><svg class="i i--moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></button>
+      <a class="btn btn--sm" href="../../#download">Get Nuvori</a>
+    </div>
+  </header>
+
+  <main id="main">
+    <div class="fp">
+      <header class="fp-head">
+        <ol class="crumbs" aria-label="Breadcrumb">
+          <li><a href="../../">Nuvori</a></li>
+          <li><a href="../">Features</a></li>
+          <li><a href="../setup-and-sync/">Setup and sync</a></li>
+          <li aria-current="page">Recovery Kit</li>
+        </ol>
+        <h1>Recovery Kit, step by step</h1>
+        <p class="fp-lead">A Recovery Kit is a key on paper. If you forget your master password, it opens your vault on the device that made it, so you can set a new password, and it opens that device's backups made while the kit was on. It's off until you make one. The examples use sample data, and nothing you type leaves this page.</p>
+      </header>
+
+      <nav class="fp-toc" aria-labelledby="toc-h">
+        <h2 id="toc-h">On this page</h2>
+        <ul>
+          <li><a href="#what">What a Recovery Kit is</a></li>
+          <li><a href="#make">Make a kit</a></li>
+          <li><a href="#paper">The paper</a></li>
+          <li><a href="#unlock">When you forget your master password</a></li>
+          <li><a href="#backups">Backups and the kit</a></li>
+          <li><a href="#manage">Check, replace or remove</a></li>
+          <li><a href="#per-device">One kit per device</a></li>
+          <li><a href="#safety">Keeping it safe</a></li>
+        </ul>
+      </nav>
+
+      <!-- ============================== What a Recovery Kit is ============================== -->
+      <section class="fp-section" id="what" aria-labelledby="what-h">
+        <h2 id="what-h">What a Recovery Kit is</h2>
+        <p class="fp-section__lead">Nuvori can't reset a forgotten master password, because nobody else holds it. A Recovery Kit is the way back in that you keep yourself.</p>
+        <ul class="rk-list">
+          <li>The key is 28 characters in 7 groups of 4, made at random on the device. Nuvori shows it once, and you write it down or print it.</li>
+          <li>It opens that device's vault from the lock screen. You then set a new master password, and everything on the device is kept.</li>
+          <li>Backups that device makes while the kit is on open with the kit too: Google Drive backups and the backup files you export.</li>
+          <li>The device keeps nothing that could rebuild the key. Your phone or PC alone can't open future backups without the paper.</li>
+          <li>Each device makes its own kit, and nothing about a kit syncs.</li>
+        </ul>
+        <p class="fp-note fp-note--warn rk-prose">The apps say plainly what that means: “Anyone who has this kit and your unlocked phone or PC, a copy of its files, or your Google Drive backups can open your vault without your master password. Keep it on paper somewhere safe, like your passport. Don't photograph it, email it or store it in a notes app. If you lose it, make a new kit.”</p>
+      </section>
+
+      <!-- ============================== Make a kit ============================== -->
+      <section class="fp-section" id="make" aria-labelledby="make-h">
+        <h2 id="make-h">Make a kit</h2>
+        <p class="fp-section__lead">In Settings &gt; Security &gt; Recovery Kit. You need your master password, a pen and a few minutes.</p>
+
+        <div class="fp-demo" id="make-kit">
+          <div class="fp-demo__intro">
+            <h3>Make a Recovery Kit</h3>
+            <p>Make a Recovery Kit explains what the kit does and what it gives away, then asks for your master password. Nuvori makes the key and shows it once, with its kit ID and date. Write it on paper or print it, then type it back: nothing is saved until it matches. Once saved, the section reads On with the kit ID.</p>
+            <p class="fp-try">Try it: make a kit, type it back with a typo first, then save it. Then try Check my kit, Make a new kit and Remove kit. Any password works here.</p>
+          </div>
+          <div class="fp-demo__mock">
+            <figure class="mk" data-mk id="rk-mk" data-state="s.kit=off; s.card=true; m.flow=make; m.step=intro; m.pw=; m.pwv=false; m.typev=false; c.step=key; a.step=key; a.pw=; r.step=pw; r.pw=" data-rk-derive="m.pwv=m.step:pw|check; m.typev=m.step:type|saving" data-rk-after="m.step=check>900>m.step=show; m.step=saving>900>m.step=done, s.kit=on; c.step=busy>700>c.step=done; a.step=saving>900>a.step=done, s.kit=on; r.step=busy>900>r.step=done, s.kit=off" aria-label="Interactive example of Nuvori for Android, not the real app">
+            <div class="mk-phone">
+            <div class="mk-app mk-android">
+            <div class="mk-statusbar" aria-hidden="true"><span>10:24</span><span class="mk-statusbar__icons"><span class="mi mi-signal" aria-hidden="true"></span><span class="mi mi-wifi" aria-hidden="true"></span><span class="mi mi-battery" aria-hidden="true"></span></span></div>
+            <div class="mk-viewport">
+            <div class="mk-screen" data-screen="rkm-set">
+            <div class="mk-appbar mk-appbar--back"><span class="mk-iconbtn" aria-hidden="true"><span class="mi mi-back" aria-hidden="true"></span></span><h4 class="mk-appbar__title">Security</h4></div>
+            <div class="mk-body" aria-live="polite">
+            <div class="rk-section">
+            <h5 class="mk-section-title">Recovery Kit</h5>
+            <p class="mk-small mk-muted">A key on paper that opens this device's vault if you forget your master password.</p>
+            <div class="mk-banner mk-tone-info" data-when="s.card" data-unless="s.kit=on"><span class="mi mi-info" aria-hidden="true"></span><div class="mk-banner__body"><strong>New: Recovery Kit</strong><span>If you forget your master password, a Recovery Kit on paper can still open this device's vault and the backups made after it. It stays off until you make one.</span><span><button class="mk-btn mk-btn--text mk-btn--sm" type="button" data-set="s.card=false">Got it</button></span></div></div>
+            <div class="mk-stack" data-when="s.kit=off">
+            <button class="mk-btn mk-btn--primary mk-btn--block" type="button" data-set="m.flow=make; m.step=intro; m.pw=" data-open="rkm-make"><span class="mi mi-shield" aria-hidden="true"></span>Make a Recovery Kit</button>
+            <button class="mk-btn mk-btn--text" type="button" data-set="a.step=key; a.pw=" data-rk-clear="a" data-open="rkm-add">Add a kit you already have</button>
+            </div>
+            <div class="mk-stack" data-when="s.kit=on" hidden>
+            <p><span class="mk-tag mk-tone-ok">On</span></p>
+            <p>Kit ID <span data-rk-id="saved"></span>, made <span data-rk-made="saved"></span>.</p>
+            <button class="mk-btn mk-btn--outline mk-btn--block" type="button" data-set="c.step=key" data-rk-clear="c" data-open="rkm-check"><span class="mi mi-check" aria-hidden="true"></span>Check my kit</button>
+            <button class="mk-btn mk-btn--outline mk-btn--block" type="button" data-set="m.flow=replace; m.step=intro; m.pw=" data-open="rkm-make"><span class="mi mi-shield" aria-hidden="true"></span>Make a new kit</button>
+            <button class="mk-btn mk-btn--danger mk-btn--block" type="button" data-set="r.step=pw; r.pw=" data-open="rkm-remove"><span class="mi mi-trash" aria-hidden="true"></span>Remove kit</button>
+            </div>
+            <p class="mk-small mk-muted">This kit is for this device only. Nothing about it syncs, so each of your phones, tablets and PCs makes its own.</p>
+            </div>
+            </div>
+            </div>
+            </div>
+            <div class="mk-dialog" data-overlay="rkm-make" aria-labelledby="rkm-make-h" data-static hidden>
+            <h4 class="mk-dialog__title" id="rkm-make-h"><span data-when="m.typev" hidden>Type your key back</span><span data-when="m.step=done" hidden>Recovery Kit</span><span data-unless="m.typev"><span data-unless="m.step=done"><span data-when="m.flow=make">Make a Recovery Kit</span><span data-when="m.flow=replace" hidden>Make a new Recovery Kit</span></span></span></h4>
+            <div class="mk-stack" data-when="m.step=intro">
+            <div data-when="m.flow=replace" hidden><p data-when="s.kit=on" hidden>This replaces kit <span data-rk-id="saved"></span>. The old kit stops opening this device.</p></div>
+            <p>A Recovery Kit is a key on paper. If you forget your master password, it opens this device's vault, and backups made from now on open with it too.</p>
+            <div class="mk-banner mk-tone-warn"><span class="mi mi-warning" aria-hidden="true"></span><div class="mk-banner__body"><span>Anyone who has this kit and your unlocked phone or PC, a copy of its files, or your Google Drive backups can open your vault without your master password. Keep it on paper somewhere safe, like your passport. Don't photograph it, email it or store it in a notes app. If you lose it, make a new kit.</span></div></div>
+            <p class="mk-small">This kit is for this device only. Nothing about it syncs, so each of your phones, tablets and PCs makes its own.</p>
+            </div>
+            <div class="mk-stack" data-when="m.pwv" hidden>
+            <p>Enter your master password to continue.</p>
+            <div class="mk-input-group"><label for="rkm-pw">Master password</label><input class="mk-input" id="rkm-pw" type="password" autocomplete="off" data-bind="m.pw"></div>
+            </div>
+            <div class="mk-stack" data-when="m.step=show" hidden>
+            <p>Write this key on paper, or print it. Next, you type it back to check your copy.</p>
+            <ol class="rk-key" data-rk-groups="made" aria-label="Recovery key"></ol>
+            <p>Kit ID <span data-rk-id="made"></span>, made <span data-rk-made="made"></span>.</p>
+            <p class="mk-small" data-when="m.flow=replace" hidden>This replaces kit <span data-rk-id="saved"></span>. The old kit stops opening this device.</p>
+            <button class="mk-btn mk-btn--outline mk-btn--block" type="button" data-open="rkm-print">Print</button>
+            </div>
+            <div class="mk-stack" data-when="m.typev" hidden>
+            <p>Type the whole key from your paper to check that it's copied right. Nothing is saved until it matches.</p>
+            <div class="mk-input-group"><label for="rkm-t">Recovery Kit key</label><input class="mk-input rk-field" id="rkm-t" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" data-rk-key="t" data-rk-want="made" data-rk-other="That doesn't match the key on screen."></div>
+            <div aria-live="polite"><div data-unless="t.err"><p class="rk-hint" data-unless="t.bad" data-text="t.hint">0 of 28 characters</p><p class="rk-hint is-bad" data-when="t.bad" data-text="t.hint" hidden></p></div><p class="rk-err" data-when="t.err" data-text="t.err" hidden></p></div>
+            </div>
+            <div class="mk-stack" data-when="m.step=done" hidden>
+            <p data-when="m.flow=make">Recovery Kit is on. Kit ID <span data-rk-id="saved"></span>.</p>
+            <div class="mk-stack" data-when="m.flow=replace" hidden>
+            <p>Your new Recovery Kit is on. Kit ID <span data-rk-id="saved"></span>. The old kit no longer opens this device.</p>
+            <p>This phone's older Google Drive backups are deleted once the next backup is up, so the old kit can't open them.</p>
+            <p>Backup files you exported before today still open with the old kit. Delete them if the old kit may be lost.</p>
+            </div>
+            </div>
+            <div class="mk-dialog__actions">
+            <span data-when="m.step=intro"><button class="mk-btn mk-btn--text" type="button" data-close>Cancel</button><button class="mk-btn mk-btn--primary" type="button" data-when="m.flow=make" data-set="m.step=pw">Make a Recovery Kit</button><button class="mk-btn mk-btn--primary" type="button" data-when="m.flow=replace" data-set="m.step=pw" hidden>Make a new kit</button></span>
+            <span data-when="m.pwv" hidden><button class="mk-btn mk-btn--text" type="button" data-set="m.pw=" data-close>Cancel</button><button class="mk-btn mk-btn--primary" type="button" data-when="m.step=pw" data-unless="m.pw" disabled>Continue</button><button class="mk-btn mk-btn--primary" type="button" data-when="m.pw" data-set="m.step=check; m.pw=" data-rk-new hidden>Continue</button><button class="mk-btn mk-btn--primary" type="button" data-when="m.step=check" disabled hidden>Checking…</button></span>
+            <span data-when="m.step=show" hidden><button class="mk-btn mk-btn--text" type="button" data-close>Cancel</button><button class="mk-btn mk-btn--primary" type="button" data-set="m.step=type" data-rk-clear="t">I've written it down</button></span>
+            <span data-when="m.typev" hidden><button class="mk-btn mk-btn--text" type="button" data-unless="m.step=saving" data-set="m.step=show" data-rk-clear="t">Show the key again</button><span data-unless="m.step=saving"><button class="mk-btn mk-btn--primary" type="button" data-unless="t.ready" disabled>Save kit</button><button class="mk-btn mk-btn--primary" type="button" data-when="t.ready" data-unless="t.res=mine" data-rk-try="t" hidden>Save kit</button><button class="mk-btn mk-btn--primary" type="button" data-when="t.res=mine" data-set="m.step=saving" data-rk-save hidden>Save kit</button></span><button class="mk-btn mk-btn--primary" type="button" data-when="m.step=saving" disabled hidden>Saving…</button></span>
+            <span data-when="m.step=done" hidden><button class="mk-btn mk-btn--primary" type="button" data-close>Done</button></span>
+            </div>
+            </div>
+            <div class="mk-dialog" data-overlay="rkm-print" aria-labelledby="rkm-print-h" hidden>
+            <h4 class="mk-dialog__title" id="rkm-print-h">Print on paper</h4>
+            <p>If you choose Save as PDF or Print to PDF, that file opens your vault. Print on paper.</p>
+            <div class="mk-dialog__actions"><button class="mk-btn mk-btn--text" type="button" data-close>Cancel</button><button class="mk-btn mk-btn--primary" type="button" data-close data-toast="In this example, nothing prints. The printed page is shown under The paper, below." data-toast-tone="info">Print</button></div>
+            </div>
+            <div class="mk-dialog" data-overlay="rkm-check" aria-labelledby="rkm-check-h" data-static hidden>
+            <h4 class="mk-dialog__title" id="rkm-check-h"><span data-unless="c.step=done">Check my kit</span><span data-when="c.step=done" hidden>Recovery Kit</span></h4>
+            <div class="mk-stack" data-unless="c.step=done">
+            <p>Type the key from your Recovery Kit to check that it opens this device. Nothing is changed.</p>
+            <div class="mk-input-group"><label for="rkm-c">Recovery Kit key</label><input class="mk-input rk-field" id="rkm-c" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" data-rk-key="c" data-rk-want="saved"></div>
+            <div aria-live="polite"><div data-unless="c.err"><p class="rk-hint" data-unless="c.bad" data-text="c.hint">0 of 28 characters</p><p class="rk-hint is-bad" data-when="c.bad" data-text="c.hint" hidden></p></div><p class="rk-err" data-when="c.err" data-text="c.err" hidden></p></div>
+            </div>
+            <div class="mk-banner mk-tone-ok" data-when="c.step=done" hidden><span class="mi mi-success" aria-hidden="true"></span><div class="mk-banner__body"><span>This kit opens this device. Kit ID <span data-rk-id="saved"></span>, made <span data-rk-made="saved"></span>.</span></div></div>
+            <div class="mk-dialog__actions">
+            <span data-when="c.step=key"><button class="mk-btn mk-btn--text" type="button" data-close>Cancel</button><button class="mk-btn mk-btn--primary" type="button" data-unless="c.ready" disabled>Check</button><button class="mk-btn mk-btn--primary" type="button" data-when="c.ready" data-unless="c.res=mine" data-rk-try="c" hidden>Check</button><button class="mk-btn mk-btn--primary" type="button" data-when="c.res=mine" data-set="c.step=busy" hidden>Check</button></span>
+            <span data-when="c.step=busy" hidden><button class="mk-btn mk-btn--primary" type="button" disabled>Checking…</button></span>
+            <span data-when="c.step=done" hidden><button class="mk-btn mk-btn--primary" type="button" data-close>Done</button></span>
+            </div>
+            </div>
+            <div class="mk-dialog" data-overlay="rkm-add" aria-labelledby="rkm-add-h" data-static hidden>
+            <h4 class="mk-dialog__title" id="rkm-add-h"><span data-unless="a.step=done">Add a kit you already have</span><span data-when="a.step=done" hidden>Recovery Kit</span></h4>
+            <div class="mk-stack" data-unless="a.step=done">
+            <p>Type the key from your Recovery Kit and your master password. The kit then opens this device too.</p>
+            <div class="mk-input-group"><label for="rkm-a">Recovery Kit key</label><input class="mk-input rk-field" id="rkm-a" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" data-rk-key="a" data-rk-want="phone"></div>
+            <div aria-live="polite"><div data-unless="a.err"><p class="rk-hint" data-unless="a.bad" data-text="a.hint">0 of 28 characters</p><p class="rk-hint is-bad" data-when="a.bad" data-text="a.hint" hidden></p></div><p class="rk-err" data-when="a.err" data-text="a.err" hidden></p></div>
+            <div class="mk-input-group"><label for="rkm-apw">Master password</label><input class="mk-input" id="rkm-apw" type="password" autocomplete="off" data-bind="a.pw"></div>
+            </div>
+            <p data-when="a.step=done" hidden>Recovery Kit is on. Kit ID <span data-rk-id="saved"></span>.</p>
+            <div class="mk-dialog__actions">
+            <span data-when="a.step=key"><button class="mk-btn mk-btn--text" type="button" data-close>Cancel</button><span data-unless="a.pw"><button class="mk-btn mk-btn--primary" type="button" disabled>Add kit</button></span><span data-when="a.pw" hidden><button class="mk-btn mk-btn--primary" type="button" data-unless="a.ready" disabled>Add kit</button><button class="mk-btn mk-btn--primary" type="button" data-when="a.ready" data-set="a.step=saving; a.pw=" data-rk-adopt="a" hidden>Add kit</button></span></span>
+            <span data-when="a.step=saving" hidden><button class="mk-btn mk-btn--primary" type="button" disabled>Saving…</button></span>
+            <span data-when="a.step=done" hidden><button class="mk-btn mk-btn--primary" type="button" data-close>Done</button></span>
+            </div>
+            </div>
+            <div class="mk-dialog" data-overlay="rkm-remove" aria-labelledby="rkm-remove-h" data-static hidden>
+            <h4 class="mk-dialog__title" id="rkm-remove-h"><span data-unless="r.step=done">Remove the Recovery Kit?</span><span data-when="r.step=done" hidden>Recovery Kit</span></h4>
+            <div class="mk-stack" data-unless="r.step=done">
+            <p>The kit will no longer open this device. Backups made from now on won't open with it.</p>
+            <div class="mk-input-group"><label for="rkm-rpw">Master password</label><input class="mk-input" id="rkm-rpw" type="password" autocomplete="off" data-bind="r.pw"></div>
+            </div>
+            <div class="mk-stack" data-when="r.step=done" hidden>
+            <p>Recovery Kit removed. It no longer opens this device.</p>
+            <p>This phone's older Google Drive backups are deleted once the next backup is up, so the old kit can't open them.</p>
+            <p>Backup files you exported before today still open with the old kit. Delete them if the old kit may be lost.</p>
+            </div>
+            <div class="mk-dialog__actions">
+            <span data-when="r.step=pw"><button class="mk-btn mk-btn--text" type="button" data-set="r.pw=" data-close>Cancel</button><button class="mk-btn mk-btn--primary" type="button" data-unless="r.pw" disabled>Remove kit</button><button class="mk-btn mk-btn--primary" type="button" data-when="r.pw" data-set="r.step=busy; r.pw=" hidden>Remove kit</button></span>
+            <span data-when="r.step=busy" hidden><button class="mk-btn mk-btn--primary" type="button" disabled>Checking…</button></span>
+            <span data-when="r.step=done" hidden><button class="mk-btn mk-btn--primary" type="button" data-close>Done</button></span>
+            </div>
+            </div>
+            <div class="mk-gesture" aria-hidden="true"></div>
+            </div>
+            </div>
+            <figcaption class="mk-cap">
+            <span>Nuvori for Android, with sample data.</span>
+            <button class="mk-reset" type="button" data-reset><span class="mi mi-start-over mi--sm" aria-hidden="true"></span>Start over</button>
+            </figcaption>
+            </figure>
+            <fieldset class="rk-scn">
+            <legend>Type a key for you</legend>
+            <div class="rk-scn__opts">
+            <button type="button" data-rk-fill="rkm-t" data-rk-kit="made">The key on screen</button>
+            <button type="button" data-rk-fill="rkm-t" data-rk-kit="made" data-rk-typo>The key with a typo</button>
+            <button type="button" data-rk-fill="rkm-c" data-rk-kit="saved">The saved kit (Check my kit)</button>
+            <button type="button" data-rk-fill="rkm-a" data-rk-kit="phone">Ada's phone's kit (Add a kit)</button>
+            </div>
+            </fieldset>
+          </div>
+          <div class="fp-demo__parts">
+            <h4>What each part means</h4>
+            <dl class="fp-parts">
+              <div><dt>New: Recovery Kit</dt><dd>A one-time card. The kit stays off until you make one; Got it hides the card.</dd></div>
+              <div><dt>Make a Recovery Kit</dt><dd>The explanation and warning, then your master password, then the key.</dd></div>
+              <div><dt>The key in 7 groups</dt><dd>28 characters, each group numbered. A screen reader reads it one character at a time, by group. There's no copy button, no sharing and no QR code, and the screen is hidden from screenshots.</dd></div>
+              <div><dt>Kit ID</dt><dd>A short public name for the kit, 8 characters in two groups, as on <a href="#paper">the papers below</a>. It is not the key and opens nothing. Nuvori shows it to say which kit a device or a backup wants.</dd></div>
+              <div><dt>Print</dt><dd>Asks you to print on paper first: “If you choose Save as PDF or Print to PDF, that file opens your vault.”</dd></div>
+              <div><dt>Type your key back</dt><dd>Counts the characters as you type, and names a character keys never use. Once all 28 are in, a typo or two swapped characters is caught. Dashes, spaces and lower case don't matter, and O, I and L count as 0, 1 and 1.</dd></div>
+              <div><dt>Add a kit you already have</dt><dd>Makes a key you typed this device's kit, with your master password. For example, after you restored a backup with it.</dd></div>
+              <div><dt>On Windows</dt><dd>The same steps, under Settings &gt; Security &gt; Recovery Kit. The buttons read Make a kit, Add a kit you have, Check, Make a new kit and Remove. The key screen is titled Write down your Recovery Kit, and the check Type the key back. Windows offers a kit once at setup, and once when you turn on Google Drive backup.</dd></div>
+            </dl>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================== The paper ============================== -->
+      <section class="fp-section" id="paper" aria-labelledby="paper-h">
+        <h2 id="paper-h">The paper</h2>
+        <p class="fp-section__lead">What a printed kit holds. The keys below were made at random when this page opened, for the examples on this page only.</p>
+        <p class="rk-nojs">The example keys appear here when JavaScript is on.</p>
+        <div class="rk-papers">
+          <article class="rk-paper" aria-labelledby="paper-phone-h">
+            <span class="rk-stamp" aria-hidden="true">DEMO</span>
+            <h3 id="paper-phone-h">Nuvori Recovery Kit</h3>
+            <dl>
+              <div><dt>Device:</dt><dd>Ada's phone</dd></div>
+              <div><dt>Made:</dt><dd data-rk-made="phone">Nov 18, 2026</dd></div>
+              <div><dt>Kit ID:</dt><dd class="mk-mono" data-rk-id="phone"></dd></div>
+            </dl>
+            <p class="rk-paper__label">Recovery key</p>
+            <ol class="rk-key" data-rk-groups="phone" aria-label="Recovery key of Ada's phone, example"></ol>
+            <p>Anyone who has this kit and your unlocked phone or PC, a copy of its files, or your Google Drive backups can open your vault without your master password. Keep it on paper somewhere safe, like your passport. Don't photograph it, email it or store it in a notes app. If you lose it, make a new kit.</p>
+            <h4>How to use it</h4>
+            <p>If you forget your master password, open Nuvori on this device, choose Forgot it? on the lock screen, then Use your Recovery Kit. Type this key, and Nuvori asks you to set a new master password. To restore a backup made with this kit, turn on Use Recovery Kit instead when you restore it.</p>
+            <p>Nuvori never asks for your Recovery Kit except on its own lock screen or restore screen. No person, email or website from Nuvori will ever ask for it.</p>
+          </article>
+          <article class="rk-paper" aria-labelledby="paper-pc-h">
+            <span class="rk-stamp" aria-hidden="true">DEMO</span>
+            <h3 id="paper-pc-h">Nuvori Recovery Kit</h3>
+            <dl>
+              <div><dt>PC</dt><dd>Ada's PC</dd></div>
+              <div><dt>Made</dt><dd data-rk-made="pc">Nov 20, 2026</dd></div>
+              <div><dt>Kit ID</dt><dd class="mk-mono" data-rk-id="pc"></dd></div>
+            </dl>
+            <p class="rk-paper__label">Recovery key</p>
+            <ol class="rk-key" data-rk-groups="pc" aria-label="Recovery key of Ada's PC, example"></ol>
+            <p>Anyone who has this kit and your unlocked PC, a copy of its files, or your Google Drive backups can open your vault without your master password. Keep it on paper somewhere safe, like your passport. Don't photograph it, email it or store it in a notes app. If you lose it, make a new kit.</p>
+            <h4>How to use it</h4>
+            <p>On this PC's lock screen, choose Forgot the password or starting over?, then Use your Recovery Kit, and type the key. If this PC isn't paired, set a new master password. If it's paired, set the new one on your phone, and this PC asks for it. To restore a backup made while this kit was on, choose Restore from backup in Settings, then Use Recovery Kit instead.</p>
+            <p>Nuvori never asks for this kit anywhere else. No person, email or website from Nuvori will ever ask for it.</p>
+          </article>
+        </div>
+        <p class="rk-caption">Left, the page Nuvori for Android prints; right, Nuvori for Windows. Neither holds a vault ID, an account, an email or a QR code.</p>
+      </section>
+
+      <!-- ============================== Forgot the master password ============================== -->
+      <section class="fp-section" id="unlock" aria-labelledby="unlock-h">
+        <h2 id="unlock-h">When you forget your master password</h2>
+        <p class="fp-section__lead">On a device with a kit, the lock screen's forgot link offers Use your Recovery Kit. Type the key, then set a new master password. Everything on the device is kept, and the kit keeps working afterwards.</p>
+
+        <div class="fp-demo fp-demo--wide" id="kit-unlock">
+          <div class="fp-demo__intro">
+            <h3>Use your Recovery Kit</h3>
+            <p>On a phone, tap Forgot it?, then Use your Recovery Kit. On a PC, choose Forgot the password or starting over?, then Use your Recovery Kit. The key opens only the vault of the device that made it: another kit is refused, with the kit ID this device wants.</p>
+            <p>Next comes one screen, Set a new master password. Your items stay hidden, and nothing else opens, until the new password is saved. Lock (Cancel on a PC) leaves everything as it was, and the kit still works. On a phone, the vault locks by itself if that screen stays open for 10 minutes.</p>
+            <p class="fp-try">Try it: on each device, use the key from its own paper above, then the other device's key. Then try the other cases under each.</p>
+          </div>
+          <div class="fp-demo__mock">
+            <div class="rk-duo">
+              <div>
+                <p class="rk-duo__label">Ada's phone</p>
+                <figure class="mk" data-mk id="rk-ua" data-state="u.role=alone; u.st=lock; u.pw=; n.ok=false; n.msg=" aria-label="Interactive example of Nuvori for Android, not the real app">
+                <div class="mk-phone">
+                <div class="mk-app mk-android">
+                <div class="mk-statusbar" aria-hidden="true"><span>10:24</span><span class="mk-statusbar__icons"><span class="mi mi-signal" aria-hidden="true"></span><span class="mi mi-wifi" aria-hidden="true"></span><span class="mi mi-battery" aria-hidden="true"></span></span></div>
+                <div class="mk-viewport">
+                <div class="mk-screen" data-screen="ua-main">
+                <div class="mk-body" data-when="u.st=lock">
+                <div class="rk-card">
+                <div class="rk-brand"><img src="../../assets/logo-96.webp" alt="" width="40" height="40"><span><strong>NUVORI</strong><small>Yours, by design</small></span></div>
+                <h4 class="rk-title">Unlock vault</h4>
+                <p class="mk-small mk-muted">Enter the master password to unlock.</p>
+                <div class="mk-input-group"><label for="ua-pw">Master password</label><input class="mk-input" id="ua-pw" type="password" autocomplete="off" data-bind="u.pw"></div>
+                <button class="mk-btn mk-btn--primary mk-btn--block" type="button" data-unless="u.pw" disabled>Unlock</button>
+                <button class="mk-btn mk-btn--primary mk-btn--block" type="button" data-when="u.pw" data-set="u.pw=; u.st=home" hidden>Unlock</button>
+                <button class="mk-btn mk-btn--text" type="button" data-open="ua-forgot">Forgot it?</button>
+                </div>
+                </div>
+                <div class="mk-body" data-when="u.st=reset" hidden>
+                <div class="rk-card">
+                <h4 class="rk-title">Set a new master password</h4>
+                <p class="mk-small mk-muted">Your Recovery Kit opened the vault. Set a new master password to finish. Your items stay hidden until then.</p>
+                <div class="mk-stack" data-unless="u.role=member">
+                <p class="mk-small" data-when="u.role=manager" hidden>Your other devices then ask for the new password the next time they open and sync.</p>
+                <div class="mk-input-group"><label for="ua-n1">New master password</label><input class="mk-input" id="ua-n1" type="password" autocomplete="off" data-rk-pw="n"></div>
+                <div class="mk-input-group"><label for="ua-n2">Confirm new password</label><input class="mk-input" id="ua-n2" type="password" autocomplete="off" data-rk-pw2="n" data-rk-mismatch="Passwords don't match."></div>
+                <p class="rk-err" data-when="n.msg" data-text="n.msg" aria-live="polite" hidden></p>
+                <div class="mk-banner mk-tone-warn"><span class="mi mi-warning" aria-hidden="true"></span><div class="mk-banner__body"><span>Nuvori can't reset this password either. Choose one you'll remember.</span></div></div>
+                <button class="mk-btn mk-btn--primary mk-btn--block" type="button" data-unless="n.ok" disabled>Set new password</button>
+                <button class="mk-btn mk-btn--primary mk-btn--block" type="button" data-when="n.ok" data-set="u.st=home" data-rk-clear="n" data-toast="New master password saved. Your Recovery Kit still works." data-open="ua-offer" hidden>Set new password</button>
+                </div>
+                <div class="mk-stack" data-when="u.role=member" hidden>
+                <p>Set a new master password on Living room tablet first (Settings &gt; Security &gt; Forgot your master password?). Then open this device with your Recovery Kit again, and it will ask for that password.</p>
+                <p class="mk-small mk-muted">While this screen stays open, it asks for that password as soon as it arrives.</p>
+                <button class="mk-btn mk-btn--primary mk-btn--block" type="button" data-toast="In this example, Living room tablet hasn't set a new master password yet." data-toast-tone="info">Try again</button>
+                </div>
+                <button class="mk-btn mk-btn--text mk-btn--block" type="button" data-set="u.st=lock" data-rk-clear="n">Lock</button>
+                </div>
+                </div>
+                <div data-when="u.st=home" hidden>
+                <div class="mk-appbar"><img class="mk-logo" src="../../assets/logo-96.webp" alt="" width="32" height="32"><div class="mk-appbar__text"><h4 class="mk-appbar__title">Good morning</h4><span class="mk-appbar__sub">20 items in your vault</span></div></div>
+                <div class="mk-body"><h5 class="mk-section-title">Your vault</h5><div class="mk-tiles"><div class="mk-tile mk-tint-0"><span class="mk-tile__icon"><span class="mi mi-key" aria-hidden="true"></span></span><span class="mk-tile__count">7</span><span class="mk-tile__label">Passwords</span></div><div class="mk-tile mk-tint-1"><span class="mk-tile__icon"><span class="mi mi-card" aria-hidden="true"></span></span><span class="mk-tile__count">5</span><span class="mk-tile__label">Cards</span></div><div class="mk-tile mk-tint-2"><span class="mk-tile__icon"><span class="mi mi-codes" aria-hidden="true"></span></span><span class="mk-tile__count">4</span><span class="mk-tile__label">Codes</span></div></div></div>
+                </div>
+                </div>
+                </div>
+                <div class="mk-dialog" data-overlay="ua-forgot" aria-labelledby="ua-forgot-h" hidden>
+                <h4 class="mk-dialog__title" id="ua-forgot-h">Forgot your master password?</h4>
+                <p>This device has a Recovery Kit. Type its key to open the vault, then set a new master password.</p>
+                <button class="mk-btn mk-btn--outline mk-btn--block" type="button" data-close data-rk-clear="k" data-open="ua-kit">Use your Recovery Kit</button>
+                <p class="mk-small">If another of your phones, tablets or PCs still opens this vault, your items are there. If your managing phone still opens with fingerprint or face, choose Forgot it? on its lock screen to set a new master password.</p>
+                <p class="mk-small">Google Drive backups and backup files open with the master password they were made with. If you remember an older password, a backup made with it may still open.</p>
+                <p class="mk-small">To restore a backup or pair this phone again, first clear Nuvori's storage in Android Settings, under Apps. That permanently deletes the vault on this phone, so do it only when nothing else works.</p>
+                <div class="mk-dialog__actions"><button class="mk-btn mk-btn--primary" type="button" data-close>OK</button></div>
+                </div>
+                <div class="mk-dialog" data-overlay="ua-kit" aria-labelledby="ua-kit-h" data-static hidden>
+                <h4 class="mk-dialog__title" id="ua-kit-h">Use your Recovery Kit</h4>
+                <p>Type the key from the Recovery Kit you made on this device. Nuvori then asks you to set a new master password.</p>
+                <div class="mk-input-group"><label for="ua-key">Recovery Kit key</label><input class="mk-input rk-field" id="ua-key" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" data-rk-key="k" data-rk-want="phone"></div>
+                <div aria-live="polite"><div data-unless="k.err"><p class="rk-hint" data-unless="k.bad" data-text="k.hint">0 of 28 characters</p><p class="rk-hint is-bad" data-when="k.bad" data-text="k.hint" hidden></p></div><p class="rk-err" data-when="k.err" data-text="k.err" hidden></p></div>
+                <div class="mk-dialog__actions"><button class="mk-btn mk-btn--text" type="button" data-close>Cancel</button><button class="mk-btn mk-btn--primary" type="button" data-unless="k.ready" disabled>Open</button><button class="mk-btn mk-btn--primary" type="button" data-when="k.ready" data-unless="k.res=mine" data-rk-try="k" hidden>Open</button><button class="mk-btn mk-btn--primary" type="button" data-when="k.res=mine" data-close data-set="u.st=reset; u.pw=" hidden>Open</button></div>
+                </div>
+                <div class="mk-dialog" data-overlay="ua-offer" aria-labelledby="ua-offer-h" hidden>
+                <h4 class="mk-dialog__title" id="ua-offer-h">Make a new Recovery Kit?</h4>
+                <p>You opened the vault with your Recovery Kit, and it still works. If anyone else may have seen it, make a new one: the old kit then stops opening this device.</p>
+                <div class="mk-dialog__actions"><button class="mk-btn mk-btn--text" type="button" data-close>Not now</button><button class="mk-btn mk-btn--primary" type="button" data-close data-toast="In this example, Make a new kit is shown in Make a kit, above." data-toast-tone="info">Make a new kit</button></div>
+                </div>
+                <div class="mk-gesture" aria-hidden="true"></div>
+                </div>
+                </div>
+                <figcaption class="mk-cap">
+                <span>Nuvori for Android, with sample data.</span>
+                <button class="mk-reset" type="button" data-reset><span class="mi mi-start-over mi--sm" aria-hidden="true"></span>Start over</button>
+                </figcaption>
+                </figure>
+                <fieldset class="rk-scn" data-rk-targets="rk-ua">
+                <legend>Show another case</legend>
+                <div class="rk-scn__opts">
+                <button type="button" aria-pressed="true" data-rk-scn="u.role=alone">On its own</button>
+                <button type="button" aria-pressed="false" data-rk-scn="u.role=manager">Manages a sync group</button>
+                <button type="button" aria-pressed="false" data-rk-scn="u.role=member">Living room tablet manages the group</button>
+                </div>
+                </fieldset>
+                <fieldset class="rk-scn">
+                <legend>Type a key for you</legend>
+                <div class="rk-scn__opts">
+                <button type="button" data-rk-fill="ua-key" data-rk-kit="phone">Ada's phone's kit</button>
+                <button type="button" data-rk-fill="ua-key" data-rk-kit="phone" data-rk-typo>With a typo</button>
+                <button type="button" data-rk-fill="ua-key" data-rk-kit="pc">Ada's PC's kit</button>
+                </div>
+                </fieldset>
+              </div>
+              <div>
+                <p class="rk-duo__label">Ada's PC</p>
+                <figure class="mk" data-mk id="rk-uw" data-state="w.paired=false; w.st=lock; w.pw=; wn.ok=false; wn.msg=" aria-label="Interactive example of Nuvori for Windows, not the real app">
+                <div class="mk-window">
+                <div class="mk-window__frame mk-app mk-win">
+                <div class="mk-titlebar" aria-hidden="true"><img src="../../assets/logo-96.webp" alt="" width="16" height="16"><span class="mk-titlebar__name">Nuvori</span><span class="mk-titlebar__controls"><span><span class="mi mi-minus" aria-hidden="true"></span></span><span><span class="mi mi-square" aria-hidden="true"></span></span><span><span class="mi mi-close" aria-hidden="true"></span></span></span></div>
+                <div class="mk-viewport">
+                <div class="mk-screen" data-screen="uw-main">
+                <div class="mk-body">
+                <div class="rk-auth" data-when="w.st=lock">
+                <div class="rk-brand"><img src="../../assets/logo-96.webp" alt="" width="40" height="40"><span><strong>NUVORI</strong><small>Yours, by design</small></span></div>
+                <div class="rk-auth__head"><h4>Welcome back</h4><p>Unlock to use your saved items and browser filling.</p></div>
+                <div class="mk-input-group"><label for="uw-pw">Master password</label><input class="mk-input" id="uw-pw" type="password" autocomplete="off" data-bind="w.pw"></div>
+                <button class="mk-btn mk-btn--primary mk-btn--block" type="button" data-unless="w.pw" disabled><span class="mi mi-lock" aria-hidden="true"></span>Unlock</button>
+                <button class="mk-btn mk-btn--primary mk-btn--block" type="button" data-when="w.pw" data-set="w.pw=; w.st=home" hidden><span class="mi mi-lock" aria-hidden="true"></span>Unlock</button>
+                <button class="rk-link" type="button" data-set="w.pw=; w.st=choices">Forgot the password or starting over?</button>
+                <p class="rk-foot">Nuvori can't recover a forgotten master password. Your phone keeps its own copy of the vault.</p>
+                </div>
+                <div class="rk-auth" data-when="w.st=choices" hidden>
+                <div class="rk-brand"><img src="../../assets/logo-96.webp" alt="" width="40" height="40"><span><strong>NUVORI</strong><small>Yours, by design</small></span></div>
+                <div class="rk-auth__head"><h4>Forgot the password?</h4><p>Windows Hello unlock isn't set up on this PC, so only the master password opens this vault. Nuvori can't recover a master password. If you can't remember it, start fresh on this PC, then pair it with your phone again to get back the items your phone has. Pairing asks for your phone's master password.</p></div>
+                <div class="rk-choices" role="group" aria-label="What to do with this vault">
+                <button class="rk-choice" type="button" data-set="w.st=key" data-rk-clear="wk"><span class="rk-choice__icon"><span class="mi mi-shield" aria-hidden="true"></span></span><span class="rk-choice__text"><span class="rk-choice__title">Use your Recovery Kit</span><span class="rk-choice__sub">Open this PC's vault with the key from your kit. Everything on this PC is kept.</span></span><span class="mi mi-chevron-right mi--sm" aria-hidden="true"></span></button>
+                <button class="rk-choice" type="button" data-set="w.st=lock"><span class="rk-choice__icon"><span class="mi mi-lock" aria-hidden="true"></span></span><span class="rk-choice__text"><span class="rk-choice__title">Unlock it</span><span class="rk-choice__sub">Use its master password. Everything on it is kept.</span></span><span class="mi mi-chevron-right mi--sm" aria-hidden="true"></span></button>
+                <button class="rk-choice" type="button" data-toast="In this example, Start fresh on this PC stops here. The setup and sync page shows starting on a PC." data-toast-tone="info"><span class="rk-choice__icon is-danger"><span class="mi mi-start-over" aria-hidden="true"></span></span><span class="rk-choice__text"><span class="rk-choice__title">Start fresh on this PC</span><span class="rk-choice__sub">Delete this PC's vault and set up a new one. Then pair with your phone.</span></span><span class="mi mi-chevron-right mi--sm" aria-hidden="true"></span></button>
+                </div>
+                <p class="rk-foot">Neither choice changes your phone or other devices.</p>
+                </div>
+                <div class="rk-auth" data-when="w.st=key" hidden>
+                <div class="rk-brand"><img src="../../assets/logo-96.webp" alt="" width="40" height="40"><span><strong>NUVORI</strong><small>Yours, by design</small></span></div>
+                <div class="rk-auth__head"><h4>Use your Recovery Kit</h4><p>Type the 28-character key from your kit.</p></div>
+                <div class="mk-input-group"><label for="uw-key">Recovery key</label><input class="mk-input rk-field" id="uw-key" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" data-rk-key="wk" data-rk-want="pc" data-rk-other="This is a different Recovery Kit. The kit for this PC has kit ID {id}."></div>
+                <div aria-live="polite"><div data-unless="wk.err"><p class="rk-hint" data-unless="wk.bad" data-text="wk.hint">0 of 28 characters</p><p class="rk-hint is-bad" data-when="wk.bad" data-text="wk.hint" hidden></p></div><p class="rk-err" data-when="wk.err" data-text="wk.err" hidden></p></div>
+                <span data-unless="wk.res=mine"><button class="mk-btn mk-btn--primary mk-btn--block" type="button" data-rk-try="wk"><span class="mi mi-key" aria-hidden="true"></span>Open</button></span>
+                <span data-when="wk.res=mine" hidden><span data-unless="w.paired"><button class="mk-btn mk-btn--primary mk-btn--block" type="button" data-set="w.st=reset"><span class="mi mi-key" aria-hidden="true"></span>Open</button></span><span data-when="w.paired" hidden><button class="mk-btn mk-btn--primary mk-btn--block" type="button" data-set="w.st=home" data-toast="Vault opened with your Recovery Kit. When your phone sets a new master password, this PC asks for it."><span class="mi mi-key" aria-hidden="true"></span>Open</button></span></span>
+                <button class="rk-link" type="button" data-set="w.st=choices" data-rk-clear="wk">Back</button>
+                <p class="rk-foot">Nuvori never asks for this kit anywhere else. No person, email or website from Nuvori will ever ask for it.</p>
+                </div>
+                <div class="rk-auth" data-when="w.st=reset" hidden>
+                <div class="rk-brand"><img src="../../assets/logo-96.webp" alt="" width="40" height="40"><span><strong>NUVORI</strong><small>Yours, by design</small></span></div>
+                <div class="rk-auth__head"><h4>Set a new master password</h4><p>Your Recovery Kit opened this PC's vault. Set a new master password to finish; nothing else opens until you do.</p></div>
+                <div class="mk-input-group"><label for="uw-n1">New master password</label><input class="mk-input" id="uw-n1" type="password" autocomplete="off" data-rk-pw="wn"></div>
+                <div class="mk-input-group"><label for="uw-n2">Confirm new master password</label><input class="mk-input" id="uw-n2" type="password" autocomplete="off" data-rk-pw2="wn" data-rk-mismatch="The passwords don't match."></div>
+                <p class="rk-err" data-when="wn.msg" data-text="wn.msg" aria-live="polite" hidden></p>
+                <button class="mk-btn mk-btn--primary mk-btn--block" type="button" data-unless="wn.ok" disabled><span class="mi mi-lock" aria-hidden="true"></span>Set password</button>
+                <button class="mk-btn mk-btn--primary mk-btn--block" type="button" data-when="wn.ok" data-set="w.st=home" data-rk-clear="wn" data-toast="New master password set. Vault unlocked." data-open="uw-offer" hidden><span class="mi mi-lock" aria-hidden="true"></span>Set password</button>
+                <button class="rk-link" type="button" data-set="w.st=lock" data-rk-clear="wn">Cancel</button>
+                <p class="rk-foot">Your kit keeps working. Keep it somewhere safe.</p>
+                </div>
+                <div class="mk-stack" data-when="w.st=home" hidden>
+                <div class="mk-topbar"><h4 class="mk-topbar__title">All items</h4></div>
+                <div class="mk-list">
+                <div class="mk-row"><span class="mk-avatar mk-tint-0" aria-hidden="true">N</span><span class="mk-row__text"><span class="mk-row__title">Northwind Mail</span><span class="mk-row__sub">ada.park@northwind.example</span></span></div>
+                <div class="mk-row"><span class="mk-avatar mk-tint-5" aria-hidden="true">L</span><span class="mk-row__text"><span class="mk-row__title">Lakeside Library</span><span class="mk-row__sub">ada.park</span></span></div>
+                <div class="mk-row"><span class="mk-avatar mk-tint-0" aria-hidden="true">J</span><span class="mk-row__text"><span class="mk-row__title">Juniper Cloud</span><span class="mk-row__sub">ada.park@northwind.example</span></span></div>
+                </div>
+                </div>
+                </div>
+                </div>
+                </div>
+                <div class="mk-dialog" data-overlay="uw-offer" aria-labelledby="uw-offer-h" hidden>
+                <h4 class="mk-dialog__title" id="uw-offer-h">Your new master password is set</h4>
+                <p>Your Recovery Kit still opens this PC. If someone else may have seen it, you can make a new one.</p>
+                <div class="mk-dialog__actions"><button class="mk-btn mk-btn--primary" type="button" data-close>OK</button></div>
+                </div>
+                </div>
+                </div>
+                <figcaption class="mk-cap">
+                <span>Nuvori for Windows, with sample data.</span>
+                <button class="mk-reset" type="button" data-reset><span class="mi mi-start-over mi--sm" aria-hidden="true"></span>Start over</button>
+                </figcaption>
+                </figure>
+                <fieldset class="rk-scn" data-rk-targets="rk-uw">
+                <legend>Show another case</legend>
+                <div class="rk-scn__opts">
+                <button type="button" aria-pressed="true" data-rk-scn="w.paired=false">Not paired</button>
+                <button type="button" aria-pressed="false" data-rk-scn="w.paired=true">Paired with Ada's phone</button>
+                </div>
+                </fieldset>
+                <fieldset class="rk-scn">
+                <legend>Type a key for you</legend>
+                <div class="rk-scn__opts">
+                <button type="button" data-rk-fill="uw-key" data-rk-kit="pc">Ada's PC's kit</button>
+                <button type="button" data-rk-fill="uw-key" data-rk-kit="pc" data-rk-typo>With a typo</button>
+                <button type="button" data-rk-fill="uw-key" data-rk-kit="phone">Ada's phone's kit</button>
+                </div>
+                </fieldset>
+              </div>
+            </div>
+          </div>
+          <div class="fp-demo__parts">
+            <h4>What each part means</h4>
+            <dl class="fp-parts">
+              <div><dt>Use your Recovery Kit</dt><dd>Shown only on a device that has a kit. Wrong keys don't count toward the wrong-password wait.</dd></div>
+              <div><dt>This is a different Recovery Kit</dt><dd>The key is whole but belongs to another kit, for example another device's. The message gives the kit ID this device wants.</dd></div>
+              <div><dt>Set a new master password</dt><dd>At least 12 characters, typed twice, with the same strength check as at setup. Then the vault opens with it.</dd></div>
+              <div><dt>Managing phone in a group</dt><dd>Sets the new password for the group. The other devices ask for it the next time they open and sync.</dd></div>
+              <div><dt>Another device manages the group</dt><dd>The new password has to be set on the managing device first. While the screen stays open, it asks for that password as soon as it arrives.</dd></div>
+              <div><dt>A paired PC</dt><dd>A PC always uses the phone's master password, so the kit opens it as the password would. When the phone sets a new password, the PC asks for it.</dd></div>
+              <div><dt>Make a new Recovery Kit? / Your new master password is set</dt><dd>A one-time note afterwards: the kit still works, so make a new one if anyone else may have seen it.</dd></div>
+            </dl>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================== Backups ============================== -->
+      <section class="fp-section" id="backups" aria-labelledby="backups-h">
+        <h2 id="backups-h">Backups and the kit</h2>
+        <p class="fp-section__lead">While a kit is on, every backup the device makes opens with your master password and with the kit: Google Drive backups and the encrypted files you export. Backups made before the kit, or after you remove it, open with the password only.</p>
+
+        <div class="fp-demo" id="kit-restore">
+          <div class="fp-demo__intro">
+            <h3>Restore with your kit</h3>
+            <p>In the restore dialog, turn on Use Recovery Kit instead and type the key of the kit that was on when the backup was made. You review the backup before anything is replaced, as with a password. A restore keeps this device's own master password, so no new password is needed afterwards.</p>
+            <p>After a restore with a kit, Nuvori offers once to use that kit on this device too. That needs the key again and this device's master password.</p>
+            <p class="fp-try">Try it: Find backups, choose Ada Park, turn on Use Recovery Kit instead and type Ada's phone's key. Then try the other kit, and a backup made before the kit.</p>
+          </div>
+          <div class="fp-demo__mock">
+            <figure class="mk" data-mk id="rk-bk" data-state="b.st=idle; b.kit=false; b.pick=1; b.pw=; b.unl=; b.nokit=false; b.list=false" data-rk-derive="b.list=b.st:list|dl" data-rk-after="b.st=dl>1400>b.st=review" aria-label="Interactive example of Nuvori for Android, not the real app">
+            <div class="mk-phone">
+            <div class="mk-app mk-android">
+            <div class="mk-statusbar" aria-hidden="true"><span>10:24</span><span class="mk-statusbar__icons"><span class="mi mi-signal" aria-hidden="true"></span><span class="mi mi-wifi" aria-hidden="true"></span><span class="mi mi-battery" aria-hidden="true"></span></span></div>
+            <div class="mk-viewport">
+            <div class="mk-screen" data-screen="bk-main">
+            <div class="mk-appbar mk-appbar--back"><span class="mk-iconbtn" aria-hidden="true"><span class="mi mi-back" aria-hidden="true"></span></span><h4 class="mk-appbar__title">Backup and import</h4></div>
+            <div class="mk-body">
+            <h5 class="mk-section-title">Restore from Google Drive</h5>
+            <p class="mk-small mk-muted">Use a backup that Nuvori saved in your Google Drive. Sign in with the Google account of your old phone.</p>
+            <button class="mk-btn mk-btn--outline mk-btn--block" type="button" data-open="bk-google"><span class="mi mi-cloud" aria-hidden="true"></span>Find backups in Google Drive</button>
+            </div>
+            </div>
+            <div class="mk-screen" data-screen="bk-lock" hidden>
+            <div class="mk-body">
+            <div class="rk-card">
+            <div class="rk-brand"><img src="../../assets/logo-96.webp" alt="" width="40" height="40"><span><strong>NUVORI</strong><small>Yours, by design</small></span></div>
+            <h4 class="rk-title">Unlock vault</h4>
+            <p class="mk-small mk-muted">Enter the master password to unlock.</p>
+            <div class="mk-input-group"><label for="bk-unl">Master password</label><input class="mk-input" id="bk-unl" type="password" autocomplete="off" data-bind="b.unl"></div>
+            <button class="mk-btn mk-btn--primary mk-btn--block" type="button" data-unless="b.unl" disabled>Unlock</button>
+            <button class="mk-btn mk-btn--primary mk-btn--block" type="button" data-when="b.unl" data-set="b.unl=" data-tab="bk-home" data-open="bk-offer" data-open-when="b.kit" hidden>Unlock</button>
+            </div>
+            </div>
+            </div>
+            <div class="mk-screen" data-screen="bk-home" hidden>
+            <div class="mk-appbar"><img class="mk-logo" src="../../assets/logo-96.webp" alt="" width="32" height="32"><div class="mk-appbar__text"><h4 class="mk-appbar__title">Good morning</h4><span class="mk-appbar__sub">20 items in your vault</span></div></div>
+            <div class="mk-body"><h5 class="mk-section-title">Your vault</h5><div class="mk-tiles"><div class="mk-tile mk-tint-0"><span class="mk-tile__icon"><span class="mi mi-key" aria-hidden="true"></span></span><span class="mk-tile__count">7</span><span class="mk-tile__label">Passwords</span></div><div class="mk-tile mk-tint-1"><span class="mk-tile__icon"><span class="mi mi-card" aria-hidden="true"></span></span><span class="mk-tile__count">5</span><span class="mk-tile__label">Cards</span></div><div class="mk-tile mk-tint-2"><span class="mk-tile__icon"><span class="mi mi-codes" aria-hidden="true"></span></span><span class="mk-tile__count">4</span><span class="mk-tile__label">Codes</span></div></div></div>
+            </div>
+            </div>
+            <div class="mk-sheet" data-overlay="bk-google" aria-labelledby="bk-google-h" data-static hidden>
+            <h4 class="mk-sheet__title" id="bk-google-h">Google's own sign-in opens here</h4>
+            <div class="rk-card">
+            <p><span class="mk-provider">Google</span></p>
+            <p class="mk-small mk-muted">In the app, this is Google's screen, not Nuvori's. Choose the account your old phone backed up to.</p>
+            <button class="mk-row" type="button" data-set="b.st=list; b.kit=false; b.pw=" data-rk-clear="bk" data-close data-open="bk-dialog"><span class="mk-avatar mk-avatar--sm mk-avatar--neutral" aria-hidden="true">A</span><span class="mk-row__text"><span class="mk-row__title">Ada Park</span><span class="mk-row__sub">ada.park@northwind.example</span></span></button>
+            </div>
+            <div class="mk-dialog__actions"><button class="mk-btn mk-btn--text" type="button" data-close>Cancel</button></div>
+            </div>
+            <div class="mk-dialog" data-overlay="bk-dialog" aria-labelledby="bk-dialog-h" data-static hidden>
+            <h4 class="mk-dialog__title" id="bk-dialog-h"><span data-when="b.list">Restore a backup</span><span data-when="b.st=review" hidden>Replace this vault with the backup?</span></h4>
+            <div class="mk-stack" data-when="b.list">
+            <p>Choose a backup. It replaces this vault after you review it.</p>
+            <div role="radiogroup" aria-label="Backups">
+            <button class="mk-choice" type="button" role="radio" aria-checked="true" data-set="b.pick=1"><span class="rk-choice__text"><span class="rk-choice__title">Dec 3, 2026, 9:12 AM</span><span class="rk-choice__sub">1.8 MB</span></span></button>
+            <button class="mk-choice" type="button" role="radio" aria-checked="false" data-set="b.pick=2"><span class="rk-choice__text"><span class="rk-choice__title">Dec 2, 2026, 9:05 AM</span><span class="rk-choice__sub">1.8 MB</span></span></button>
+            </div>
+            <div class="mk-switch-row"><span id="bk-sw"><span class="mk-switch-row__title">Use Recovery Kit instead</span></span><button class="mk-switch" type="button" role="switch" aria-checked="false" aria-labelledby="bk-sw" data-toggle="b.kit" data-rk-clear="bk"></button></div>
+            <div class="mk-stack" data-when="b.kit" hidden>
+            <div class="mk-input-group"><label for="bk-key">Recovery Kit key</label><input class="mk-input rk-field" id="bk-key" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" data-rk-key="bk" data-rk-want="phone" data-rk-other="This backup needs the Recovery Kit with kit ID {id}."></div>
+            <div aria-live="polite"><div data-unless="bk.err"><p class="rk-hint" data-unless="bk.bad" data-text="bk.hint">0 of 28 characters</p><p class="rk-hint is-bad" data-when="bk.bad" data-text="bk.hint" hidden></p></div><p class="rk-err" data-when="bk.err" data-text="bk.err" hidden></p></div>
+            <p class="mk-small">Type the key from the Recovery Kit the backup was made with. You'll see what it holds before anything is replaced.</p>
+            </div>
+            <div class="mk-stack" data-unless="b.kit">
+            <div class="mk-input-group"><label for="bk-pw">Master password of the backup</label><input class="mk-input" id="bk-pw" type="password" autocomplete="off" data-bind="b.pw"></div>
+            <p class="mk-small">This is the master password of your old phone when the backup was made.</p>
+            </div>
+            </div>
+            <div class="mk-stack" data-when="b.st=review" hidden>
+            <p>The backup has 20 items, including 4 authenticators. It also has 2 groups, 2 photos and 2 passkeys.</p>
+            <p>Everything in this vault now is replaced, and you can't undo it.</p>
+            <p>Afterward, unlock with your current master password, not the backup's. Then turn on fingerprint or face unlock again.</p>
+            </div>
+            <div class="mk-dialog__actions">
+            <button class="mk-btn mk-btn--text" type="button" data-set="b.st=idle; b.pw=" data-close>Cancel</button>
+            <span data-when="b.st=list">
+            <span data-unless="b.kit"><button class="mk-btn mk-btn--primary" type="button" data-unless="b.pw" disabled>Check backup</button><button class="mk-btn mk-btn--primary" type="button" data-when="b.pw" data-set="b.pw=; b.st=dl" data-toast="Downloading the backup…" data-toast-tone="info" hidden>Check backup</button></span>
+            <span data-when="b.kit" hidden><span data-unless="b.nokit"><button class="mk-btn mk-btn--primary" type="button" data-unless="bk.ready" disabled>Check backup</button><button class="mk-btn mk-btn--primary" type="button" data-when="bk.ready" data-unless="bk.res=mine" data-rk-try="bk" data-rk-toast hidden>Check backup</button><button class="mk-btn mk-btn--primary" type="button" data-when="bk.res=mine" data-set="b.st=dl" data-toast="Downloading the backup…" data-toast-tone="info" hidden>Check backup</button></span><span data-when="b.nokit" hidden><button class="mk-btn mk-btn--primary" type="button" data-unless="bk.ready" disabled>Check backup</button><button class="mk-btn mk-btn--primary" type="button" data-when="bk.ready" data-toast="This backup was made without a Recovery Kit. Use the master password it was made with." data-toast-tone="err" hidden>Check backup</button></span></span>
+            </span>
+            <span data-when="b.st=dl" hidden><button class="mk-btn mk-btn--primary" type="button" disabled>Check backup</button></span>
+            <span data-when="b.st=review" hidden><button class="mk-btn mk-btn--primary" type="button" data-set="b.st=done" data-close data-tab="bk-lock" data-toast="Backup restored. Unlock with your current master password, not the backup's. Then turn on fingerprint or face unlock again. If you use other devices, reconnect them in Devices &amp; sync.">Replace vault</button></span>
+            </div>
+            </div>
+            <div class="mk-dialog" data-overlay="bk-offer" aria-labelledby="bk-offer-h" hidden>
+            <h4 class="mk-dialog__title" id="bk-offer-h">Use this Recovery Kit on this device too?</h4>
+            <p>The backup opened with a Recovery Kit. Type its key again with your master password, and it opens this device too.</p>
+            <div class="mk-dialog__actions"><button class="mk-btn mk-btn--text" type="button" data-close>Not now</button><button class="mk-btn mk-btn--primary" type="button" data-close data-toast="In this example, Add kit is shown in Make a kit, above, under Add a kit you already have." data-toast-tone="info">Add kit</button></div>
+            </div>
+            <div class="mk-gesture" aria-hidden="true"></div>
+            </div>
+            </div>
+            <figcaption class="mk-cap">
+            <span>Nuvori for Android, with sample data.</span>
+            <button class="mk-reset" type="button" data-reset><span class="mi mi-start-over mi--sm" aria-hidden="true"></span>Start over</button>
+            </figcaption>
+            </figure>
+            <fieldset class="rk-scn" data-rk-targets="rk-bk">
+            <legend>Show another case</legend>
+            <div class="rk-scn__opts">
+            <button type="button" aria-pressed="true" data-rk-scn="b.nokit=false">Backup made while the kit was on</button>
+            <button type="button" aria-pressed="false" data-rk-scn="b.nokit=true">Backup made before the kit</button>
+            </div>
+            </fieldset>
+            <fieldset class="rk-scn">
+            <legend>Type a key for you</legend>
+            <div class="rk-scn__opts">
+            <button type="button" data-rk-fill="bk-key" data-rk-kit="phone">Ada's phone's kit</button>
+            <button type="button" data-rk-fill="bk-key" data-rk-kit="phone" data-rk-typo>With a typo</button>
+            <button type="button" data-rk-fill="bk-key" data-rk-kit="pc">Ada's PC's kit</button>
+            </div>
+            </fieldset>
+          </div>
+          <div class="fp-demo__parts">
+            <h4>What each part means</h4>
+            <dl class="fp-parts">
+              <div><dt>Use Recovery Kit instead</dt><dd>Swaps the backup's password for the kit's key. On Windows, Use the backup password instead swaps back.</dd></div>
+              <div><dt>This backup needs the Recovery Kit with kit ID …</dt><dd>The backup was made with another kit.</dd></div>
+              <div><dt>This backup was made without a Recovery Kit</dt><dd>Use the master password it was made with.</dd></div>
+              <div><dt>Check a backup</dt><dd>Checks with your master password. A backup that opens only with its kit can be checked only by restoring it with the kit.</dd></div>
+              <div><dt>This PC's Recovery Kit changed</dt><dd>On Windows, after you make, replace or remove a kit, Google Drive backup asks for your master password once to keep backing up.</dd></div>
+            </dl>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================== Check, replace, remove ============================== -->
+      <section class="fp-section" id="manage" aria-labelledby="manage-h">
+        <h2 id="manage-h">Check, replace or remove</h2>
+        <p class="fp-section__lead">Once a kit is on, the same section offers three things. Try them in <a href="#make-kit">the example above</a>.</p>
+        <div class="rk-prose">
+          <dl class="fp-parts">
+            <div><dt>Check my kit</dt><dd>Type the key to check that it opens this device. No password is needed, and nothing changes.</dd></div>
+            <div><dt>Make a new kit</dt><dd>Needs your master password. Once the new kit is saved, the old one no longer opens this device or future backups. The device's older Google Drive backups are deleted once the next backup is up, so the old kit can't open them. Backup files you exported before still open with the old kit: delete them if it may be lost.</dd></div>
+            <div><dt>Remove kit</dt><dd>Needs your master password. The kit no longer opens this device, and backups made from then on won't open with it. Older Google Drive backups go the same way.</dd></div>
+            <div><dt>If a kit stops matching</dt><dd>If the kit data on a device no longer matches its vault, Nuvori removes it at the next unlock and says so once. Make a new kit if you want one.</dd></div>
+          </dl>
+        </div>
+      </section>
+
+      <!-- ============================== Per device ============================== -->
+      <section class="fp-section" id="per-device" aria-labelledby="per-device-h">
+        <h2 id="per-device-h">One kit per device</h2>
+        <p class="fp-section__lead">A kit belongs to the device that made it. Your phone's kit doesn't open your PC, and the other way round.</p>
+        <ul class="rk-list">
+          <li>Each phone, tablet and PC that wants a kit makes its own. Nothing about kits syncs.</li>
+          <li>In a sync group, all devices still share one master password. A kit on the managing phone sets the new password for the group; on another device, the kit opens the way, and the managing device sets the password.</li>
+          <li>On a new phone, a backup made with your old phone's kit opens with that kit. Then add it, or make a new kit for the new phone.</li>
+        </ul>
+      </section>
+
+      <!-- ============================== Safety ============================== -->
+      <section class="fp-section" id="safety" aria-labelledby="safety-h">
+        <h2 id="safety-h">Keeping it safe</h2>
+        <p class="fp-section__lead">The kit is as strong as where you keep it.</p>
+        <ul class="rk-list">
+          <li>Keep it on paper somewhere safe, like your passport. Don't photograph it, email it or store it in a notes app.</li>
+          <li>Printing to PDF makes a file that opens your vault. Print on paper.</li>
+          <li>The apps never offer to copy, share or save the key, and they hide the kit screens from screenshots.</li>
+          <li>Nuvori never asks for your Recovery Kit except on its own lock screen or restore screen. No person, email or website from Nuvori will ever ask for it. If anything else asks, don't type it, and make a new kit.</li>
+          <li>If you lose the paper, or someone may have seen it, make a new kit.</li>
+        </ul>
+      </section>
+
+      <section class="fp-next" aria-labelledby="next-h">
+        <h2 id="next-h">Next</h2>
+        <p>Back to <a href="../setup-and-sync/#forgot">Forgot your master password</a> and <a href="../setup-and-sync/#backups">Backups</a> on the setup and sync page. The <a href="../../faq/">FAQ</a> answers the why, and <a href="../../#download">the download section</a> has the apps.</p>
+      </section>
+    </div>
+  </main>
+
+  <footer class="foot">
+    <div class="wrap foot__inner">
+      <div class="foot__brand">
+        <a class="brand" href="../../"><img src="../../assets/logo-96.webp" alt="" width="30" height="30" loading="lazy" decoding="async">Nuvori</a>
+        <p>Yours, by design.</p>
+      </div>
+      <nav class="foot__nav" aria-label="Footer">
+        <div>
+          <p class="foot__head">Guides</p>
+          <ul>
+            <li><a href="../../features/">Features</a></li>
+            <li><a href="../../browsers/">Browsers</a></li>
+            <li><a href="../../import-passwords/">Import passwords</a></li>
+            <li><a href="../../android/">Android</a></li>
+          </ul>
+        </div>
+        <div>
+          <p class="foot__head">Help</p>
+          <ul>
+            <li><a href="../../faq/">FAQ</a></li>
+            <li><a href="https://github.com/santoshkanumuri/vault_apk_windows/issues" target="_blank" rel="noopener">Report an issue</a></li>
+            <li><a href="https://docs.google.com/forms/d/e/1FAIpQLSeRYpiuXKW2HwlzFx-wK_J8wFL1630JriA-IfdmaA2KCeuSaw/viewform" target="_blank" rel="noopener">Join testing</a></li>
+          </ul>
+        </div>
+        <div>
+          <p class="foot__head">Nuvori</p>
+          <ul>
+            <li><a href="../../#download">Download</a></li>
+            <li><a href="../../privacy/">Privacy policy</a></li>
+            <li><a href="../../terms/">Terms of service</a></li>
+            <li><a href="https://github.com/santoshkanumuri/vault_apk_windows">Windows app on GitHub</a></li>
+            <li><a href="https://github.com/santoshkanumuri/vault_apk">Android app on GitHub</a></li>
+          </ul>
+        </div>
+      </nav>
+      <p class="foot__fine">© <span data-year>2026</span> Nuvori. Microsoft Store, Google Play, Wear OS and the browser names on this site are trademarks of their owners.</p>
+    </div>
+  </footer>
+
+  <div class="snack" id="snack" role="status" aria-live="polite"></div>
+  <script src="../../site.js?v=20261123" defer></script>
+  <script src="../mock.js?v=20261203" defer></script>
+  <script src="recovery-kit.js?v=20261203" defer></script>
+</body>
+</html>

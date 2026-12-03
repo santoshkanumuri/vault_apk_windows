@@ -83,9 +83,12 @@ fn random_token() -> Cloud<String> {
     Ok(URL_SAFE_NO_PAD.encode(bytes))
 }
 
-fn sign_in_url(client_id: &str, redirect: &str, challenge: &str, state: &str) -> String {
+/// `hint` preselects that Google account on Google's page (`login_hint`); the user can still pick
+/// another one, so the caller checks the account after sign-in (`drive_account.rs`).
+fn sign_in_url(client_id: &str, redirect: &str, challenge: &str, state: &str, hint: Option<&str>) -> String {
+    let hint = hint.map(str::trim).filter(|hint| !hint.is_empty()).map(|hint| format!("&login_hint={}", percent(hint))).unwrap_or_default();
     format!(
-        "{AUTH_URL}?client_id={}&redirect_uri={}&response_type=code&scope={}&code_challenge={challenge}&code_challenge_method=S256&state={state}&access_type=offline&prompt=consent",
+        "{AUTH_URL}?client_id={}&redirect_uri={}&response_type=code&scope={}&code_challenge={challenge}&code_challenge_method=S256&state={state}&access_type=offline&prompt=consent{hint}",
         percent(client_id),
         percent(redirect),
         percent(SCOPE),
@@ -115,15 +118,39 @@ fn answer(mut stream: TcpStream, response: &str) {
     let _ = stream.flush();
 }
 
-/// A finished sign-in: the token that renews access, and the account's email address.
+/// A finished sign-in: the token that renews access, and who signed in. Dropping it zeroizes the token.
 pub struct SignedIn {
     pub refresh_token: Zeroizing<String>,
-    pub account: String,
+    pub user: DriveUser,
 }
 
-/// Signs in through the system browser. `open` gets the Google address to show. Returns
-/// `Ok(None)` when `cancel` is set or the user does not finish in time.
-pub fn sign_in(cancel: &AtomicBool, open: impl FnOnce(&str) -> bool) -> Cloud<Option<SignedIn>> {
+/// The signed-in Google account as Drive reports it: the email (trimmed, "" when Google sent
+/// none) and `permissionId` as a stable account ID ("" when missing or not of the usual shape).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct DriveUser {
+    pub email: String,
+    pub id: String,
+}
+
+impl DriveUser {
+    /// What the app shows and saves as the account: the email, or "Google account" without one.
+    pub fn label(&self) -> &str {
+        if self.email.is_empty() { "Google account" } else { &self.email }
+    }
+}
+
+fn parse_user(json: &serde_json::Value) -> DriveUser {
+    let id = json["user"]["permissionId"].as_str().unwrap_or_default();
+    DriveUser {
+        email: json["user"]["emailAddress"].as_str().unwrap_or_default().trim().to_owned(),
+        id: if crate::drive_account_rules::valid_id(id) { id.to_owned() } else { String::new() },
+    }
+}
+
+/// Signs in through the system browser. `open` gets the Google address to show; `hint` is the
+/// account to preselect there. Returns `Ok(None)` when `cancel` is set or the user does not finish
+/// in time.
+pub fn sign_in(cancel: &AtomicBool, hint: Option<&str>, open: impl FnOnce(&str) -> bool) -> Cloud<Option<SignedIn>> {
     let (client_id, client_secret) = client().ok_or_else(|| CloudError::Other("not set up".into()))?;
     let listener = TcpListener::bind("127.0.0.1:0").map_err(|error| CloudError::Other(error.to_string()))?;
     listener.set_nonblocking(true).map_err(|error| CloudError::Other(error.to_string()))?;
@@ -131,7 +158,7 @@ pub fn sign_in(cancel: &AtomicBool, open: impl FnOnce(&str) -> bool) -> Cloud<Op
     let redirect = format!("http://127.0.0.1:{port}");
     let (verifier, state) = (random_token()?, random_token()?);
     let challenge = URL_SAFE_NO_PAD.encode(Sha256::digest(verifier.as_bytes()));
-    if !open(&sign_in_url(client_id, &redirect, &challenge, &state)) {
+    if !open(&sign_in_url(client_id, &redirect, &challenge, &state, hint)) {
         return Err(CloudError::Other("the browser did not open".into()));
     }
     let deadline = Instant::now() + SIGN_IN_WAIT;
@@ -150,7 +177,8 @@ pub fn sign_in(cancel: &AtomicBool, open: impl FnOnce(&str) -> bool) -> Cloud<Op
         let request = String::from_utf8_lossy(&buffer[..read]);
         match redirect_answer(request.lines().next().unwrap_or_default()) {
             Some(Ok((code, returned))) if returned == state => {
-                answer(stream, &browser_page("Google Drive is connected", "You can close this tab and go back to Nuvori."));
+                // Answered before Nuvori checks the account, so the page never says "connected" and never names an account.
+                answer(stream, &browser_page("Sign-in finished", "Go back to Nuvori to finish. You can close this tab."));
                 break code;
             }
             Some(Err(_)) => {
@@ -180,8 +208,8 @@ pub fn sign_in(cancel: &AtomicBool, open: impl FnOnce(&str) -> bool) -> Cloud<Op
     drive.access = tokens["access_token"].as_str().map(|token| {
         (Zeroizing::new(token.to_owned()), Instant::now() + Duration::from_secs(tokens["expires_in"].as_u64().unwrap_or(3600).saturating_sub(60)))
     });
-    let account = drive.account()?;
-    Ok(Some(SignedIn { refresh_token, account }))
+    let user = drive.user()?;
+    Ok(Some(SignedIn { refresh_token, user }))
 }
 
 /// Tells Google to end this PC's access. Best effort; the local token is deleted either way.
@@ -262,13 +290,14 @@ impl GoogleDrive {
         }
     }
 
-    /// The email address of the signed-in Google account.
-    pub fn account(&mut self) -> Cloud<String> {
+    /// The signed-in Google account: its email address and Drive's `permissionId`, from the same
+    /// `about` call the `drive.appdata` permission already allows.
+    pub fn user(&mut self) -> Cloud<DriveUser> {
         let json: serde_json::Value = self
-            .send(&mut |agent, bearer| agent.get(ABOUT_URL).query("fields", "user(emailAddress)").set("Authorization", bearer).call())?
+            .send(&mut |agent, bearer| agent.get(ABOUT_URL).query("fields", "user(emailAddress,permissionId)").set("Authorization", bearer).call())?
             .into_json()
             .map_err(|error| CloudError::Other(error.to_string()))?;
-        Ok(json["user"]["emailAddress"].as_str().unwrap_or("Google account").to_owned())
+        Ok(parse_user(&json))
     }
 }
 
@@ -394,7 +423,7 @@ mod tests {
 
     #[test]
     fn the_sign_in_address_asks_only_for_the_app_folder() {
-        let url = sign_in_url("client.apps.example", "http://127.0.0.1:5123", "challenge", "state-1");
+        let url = sign_in_url("client.apps.example", "http://127.0.0.1:5123", "challenge", "state-1", None);
         let query: std::collections::HashMap<String, String> =
             url::Url::parse(&url).unwrap().query_pairs().into_owned().collect();
         assert_eq!(query["scope"], "https://www.googleapis.com/auth/drive.appdata", "no access to the user's other files");
@@ -404,6 +433,30 @@ mod tests {
         assert_eq!(query["access_type"], "offline");
         assert_eq!((query["client_id"].as_str(), query["state"].as_str()), ("client.apps.example", "state-1"));
         assert!(url.starts_with("https://accounts.google.com/"));
+        assert!(!query.contains_key("login_hint"), "no account is suggested without one");
+        assert_eq!(sign_in_url("c", "http://127.0.0.1:1", "x", "s", Some("  ")), sign_in_url("c", "http://127.0.0.1:1", "x", "s", None));
+    }
+
+    /// One Google account for Drive sync: Connect preselects the group's account and still asks for consent.
+    #[test]
+    fn the_sign_in_address_preselects_the_expected_account() {
+        let url = sign_in_url("client.apps.example", "http://127.0.0.1:5123", "challenge", "state-1", Some("Ada+drive@Example.com"));
+        let query: std::collections::HashMap<String, String> =
+            url::Url::parse(&url).unwrap().query_pairs().into_owned().collect();
+        assert_eq!(query["login_hint"], "Ada+drive@Example.com", "percent-encoded, so '+' and '@' arrive as typed");
+        assert!(url.contains("login_hint=Ada%2Bdrive%40Example.com"));
+        assert_eq!((query["prompt"].as_str(), query["scope"].as_str()), ("consent", "https://www.googleapis.com/auth/drive.appdata"));
+    }
+
+    #[test]
+    fn drive_reports_the_email_and_a_stable_account_id() {
+        let user = parse_user(&serde_json::json!({"user": {"emailAddress": " ada@example.com ", "permissionId": "01234567890123456789"}}));
+        assert_eq!(user, DriveUser { email: "ada@example.com".into(), id: "01234567890123456789".into() });
+        assert_eq!(user.label(), "ada@example.com");
+        let missing = parse_user(&serde_json::json!({"user": {}}));
+        assert_eq!(missing, DriveUser::default());
+        assert_eq!(missing.label(), "Google account", "as before: the card still shows something");
+        assert_eq!(parse_user(&serde_json::json!({"user": {"emailAddress": "ada@example.com", "permissionId": "not an id"}})).id, "");
     }
 
     #[test]

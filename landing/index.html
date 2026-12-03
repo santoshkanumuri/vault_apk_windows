@@ -30,7 +30,7 @@
   <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
   <link rel="manifest" href="site.webmanifest">
   <link rel="preload" href="assets/fonts/atkinson-hyperlegible-next.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="site.css?v=20261123">
+  <link rel="stylesheet" href="site.css?v=20261203">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
@@ -120,6 +120,7 @@
     <div class="wrap top__inner">
       <a class="brand" href="./" aria-current="page"><img src="assets/logo-96.webp" alt="" width="30" height="30">Nuvori</a>
       <nav class="top__nav" aria-label="Site">
+        <a href="features/">Features</a>
         <a href="browsers/">Browsers</a>
         <a href="import-passwords/">Import</a>
         <a href="android/">Android</a>
@@ -283,7 +284,7 @@
               <li>Unlocks with Windows Hello, once you turn it on.</li>
               <li>Searches your vault from any app with <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Space</kbd>.</li>
               <li>Offers your passkeys in the Windows 11 passkey prompt (Microsoft Store version).</li>
-              <li>Imports a KeePass or KeePassXC database.</li>
+              <li>Imports password exports from browsers and other password managers, and KeePass or KeePassXC databases. <a href="import-passwords/">How to import</a></li>
             </ul>
           </section>
           <section aria-labelledby="h-app-ext">
@@ -325,7 +326,7 @@
         </header>
         <ul class="limits">
           <li><strong>No Mac, iPhone, iPad or Linux</strong><span>And no Safari. The extension works only on Windows, next to Nuvori for Windows.</span></li>
-          <li><strong>No master password reset</strong><span>Nobody can reset a forgotten master password, including the developer. Keep a copy somewhere safe, for example on paper at home.</span></li>
+          <li><strong>No master password recovery</strong><span>Nobody can look up a forgotten master password, including the developer. While your fingerprint, face or Windows Hello still unlocks Nuvori, you can set a new one. Otherwise it can't be recovered. Keep a copy somewhere safe, for example on paper at home. <a href="faq/#forgot-master-password">I forgot my master password. What can I do?</a></span></li>
           <li><strong>No independent audit yet</strong><span>Nuvori has not had an independent security audit, and one developer builds it with AI coding tools. <a href="faq/#why-trust-nuvori">Why trust a new password manager?</a></span></li>
           <li><strong>No filling on plain HTTP</strong><span>The extension fills only on HTTPS pages.</span></li>
           <li><strong>No passkeys in the extension</strong><span>On Windows 11, the Microsoft Store version offers your passkeys in the Windows passkey prompt instead.</span></li>
@@ -401,7 +402,7 @@
         </details>
         <details class="qa">
           <summary><span class="qa__q">Can I bring my passwords from another app?</span><span class="faq__plus" aria-hidden="true"></span></summary>
-          <div class="faq__body"><p>Yes. Nuvori for Android imports CSV exports from Chrome, Brave, Edge, Firefox, Safari, 1Password, LastPass, Dashlane and Bitwarden, and Bitwarden JSON exports. Nuvori for Windows imports KeePass databases. Delete the export file after the import. <a href="import-passwords/">Step by step</a></p></div>
+          <div class="faq__body"><p>Yes. Nuvori for Windows and Nuvori for Android both import CSV exports from Chrome, Brave, Edge, Firefox, Safari, 1Password, LastPass, Dashlane and Bitwarden, and Bitwarden JSON exports. 2FA codes and folders come along, and so do the cards in a Bitwarden JSON export. Nuvori for Windows also imports KeePass databases. Delete the export file after the import. <a href="import-passwords/">Step by step</a></p></div>
         </details>
         <details class="qa">
           <summary><span class="qa__q">How many devices can share one vault?</span><span class="faq__plus" aria-hidden="true"></span></summary>
@@ -422,6 +423,7 @@
         <div>
           <p class="foot__head">Guides</p>
           <ul>
+            <li><a href="features/">Features</a></li>
             <li><a href="browsers/">Browsers</a></li>
             <li><a href="import-passwords/">Import passwords</a></li>
             <li><a href="android/">Android</a></li>

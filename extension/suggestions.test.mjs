@@ -441,6 +441,28 @@ test("locked, offline and empty states are shown with their own message", async 
   }
 });
 
+test("Most used: the login the app marks gets a flame named Most used after its title, and only that one", async () => {
+  const state = await page({ reply: (message) => message.action === "inline_query"
+    ? { status: "ok", accounts: [{ id: "a", title: "Work", username: "alice", mostUsed: true, passkey: true }, { id: "b", title: "Home", username: "bob" }] }
+    : { status: "none" } });
+  await state.focus(state.password);
+  const [dropdown] = state.hosts();
+  const options = state.inside(dropdown).filter((node) => node.attrs.role === "option");
+  const marks = state.inside(dropdown).filter((node) => node.attrs.role === "img");
+  assert.equal(marks.length, 1);
+  assert.equal(marks[0].attrs["aria-label"], "Most used");
+  assert.ok(options[0].contains(marks[0]) && !options[1].contains(marks[0]));
+  // Inline SVG, hidden from screen readers itself: the mark's own label names it.
+  const [svg] = [...marks[0].descendants()];
+  assert.equal(svg.tagName, "SVG");
+  assert.equal(svg.attrs["aria-hidden"], "true");
+  // The title still reads as before, beside the passkey tag.
+  assert.match(textOf(options[0]), /Work/);
+  assert.match(textOf(options[0]), /Passkey/);
+  assert.equal(options[0].children[1].children[0].className, "title-line");
+  assert.equal(options[1].children[1].children[0].className, "title");
+});
+
 test("a site with no saved login gets no popup on focus; the Down key asks for the list", async () => {
   const state = await page({ reply: (message) => message.action === "inline_query" ? { status: "ok", accounts: [] } : { status: "none" } });
   await state.focus(state.password);
@@ -1202,6 +1224,37 @@ test("login_edit: the save card's username can be corrected before saving", asyn
   state.clock.now += 450;
   await state.click(state.find(card, (node) => node.attrs["data-decision"] === "save"));
   assert.equal(state.requests.find((request) => request.action === "inline_approve").username, "fixed-user");
+});
+
+test("the save card shows the username full width and takes an optional new password", async () => {
+  const prompt = { ...savePrompt, canTitle: false, canEditUsername: true, canEditPassword: true };
+  const state = await page({ reply: (message) => message.action === "inline_pending" ? { status: "ok", prompt } : { status: "saved" } });
+  const [card] = state.hosts();
+  const username = state.find(card, (node) => node.tagName === "INPUT" && node.attrs["aria-label"] === "Username");
+  assert.equal(username.parentElement.className, "name", "the username sits under its label, not in a narrow column");
+  const password = state.find(card, (node) => node.tagName === "INPUT" && node.attrs.type === "password");
+  assert.ok(password, "a password field");
+  assert.equal(password.value, "", "the captured password is never shown");
+  assert.equal(state.find(card, (node) => node.tagName === "DL"), undefined, "no read-only rows when both can be edited");
+  password.value = "corrected-secret";
+  state.clock.now += 450;
+  await state.click(state.find(card, (node) => node.attrs["data-decision"] === "save"));
+  const approve = state.requests.find((request) => request.action === "inline_approve");
+  assert.equal(approve.password, "corrected-secret");
+  assert.equal(password.value, "", "the typed password is cleared after Save");
+});
+
+test("an empty password field sends no password, and an older prompt keeps the masked row", async () => {
+  const state = await page({ reply: (message) => message.action === "inline_pending" ? { status: "ok", prompt: { ...savePrompt, canEditPassword: true } } : { status: "saved" } });
+  const [card] = state.hosts();
+  state.clock.now += 450;
+  await state.click(state.find(card, (node) => node.attrs["data-decision"] === "save"));
+  assert.equal("password" in state.requests.find((request) => request.action === "inline_approve"), false);
+
+  const older = await page({ reply: (message) => message.action === "inline_pending" ? { status: "ok", prompt: savePrompt } : { status: "saved" } });
+  const [oldCard] = older.hosts();
+  assert.equal(older.find(oldCard, (node) => node.tagName === "INPUT" && node.attrs.type === "password"), undefined);
+  assert.match(textOf(oldCard.closedRoot), /••••••••/);
 });
 
 test("frames: a sign-in frame reports its login field with a one-time code and fills only what the extension sends", async () => {

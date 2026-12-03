@@ -1,0 +1,79 @@
+/* Recovery Kit page: page-only parts. The shared look comes from ../mock.css. */
+
+/* Two devices side by side, stacked on narrow screens. */
+.rk-duo { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; align-items: start; }
+.rk-duo > div { min-width: 0; }
+.rk-duo__label { margin: 0 0 10px; color: var(--muted); font-size: .9375rem; font-weight: 700; text-align: center; }
+@media (min-width: 900px) {
+  .rk-duo { grid-template-columns: minmax(300px, 360px) minmax(0, 1fr); }
+}
+
+/* Buttons beside an example: other cases, and typing a key for you. Shown only with JavaScript. */
+.rk-scn { display: none; margin-top: 18px; padding: 0; border: 0; }
+.rk-ready .rk-scn { display: block; }
+.rk-scn legend { margin-bottom: 8px; color: var(--muted); font-size: .9375rem; font-weight: 700; }
+.rk-scn__opts { display: flex; flex-wrap: wrap; gap: 8px; }
+.rk-scn button { min-height: 40px; padding: 6px 14px; border: 1px solid var(--stone-strong); border-radius: 999px; background: var(--surface); color: var(--text); font: inherit; font-size: .9375rem; cursor: pointer; }
+.rk-scn button[aria-pressed="true"] { border-color: var(--leaf); box-shadow: inset 0 0 0 1px var(--leaf); }
+.rk-scn button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* The key in 7 numbered groups of 4, two to a row, as both apps show it. */
+.rk-key { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; margin: 0; padding: 14px 16px; border: 1px solid var(--mk-hairline); border-radius: 14px; background: var(--mk-surface); list-style: none; }
+.rk-group { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.rk-group__n { width: 1em; color: var(--mk-muted); font-size: .75rem; font-weight: 600; }
+.rk-group__v { font-family: ui-monospace, "Cascadia Mono", Consolas, "Roboto Mono", monospace; font-size: 1.25rem; font-weight: 600; letter-spacing: .12em; }
+.rk-key:empty { display: none; }
+.rk-nojs { color: var(--muted); font-size: .9375rem; }
+.rk-ready .rk-nojs { display: none; }
+
+/* A key field: monospace, upper case as typed, with the count or the problem under it. */
+.rk-field { font-family: ui-monospace, "Cascadia Mono", Consolas, "Roboto Mono", monospace; letter-spacing: .06em; text-transform: uppercase; }
+.rk-hint { min-height: 1.3em; color: var(--mk-muted); font-size: 12px; }
+.rk-hint.is-bad, .rk-err { color: var(--mk-err); font-size: 12px; }
+
+/* Android: the settings section and the centred lock and new-password cards */
+.rk-section { display: grid; gap: 10px; }
+.rk-card { display: grid; gap: 12px; padding: 16px; border: 1px solid var(--mk-hairline); border-radius: 16px; background: var(--mk-surface); }
+.rk-brand { display: flex; align-items: center; gap: 12px; }
+.rk-brand img { border-radius: 10px; }
+.rk-brand strong { display: block; font-size: .75rem; letter-spacing: .12em; }
+.rk-brand small { display: block; color: var(--mk-muted); font-size: .8125rem; }
+.rk-title { font-size: 1.375rem; font-weight: 600; line-height: 1.25; }
+
+/* Windows: the screens without the sidebar (lock screen and its choices) */
+.rk-auth { display: grid; gap: 14px; width: min(100%, 26rem); margin: auto; padding: 20px 4px; }
+.rk-auth__head { display: grid; gap: 6px; text-align: center; }
+.rk-auth__head h4 { font-size: 1.25rem; font-weight: 600; }
+.rk-auth__head p, .rk-foot { color: var(--mk-muted); }
+.rk-foot { font-size: 12px; text-align: center; }
+.rk-choices { display: grid; gap: 8px; }
+.rk-choice { display: grid; grid-template-columns: 36px minmax(0, 1fr) 16px; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 10px 12px; border: 1px solid var(--mk-hairline); border-radius: 8px; background: var(--mk-surface); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.rk-choice:hover { border-color: var(--mk-outline); }
+.rk-choice:focus-visible { outline: 2px solid var(--mk-primary); outline-offset: 2px; }
+.rk-choice__icon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 8px; background: var(--mk-surface-2); color: var(--mk-primary); }
+.rk-choice__icon.is-danger { color: var(--mk-err); }
+.rk-choice__text { display: grid; gap: 2px; min-width: 0; }
+.rk-choice__title { font-weight: 600; }
+.rk-choice__sub { color: var(--mk-muted); font-size: 12px; }
+.rk-link { justify-self: center; min-height: 36px; padding: 4px 8px; border: 0; background: none; color: var(--mk-primary); font: inherit; font-size: 13px; text-decoration: underline; text-underline-offset: .2em; cursor: pointer; }
+
+/* The printed page: a sheet with the example kits, marked DEMO. */
+.rk-papers { display: grid; gap: 24px; }
+@media (min-width: 900px) { .rk-papers { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.rk-paper { position: relative; display: grid; gap: 12px; padding: 28px 24px; border: 1px solid var(--stone-strong); border-radius: 4px; background: var(--surface); color: var(--text); box-shadow: 0 1px 0 var(--stone), 0 10px 30px rgb(0 0 0 / .08); overflow: hidden; }
+.rk-paper h3 { font-size: 1.25rem; }
+.rk-paper h4 { margin-top: 4px; font-size: 1rem; }
+.rk-paper p { font-size: .9375rem; }
+.rk-paper dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 14px; margin: 0; }
+.rk-paper dt { color: var(--muted); }
+.rk-paper dd { margin: 0; font-weight: 600; }
+.rk-paper .rk-key { --mk-hairline: var(--stone-strong); --mk-surface: transparent; --mk-muted: var(--muted); }
+.rk-paper__label { color: var(--muted); font-size: .875rem; font-weight: 700; }
+.rk-stamp { position: absolute; top: 18px; right: -34px; padding: 4px 40px; background: var(--leaf); color: var(--on-leaf); font-size: .8125rem; font-weight: 700; letter-spacing: .2em; transform: rotate(35deg); }
+
+/* Text-only sections */
+.rk-prose, .rk-list { max-width: 42rem; margin-top: 20px; }
+.rk-list { padding-left: 1.3em; }
+.rk-list li { margin: 7px 0; }
+.rk-caption { max-width: 42rem; margin-top: 14px; color: var(--muted); font-size: 1rem; }
+.rk-papers { margin-top: 24px; }

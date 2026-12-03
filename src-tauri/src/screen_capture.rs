@@ -125,10 +125,22 @@ impl ScreenCapture {
     }
 }
 
+/// Set while a Recovery Kit key or kit field is on screen (Recovery Kit spec 7.3): every window is
+/// hidden from capture then, even when the user allowed screenshots. Not saved.
+static KIT_ON_SCREEN: AtomicBool = AtomicBool::new(false);
+
 /// Whether a window opened now should be hidden from capture. Protected until the setting is
 /// loaded, so a window opened early in start-up is never shown unprotected.
 pub fn protect(app: &AppHandle) -> bool {
-    app.try_state::<ScreenCapture>().is_none_or(|capture| capture.protects())
+    KIT_ON_SCREEN.load(Ordering::SeqCst) || app.try_state::<ScreenCapture>().is_none_or(|capture| capture.protects())
+}
+
+/// Hides every window from capture while a Recovery Kit is on screen, whatever the setting says;
+/// `false` puts the user's choice back. Changes no saved setting.
+pub fn force_for_recovery_kit(app: &AppHandle, on: bool) {
+    if KIT_ON_SCREEN.swap(on, Ordering::SeqCst) != on {
+        apply_to_all(app);
+    }
 }
 
 /// Applies the current choice to every open Nuvori window.

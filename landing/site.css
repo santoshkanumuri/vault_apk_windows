@@ -126,9 +126,10 @@ button { font: inherit; color: inherit; }
 }
 .theme { visibility: hidden; }
 .js .theme { visibility: visible; }
-@media (max-width: 760px) {
+/* Five links: below 800 px they take their own row; 16 px gaps keep them on one line down to 360 px. */
+@media (max-width: 800px) {
   .top__inner { grid-template-columns: 1fr auto auto; gap: 8px 12px; }
-  .top__nav { grid-column: 1 / -1; grid-row: 2; gap: 0 20px; }
+  .top__nav { grid-column: 1 / -1; grid-row: 2; gap: 0 16px; }
   .top__nav a { font-size: .9375rem; }
 }
 

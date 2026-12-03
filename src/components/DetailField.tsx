@@ -5,7 +5,7 @@ import { cx } from "../lib/format";
 import { IconButton } from "./Button";
 import { codeText } from "../strings";
 
-export function CopyButton({ value, label, secret, message, size = "md", variant = "ghost" }: { value: string | (() => Promise<string | null> | string | null); label: string; secret?: boolean; message?: string; size?: "sm" | "md"; variant?: "ghost" | "secondary" }) {
+export function CopyButton({ value, label, secret, message, size = "md", variant = "ghost", onCopied }: { value: string | (() => Promise<string | null> | string | null); label: string; secret?: boolean; message?: string; size?: "sm" | "md"; variant?: "ghost" | "secondary"; onCopied?: () => void }) {
   const copy = useCopy();
   const [done, setDone] = useState(false);
   return (
@@ -14,6 +14,7 @@ export function CopyButton({ value, label, secret, message, size = "md", variant
         event.stopPropagation();
         if (await copy(value, { label, secret, message })) {
           setDone(true);
+          onCopied?.();
           window.setTimeout(() => setDone(false), 1400);
         }
       }} />
@@ -34,9 +35,11 @@ type DetailFieldProps = {
   mono?: boolean;
   multiline?: boolean;
   extra?: ReactNode;
+  /** After a copy that worked, e.g. to count a use of the login ("Most used"). */
+  onCopied?: () => void;
 };
 
-export function DetailField({ label, value, secret, masked, display, copy = true, copyValue, mono, multiline, extra }: DetailFieldProps) {
+export function DetailField({ label, value, secret, masked, display, copy = true, copyValue, mono, multiline, extra, onCopied }: DetailFieldProps) {
   const [revealed, setRevealed] = useState(false);
   const empty = !value;
   const shown = empty ? codeText.notSet : secret && !revealed ? (masked ?? "••••••••••") : (display ?? value);
@@ -49,7 +52,7 @@ export function DetailField({ label, value, secret, masked, display, copy = true
       <div className="detail-actions">
         {extra}
         {secret && !empty && <IconButton label={revealed ? codeText.hide(label.toLowerCase()) : codeText.show(label.toLowerCase())} icon={revealed ? EyeOff : Eye} aria-pressed={revealed} onClick={() => setRevealed((current) => !current)} />}
-        {copy && !empty && <CopyButton value={copyValue ?? value} label={label} secret={secret} />}
+        {copy && !empty && <CopyButton value={copyValue ?? value} label={label} secret={secret} onCopied={onCopied} />}
       </div>
     </div>
   );

@@ -1,5 +1,5 @@
 use std::{
-    collections::HashMap,
+    collections::{BTreeSet, HashMap},
     fs::File,
     io::{self, Read, Write},
     os::windows::io::FromRawHandle,
@@ -328,6 +328,12 @@ pub trait BrowserCredentialProvider: Send + Sync + 'static {
     fn save_details(&self, _pending: &PendingDetails, _title: Option<&str>) -> Result<bool, BrowserIpcError> {
         Err(BrowserIpcError::SaveFailed)
     }
+    /// "Most used" (item_usage.rs): the ids of the logins that earn the badge. Empty when unknown.
+    fn most_used_logins(&self) -> BTreeSet<String> {
+        BTreeSet::new()
+    }
+    /// One use of a login the browser filled or copied, for "Most used". Best effort.
+    fn record_login_use(&self, _id: &str) {}
     /// "query_credentials": true when the app wants this origin's icon (site_icons.rs `wanted`).
     fn icon_wanted(&self, _origin: &str) -> Result<bool, BrowserIpcError> {
         Ok(false)
@@ -1309,6 +1315,7 @@ fn handle_request_with(
             };
             // A failed check only means no icon this time.
             let icon_wanted = provider.icon_wanted(&origin).unwrap_or(false);
+            let most_used = provider.most_used_logins();
             let mut credentials = Vec::new();
             let mut token_store = grants.lock().expect("browser grant lock poisoned");
             let limit = if every { MAX_ALL_CANDIDATES } else { MAX_CANDIDATES };
@@ -1319,6 +1326,7 @@ fn handle_request_with(
                 let kind = if every { GrantKind::AnyLogin } else if same_site { GrantKind::SameSiteLogin } else { GrantKind::Login };
                 let selection_token = token_store.issue_kind(candidate.id.clone(), &origin, kind)?;
                 credentials.push(CredentialChoice {
+                    most_used: most_used.contains(&candidate.id),
                     id: candidate.id,
                     title: candidate.title,
                     username: candidate.username,
@@ -1445,6 +1453,7 @@ fn handle_request_with(
                     "The selected account did not match.",
                 ));
             }
+            provider.record_login_use(&record_id);
             Ok(ok_response(request.request_id, None, Some(credential)))
         }
         BrowserAction::CopySecret => copy_secret(request, &origin, provider.as_ref(), grants),
@@ -1474,7 +1483,7 @@ fn handle_request_with(
                     continue;
                 }
                 let selection_token = token_store.issue_kind(candidate.id.clone(), &origin, GrantKind::Item(kind))?;
-                choices.push(CredentialChoice { id: candidate.id, title: candidate.title, username: candidate.username, selection_token, related: false, passkey: false, color: candidate.color, site: None,
+                choices.push(CredentialChoice { id: candidate.id, title: candidate.title, username: candidate.username, selection_token, related: false, passkey: false, most_used: false, color: candidate.color, site: None,
                     preview: if kind == ItemKind::Profile { candidate.preview } else { None } });
             }
             Ok(ok_response(request.request_id, Some(choices), None))
@@ -1692,7 +1701,7 @@ fn handle_request_with(
                         else { grants.issue(candidate.id.clone(), &origin)? };
                     grants.grants.get_mut(&token).expect("issued update grant").password_hash = Some(hash);
                     let site = if related { candidate.site } else { None };
-                    choices.push(CredentialChoice { id: candidate.id, title: candidate.title, username: candidate.username, selection_token: token, related, passkey: false, color: None, site, preview: None });
+                    choices.push(CredentialChoice { id: candidate.id, title: candidate.title, username: candidate.username, selection_token: token, related, passkey: false, most_used: false, color: None, site, preview: None });
                 }
                 (!choices.is_empty()).then_some(choices)
             } else { None };
@@ -1783,6 +1792,9 @@ fn copy_secret(
     // The handler wipes the secret, also when the copy fails.
     if let Err(message) = (handler.copy)(secret, ticket) {
         return Ok(answer("copy_failed", &message));
+    }
+    if !code {
+        provider.record_login_use(&record_id);
     }
     let mut response = answer("ok", "");
     // A code's time left, so the extension can say when it changes. Never the code itself.
@@ -2671,6 +2683,44 @@ mod tests {
         let response = handle_request(icon_request(Some(STANDARD.encode(png))), &locked, &grants).unwrap();
         assert_eq!(response.status, "locked");
         assert_eq!(icons.saved.lock().unwrap().len(), 1);
+    }
+
+    /// Two logins for example.com; "login-1" earns "Most used", and every recorded use is kept.
+    struct UsageProvider { used: Mutex<Vec<String>> }
+
+    impl BrowserCredentialProvider for UsageProvider {
+        fn query_credentials(&self, _: &str) -> Result<Vec<LoginCandidate>, BrowserIpcError> {
+            Ok(["login-1", "login-2"].map(|id| LoginCandidate { id: id.into(), title: "Example".into(), username: id.into(), related: false, passkey: false, color: None, site: None, preview: None }).to_vec())
+        }
+        fn load_selected_credential(&self, id: &str, _: &str) -> Result<Option<SelectedCredential>, BrowserIpcError> {
+            Ok(Some(SelectedCredential { id: id.to_owned(), username: id.to_owned(), password: "secret".to_owned() }))
+        }
+        fn save_new_login(&self, _: &str, _: &str, _: &str, _: Option<&str>) -> Result<bool, BrowserIpcError> { Ok(true) }
+        fn update_login(&self, _: &str, _: &str, _: &str, _: &str, _: &[u8; 32]) -> Result<(), BrowserIpcError> { Ok(()) }
+        fn review_login(&self, _: &str, _: &str, _: &str) -> Result<bool, BrowserIpcError> { Ok(true) }
+        fn most_used_logins(&self) -> BTreeSet<String> { BTreeSet::from(["login-1".to_owned()]) }
+        fn record_login_use(&self, id: &str) { self.used.lock().unwrap().push(id.to_owned()); }
+    }
+
+    #[test]
+    fn most_used_rides_on_query_credentials_and_a_fill_counts_as_a_use() {
+        let usage = Arc::new(UsageProvider { used: Mutex::new(Vec::new()) });
+        let provider: RwLock<Option<Arc<dyn BrowserCredentialProvider>>> = RwLock::new(Some(usage.clone()));
+        let grants = Mutex::new(SelectionGrants::default());
+        let listed = handle_request(request(BrowserAction::QueryCredentials, None, None), &provider, &grants).unwrap();
+        let choices = listed.credentials.clone().unwrap();
+        assert_eq!(choices.iter().map(|c| (c.id.as_str(), c.most_used)).collect::<Vec<_>>(), [("login-1", true), ("login-2", false)]);
+        // "mostUsed" is sent only when true, so older extensions see nothing new.
+        let json = serde_json::to_value(&listed).unwrap();
+        assert_eq!(json["credentials"][0]["mostUsed"], true);
+        assert!(json["credentials"][1].get("mostUsed").is_none());
+
+        // A fill of either login counts once; a replayed (expired) selection doesn't.
+        let token = choices[1].selection_token.clone();
+        let fill = || handle_request(request(BrowserAction::FillCredential, Some("login-2"), Some(&token)), &provider, &grants).unwrap();
+        assert_eq!(fill().status, "ok");
+        assert_eq!(fill().status, "selection_expired");
+        assert_eq!(usage.used.lock().unwrap().as_slice(), ["login-2".to_owned()]);
     }
 
     /// Remembers sign-ins in memory like sign_ins.rs: only GitHub and Google, never on github.com.
