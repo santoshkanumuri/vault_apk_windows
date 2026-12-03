@@ -15,7 +15,7 @@ import { helloLockScreen } from "../lib/helloWindow";
 import { lastUsedText, lockedView, startFreshConfirmed, type LockedChoice } from "../lib/startFresh";
 import { firstRunView, type FirstRunPath } from "../lib/firstRun";
 import { BackToSetupChoice, FirstRunSetup } from "./FirstRun";
-import { passwordStrength } from "../lib/strength";
+import { MasterPasswordMeter, masterPasswordRefusal, useMasterPasswordVerdict } from "./MasterPasswordCheck";
 import { authenticatorImportText, codeText, driveBackupText, strings } from "../strings";
 
 export function BrandMark({ size = "md" }: { size?: "md" | "lg" }) {
@@ -43,7 +43,8 @@ export function UnlockPage() {
   const passwordRef = useRef<HTMLInputElement>(null);
   const confirmRef = useRef<HTMLInputElement>(null);
   const helloRef = useRef<HTMLButtonElement>(null);
-  const strength = passwordStrength(password);
+  // SEC-4: the master password rule on the create form only, never on the unlock password.
+  const verdict = useMasterPasswordVerdict(configured ? "" : password);
   // Windows Hello shows only inside the master password window (lib/helloWindow.ts).
   const hello = helloLockScreen(snapshot, configured && helloAvailable);
   const helloReady = hello.button;
@@ -98,6 +99,10 @@ export function UnlockPage() {
     }
     setBusy("password"); setError("");
     try {
+      if (!configured) {
+        const refusal = await masterPasswordRefusal(password);
+        if (refusal) { setError(refusal); window.setTimeout(() => passwordRef.current?.focus(), 0); return; }
+      }
       const next = configured ? await api.unlockVault(password) : await api.createVault(password);
       finish(configured ? codeText.vaultUnlocked : codeText.vaultCreated);
       // After "Start fresh" the next step is pairing with the phone.
@@ -111,8 +116,6 @@ export function UnlockPage() {
       setBusy("");
     }
   };
-
-  const strengthTone = ["error", "warning", "info", "success", "success"][strength.score];
 
   const freshDone = (next: AppSnapshot) => {
     setFreshOpen(false);
@@ -168,14 +171,7 @@ export function UnlockPage() {
             capsLockWarning
             required
           />
-          {!configured && password && (
-            <div className="strength" aria-live="polite">
-              <div className={cx("strength-bar", `tone-${strengthTone}`)} data-score={strength.score}>
-                {[0, 1, 2, 3].map((index) => <span key={index} className={cx(index < Math.max(1, strength.score) && "is-on")} />)}
-              </div>
-              <span className="strength-label">{strength.label}{strength.hint ? ` · ${strength.hint}` : ""}</span>
-            </div>
-          )}
+          {!configured && <MasterPasswordMeter verdict={verdict.shown} />}
           {!configured && (
             <PasswordField
               ref={confirmRef}
