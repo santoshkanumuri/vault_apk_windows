@@ -179,3 +179,117 @@
 .mk-count.w-quiet { background: transparent; box-shadow: inset 0 0 0 1px var(--mk-hairline); color: var(--mk-muted); }
 .mk-row__end.w-actions { flex: 0 1 auto; flex-wrap: wrap; justify-content: flex-end; }
 span.mk-row__main:hover { background: none; }
+
+/* ---------- Settings and other apps ---------- */
+.w-sgroup { display: grid; gap: 8px; }
+.w-sgroup + .w-sgroup { margin-top: 20px; }
+.w-control { flex: none; max-width: 55%; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.w-control .w-select { max-width: 180px; }
+@container mk-window (max-width: 559px) {
+  .mk-setting:has(> .w-control) { flex-wrap: wrap; }
+  .mk-setting > .w-control { max-width: none; margin-left: 44px; justify-content: flex-start; }
+}
+.w-subrow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 0 14px 10px 58px; color: var(--mk-muted); font-size: 13px; }
+.mk-list > .w-subrow { border-top: 0; }
+.w-pad { margin: 0; padding: 8px 14px; }
+.mk-list > .w-details { border: 0; border-top: 1px solid var(--mk-hairline); border-radius: 0; padding: 10px 14px; }
+.w-steps { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 13px; }
+.w-browsers { display: grid; }
+.w-browsers__title { margin: 0; padding: 10px 14px 0; font-size: 13px; font-weight: 600; }
+.w-browser + .w-browser { border-top: 1px solid var(--mk-hairline); }
+.w-about { display: grid; gap: 8px; padding: 10px 14px; color: var(--mk-muted); }
+.w-about p { margin: 0; }
+.w-quietrow { padding: 10px 14px; color: var(--mk-muted); font-size: 13px; }
+.mk-cap .w-capswitch { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--stone-strong); border-radius: 8px; }
+.mk-cap .w-capswitch > button { min-height: 32px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; color: var(--muted); font: inherit; font-size: .875rem; font-weight: 600; cursor: pointer; }
+.mk-cap .w-capswitch > button[aria-checked="true"] { background: var(--ink); color: var(--paper); }
+
+/* Accent and background: the picker and its preview take the chosen colors; a theme set here (.mk-light, .mk-dark) wins. */
+.w-appearpick { display: grid; gap: 12px; padding: 12px 14px 14px;
+  --ap-acc: var(--acc-l); --ap-onacc: var(--onacc-l); --ap-bg: var(--bg-l); --ap-card: var(--card-l); --ap-line: var(--line-l); --ap-text: var(--text-l); --ap-muted: var(--muted-l); }
+.w-appearpick .w-pick--tile { --t-bg: var(--t-bg-l); --t-card: var(--t-card-l); --t-line: var(--t-line-l); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .w-appearpick:not(.mk-light) { --ap-acc: var(--acc-d); --ap-onacc: var(--onacc-d); --ap-bg: var(--bg-d); --ap-card: var(--card-d); --ap-line: var(--line-d); --ap-text: var(--text-d); --ap-muted: var(--muted-d); }
+  :root:not([data-theme="light"]) .w-appearpick:not(.mk-light) .w-pick--tile { --t-bg: var(--t-bg-d); --t-card: var(--t-card-d); --t-line: var(--t-line-d); }
+}
+:root[data-theme="dark"] .w-appearpick:not(.mk-light), .w-appearpick.mk-dark { --ap-acc: var(--acc-d); --ap-onacc: var(--onacc-d); --ap-bg: var(--bg-d); --ap-card: var(--card-d); --ap-line: var(--line-d); --ap-text: var(--text-d); --ap-muted: var(--muted-d); }
+:root[data-theme="dark"] .w-appearpick:not(.mk-light) .w-pick--tile, .w-appearpick.mk-dark .w-pick--tile { --t-bg: var(--t-bg-d); --t-card: var(--t-card-d); --t-line: var(--t-line-d); }
+.w-appearpick__label { margin: 0 0 6px; font-size: 13px; font-weight: 600; }
+.w-pick { position: relative; display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%; background: var(--sw); box-shadow: inset 0 0 0 1px rgb(0 0 0 / .15); color: #fff; cursor: pointer; }
+.w-pick--tile { width: 44px; height: 32px; border-radius: 8px; background: var(--t-bg); box-shadow: inset 0 0 0 1px var(--t-line); color: var(--mk-text); }
+.w-tile__card { position: absolute; inset: 9px 8px 8px 14px; border: 1px solid var(--t-line); border-radius: 4px; background: var(--t-card); }
+.w-pick__dot { position: relative; display: none; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: rgb(0 0 0 / .35); color: #fff; }
+.w-pick__dot .mi { width: 12px; height: 12px; }
+.w-pick[aria-checked="true"] { outline: 2px solid var(--mk-text); outline-offset: 2px; }
+.w-pick[aria-checked="true"] .w-pick__dot { display: grid; }
+.w-pick:focus-visible { outline: 2px solid var(--mk-primary); outline-offset: 3px; }
+.w-appear { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 14px; border: 1px solid var(--ap-line); border-radius: 10px; background: var(--ap-bg); }
+.w-appear__btn { padding: 7px 16px; border-radius: 6px; background: var(--ap-acc); color: var(--ap-onacc); font-size: 13px; font-weight: 600; }
+.w-appear__text { flex: 1 1 140px; color: var(--ap-text); font-size: 13px; }
+.w-appear__chip { padding: 2px 10px; border: 1px solid var(--ap-line); border-radius: 999px; background: var(--ap-card); color: var(--ap-muted); font-size: 12px; }
+.w-appearpick__actions:has(> [hidden]) { display: none; }
+
+/* Activity and passkey requests */
+.w-actlist > li, .w-reqrow { display: flex; align-items: center; gap: 12px; padding: 10px 14px; }
+.w-actlist { list-style: none; margin: 0; padding: 0; }
+.w-acticon { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--mk-tone-bg); color: var(--mk-tone-fg); }
+.w-acttext { flex: 1 1 auto; min-width: 0; display: grid; gap: 2px; }
+.w-card { display: grid; gap: 10px; margin-top: 24px; }
+.w-cardhead { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.mk-app .w-cardhead h5 { font-size: 15px; font-weight: 600; }
+.w-cardhead p { margin: 2px 0 0; }
+.w-cardhead__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.w-card > .mk-list { list-style: none; margin: 0; padding: 0; }
+
+/* Help */
+.w-help { padding: 12px 14px; }
+.w-help summary { cursor: pointer; font-weight: 600; }
+.w-help__answer { display: grid; justify-items: start; gap: 10px; padding-top: 8px; color: var(--mk-muted); font-size: 13px; }
+.w-help__answer p { margin: 0; }
+
+/* Auto-type: a sample desktop app beside Nuvori. Outside the app window, so it takes the site's colors. */
+.w-desk { display: grid; gap: 16px; }
+@media (min-width: 1000px) { .w-desk { grid-template-columns: minmax(230px, 290px) minmax(0, 1fr); align-items: start; } }
+.w-otherapp { --mk-surface-2: var(--paper); --mk-muted: var(--muted); --mk-hairline: var(--stone-strong);
+  overflow: hidden; border: 1px solid var(--stone-strong); border-radius: 8px; background: var(--surface); color: var(--ink); }
+.w-otherapp__bar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 8px; padding: 6px 12px; border-bottom: 1px solid var(--stone); background: var(--paper); font-size: 12px; }
+.w-otherapp__exe { color: var(--muted); }
+.w-otherapp__body { display: grid; gap: 10px; padding: 16px; }
+.w-otherapp__title { margin: 0; font-size: 1.05rem; font-weight: 650; }
+.w-otherapp p { margin: 0; }
+.w-fake { display: grid; gap: 2px; }
+.w-fake__label { color: var(--muted); font-size: 12px; }
+.w-fake__value { min-height: 34px; display: flex; align-items: center; padding: 0 10px; border: 1px solid var(--stone-strong); border-radius: 6px; background: var(--paper); font-size: 14px; overflow-wrap: anywhere; }
+.w-fake__btn { justify-self: start; padding: 6px 16px; border-radius: 6px; background: var(--stone); color: var(--ink); font-size: 13px; font-weight: 600; }
+.w-otherapp .w-shortcut { justify-self: start; min-height: 36px; padding: 0 12px; border: 1px solid var(--stone-strong); background: var(--paper); color: var(--ink); cursor: pointer; }
+.w-otherapp .w-shortcut:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.w-otherapp .w-shortcut .mk-kbd { margin: 0 1px; }
+.w-otherapp .mk-btn--text { padding: 0; border: 0; background: none; color: var(--ink); text-decoration: underline; cursor: pointer; }
+.w-otherapp__hint { color: var(--muted); }
+.w-atlist { list-style: none; margin: 0; padding: 0; max-height: 220px; overflow-y: auto; }
+.w-fits { color: var(--mk-primary); font-weight: 600; }
+#w-at-mock .mk-dialog { width: min(460px, calc(100% - 24px)); max-height: calc(100% - 24px); overflow-y: auto; }
+
+/* The small windows Nuvori opens for the browser */
+.w-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; }
+.w-small .mk-window__frame { height: 460px; }
+.w-small .mk-window { max-width: 420px; margin-inline: auto; }
+.w-prompt__actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
+.w-promptcard { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--mk-hairline); border-radius: 10px; background: var(--mk-surface); }
+.w-promptcard > span:last-child { display: grid; font-size: 13px; }
+.w-promptcard > span:last-child span { color: var(--mk-muted); }
+.w-promptcard__icon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 8px; background: var(--mk-pc); color: var(--mk-opc); }
+.w-promptsite { display: flex; align-items: center; gap: 6px; color: var(--mk-muted); font-size: 13px; }
+
+/* The tray */
+.w-taskbar { position: relative; display: grid; grid-template-rows: minmax(150px, 1fr) auto; min-height: 250px; overflow: visible; border: 1px solid var(--mk-hairline); border-radius: 8px; }
+.w-taskbar__desk { display: grid; place-items: center; padding: 16px; text-align: center; }
+.w-taskbar__desk p { margin: 0; max-width: 34ch; }
+.w-taskbar__bar { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 12px; border-top: 1px solid var(--mk-hairline); border-radius: 0 0 8px 8px; background: var(--mk-surface); }
+.w-taskbar__fill { flex: 1 1 auto; }
+.w-trayicon { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 6px; background: transparent; cursor: pointer; }
+.w-trayicon:hover, .w-trayicon[aria-expanded="true"] { background: var(--mk-hover); }
+.w-trayicon:focus-visible { outline: 2px solid var(--mk-primary); outline-offset: 1px; }
+.w-taskbar .w-traymenu { top: auto; bottom: calc(100% + 8px); left: auto; right: -40px; }
+.w-traymenu__sep { display: block; height: 1px; margin: 4px 0; background: var(--mk-hairline); }
+.w-taskbar__clock { color: var(--mk-muted); font-size: 12px; }
