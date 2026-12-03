@@ -664,8 +664,8 @@
                     <div class="mk-drop mk-ext" data-overlay="c-drop-card" role="group" aria-label="Nuvori saved logins" hidden>
                       <div class="mk-drop__head"><span class="mk-mark"><span class="mi mi-ext-key" aria-hidden="true"></span></span><strong>Nuvori</strong><span class="mk-drop__kind">Cards</span><span class="mk-drop__host">cobaltcoffee.example</span></div>
                       <div class="mk-drop__list">
-                        <button class="mk-drop__option" type="button" data-fill="c-num=4242424242424242; c-cname=Ada Park; c-exp=08/29" data-set="ccard=everyday" data-ext-card data-close><span class="ext-swatch" style="--ext-card: #315B8C; --ext-card-ink: #FFFFFF" aria-hidden="true"><span class="ext-swatch__digits">4242</span></span><span class="mk-row__text"><span class="mk-row__title">Everyday</span><span class="mk-row__sub">Visa · •••• 4242</span></span></button>
-                        <button class="mk-drop__option" type="button" data-fill="c-num=5555555555554444; c-cname=Ada Park; c-exp=11/28" data-set="ccard=travel" data-ext-card data-close><span class="ext-swatch" style="--ext-card: #124D1C; --ext-card-ink: #FFFFFF" aria-hidden="true"><span class="ext-swatch__digits">4444</span></span><span class="mk-row__text"><span class="mk-row__title">Travel</span><span class="mk-row__sub">Mastercard · •••• 4444</span></span></button>
+                        <button class="mk-drop__option" type="button" data-fill="c-num=4242424242424242; c-cname=Ada Park; c-exp=08/29" data-set="ccard=everyday" data-ext-card data-close><span class="ext-swatch" style="--ext-card: #315B8C; --ext-card-ink: #FFFFFF" aria-hidden="true"><span class="ext-swatch__digits">4242</span></span><span class="mk-row__text"><span class="mk-row__title">Everyday</span><span class="mk-row__sub">Visa · •••• 4242 · 08/29</span></span></button>
+                        <button class="mk-drop__option" type="button" data-fill="c-num=5555555555554444; c-cname=Ada Park; c-exp=11/28" data-set="ccard=travel" data-ext-card data-close><span class="ext-swatch" style="--ext-card: #124D1C; --ext-card-ink: #FFFFFF" aria-hidden="true"><span class="ext-swatch__digits">4444</span></span><span class="mk-row__text"><span class="mk-row__title">Travel</span><span class="mk-row__sub">Mastercard · •••• 4444 · 11/28</span></span></button>
                       </div>
                       <div class="mk-drop__foot">
                         <button class="mk-link" type="button" data-close data-set="csuggest=false">Don't suggest on this site</button>
@@ -717,7 +717,7 @@
                 <img src="../../../assets/logo-96.webp" alt="" width="36" height="36">
                 <div><h4 class="mk-dialog__title" id="c-code-h">Fill security code?</h4><p>Your browser asked for a card's security code</p></div>
               </div>
-              <div class="ext-auth__summary"><span class="ext-auth__summary-icon"><span class="mi mi-card" aria-hidden="true"></span></span><span class="ext-auth__summary-text"><strong><span data-when="ccard=everyday">Everyday</span><span data-when="ccard=travel" hidden>Travel</span></strong><span><span data-when="ccard=everyday">Visa · •••• 4242</span><span data-when="ccard=travel" hidden>Mastercard · •••• 4444</span></span></span></div>
+              <div class="ext-auth__summary"><span class="ext-auth__summary-icon"><span class="mi mi-card" aria-hidden="true"></span></span><span class="ext-auth__summary-text"><strong><span data-when="ccard=everyday">Everyday</span><span data-when="ccard=travel" hidden>Travel</span></strong><span><span data-when="ccard=everyday">Visa · •••• 4242 · 08/29</span><span data-when="ccard=travel" hidden>Mastercard · •••• 4444 · 11/28</span></span></span></div>
               <p class="ext-auth__site"><span class="mi mi-shield" aria-hidden="true"></span>For <strong>cobaltcoffee.example</strong></p>
               <button class="mk-btn mk-btn--primary mk-btn--block" type="button" data-close data-ext-cvc="approve" data-autofocus>Approve with Windows Hello</button>
               <p class="ext-auth__divider">or use your master password</p>
@@ -737,7 +737,7 @@
             <h4>What each part means</h4>
             <dl class="fp-parts">
               <div><dt>Addresses, Ada Park</dt><dd>The address list under a name field. Under the email field the same address shows its email first: each row leads with what the field you're in would get, then the address's name and two of its details.</dd></div>
-              <div><dt>Cards, Everyday, Visa · •••• 4242</dt><dd>A saved card: its name in Nuvori and its network with the last four digits, next to a swatch in the card's color.</dd></div>
+              <div><dt>Cards, Everyday, Visa · •••• 4242 · 08/29</dt><dd>A saved card: its name in Nuvori, its network, the last four digits and the expiry date, next to a swatch in the card's color.</dd></div>
               <div><dt>Fill security code?</dt><dd>A Nuvori for Windows window, not part of the page. It names the card and the site that asked. Approve with Windows Hello or your master password, or choose <strong>Don't fill</strong>.</dd></div>
               <div><dt>Approve the security code in the Nuvori window.</dt><dd>Nuvori's note at the top right while the window waits. Then <strong>Security code filled.</strong> or <strong>Security code not filled.</strong> If you don't answer within two minutes, nothing is filled.</dd></div>
               <div><dt>Only this code is sent, and only to the browser tab that asked.</dt><dd>The security code goes to that one tab, once. A card form inside a frame on the page gets the number, name and expiry, and you type the security code yourself.</dd></div>
