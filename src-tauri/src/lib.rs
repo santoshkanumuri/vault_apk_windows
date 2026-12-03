@@ -2,6 +2,7 @@ pub mod activity;
 mod auto_lock;
 mod auto_type;
 mod backup_health;
+mod backup_check;
 pub mod appearance;
 pub mod authenticator_import;
 pub mod browser;
@@ -51,6 +52,7 @@ pub mod migration_inventory;
 pub mod pairing;
 mod passkey_plugin;
 pub mod passkey_requests;
+pub mod passkey_trash;
 pub mod passkeys;
 pub mod payload;
 pub mod photo_blobs;
@@ -3021,7 +3023,7 @@ async fn keepass_import(data: String, password: String, key_file: Option<String>
 fn open_password_export(
     data: &str,
     mapping: Option<&password_import::ColumnMapping>,
-) -> Result<(usize, Vec<password_import::ImportedLogin>), password_import::ImportError> {
+) -> Result<(usize, password_import::Export), password_import::ImportError> {
     use base64::{Engine as _, engine::general_purpose::STANDARD};
     if data.len() > password_import::MAX_FILE_BYTES / 3 * 4 + 8 {
         return Err(password_import::ImportError::TooLarge);
@@ -3039,7 +3041,7 @@ async fn passwords_preview(
     let state = state.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
         let data = Zeroizing::new(data);
-        let (rows, logins) = match open_password_export(&data, mapping.as_ref()) {
+        let (rows, export) = match open_password_export(&data, mapping.as_ref()) {
             Ok(found) => found,
             Err(password_import::ImportError::MappingRequired { columns, suggested }) => {
                 return Ok(password_import::Preview::Mapping { columns, suggested });
@@ -3048,7 +3050,7 @@ async fn passwords_preview(
         };
         let app = state.lock().map_err(|_| "Vault state is unavailable")?;
         let vault = app.unlocked.as_ref().ok_or("Unlock the vault first".to_owned())?;
-        Ok(password_import::Preview::Review(vault.review_password_import(rows, &logins).map_err(public_vault_error)?))
+        Ok(password_import::Preview::Review(vault.review_password_import(rows, &export).map_err(public_vault_error)?))
     })
     .await
     .map_err(|_| "The password export couldn't be read.".to_owned())?
@@ -3064,11 +3066,12 @@ async fn passwords_import(
     let state = state.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
         let data = Zeroizing::new(data);
-        let (rows, logins) = open_password_export(&data, mapping.as_ref()).map_err(|error| error.to_string())?;
+        let (rows, export) = open_password_export(&data, mapping.as_ref()).map_err(|error| error.to_string())?;
         let mut app = state.lock().map_err(|_| "Vault state is unavailable")?;
         let summary = app.unlocked.as_mut().ok_or("Unlock the vault first".to_owned())?
-            .import_passwords(rows, &logins, &choices).map_err(public_vault_error)?;
-        activity::log(Level::Success, Category::Items, format!("Imported passwords: {} added, {} updated", summary.added, summary.updated));
+            .import_passwords(rows, &export, &choices).map_err(public_vault_error)?;
+        activity::log(Level::Success, Category::Items, format!("Imported passwords: {} added, {} updated, {} codes, {} cards",
+            summary.added, summary.updated, summary.codes, summary.cards));
         Ok(summary)
     })
     .await
@@ -4117,6 +4120,9 @@ pub fn run() {
             drive_backup::set_drive_backup,
             drive_backup::set_drive_backup_interval,
             backup_health::drive_backup_health,
+            backup_check::drive_backup_check_status,
+            backup_check::check_drive_backup,
+            backup_check::cancel_drive_backup_check,
             drive_backup::turn_off_drive_backup,
             drive_backup::back_up_to_drive_now
         ])

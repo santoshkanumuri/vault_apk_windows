@@ -1396,6 +1396,7 @@ impl UnlockedVault {
         ] {
             transaction.execute(&format!("DELETE FROM {table}"), [])?;
         }
+        crate::passkey_trash::clear(&transaction)?;
         transaction.commit()?;
         let _ = self.blobs.remove_all();
         Ok(())
@@ -2119,6 +2120,7 @@ impl UnlockedVault {
                     "INSERT INTO local_passkeys (id, rp_id, data_json) VALUES (?1, ?2, ?3)",
                     params![id, rp_id, data],
                 )?;
+                crate::passkey_trash::saved_again(transaction, &id)?;
                 Ok(())
             },
         )
@@ -2137,6 +2139,7 @@ impl UnlockedVault {
             ChangeKind::Delete,
             serde_json::json!({"deleted": true}),
             |transaction| {
+                crate::passkey_trash::keep(transaction, id, now_millis().unwrap_or_default(), false)?;
                 transaction.execute("DELETE FROM local_passkeys WHERE id = ?1", [id])?;
                 Ok(())
             },
@@ -2690,7 +2693,7 @@ impl UnlockedVault {
         use crate::authenticator_import::Status;
         let saved = self.list_entries()?.iter().filter_map(crate::authenticator_import::Saved::from_entry).collect();
         let statuses = crate::authenticator_import::statuses(saved, &collected.accounts);
-        let mut summary = crate::authenticator_import::Summary::default();
+        let mut summary = crate::authenticator_import::Summary { skipped: collected.skipped.len(), ..Default::default() };
         for (account, status) in collected.accounts.iter().zip(statuses) {
             match status {
                 Status::New => {
@@ -2765,55 +2768,26 @@ impl UnlockedVault {
         Ok(summary)
     }
 
-    /// Saved logins, as a password import compares them (password_import.rs).
-    fn saved_logins(&self) -> Result<Vec<crate::password_import::SavedLogin>, VaultError> {
-        Ok(self.list_entries()?.iter().filter_map(crate::password_import::SavedLogin::from_entry).collect())
-    }
-
-    /// What a password import would do with each login of an export (password_import.rs).
+    /// What a password import would do with each login and card of an export (password_import.rs).
     pub fn review_password_import(
         &self,
         rows: usize,
-        logins: &[crate::password_import::ImportedLogin],
+        export: &crate::password_import::Export,
     ) -> Result<crate::password_import::Review, VaultError> {
-        Ok(crate::password_import::review(rows, logins, &self.saved_logins()?))
+        crate::password_import::review_in(self, rows, export)
     }
 
-    /// Saves a reviewed password import as Android's `importLogins` does: the new logins the user
-    /// kept are added, and a saved login's password is replaced only where the user chose the
-    /// imported one; nothing else of it changes. Each is an ordinary change that syncs. Nothing is
-    /// saved when the file or the saved logins it matches changed since the review.
+    /// Saves a reviewed password import as Android's `importLogins` does, with the codes, cards,
+    /// tags and linked websites it carries (`password_import::save`). Each item is an ordinary
+    /// change that syncs. Nothing is saved when the file or the saved logins it matches changed
+    /// since the review.
     pub fn import_passwords(
         &mut self,
         rows: usize,
-        logins: &[crate::password_import::ImportedLogin],
+        export: &crate::password_import::Export,
         choices: &crate::password_import::Choices,
     ) -> Result<crate::password_import::Summary, VaultError> {
-        use crate::password_import::{Status, Summary};
-        let (planned, token) = crate::password_import::plan(logins, &self.saved_logins()?);
-        if token != choices.token {
-            return Err(VaultError::ImportChanged);
-        }
-        let mut summary = Summary { duplicate_rows: rows.saturating_sub(logins.len()), ..Default::default() };
-        for (row, (login, (status, matched))) in logins.iter().zip(planned).enumerate() {
-            match (status, matched) {
-                (Status::New, _) if choices.skip_new.contains(&row) => {}
-                (Status::New, _) => {
-                    self.save_entry(serde_json::json!({
-                        "type": "PASSWORD", "title": login.title, "primaryValue": login.username,
-                        "secondaryValue": login.password, "tertiaryValue": login.url, "notes": login.notes,
-                    }))?;
-                    summary.added += 1;
-                }
-                (Status::AlreadySaved, _) => summary.skipped_exact += 1,
-                (Status::PasswordDiffers, Some(id)) if choices.use_imported.contains(&row) => {
-                    self.save_entry(serde_json::json!({"id": id, "secondaryValue": login.password}))?;
-                    summary.updated += 1;
-                }
-                _ => summary.skipped_conflicts += 1,
-            }
-        }
-        Ok(summary)
+        crate::password_import::save(self, rows, export, choices)
     }
 
     // Previous passwords and Recently deleted: this PC only (local_recovery.rs).
@@ -2882,10 +2856,14 @@ impl UnlockedVault {
 
     /// Restores a trashed item as a new item (new ID), which syncs like any new item. It goes back
     /// into the folders that still exist and still take its type, and keeps its previous passwords.
+    /// A passkey comes back under its own credential ID instead (`passkey_trash.rs`).
     /// Returns `{kind, id, type}` of the new item.
     pub fn restore_trashed(&mut self, trash_id: &str) -> Result<serde_json::Value, VaultError> {
         let (item_id, kind, data, group_ids) = crate::local_recovery::trashed(&self.connection, trash_id)?
             .ok_or(VaultError::EntryNotFound)?;
+        if kind == crate::passkey_trash::KIND {
+            return crate::passkey_trash::restore(self, trash_id, &item_id, data);
+        }
         let item_type = if kind == "note" { "NOTE" } else { data["type"].as_str().ok_or(VaultError::InvalidEntry)? }.to_owned();
         let folders: BTreeMap<String, String> = self.list_groups()?.into_iter().map(|group| (group.id, group.folder_type)).collect();
         let group_ids: Vec<String> = group_ids.into_iter()
@@ -3124,9 +3102,17 @@ impl UnlockedVault {
             return Err(VaultError::MissingNoteChange);
         }
         let base_revision = current.as_ref().map_or(0, |record| record.revision);
+        // A passkey saved again after its delete (restored from Recently deleted) counts on from
+        // the tombstone's version, so the restore dominates the delete everywhere (`passkey_trash.rs`).
+        let deleted = match &current {
+            None if kind == ChangeKind::Upsert => crate::passkey_trash::deleted_version(&self.connection, entity_type, entity_id)?,
+            _ => None,
+        };
         let mut counters: BTreeMap<String, u64> = current
             .as_ref()
-            .map(|record| serde_json::from_str::<RecordVersion>(&record.record_version_json))
+            .map(|record| record.record_version_json.as_str())
+            .or(deleted.as_deref())
+            .map(serde_json::from_str::<RecordVersion>)
             .transpose()?
             .unwrap_or_default()
             .counters()
@@ -4275,14 +4261,14 @@ mod tests {
         let collected = crate::authenticator_import::collect(&sources).unwrap();
         let review = vault.review_authenticator_import(&collected).unwrap();
         assert_eq!(review.items.iter().map(|item| item.status).collect::<Vec<_>>(), [Status::AlreadySaved, Status::Conflict, Status::New]);
-        assert_eq!(vault.import_authenticators(&collected).unwrap(), Summary { added: 1, already_saved: 1, conflicts: 1 });
+        assert_eq!(vault.import_authenticators(&collected).unwrap(), Summary { added: 1, already_saved: 1, conflicts: 1, skipped: 0 });
         let codes: Vec<serde_json::Value> = vault.list_entries().unwrap().into_iter().filter(|entry| entry["type"] == "AUTHENTICATOR").collect();
         assert_eq!(codes.len(), 2);
         let mail = codes.iter().find(|entry| entry["title"] == "Mail").unwrap();
         assert_eq!((mail["primaryValue"].as_str(), mail["secondaryValue"].as_str()), (Some("new@example.com"), Some("MFRGGZDFMZTWQ2LK")));
         assert_eq!((mail["totpDigits"].as_u64(), mail["totpPeriod"].as_u64(), mail["totpAlgorithm"].as_str()), (Some(8), Some(60), Some("SHA1")));
         // A second run adds nothing.
-        assert_eq!(vault.import_authenticators(&collected).unwrap(), Summary { added: 0, already_saved: 2, conflicts: 1 });
+        assert_eq!(vault.import_authenticators(&collected).unwrap(), Summary { added: 0, already_saved: 2, conflicts: 1, skipped: 0 });
         drop(vault);
         fs::remove_dir_all(directory).unwrap();
     }
@@ -4437,13 +4423,13 @@ mod tests {
         let same = saved(&mut vault, "https://same.example", "same");
         let changed = saved(&mut vault, "https://changed.example", "stale");
         let kept = saved(&mut vault, "https://kept.example", "old");
-        let login = |url: &str, password: &str| ImportedLogin { title: "Imported".into(), username: "me".into(), password: password.into(), url: url.into(), notes: String::new() };
-        let logins = vec![login("https://new.example/login", "n1"), login("https://skipped.example", "n2"), login("https://same.example/x", "same"),
-            login("https://changed.example", "fresh"), login("https://kept.example", "new")];
+        let login = |url: &str, password: &str| ImportedLogin::new("Imported", "me", password, url, "");
+        let logins = crate::password_import::Export { logins: vec![login("https://new.example/login", "n1"), login("https://skipped.example", "n2"),
+            login("https://same.example/x", "same"), login("https://changed.example", "fresh"), login("https://kept.example", "new")], ..Default::default() };
         let review = vault.review_password_import(6, &logins).unwrap();
         assert_eq!(review.items.iter().map(|item| item.status).collect::<Vec<_>>(),
             [Status::New, Status::New, Status::AlreadySaved, Status::PasswordDiffers, Status::PasswordDiffers]);
-        let choices = Choices { token: review.token.clone(), skip_new: vec![1], use_imported: vec![3] };
+        let choices = Choices { token: review.token.clone(), skip_new: vec![1], use_imported: vec![3], skip_cards: Vec::new() };
 
         // A matched login changed after the review (here its password, as a sync could): the
         // import is refused and nothing is saved.

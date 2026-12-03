@@ -26,6 +26,7 @@ import { codeText, driveBackupText } from "../strings";
 import { AutoTypePicker } from "../components/AutoTypePicker";
 import { MasterPasswordSwitchPrompt } from "../pages/sync/MasterPasswordSwitch";
 import { SearchPalette } from "../pages/SearchPalette";
+import { PaneFrame } from "../pages/panes/PaneFrame";
 import { categories, categoryForType, type Category } from "../lib/entries";
 import { cx } from "../lib/format";
 import { useLock } from "./hooks";
@@ -260,9 +261,7 @@ export function Shell() {
             </div>
           </header>
           <main id="main-content" className="content" ref={(element) => { scrollElement.current = element; }} tabIndex={-1}>
-            <div className={cx("content-inner", `enter-${direction.current}`)} key={key}>
-              <PageFor route={route} />
-            </div>
+            <PaneFrame routeKey={key} enter={direction.current} renderPage={(shown) => <PageFor route={shown} />} />
           </main>
         </div>
 
