@@ -1,10 +1,15 @@
 //! Authenticator import, ported from Android's `AuthenticatorTransfer.kt`, `AuthenticatorImport.kt`
 //! and `Totp.parse`, with the same limits and messages:
 //!
-//! - a text file with one `otpauth://totp` link per line (1 to 100 lines),
+//! - a text file with one `otpauth://totp` link per line (an Aegis, Ente or 2FAS plain export),
 //! - a Google Authenticator transfer QR (`otpauth-migration://offline?data=...`, one page of a
 //!   batch) or a standard TOTP setup QR,
 //! - a Zoho OneAuth encrypted export (`oneauth_04`: PBKDF2-HMAC-SHA256, 100,000 rounds, AES-GCM).
+//!
+//! Accounts are read one by one (PK-7): an account Nuvori can't use (HOTP, Steam, a broken setup
+//! key or settings) is skipped with its reason and the others are imported, where Android refuses
+//! the whole file or page. One import takes up to 1,000 codes, from one file or every page of a
+//! transfer together; a transfer QR page holds at most 100.
 //!
 //! Nothing here keeps state: the dialog sends every page it has read each time, so the review and
 //! the import read the same pages. Parser errors never quote what they read, since it can hold a
@@ -27,8 +32,10 @@ use sha2::Sha256;
 use thiserror::Error;
 use zeroize::{Zeroize, Zeroizing};
 
-/// Android imports up to 100 codes at a time.
-pub const MAX_ACCOUNTS: usize = 100;
+/// The most codes one import takes, from a file or all pages of a transfer. Android takes 100.
+pub const MAX_ACCOUNTS: usize = 1000;
+/// The most accounts one transfer QR page holds (Google Authenticator writes about 10).
+const MAX_PAGE_ACCOUNTS: usize = 100;
 /// Android reads export files up to 1 MiB.
 pub const MAX_FILE_CHARS: usize = 1_048_576;
 const MAX_QR_CHARS: usize = 16_384;
@@ -46,7 +53,7 @@ pub enum ImportError {
     OneAuth,
     #[error("This import belongs to a different transfer. Clear the current batch first.")]
     OtherTransfer,
-    #[error("Import up to 100 codes at a time. Export a smaller set.")]
+    #[error("Import up to 1,000 codes at a time. Export a smaller set.")]
     TooMany,
     #[error("Scan the remaining QR pages to continue.")]
     Incomplete,
@@ -71,19 +78,51 @@ impl std::fmt::Debug for Setup {
     }
 }
 
+/// Why an account wasn't imported. The dialog words each one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum SkipReason {
+    /// A counter-based code (`otpauth://hotp`, transfer type 1).
+    Hotp,
+    /// A Steam Guard code (`otpauth://steam`, `steam://`, `encoder=steam`).
+    Steam,
+    /// Another code type Nuvori doesn't know.
+    OtherType,
+    /// A line of a text file that isn't an `otpauth://` link.
+    NotALink,
+    /// The setup key is missing, too short or not Base32.
+    SetupKey,
+    /// Digits, period or algorithm that Nuvori can't use.
+    Settings,
+    /// No account name, or one that is too long.
+    Name,
+    /// A link Nuvori can't read for another reason.
+    Unreadable,
+}
+
+/// An account that wasn't imported: its name (never its setup key) and why.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Skipped {
+    /// "Example: me@example.com", or "Line 4" for a line that names no account.
+    pub label: String,
+    pub reason: SkipReason,
+}
+
 /// One QR page or file (Android `AuthenticatorTransferPage`). A file or a single QR is a whole
 /// batch of one page.
 #[derive(Debug)]
 pub struct Page {
     pub accounts: Vec<Setup>,
+    pub skipped: Vec<Skipped>,
     pub batch_id: i32,
     pub batch_size: i32,
     pub batch_index: i32,
 }
 
 impl Page {
-    fn single(accounts: Vec<Setup>) -> Self {
-        Self { accounts, batch_id: 0, batch_size: 1, batch_index: 0 }
+    fn single(accounts: Vec<Setup>, skipped: Vec<Skipped>) -> Self {
+        Self { accounts, skipped, batch_id: 0, batch_size: 1, batch_index: 0 }
     }
 }
 
@@ -113,6 +152,7 @@ impl Drop for Source {
 #[derive(Debug)]
 pub struct Collected {
     pub accounts: Vec<Setup>,
+    pub skipped: Vec<Skipped>,
     pub pages: usize,
     pub expected: usize,
 }
@@ -125,7 +165,7 @@ impl Collected {
 
 /// Reads every source and puts the pages together as Android's settings page does: every page
 /// must come from the same batch, a later page with the same index replaces the earlier one, and
-/// all pages together hold at most 100 codes.
+/// all pages together hold at most `MAX_ACCOUNTS` codes.
 pub fn collect(sources: &[Source]) -> Result<Collected, ImportError> {
     if sources.is_empty() {
         return Err(ImportError::Empty);
@@ -135,7 +175,7 @@ pub fn collect(sources: &[Source]) -> Result<Collected, ImportError> {
     for source in sources {
         let page = match source {
             Source::Qr { text } => parse_qr(text).ok_or(ImportError::Qr)?,
-            Source::Text { text } => parse_text(text).ok_or(ImportError::File)?,
+            Source::Text { text } => parse_text(text)?,
             Source::OneAuth { text, password } => parse_one_auth(text, password).ok_or(ImportError::OneAuth)?,
         };
         if !pages.is_empty() && (page.batch_id != batch.0 || page.batch_size != batch.1) {
@@ -149,23 +189,106 @@ pub fn collect(sources: &[Source]) -> Result<Collected, ImportError> {
         pages.insert(page.batch_index, page);
     }
     let count = pages.len();
-    Ok(Collected {
-        accounts: pages.into_values().flat_map(|page| page.accounts).collect(),
-        pages: count,
-        expected: batch.1 as usize,
-    })
+    let mut skipped = Vec::new();
+    let mut accounts = Vec::new();
+    for page in pages.into_values() {
+        accounts.extend(page.accounts);
+        skipped.extend(page.skipped);
+    }
+    Ok(Collected { accounts, skipped, pages: count, expected: batch.1 as usize })
 }
 
-/// Android `parseAuthenticatorTransferText`: one `otpauth://totp` link per line.
-pub fn parse_text(value: &str) -> Option<Page> {
+/// Android `parseAuthenticatorTransferText`: one `otpauth://totp` link per line, read line by
+/// line. A file in which no line is an `otpauth://` link isn't one.
+pub fn parse_text(value: &str) -> Result<Page, ImportError> {
     if utf16_len(value) > MAX_FILE_CHARS {
+        return Err(ImportError::File);
+    }
+    let lines: Vec<(usize, &str)> = kotlin_lines(value).map(str::trim).enumerate().filter(|(_, line)| !line.is_empty()).collect();
+    if lines.is_empty() {
+        return Err(ImportError::File);
+    }
+    if lines.len() > MAX_ACCOUNTS {
+        return Err(ImportError::TooMany);
+    }
+    let (mut accounts, mut skipped) = (Vec::new(), Vec::new());
+    for (index, line) in lines {
+        match parse_otpauth(line) {
+            Some(setup) => accounts.push(setup),
+            None => skipped.push(Skipped { label: link_label(line).unwrap_or_else(|| format!("Line {}", index + 1)), reason: skip_reason(line) }),
+        }
+    }
+    if accounts.is_empty() && skipped.iter().all(|skipped| skipped.reason == SkipReason::NotALink) {
+        return Err(ImportError::File);
+    }
+    Ok(Page::single(accounts, skipped))
+}
+
+/// The account a setup link names, "Issuer: account" as its label reads, for the list of skipped
+/// accounts. Only the label: the query, which holds the setup key, is never read here.
+fn link_label(value: &str) -> Option<String> {
+    let value = kotlin_trim(value);
+    if !value.get(..10).is_some_and(|start| start.eq_ignore_ascii_case("otpauth://")) {
         return None;
     }
-    let lines: Vec<&str> = kotlin_lines(value).map(str::trim).filter(|line| !line.is_empty()).collect();
-    if !(1..=MAX_ACCOUNTS).contains(&lines.len()) {
-        return None;
+    let path = value[10..].split(['?', '#']).next()?;
+    let label = url_decode(&path.split_once('/')?.1.replace('+', "%2B"))?;
+    display_name(&label)
+}
+
+/// A name to show: control characters left out, at most `MAX_NAME` characters, never blank.
+fn display_name(value: &str) -> Option<String> {
+    let name: String = value.chars().filter(|c| !iso_control(*c)).take(MAX_NAME).collect();
+    let name = name.trim();
+    (!name.is_empty()).then(|| name.to_owned())
+}
+
+/// Why `parse_otpauth` refused a line or QR: the first check it fails, worked out again without
+/// keeping or quoting the setup key.
+fn skip_reason(value: &str) -> SkipReason {
+    let value = kotlin_trim(value);
+    let starts = |prefix: &str| value.get(..prefix.len()).is_some_and(|start| start.eq_ignore_ascii_case(prefix));
+    if starts("steam://") {
+        return SkipReason::Steam;
     }
-    Some(Page::single(lines.into_iter().map(parse_otpauth).collect::<Option<_>>()?))
+    if !starts("otpauth://") {
+        return SkipReason::NotALink;
+    }
+    let kind = value[10..].split(['/', '?', '#']).next().unwrap_or_default().to_ascii_lowercase();
+    match kind.as_str() {
+        "totp" => {}
+        "hotp" => return SkipReason::Hotp,
+        "steam" => return SkipReason::Steam,
+        _ => return SkipReason::OtherType,
+    }
+    let Some(uri) = Uri::parse(value) else { return SkipReason::Unreadable };
+    let mut params: BTreeMap<String, Zeroizing<String>> = BTreeMap::new();
+    for part in uri.query.unwrap_or("").split('&') {
+        match part.split_once('=').and_then(|(key, value)| Some((url_decode(key)?, Zeroizing::new(url_decode(value)?)))) {
+            Some((key, value)) => {
+                params.insert(key.to_ascii_lowercase(), value);
+            }
+            None => return SkipReason::Unreadable,
+        }
+    }
+    if params.get("encoder").is_some_and(|encoder| encoder.eq_ignore_ascii_case("steam")) {
+        return SkipReason::Steam;
+    }
+    if params.get("secret").and_then(|secret| normalize_secret(secret)).map(Zeroizing::new).is_none() {
+        return SkipReason::SetupKey;
+    }
+    let algorithm = params.get("algorithm").map_or("SHA1".to_owned(), |algorithm| algorithm.to_uppercase());
+    let digits = params.get("digits").map_or(Some(6), |digits| digits.parse::<u32>().ok());
+    let period = params.get("period").map_or(Some(30), |period| period.parse::<u32>().ok());
+    if !matches!(algorithm.as_str(), "SHA1" | "SHA256" | "SHA512") || !digits.is_some_and(|digits| (6..=8).contains(&digits))
+        || !period.is_some_and(|period| (1..=300).contains(&period))
+    {
+        return SkipReason::Settings;
+    }
+    match link_label(value) {
+        None => SkipReason::Name,
+        Some(_) => SkipReason::Unreadable,
+    }
 }
 
 /// Android `parseAuthenticatorTransferQr`: a standard setup QR, or one page of a Google
@@ -175,7 +298,7 @@ pub fn parse_qr(value: &str) -> Option<Page> {
         return None;
     }
     if value.get(..10).is_some_and(|start| start.eq_ignore_ascii_case("otpauth://")) {
-        return Some(Page::single(vec![parse_otpauth(value)?]));
+        return Some(Page::single(vec![parse_otpauth(value)?], Vec::new()));
     }
     let uri = Uri::parse(kotlin_trim(value))?;
     if uri.scheme != "otpauth-migration" || uri.host != Some("offline") || uri.fragment {
@@ -192,16 +315,19 @@ pub fn parse_qr(value: &str) -> Option<Page> {
         return None;
     }
     let mut input = Protobuf::new(&bytes);
-    let mut accounts = Vec::new();
+    let (mut accounts, mut skipped) = (Vec::new(), Vec::new());
     let (mut version, mut batch_size, mut batch_index, mut batch_id) = (0, 1, 0, 0);
     loop {
         match input.tag()? {
             0 => break,
             10 => {
-                if accounts.len() >= MAX_ACCOUNTS {
+                if accounts.len() + skipped.len() >= MAX_PAGE_ACCOUNTS {
                     return None;
                 }
-                accounts.push(parse_transfer_account(input.bytes()?)?);
+                match parse_transfer_account(input.bytes()?)? {
+                    Ok(setup) => accounts.push(setup),
+                    Err(skip) => skipped.push(skip),
+                }
             }
             16 => version = input.int32()?,
             24 => batch_size = input.int32()?,
@@ -214,12 +340,14 @@ pub fn parse_qr(value: &str) -> Option<Page> {
             }
         }
     }
-    let valid = version == 1 && !accounts.is_empty() && (1..=100).contains(&batch_size) && (0..batch_size).contains(&batch_index);
-    valid.then_some(Page { accounts, batch_id, batch_size, batch_index })
+    // A page whose accounts were all skipped still counts towards the batch.
+    let valid = version == 1 && !(accounts.is_empty() && skipped.is_empty()) && (1..=100).contains(&batch_size) && (0..batch_size).contains(&batch_index);
+    valid.then_some(Page { accounts, skipped, batch_id, batch_size, batch_index })
 }
 
-/// One `OtpParameters` message of a transfer QR.
-fn parse_transfer_account(bytes: &[u8]) -> Option<Setup> {
+/// One `OtpParameters` message of a transfer QR: the account, or why it is skipped. `None` when
+/// the message itself is broken, which refuses the page.
+fn parse_transfer_account(bytes: &[u8]) -> Option<Result<Setup, Skipped>> {
     let mut input = Protobuf::new(bytes);
     let mut secret = Zeroizing::new(Vec::new());
     let (mut name, mut issuer) = (String::new(), String::new());
@@ -240,12 +368,19 @@ fn parse_transfer_account(bytes: &[u8]) -> Option<Setup> {
             }
         }
     }
+    let label = [issuer.trim(), name.trim()].into_iter().filter(|part| !part.is_empty()).collect::<Vec<_>>().join(" · ");
+    let skip = |reason| Some(Err(Skipped { label: display_name(&label).unwrap_or_else(|| "Unnamed account".to_owned()), reason }));
     // Type 2 is TOTP; HOTP counters can't be imported.
-    if kind != 2 || !(10..=640).contains(&secret.len()) || name.trim().is_empty() || utf16_len(&name) > MAX_NAME || utf16_len(&issuer) > MAX_NAME {
-        return None;
+    match kind {
+        2 => {}
+        1 => return skip(SkipReason::Hotp),
+        _ => return skip(SkipReason::OtherType),
     }
-    if name.chars().chain(issuer.chars()).any(iso_control) {
-        return None;
+    if !(10..=640).contains(&secret.len()) {
+        return skip(SkipReason::SetupKey);
+    }
+    if name.trim().is_empty() || utf16_len(&name) > MAX_NAME || utf16_len(&issuer) > MAX_NAME || name.chars().chain(issuer.chars()).any(iso_control) {
+        return skip(SkipReason::Name);
     }
     // Kotlin `substringAfter(':')`: after the first colon, even when the issuer holds one.
     let account = match name.split_once(':') {
@@ -253,22 +388,24 @@ fn parse_transfer_account(bytes: &[u8]) -> Option<Setup> {
         _ => name.trim(),
     };
     if account.is_empty() {
-        return None;
+        return skip(SkipReason::Name);
     }
     let algorithm = match algorithm {
         0 | 1 => "SHA1",
         2 => "SHA256",
         3 => "SHA512",
-        _ => return None,
+        _ => return skip(SkipReason::Settings),
     };
     let digits = match digits {
         0 | 1 => 6,
         2 => 8,
-        _ => return None,
+        _ => return skip(SkipReason::Settings),
     };
     let secret = Zeroizing::new(encode_base32(&secret));
-    validate(&secret, algorithm, digits, 30)?;
-    Some(Setup { issuer, account: account.to_owned(), secret, algorithm: algorithm.to_owned(), digits, period: 30 })
+    if validate(&secret, algorithm, digits, 30).is_none() {
+        return skip(SkipReason::SetupKey);
+    }
+    Some(Ok(Setup { issuer, account: account.to_owned(), secret, algorithm: algorithm.to_owned(), digits, period: 30 }))
 }
 
 /// Android `Totp.parse`: a standard `otpauth://totp` setup link.
@@ -336,33 +473,45 @@ pub fn parse_one_auth(value: &str, password: &str) -> Option<Page> {
     let cipher = Aes256Gcm::new_from_slice(key.as_slice()).ok()?;
     let plain = Zeroizing::new(cipher.decrypt(Nonce::from_slice(&data[..12]), &data[12..]).ok()?);
     let root: serde_json::Value = serde_json::from_slice(&plain).ok()?;
-    let mut accounts = Vec::new();
+    let (mut accounts, mut skipped) = (Vec::new(), Vec::new());
     for group in root.get("groups")?.as_array()? {
         for item in group.as_object()?.get("tpa_secrets")?.as_array()? {
             if accounts.len() >= MAX_ACCOUNTS {
                 return None;
             }
             let text = |name: &str| item.get(name).and_then(json_text);
-            if !text("type")?.eq_ignore_ascii_case("totp") {
-                return None;
-            }
+            let kind = text("type")?;
             let issuer = text("issuer")?.trim().to_owned();
             let label = text("label")?.trim().to_owned();
-            if label.is_empty() || utf16_len(&label) > MAX_NAME || utf16_len(&issuer) > MAX_NAME {
-                return None;
+            let shown = [issuer.as_str(), label.as_str()].into_iter().filter(|part| !part.is_empty()).collect::<Vec<_>>().join(" · ");
+            let mut skip = |reason| skipped.push(Skipped { label: display_name(&shown).unwrap_or_else(|| "Unnamed account".to_owned()), reason });
+            if !kind.eq_ignore_ascii_case("totp") {
+                skip(if kind.eq_ignore_ascii_case("hotp") { SkipReason::Hotp } else { SkipReason::OtherType });
+                continue;
             }
-            if issuer.chars().chain(label.chars()).any(iso_control) {
-                return None;
+            if label.is_empty() || utf16_len(&label) > MAX_NAME || utf16_len(&issuer) > MAX_NAME || issuer.chars().chain(label.chars()).any(iso_control) {
+                skip(SkipReason::Name);
+                continue;
             }
-            let secret = Zeroizing::new(normalize_secret(&Zeroizing::new(text("secret")?))?);
+            let Some(secret) = normalize_secret(&Zeroizing::new(text("secret")?)).map(Zeroizing::new) else {
+                skip(SkipReason::SetupKey);
+                continue;
+            };
             let algorithm = text("algorithm")?.to_uppercase();
-            let digits = u32::try_from(json_int(item.get("digits")?)?).ok()?;
-            let period = u32::try_from(json_int(item.get("period")?)?).ok()?;
-            validate(&secret, &algorithm, digits, period)?;
+            let digits = u32::try_from(json_int(item.get("digits")?)?).ok();
+            let period = u32::try_from(json_int(item.get("period")?)?).ok();
+            let (Some(digits), Some(period)) = (digits, period) else {
+                skip(SkipReason::Settings);
+                continue;
+            };
+            if validate(&secret, &algorithm, digits, period).is_none() {
+                skip(SkipReason::Settings);
+                continue;
+            }
             accounts.push(Setup { issuer, account: label, secret, algorithm, digits, period });
         }
     }
-    (!accounts.is_empty()).then(|| Page::single(accounts))
+    (!accounts.is_empty() || !skipped.is_empty()).then(|| Page::single(accounts, skipped))
 }
 
 fn non_negative_long(value: &serde_json::Value) -> bool {
@@ -588,9 +737,24 @@ fn kotlin_trim(value: &str) -> &str {
     value.trim_matches(|c: char| c <= ' ')
 }
 
-/// Kotlin `lineSequence`: lines end with `\r\n`, `\n` or `\r`.
+/// Kotlin `lineSequence`: lines end with `\r\n`, `\n` or `\r`, so a line's number is the one an
+/// editor shows.
 fn kotlin_lines(value: &str) -> impl Iterator<Item = &str> {
-    value.split('\n').flat_map(|line| line.split('\r'))
+    let mut rest = Some(value);
+    std::iter::from_fn(move || {
+        let text = rest?;
+        match text.find(['\r', '\n']) {
+            Some(end) => {
+                let next = if text[end..].starts_with("\r\n") { end + 2 } else { end + 1 };
+                rest = Some(&text[next..]);
+                Some(&text[..end])
+            }
+            None => {
+                rest = None;
+                Some(text)
+            }
+        }
+    })
 }
 
 /// A minimal protobuf reader with `CodedInputStream`'s rules for what it reads here.
@@ -712,7 +876,7 @@ fn normalized(value: &str) -> String {
     value.trim().to_lowercase()
 }
 
-fn compare_secret(value: &str) -> String {
+pub(crate) fn compare_secret(value: &str) -> String {
     let mut text: String = value.chars().filter(|c| !c.is_whitespace()).collect::<String>().to_uppercase();
     let trimmed = text.trim_end_matches('=').len();
     text.truncate(trimmed);
@@ -772,6 +936,8 @@ pub struct Review {
     pub new: usize,
     pub already_saved: usize,
     pub conflicts: usize,
+    /// Accounts that can't be imported, each with its reason.
+    pub skipped: Vec<Skipped>,
 }
 
 pub fn review(collected: &Collected, saved: Vec<Saved>) -> Review {
@@ -789,6 +955,7 @@ pub fn review(collected: &Collected, saved: Vec<Saved>) -> Review {
             .zip(&statuses)
             .map(|(account, status)| ReviewItem { issuer: account.issuer.clone(), account: account.account.clone(), status: *status })
             .collect(),
+        skipped: collected.skipped.clone(),
     }
 }
 
@@ -799,6 +966,8 @@ pub struct Summary {
     pub added: usize,
     pub already_saved: usize,
     pub conflicts: usize,
+    /// Accounts the file or pages held that Nuvori can't use (the review lists why).
+    pub skipped: usize,
 }
 
 #[cfg(test)]
@@ -904,10 +1073,44 @@ mod tests {
         assert_eq!(page.accounts.len(), 2);
         assert_eq!((page.batch_size, page.batch_index), (1, 0));
         assert_eq!(page.accounts[1].issuer, "B");
-        assert!(parse_text(&format!("otpauth://totp/A:one?secret={KEY}\nnot a link")).is_none());
-        assert!(parse_text("  \n ").is_none());
-        let many = (0..101).map(|i| format!("otpauth://totp/n{i}?secret={KEY}")).collect::<Vec<_>>().join("\n");
-        assert!(parse_text(&many).is_none());
+        assert_eq!(parse_text("  \n ").unwrap_err(), ImportError::File);
+        assert_eq!(parse_text("just some text\nmore text").unwrap_err(), ImportError::File, "no line is a setup link");
+        let many = (0..MAX_ACCOUNTS).map(|i| format!("otpauth://totp/n{i}?secret={KEY}")).collect::<Vec<_>>().join("\n");
+        assert_eq!(parse_text(&many).unwrap().accounts.len(), MAX_ACCOUNTS, "more than Android's 100");
+        let too_many = format!("{many}\notpauth://totp/last?secret={KEY}");
+        assert_eq!(parse_text(&too_many).unwrap_err(), ImportError::TooMany);
+        assert_eq!(collect(&[Source::Text { text: too_many }]).unwrap_err(), ImportError::TooMany);
+    }
+
+    #[test]
+    fn each_line_is_read_on_its_own_and_skipped_ones_say_why() {
+        let file = [
+            format!("otpauth://totp/Good:me?secret={KEY}&issuer=Good"),
+            format!("otpauth://hotp/Bank:me%40example.com?secret={KEY}&counter=3"),
+            format!("otpauth://steam/Steam:gamer?secret={KEY}"),
+            format!("otpauth://totp/Steam:gamer?secret={KEY}&encoder=steam&digits=5"),
+            "steam://ABCDEFGH".to_owned(),
+            "otpauth://totp/Short:me?secret=ABC".to_owned(),
+            format!("otpauth://totp/Odd:me?secret={KEY}&digits=10"),
+            format!("otpauth://totp/Odd:me?secret={KEY}&algorithm=MD5"),
+            format!("otpauth://totp/?secret={KEY}"),
+            format!("otpauth://yotp/Other:me?secret={KEY}"),
+            "# exported codes".to_owned(),
+            format!("otpauth://totp/Two:me?secret=GEZDGNBVGY3TQOJQ"),
+        ].join("\r\n");
+        let page = parse_text(&file).unwrap();
+        assert_eq!(page.accounts.iter().map(|a| a.issuer.as_str()).collect::<Vec<_>>(), ["Good", "Two"]);
+        let skipped: Vec<(&str, SkipReason)> = page.skipped.iter().map(|s| (s.label.as_str(), s.reason)).collect();
+        assert_eq!(skipped, [
+            ("Bank:me@example.com", SkipReason::Hotp), ("Steam:gamer", SkipReason::Steam), ("Steam:gamer", SkipReason::Steam),
+            ("Line 5", SkipReason::Steam), ("Short:me", SkipReason::SetupKey), ("Odd:me", SkipReason::Settings), ("Odd:me", SkipReason::Settings),
+            ("Line 9", SkipReason::Name), ("Other:me", SkipReason::OtherType), ("Line 11", SkipReason::NotALink),
+        ]);
+        let text = serde_json::to_string(&page.skipped).unwrap();
+        assert!(!text.contains(KEY) && !text.contains("ABCDEFGH") && !text.contains("secret"), "a skipped account never shows its setup key");
+        // Only accounts Nuvori can't use: the file is read and the review says why.
+        let collected = collect(&[Source::Text { text: format!("otpauth://hotp/A:me?secret={KEY}") }]).unwrap();
+        assert_eq!((collected.accounts.len(), collected.skipped.len(), collected.complete()), (0, 1, true));
     }
 
     #[test]
@@ -932,9 +1135,16 @@ mod tests {
         let file = Source::Text { text: format!("otpauth://totp/x?secret={KEY}") };
         assert_eq!(collect(&[qr(&first), file]).unwrap_err(), ImportError::OtherTransfer);
 
-        // HOTP (type 1) can't be imported, and neither can a short key.
-        assert!(parse_qr(&transfer(&[(secret, "hotp", "", 1)], (1, 1, 0))).is_none());
-        assert!(parse_qr(&transfer(&[(b"short", "x", "", 2)], (1, 1, 0))).is_none());
+        // HOTP (type 1) and a short key are skipped; the page's other accounts are read.
+        let mixed = parse_qr(&transfer(&[(secret, "hotp", "Bank", 1), (b"short", "x", "", 2), (secret, "good", "", 2), (secret, "", "", 2)], (1, 1, 0))).unwrap();
+        assert_eq!(mixed.accounts.iter().map(|a| a.account.as_str()).collect::<Vec<_>>(), ["good"]);
+        assert_eq!(mixed.skipped.iter().map(|s| (s.label.as_str(), s.reason)).collect::<Vec<_>>(),
+            [("Bank · hotp", SkipReason::Hotp), ("x", SkipReason::SetupKey), ("Unnamed account", SkipReason::Name)]);
+        // A page of HOTP accounts alone still completes its batch.
+        let only_hotp = transfer(&[(secret, "hotp", "", 1)], (7, 2, 1));
+        let joined = collect(&[qr(&first), qr(&only_hotp)]).unwrap();
+        assert!(joined.complete());
+        assert_eq!((joined.accounts.len(), joined.skipped.len()), (2, 1));
         assert!(parse_qr(&transfer(&[(secret, "x", "", 2)], (1, 1, 1))).is_none(), "index outside the batch");
         assert!(parse_qr("otpauth-migration://offline?data=%%%").is_none());
         assert!(parse_qr("otpauth-migration://online?data=AA").is_none());
@@ -986,8 +1196,14 @@ mod tests {
         assert!(parse_one_auth(&export, "wrong password").is_none());
         let source = Source::OneAuth { text: export, password: "wrong password".to_owned() };
         assert_eq!(collect(&[source]).unwrap_err(), ImportError::OneAuth);
-        let hotp = serde_json::json!({ "groups": [{ "tpa_secrets": [{ "type": "hotp", "issuer": "", "label": "x", "secret": KEY, "algorithm": "SHA1", "digits": 6, "period": 30 }] }] });
-        assert!(parse_one_auth(&one_auth("p", &hotp.to_string()), "p").is_none());
+        let hotp = serde_json::json!({ "groups": [{ "tpa_secrets": [
+            { "type": "hotp", "issuer": "", "label": "x", "secret": KEY, "algorithm": "SHA1", "digits": 6, "period": 30 },
+            { "type": "totp", "issuer": "Y", "label": "y", "secret": "short", "algorithm": "SHA1", "digits": 6, "period": 30 },
+            { "type": "totp", "issuer": "Z", "label": "z", "secret": KEY, "algorithm": "SHA1", "digits": 9, "period": 30 }] }] });
+        let page = parse_one_auth(&one_auth("p", &hotp.to_string()), "p").unwrap();
+        assert_eq!(page.accounts.len(), 0);
+        assert_eq!(page.skipped.iter().map(|s| (s.label.as_str(), s.reason)).collect::<Vec<_>>(),
+            [("x", SkipReason::Hotp), ("Y · y", SkipReason::SetupKey), ("Z · z", SkipReason::Settings)]);
     }
 
     #[test]

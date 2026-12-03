@@ -2,18 +2,22 @@
 // Android builds in VaultViewModel.kt, kept here so it can be tested without the UI.
 import { plural } from "./format.ts";
 import { passwordImportText as text } from "../strings.ts";
+import type { ReviewExtras } from "./importEverything.ts";
 
 export type ImportStatus = "new" | "alreadySaved" | "passwordDiffers" | "ambiguous";
 export type ColumnMapping = { title: string | null; website: string | null; username: string | null; password: string | null; notes: string | null };
 export type ColumnPreview = { header: string; sampleShape: string };
-export type ImportReviewItem = { row: number; title: string; username: string; status: ImportStatus };
+export type ImportReviewItem = { row: number; title: string; username: string; status: ImportStatus; code?: boolean; websites?: string[] };
 export type ImportReview = {
   kind: "review"; rows: number; duplicateRows: number; new: number; alreadySaved: number; passwordDiffers: number; ambiguous: number;
   items: ImportReviewItem[]; token: string;
-};
+} & ReviewExtras;
 export type ImportPreview = ImportReview | { kind: "mapping"; columns: ColumnPreview[]; suggested: ColumnMapping };
-export type ImportChoices = { token: string; skipNew: number[]; useImported: number[] };
-export type ImportSummary = { added: number; updated: number; skippedExact: number; skippedConflicts: number; duplicateRows: number };
+export type ImportChoices = { token: string; skipNew: number[]; useImported: number[]; skipCards?: number[] };
+export type ImportSummary = {
+  added: number; updated: number; skippedExact: number; skippedConflicts: number; duplicateRows: number;
+  codes?: number; codesSkipped?: number; cards?: number; cardsAlreadySaved?: number;
+};
 export type ImportFilter = "all" | "new" | "alreadySaved" | "needsDecision";
 
 /** Android's check before "Review import": the three required columns, each column used once. */

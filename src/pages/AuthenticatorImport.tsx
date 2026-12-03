@@ -6,6 +6,8 @@ import { Dialog } from "../components/Dialog";
 import { SettingsRow } from "../components/Display";
 import { PasswordField } from "../components/Field";
 import { StatusBanner } from "../components/Status";
+import { skippedLabel, withSkipped } from "../lib/importEverything";
+import { importEverythingText as extraText } from "../text/import-everything";
 import { useToast } from "../app/toast";
 import { useVault } from "../app/vault";
 import { api } from "../lib/api";
@@ -121,7 +123,8 @@ export function AuthenticatorImportDialog({ open, onClose }: { open: boolean; on
   const importCodes = async () => {
     setBusy("import"); setError("");
     try {
-      const result = importResult(await api.authenticatorsImport(latest.current));
+      const summary = await api.authenticatorsImport(latest.current);
+      const result = withSkipped(importResult(summary), summary.skipped);
       if (result.tone === "success") toast.success(result.message);
       else if (result.tone === "warning") toast.warning(result.message);
       else toast.info(result.message);
@@ -187,7 +190,7 @@ export function AuthenticatorImportDialog({ open, onClose }: { open: boolean; on
         </div>
         {scanning && <video ref={camera} className="pairing-camera" autoPlay muted playsInline aria-label={text.cameraPreview} />}
         {notice && <p className="muted small" role="status">{notice}</p>}
-        <p className="muted small">{text.alsoSupported}</p>
+        <p className="muted small">{text.alsoSupported} {extraText.limit}</p>
         <StatusBanner kind="warning">{text.plaintextWarning}</StatusBanner>
         {oneAuth !== null && (
           <form className="form-stack" onSubmit={(event) => void unlockOneAuth(event)} aria-label={text.unlockOneAuth}>
@@ -205,6 +208,12 @@ export function AuthenticatorImportDialog({ open, onClose }: { open: boolean; on
             <ul className="keepass-counts">
               {review.items.map((item, index) => <li key={index}>{reviewLabel(item)}</li>)}
             </ul>
+            {review.skipped && review.skipped.length > 0 && <>
+              <p className="authenticator-import-heading">{extraText.skippedHeading(review.skipped.length)}</p>
+              <ul className="keepass-counts">
+                {review.skipped.map((item, index) => <li key={`skipped-${index}`}>{skippedLabel(item)}</li>)}
+              </ul>
+            </>}
             {!complete && <StatusBanner kind="info">{text.scanRemaining}</StatusBanner>}
             <p className="muted small">{text.reviewNote}</p>
           </section>
