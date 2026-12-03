@@ -12,8 +12,9 @@ Key facts:
 - Sync (optional): end-to-end encrypted and signed, directly between the user's devices over Wi-Fi, or through a hidden app folder in the user's own Google Drive. Up to 6 phones or tablets and 2 Windows PCs per vault.
 - Android: an autofill service for apps and 13 verified browsers; a passkey provider on Android 14 or newer.
 - Windows: Windows Hello unlock; a passkey provider in Windows 11 (Microsoft Store version).
-- Import: Nuvori for Android imports CSV exports from browsers and password managers, and Bitwarden JSON. Nuvori for Windows imports KeePass databases (.kdbx).
-- Trust: one developer builds Nuvori with AI coding tools. It has no independent security audit and no track record yet; the source code of both apps and the extension is public on GitHub, and release notes list the automated tests each version passed. A readable CSV export of passwords is planned; today the only export is an encrypted .pvault backup. Details: https://nuvori.santoshkanumuri.com/faq/#why-trust-nuvori
+- Import: Nuvori for Android and Nuvori for Windows both import CSV exports from browsers and password managers, and Bitwarden JSON. Nuvori for Windows also imports KeePass databases (.kdbx).
+- Export: both apps export logins as an unencrypted CSV in Bitwarden's columns, and two-step codes as otpauth links. Backups are encrypted .pvault files.
+- Trust: one developer builds Nuvori with AI coding tools. It has no independent security audit and no track record yet; the source code of both apps and the extension is public on GitHub, and release notes list the automated tests each version passed. Details: https://nuvori.santoshkanumuri.com/faq/#why-trust-nuvori
 - Status (November 2026): the Windows app is available in the Microsoft Store; the extension is available in the Chrome Web Store and on Firefox Add-ons; the Android and Wear OS apps are in closed testing on Google Play.
 - Developer: Santosh Kanumuri. Releases and issue reports are on GitHub.
 
@@ -28,7 +29,7 @@ Key facts:
 - [Features: Windows](https://nuvori.santoshkanumuri.com/features/windows/): every screen of Nuvori for Windows, from setup to Windows Hello, passkeys and settings
 - [Features: browser extension](https://nuvori.santoshkanumuri.com/features/extension/): what Nuvori Password Fill shows in the browser, from connecting to filling and saving logins
 - [Features: setup and sync](https://nuvori.santoshkanumuri.com/features/setup-and-sync/): setting up a vault, adding devices and keeping the phone and the PC in sync
-- [FAQ](https://nuvori.santoshkanumuri.com/faq/): about 50 questions on trust, switching browsers, sync, backups, lost devices, autofill, passkeys and privacy
+- [FAQ](https://nuvori.santoshkanumuri.com/faq/): questions and answers on trust, switching browsers, sync, backups, lost devices, autofill, passkeys and privacy
 - [Privacy policy](https://nuvori.santoshkanumuri.com/privacy/): what each app and the extension handle
 - [Terms of service](https://nuvori.santoshkanumuri.com/terms/)
 
