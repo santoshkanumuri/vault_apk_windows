@@ -1731,10 +1731,12 @@ pub(crate) mod tests {
             id
         };
         let first = pass(&a, &drive);
-        // PC A's note, entry and photo change, and the phone's folder that A relays.
-        assert_eq!((first.sent, first.received, first.photos_sent), (4, 0, 1));
+        // PC A's note, entry and photo change, its first Drive account claim ("off", spec 3.5), and the
+        // phone's folder that A relays.
+        assert_eq!((first.sent, first.received, first.photos_sent), (5, 0, 1));
         let second = pass(&b, &drive);
-        assert_eq!((second.sent, second.received, second.photos_received), (1, 4, 1));
+        // B sends its note and Drive account claim, and gets the five A sent.
+        assert_eq!((second.sent, second.received, second.photos_received), (2, 5, 1));
         {
             let mut app = b.state.lock().unwrap();
             let vault = app.unlocked.as_mut().unwrap();
@@ -1743,7 +1745,7 @@ pub(crate) mod tests {
             assert_eq!(vault.list_entry_photos(&entry_id).unwrap().len(), 1);
         }
         let third = pass(&a, &drive);
-        assert_eq!((third.sent, third.received), (0, 1));
+        assert_eq!((third.sent, third.received), (0, 2));
         assert_eq!(notes(&a), notes(&b));
         // Nothing new: nothing moves, and the listing only asks for files changed since.
         for device in [&a, &b] {
@@ -1909,8 +1911,8 @@ pub(crate) mod tests {
         apply(&b);
         report(b.state.lock().unwrap().unlocked.as_mut().unwrap().connection(), "phone", true);
         report(b.state.lock().unwrap().unlocked.as_mut().unwrap().connection(), &a.local.device_id, true);
-        // Only its own note goes up: none of the phone's deleted range.
-        assert_eq!(pass(&b, &drive).sent, 1);
+        // Only its own note and Drive account claim go up: none of the phone's deleted range.
+        assert_eq!(pass(&b, &drive).sent, 2);
         assert_eq!(phone_files(), 0);
         cleanup([a, b]);
     }
@@ -2009,7 +2011,7 @@ pub(crate) mod tests {
         report(&b, "phone", 10);
         report(&b, &a.local.device_id, 10);
         let caught_up = pass(&b, &drive);
-        assert_eq!(caught_up.received, 7, "the phone's 5 to 10 and a's note");
+        assert_eq!(caught_up.received, 8, "the phone's 5 to 10, a's note and a's Drive account claim");
         assert_eq!(b.state.lock().unwrap().unlocked.as_mut().unwrap().list_entries().unwrap().len(), 10);
         assert_eq!(phone_ranges(), [(5, 10)]);
         // A later pass on `a` never lowers or rewrites the marker.
@@ -2098,7 +2100,8 @@ pub(crate) mod tests {
             chain.push(change);
         }
         stage(&a, &chain);
-        assert_eq!(pass(&a, &drive).sent, 301);
+        // The phone's 300, a's note and a's first Drive account claim ("off").
+        assert_eq!(pass(&a, &drive).sent, 302);
         let keys = CloudKeys::derive(&[5; 32], "vault-a").unwrap();
         let mut ranges: Vec<(u64, u64)> = drive.names().iter().filter_map(|name| match keys.parse(name)? {
             CloudName::Operations { device, first, last } if device == keys.device_tag("phone") => Some((first, last)),
@@ -2106,7 +2109,7 @@ pub(crate) mod tests {
         }).collect();
         ranges.sort_unstable();
         assert_eq!(ranges, [(1, 256), (257, 300)]);
-        assert_eq!(pass(&b, &drive).received, 301);
+        assert_eq!(pass(&b, &drive).received, 302);
         assert_eq!(b.state.lock().unwrap().unlocked.as_mut().unwrap().list_entries().unwrap().len(), 300);
         cleanup([a, b]);
     }

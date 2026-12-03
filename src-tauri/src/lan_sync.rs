@@ -4794,8 +4794,9 @@ mod tests {
             |_| TcpStream::connect(address).map_err(network_error)).unwrap();
         let (server_report, server_complete) = server.join().unwrap().unwrap();
         assert!(complete && server_complete);
-        assert_eq!((client_report.sent, client_report.received), (1, 4));
-        assert_eq!((server_report.sent, server_report.received), (4, 1));
+        // Each PC also sends its first Drive account claim ("off", spec 3.5).
+        assert_eq!((client_report.sent, client_report.received), (2, 5));
+        assert_eq!((server_report.sent, server_report.received), (5, 2));
         assert_eq!((client_report.photos_received, server_report.photos_sent), (1, 1));
         {
             let mut app = b.state.lock().unwrap();
