@@ -64,8 +64,9 @@ pub fn record() {
 }
 
 /// Installer build: when a Store build is installed, starts it instead and returns true. The
-/// caller then exits without opening the vault. A development build always runs itself.
-pub fn open_store_build_instead(background: bool) -> bool {
+/// caller then exits without opening the vault. A development build always runs itself. A start
+/// at sign-in passes its switch on, so the Store build stays in the tray too.
+pub fn open_store_build_instead(background: bool, at_sign_in: bool) -> bool {
     if packaged() || cfg!(debug_assertions) {
         return false;
     }
@@ -74,7 +75,8 @@ pub fn open_store_build_instead(background: bool) -> bool {
     unsafe {
         let _ = AllowSetForegroundWindow(ASFW_ANY);
     }
-    match crate::store_launch::activate(&store, if background { "--background" } else { "" }) {
+    let arguments = if at_sign_in { crate::start_at_sign_in::STARTUP_ARG } else if background { "--background" } else { "" };
+    match crate::store_launch::activate(&store, arguments) {
         Ok(()) => true,
         Err(error) => {
             activity::diagnostic(Category::Vault, "Could not open the Microsoft Store build of Nuvori", error);

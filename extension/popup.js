@@ -15,7 +15,9 @@ const pendingEmpty = $("#pending-empty");
 const connection = $("#connection");
 const connectionText = $("#connection-text");
 const setupPanel = $("#setup");
+const setupTitle = $("#setup-title");
 const setupLead = $("#setup-lead");
+const setupStore = $("#setup-store");
 const reviewPassword = $("#review-password");
 const showPassword = $("#show-password");
 const emptyAccounts = $("#accounts-empty");
@@ -66,6 +68,7 @@ async function loadFeatures() {
     features = Array.isArray(result?.features) ? result.features : [];
   } catch { features = []; }
   showSearch();
+  showSameSite();
   return features;
 }
 
@@ -80,19 +83,42 @@ function cleanTitle(value) {
 
 const CONNECTION_TEXT = { ready: "Connected · Unlocked", locked: "Locked", offline: "Not connected", checking: "Checking…", unsupported: "Not checked" };
 
-function setConnection(state, text = CONNECTION_TEXT[state], cause) {
+// "offline" causes: "host" (the browser found no host for this extension), "app" (the host answered
+// that Nuvori isn't running) or "offline" (the host didn't answer). `hostError` is "forbidden" when
+// the host doesn't accept this extension (an older Nuvori). `platformOs` comes from getPlatformInfo.
+const CAUSE_STATUS = { host: "host_missing", app: "desktop_unavailable", offline: "offline" };
+let platformOs = "";
+let setupStatus = "";
+let setupHostError = "";
+let lastSeen = "";
+
+function setConnection(state, text = CONNECTION_TEXT[state], cause, hostError = "") {
   connection.dataset.state = state;
   if (connectionText) connectionText.textContent = text;
   // Nuvori can show its unlock window, or start in the background, unless the host itself is missing.
   if (unlockButton) unlockButton.hidden = !(state === "locked" || (state === "offline" && cause !== "host"));
-  if (setupPanel) {
-    setupPanel.hidden = state !== "offline";
-    if (setupLead) {
-      setupLead.textContent = cause === "host"
-        ? "This browser can't find the Nuvori native host. Register it for this extension."
-        : "Nuvori for Windows isn't running or isn't reachable.";
-    }
+  setupStatus = state === "offline" ? CAUSE_STATUS[cause] || "offline" : "";
+  setupHostError = hostError;
+  renderSetup();
+  // The popup talks to the host itself: tell the background, so the toolbar icon shows the same.
+  const seen = state === "ready" ? "ok" : state === "locked" ? "locked" : setupStatus;
+  if (seen && seen !== lastSeen) {
+    lastSeen = seen;
+    chrome.runtime.sendMessage({ action: "connection_seen", status: seen })?.catch?.(() => {});
   }
+}
+
+/** The setup notice: what to do while Nuvori for Windows can't be reached (the words are in connect.js). */
+function renderSetup() {
+  if (!setupPanel) return;
+  setupPanel.hidden = !setupStatus;
+  const C = globalThis.NuvoriConnect;
+  if (!setupStatus || !C) return;
+  const state = C.connectState({ os: platformOs, status: setupStatus, hostError: setupHostError });
+  const view = C.view(state);
+  if (setupTitle) setupTitle.textContent = C.shortTitle(state);
+  if (setupLead) setupLead.textContent = view.short || view.lead;
+  if (setupStore) setupStore.hidden = !view.store;
 }
 
 function logEvent(action, status, eventOrigin) {
@@ -116,15 +142,16 @@ async function callHost(request) {
     logEvent(request.action, response?.status || "empty", request.origin);
     if (response?.status === "locked") setConnection("locked");
     else if (response?.status === "desktop_unavailable") setConnection("offline", CONNECTION_TEXT.offline, "app");
-    else if (["ok", "selection_expired", "saved", "already_saved", "needs_save", "account_exists"].includes(response?.status)) setConnection("ready");
+    else if (["ok", "selection_expired", "saved", "already_saved", "needs_save", "account_exists", "copy_failed"].includes(response?.status)) setConnection("ready");
     return response;
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error);
-    const missing = /not found|not registered|specified native messaging host|forbidden/i.test(detail);
-    setConnection("offline", CONNECTION_TEXT.offline, missing ? "host" : "app");
+    // Chrome: "...not found" or "...forbidden" (a host that doesn't list this extension); Firefox: "No such native application".
+    const missing = /not found|not registered|specified native messaging host|forbidden|no such native application|does not have permission/i.test(detail);
+    setConnection("offline", CONNECTION_TEXT.offline, missing ? "host" : "offline", /forbidden|does not have permission/i.test(detail) ? "forbidden" : "");
     logEvent(request.action, missing ? "host_missing" : "offline", request.origin);
     throw new Error(missing
-      ? "Register the Nuvori native host for this extension. Setup steps are above."
+      ? "Nuvori for Windows isn't connected to this browser. See the steps above."
       : "Open Nuvori on Windows and unlock your vault. Retrying the connection...");
   }
 }
@@ -137,7 +164,8 @@ async function checkConnection() {
   if (Array.isArray(result?.features)) { features = result.features; showSearch(); }
   if (result?.status === "ok") { setConnection("ready"); return "ready"; }
   if (result?.status === "locked") { setConnection("locked"); return "locked"; }
-  setConnection("offline", CONNECTION_TEXT.offline, result?.status === "host_missing" ? "host" : "app");
+  const cause = result?.status === "host_missing" ? "host" : result?.status === "desktop_unavailable" ? "app" : "offline";
+  setConnection("offline", CONNECTION_TEXT.offline, cause, result?.hostError === "forbidden" ? "forbidden" : "");
   return "offline";
 }
 
@@ -159,6 +187,7 @@ function setBusy(value) {
   for (const button of choices.querySelectorAll("button")) button.disabled = value;
   if (searchResults) for (const button of searchResults.querySelectorAll("button")) button.disabled = value;
   if (searchConfirmFill) searchConfirmFill.disabled = value;
+  for (const button of $("#same-site")?.querySelectorAll("button") || []) button.disabled = value;
 }
 
 function selectView(name) {
@@ -365,13 +394,20 @@ function pendingRow(item) {
     state.dataset.tone = "warning";
     state.append(iconNode("info"));
     const count = item.choices?.length || 0;
+    // "same_site_logins": an account saved for another page of this site names that page.
+    const elsewhere = count === 1 && item.choices[0].related === true && item.choices[0].site ? ` on ${item.choices[0].site}` : "";
     text.textContent = count > 1 ? "Choose which saved account to update."
-      : item.canUpdate ? `A different password is saved${item.username ? ` for ${item.username}` : ""}. Choose Update to replace it.`
+      : item.canUpdate ? `A different password is saved${item.username ? ` for ${item.username}` : ""}${elsewhere}. Choose Update to replace it.`
       : "A different password is saved for this site. Refresh the review to continue.";
   } else if (item.state === "confirm") {
     state.dataset.tone = "info";
     state.append(iconNode("key"));
     text.textContent = "Captured from a sign-in form. Choose Save to keep it.";
+  } else if (item.state === "generated") {
+    // A strong password Nuvori filled on a sign-up or change-password form, kept until it is saved.
+    state.dataset.tone = "info";
+    state.append(iconNode("key"));
+    text.textContent = "A strong password Nuvori filled here. If you used it, choose Save to keep it as a login.";
   } else {
     state.dataset.tone = "neutral";
     state.append(iconNode("clock"));
@@ -415,7 +451,7 @@ function pendingRow(item) {
       name.textContent = choice.title || host.textContent;
       const user = document.createElement("span");
       user.className = "username";
-      user.textContent = choice.username || "No username";
+      user.textContent = [choice.username || "No username", choice.related === true && choice.site ? choice.site : ""].filter(Boolean).join(" · ");
       words.append(name, user);
       label.append(radio, words);
       picker.append(label);
@@ -435,6 +471,17 @@ function pendingRow(item) {
     if (many) updateButton.disabled = true;
     actions.append(updateButton);
   }
+  if (item.state === "review" && item.canSaveNew) {
+    // Only accounts saved for other pages of this site matched, so this may be another account.
+    actions.append(textButton("Save as new", "btn small", run(async () => {
+      const approved = await chrome.runtime.sendMessage({ action: "approve_pending", id: item.id });
+      if (approved?.status !== "ok") { showMessage(approved?.message || "Refresh the review, then try again."); await refreshPending(); return; }
+      const result = await chrome.runtime.sendMessage({ action: "flush_pending" });
+      showMessage(result?.status === "review" ? "A password is already saved. Review its update below."
+        : result?.pending ? "Encrypted. Saves when Windows unlocks." : "Login saved.");
+      await refreshPending();
+    })));
+  }
   if (item.state === "review") {
     actions.append(textButton("Refresh review", "btn small", run(async () => {
       const result = await chrome.runtime.sendMessage({ action: "retry_pending", id: item.id });
@@ -442,7 +489,7 @@ function pendingRow(item) {
       await refreshPending();
     })));
   }
-  if (item.state === "confirm") {
+  if (item.state === "confirm" || item.state === "generated") {
     actions.append(textButton("Save", "btn primary small", run(async () => {
       await chrome.runtime.sendMessage({ action: "approve_pending", id: item.id });
       const result = await chrome.runtime.sendMessage({ action: "flush_pending" });
@@ -468,7 +515,7 @@ async function refreshPending() {
   const items = state?.items || [];
   pendingList.replaceChildren(...items.map(pendingRow));
   if (pendingEmpty) pendingEmpty.hidden = items.length > 0;
-  retryPendingButton.hidden = !items.some((item) => !["confirm", "review"].includes(item.state));
+  retryPendingButton.hidden = !items.some((item) => !["confirm", "review", "generated"].includes(item.state));
   const count = state?.pending || 0;
   $("#pending-title").textContent = count ? `Waiting to save (${count})` : "Waiting to save";
   const badge = $("#pending-count");
@@ -493,22 +540,28 @@ retryPendingButton.addEventListener("click", async () => {
 // ---------------------------------------------------------------------------
 // Accounts for this site: fill, copy username, copy password
 
+/** A new one-use token for the chosen login, from the listing it came from. */
+async function freshToken(choice) {
+  // A login found by search comes from the listing of every login, so it is refreshed from that.
+  const refreshed = await callHost(makeRequest("query_credentials", origin, choice.searched ? { all: true } : {}));
+  const replacement = refreshed?.credentials?.find((item) => item.id === choice.id);
+  if (!replacement?.selectionToken) {
+    throw new Error("This account is no longer available for this site. Refresh and try again.");
+  }
+  return replacement.selectionToken;
+}
+
 /** Ask Windows for one selected login, refreshing an expired one-use token once. */
 async function releaseCredential(choice) {
   let response = await callHost(makeRequest("fill_credential", origin, {
     credentialId: choice.id,
-    selectionToken: choice.selectionToken,
+    // A token works once, so a second Fill or Copy on the same row asks for a fresh one.
+    selectionToken: choice.selectionToken || await freshToken(choice),
   }));
   if (response?.status === "selection_expired") {
-    // A login found by search comes from the listing of every login, so it is refreshed from that.
-    const refreshed = await callHost(makeRequest("query_credentials", origin, choice.searched ? { all: true } : {}));
-    const replacement = refreshed?.credentials?.find((item) => item.id === choice.id);
-    if (!replacement?.selectionToken) {
-      throw new Error("This account is no longer available for this site. Refresh and try again.");
-    }
     response = await callHost(makeRequest("fill_credential", origin, {
       credentialId: choice.id,
-      selectionToken: replacement.selectionToken,
+      selectionToken: await freshToken(choice),
     }));
   }
   choice.selectionToken = ""; // One use only; the next action asks for a fresh token.
@@ -560,18 +613,56 @@ async function fillSelected(choice) {
   }
 }
 
+// "copy_secret": Nuvori for Windows copies a password or code itself, with the formats that keep it
+// out of Windows clipboard history (Win+V) and the cloud clipboard, and later clears only its own
+// copy. The secret never reaches the extension. An older app or host doesn't offer it: the browser
+// copies instead, which history can keep, so the popup says so.
+const HISTORY_NOTE = "It may appear in Windows clipboard history.";
+
+/**
+ * True only when the native host couldn't read the request at all: a host older than "copy_secret"
+ * answers "Malformed JSON request." without the request's ID. Every other refusal is an error, so
+ * no failure can send a copy to the browser's clipboard.
+ */
+function hostLacksAction(response) {
+  return response?.status === "invalid_request" && !response.requestId && response.message === "Malformed JSON request.";
+}
+
+/**
+ * Asks Nuvori to copy the chosen login's password, refreshing an expired token once. True when
+ * copied; false only when the host doesn't know "copy_secret" (too old).
+ */
+async function copyInApp(choice) {
+  const copy = (selectionToken) => callHost(makeRequest("copy_secret", origin, { credentialId: choice.id, selectionToken }));
+  // A token works once (a failed copy uses it too), so a second copy on the same row asks for a fresh one.
+  let response = await copy(choice.selectionToken || await freshToken(choice));
+  if (response?.status === "selection_expired") response = await copy(await freshToken(choice));
+  if (hostLacksAction(response)) return false; // Refused unread: the token is still unused.
+  choice.selectionToken = ""; // One use only; the next action asks for a fresh token.
+  if (response?.status !== "ok") throw new Error(response?.message || "Nuvori could not copy the selected password.");
+  return true;
+}
+
 async function copyPassword(choice) {
   setBusy(true);
   try {
     await sameTabStillOpen();
+    if (supports("copy_secret")) {
+      if (await copyInApp(choice)) {
+        showMessage("Password copied.");
+        return;
+      }
+      // An older host. Copy in the browser for the rest of this popup.
+      features = features.filter((feature) => feature !== "copy_secret");
+    }
     const credential = await releaseCredential(choice);
     let secret = credential.password;
     credential.password = "";
     try { await navigator.clipboard.writeText(secret); }
     finally { secret = ""; }
     await chrome.runtime.sendMessage({ action: "clipboard_clear_later" });
-    // Best effort only (the browser may close first), so the message promises nothing.
-    showMessage("Password copied.");
+    // The clear is best effort only (the browser may close first), so the message promises nothing.
+    showMessage(`Password copied. ${HISTORY_NOTE}`);
   } catch (error) {
     showMessage(error instanceof Error ? error.message : "Could not copy the password.");
   } finally {
@@ -652,17 +743,18 @@ function accountRow(choice, fill = fillSelected) {
   title.textContent = choice.title || choice.username || "Saved login";
   const username = document.createElement("span");
   username.className = "username";
-  username.textContent = choice.searched
+  username.textContent = choice.searched || choice.sameSite
     ? [choice.username || "No username", choice.site || "No website saved"].join(" · ")
     : choice.username || "No username";
   text.append(title, username);
   const actions = document.createElement("span");
   actions.className = "row-actions";
-  actions.append(
+  actions.append(...[
     iconButton("user", "Copy username", () => copyUsername(choice)),
-    iconButton("copy", "Copy password", () => copyPassword(choice)),
+    // A login from another page of this site is only filled into this page, with a token for that click.
+    choice.sameSite ? null : iconButton("copy", "Copy password", () => copyPassword(choice)),
     textButton("Fill", "btn primary small", () => fill(choice)),
-  );
+  ].filter(Boolean));
   item.append(iconNode("key", "avatar"), text);
   if (choice.passkey === true) {
     // "passkey_mark": a passkey for this account is saved too.
@@ -780,6 +872,79 @@ searchConfirmFill?.addEventListener("click", async () => {
 });
 
 // ---------------------------------------------------------------------------
+// Logins from other pages of this site ("same_site_logins"): listed only after a click, each with
+// the address it is saved for (samesite.js). The page's own list never has them.
+
+const SameSite = typeof NuvoriSameSite === "object" ? NuvoriSameSite : null;
+const sameSiteSection = $("#same-site-section");
+const sameSiteButton = $("#same-site-show");
+const sameSiteResults = $("#same-site-results");
+const sameSiteList = $("#same-site");
+const sameSiteStatus = $("#same-site-status");
+const SAME_SITE_SHOW = "Show logins from other pages of this site";
+
+function showSameSite() {
+  if (!sameSiteSection) return;
+  sameSiteSection.hidden = !(SameSite && origin && supports("same_site_logins"));
+}
+
+function resetSameSite() {
+  if (!sameSiteSection) return;
+  sameSiteList.replaceChildren();
+  sameSiteResults.hidden = true;
+  sameSiteStatus.textContent = "";
+  sameSiteButton.textContent = SAME_SITE_SHOW;
+  sameSiteButton.setAttribute("aria-expanded", "false");
+}
+
+/** This tab's logins from other pages of its site, each with a one-use token for this page; throws with the reason when there is no list. */
+async function loadSameSite(forOrigin) {
+  const response = await callHost(makeRequest("query_credentials", forOrigin, { sameSite: true }));
+  const rows = SameSite.listing(response);
+  if (rows === null) throw new Error(SameSite.statusText(null, response));
+  return rows;
+}
+
+/** Fills with a token asked for on this click: the one from the list may be spent or expired. */
+async function fillSameSite(choice) {
+  if (busy) return;
+  setBusy(true);
+  try {
+    await sameTabStillOpen();
+    const fresh = (await loadSameSite(origin)).find((row) => row.id === choice.id);
+    if (!fresh) throw new Error("This login is no longer saved for this site. Show the list again.");
+    choice.selectionToken = fresh.selectionToken;
+  } catch (error) {
+    showMessage(error instanceof Error ? error.message : "Could not fill this account.");
+    return;
+  } finally {
+    setBusy(false);
+  }
+  await fillSelected(choice);
+}
+
+sameSiteButton?.addEventListener("click", async () => {
+  if (busy || !SameSite || !origin) return;
+  if (sameSiteButton.getAttribute("aria-expanded") === "true") { resetSameSite(); return; }
+  setBusy(true);
+  try {
+    const forOrigin = origin;
+    await sameTabStillOpen();
+    const rows = await loadSameSite(forOrigin);
+    if (origin !== forOrigin) return;
+    sameSiteList.replaceChildren(...rows.map((row) => accountRow(row, fillSameSite)));
+    sameSiteResults.hidden = rows.length === 0;
+    sameSiteStatus.textContent = SameSite.statusText(rows);
+    sameSiteButton.textContent = "Hide logins from other pages of this site";
+    sameSiteButton.setAttribute("aria-expanded", "true");
+  } catch (error) {
+    sameSiteStatus.textContent = error instanceof Error ? error.message : SameSite.statusText(null);
+  } finally {
+    setBusy(false);
+  }
+});
+
+// ---------------------------------------------------------------------------
 // Sign-in methods for this site ("sign_in_methods"): the provider's mark with a sign-in badge, the
 // account (or the provider's name when it is not known) and when. "Show" points at the site's
 // matching button on the page; Nuvori never clicks it.
@@ -836,8 +1001,16 @@ async function loadSignIns() {
 async function copyCode(code) {
   let result;
   try { result = await chrome.runtime.sendMessage({ action: "popup_copy_code", origin, id: code.id }); } catch { result = { status: "error" }; }
+  const changes = result?.secondsLeft > 0 ? ` It changes in ${result.secondsLeft} s.` : "";
+  // "copy_secret": Nuvori copied it; the code never came here.
+  if (result?.status === "copied") {
+    showMessage(`Code copied.${changes}`);
+    return;
+  }
   if (result?.status !== "ok" || typeof result.value !== "string") {
-    showMessage(result?.status === "locked" ? "Unlock Nuvori on Windows first." : "Could not get this code. Try again.");
+    showMessage(result?.status === "locked" ? "Unlock Nuvori on Windows first."
+      : result?.status === "copy_failed" && result.message ? result.message
+      : "Could not get this code. Try again.");
     return;
   }
   let value = result.value;
@@ -845,7 +1018,7 @@ async function copyCode(code) {
   try {
     await navigator.clipboard.writeText(value);
     await chrome.runtime.sendMessage({ action: "clipboard_clear_later" });
-    showMessage(result.secondsLeft > 0 ? `Code copied. It changes in ${result.secondsLeft} s.` : "Code copied.");
+    showMessage(`Code copied.${changes} ${HISTORY_NOTE}`);
   } catch {
     showMessage("Could not copy the code.");
   } finally {
@@ -957,6 +1130,7 @@ async function findAccounts() {
   setBusy(true);
   choices.replaceChildren();
   emptyAccounts.hidden = true;
+  resetSameSite();
   try {
     ({ tabId, origin } = await currentHttpsTab());
     const response = await callHost(makeRequest("query_credentials", origin));
@@ -967,6 +1141,7 @@ async function findAccounts() {
     }
     retryDelay = 2000;
     showSearch();
+    showSameSite();
     void loadSignIns();
     void loadCodes();
     void loadItems();
@@ -982,6 +1157,7 @@ async function findAccounts() {
     showMessage(error instanceof Error ? error.message : "Could not reach Nuvori for Windows.");
     if (["locked", "offline"].includes(connection.dataset.state)) {
       if (searchSection) searchSection.hidden = true;
+      if (sameSiteSection) sameSiteSection.hidden = true;
       forgetSearch();
       retryTimer = setTimeout(findAccounts, retryDelay);
       retryDelay = Math.min(retryDelay * 2, 15000);
@@ -1177,7 +1353,7 @@ const UNLOCK_TEXT = {
   locked: "Enter your master password in the Nuvori window.",
   starting: "Nuvori is starting. Enter your master password in its window.",
   unsupported: "Update Nuvori for Windows to unlock it from here.",
-  host_missing: "Register the Nuvori native host for this extension. Setup steps are above.",
+  host_missing: "Nuvori for Windows isn't connected to this browser. See the steps above.",
 };
 
 unlockButton?.addEventListener("click", async () => {
@@ -1199,13 +1375,14 @@ const ACTION_LABEL = {
   browser_autofill_on: "Browser autofill off", browser_autofill_off: "Browser autofill restored",
   open_password_settings: "Open browser passwords",
   status: "Status check", query_credentials: "Find logins", fill_credential: "Release login", seal_login: "Encrypt capture",
+  copy_secret: "Copy in Nuvori", copy_code: "Copy code",
   commit_login: "Save login", update_login: "Update password", review_login: "Review capture", inline_fill: "Fill in page",
   inline_never: "Never save", inline_dismiss: "Not now", inline_dont_suggest: "Stop suggestions",
 };
 const STATUS_TONE = {
   cleared: "success", denied: "warning", not_controllable: "warning", controlled_by_other_extensions: "warning", unavailable: "error",
   ok: "success", saved: "success", already_saved: "success", sealed: "success", needs_save: "success",
-  locked: "warning", selection_expired: "warning", account_exists: "warning", missing: "warning",
+  locked: "warning", selection_expired: "warning", account_exists: "warning", missing: "warning", copy_failed: "warning",
   offline: "error", host_missing: "error", desktop_unavailable: "error", error: "error", invalid_request: "error", retry: "warning",
 };
 
@@ -1257,8 +1434,11 @@ $("#reconnect").addEventListener("click", async () => {
 // ---------------------------------------------------------------------------
 // Start
 
-const extId = $("#ext-id");
-if (extId) extId.textContent = chrome.runtime.id || "<extension ID>";
+// Off Windows the setup notice says that Nuvori for Windows is needed, not how to connect it.
+Promise.resolve(chrome.runtime.getPlatformInfo?.()).then((info) => {
+  platformOs = typeof info?.os === "string" ? info.os : "";
+  renderSetup();
+}).catch(() => {});
 
 void loadFeatures();
 void renderBrowserState().catch(() => {});

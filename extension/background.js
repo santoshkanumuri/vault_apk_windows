@@ -33,7 +33,13 @@ const PROFILE_KEYS = ["name", "email", "phone", "address1", "address2", "unit", 
 const STATUS_ORIGIN = "https://status.nuvori.invalid";
 const MAX_TITLE = 256;
 const MAX_CHOICES = 20;
-const BADGE = { success: "#1E7A33", warning: "#8A5300", text: "#FFFFFF" };
+const BADGE = { success: "#1E7A33", warning: "#8A5300", neutral: "#5F665D", text: "#FFFFFF" };
+// The toolbar icon while Nuvori for Windows can't be reached (not installed, not running, or not
+// answering): a grey "×", so it doesn't look like "no saved login here". "!" stays for a login to review.
+const BADGE_NOT_CONNECTED = "\u00D7";
+const TITLE_NOT_CONNECTED = "Nuvori: not connected. Click for setup steps.";
+const TITLE_DEFAULT = "Fill with Nuvori"; // manifest.json action.default_title
+const CONNECTION_KEY = "hostConnection";
 // Firefox has no IntersectionObserver v2, so the page can't prove Nuvori's in-page list is really
 // visible before a click. There the list fills only what is tied to the page's own site (its
 // logins and its matching codes); cards, addresses, every code and every login fill from the popup.
@@ -67,9 +73,19 @@ function logEvent(action, status, origin) {
 // ---------------------------------------------------------------------------
 // Native host
 
-function hostErrorStatus(error) {
+/**
+ * Why the browser couldn't start the native host: "forbidden" (a host that doesn't list this
+ * extension, such as an older Nuvori), "missing" (no host for this browser; Firefox says "No such
+ * native application") or "failed" (it started but didn't answer).
+ */
+function hostErrorKind(error) {
   const detail = error instanceof Error ? error.message : String(error);
-  return /not found|not registered|specified native messaging host|forbidden/i.test(detail) ? "host_missing" : "offline";
+  if (/forbidden|does not have permission/i.test(detail)) return "forbidden";
+  return /not found|not registered|specified native messaging host|no such native application/i.test(detail) ? "missing" : "failed";
+}
+
+function hostErrorStatus(error) {
+  return hostErrorKind(error) === "failed" ? "offline" : "host_missing";
 }
 
 async function native(action, origin, details = {}) {
@@ -77,11 +93,21 @@ async function native(action, origin, details = {}) {
     const response = await chrome.runtime.sendNativeMessage(HOST_NAME, { version: 2, requestId: crypto.randomUUID(), action, origin, ...details });
     if (action === "status") await noteFeatures(response);
     void logEvent(action, response?.status || "empty", origin);
+    void noteConnection(response?.status).catch(() => {});
     return response;
   } catch (error) {
     void logEvent(action, hostErrorStatus(error), origin);
+    void noteConnection(hostErrorStatus(error)).catch(() => {});
     throw error;
   }
+}
+
+/**
+ * True only when the native host couldn't read the request at all: a host older than "copy_secret"
+ * answers "Malformed JSON request." without the request's ID. Every other refusal is an error.
+ */
+function hostLacksAction(response) {
+  return response?.status === "invalid_request" && !response.requestId && response.message === "Malformed JSON request.";
 }
 
 /** Update choices from review_login/commit_login. Older hosts send one; "multi_update" hosts send one per matching account. */
@@ -89,7 +115,24 @@ function updateChoices(response) {
   if (response?.status !== "account_exists" || !Array.isArray(response.credentials)) return [];
   return response.credentials.filter((choice) => choice && typeof choice.id === "string" && choice.id && choice.id.length <= 256 &&
     typeof choice.selectionToken === "string" && choice.selectionToken).slice(0, MAX_CHOICES)
-    .map(({ id, title, username, selectionToken }) => ({ id, title: typeof title === "string" ? title : "", username: typeof username === "string" ? username : "", selectionToken }));
+    .map(({ id, title, username, selectionToken, related, site }) => ({ id, title: typeof title === "string" ? title : "", username: typeof username === "string" ? username : "", selectionToken,
+      // "same_site_logins": saved for another page of this site, which the card names.
+      ...(related === true ? { related: true, site: siteLabel(site) } : {}) }));
+}
+
+/** The host a same-site choice is saved for, as the app sends it: a short host name, else "". */
+function siteLabel(value) {
+  return typeof value === "string" && value.length <= 260 && /^[a-z0-9-]+(\.[a-z0-9-]+)+(:\d{1,5})?$/i.test(value) ? value.toLowerCase() : "";
+}
+
+/** Every update choice is saved for another page of this site, so the capture may be a new account. */
+const sameSiteOnly = (item) => choicesOf(item).length > 0 && choicesOf(item).every((choice) => choice.related === true);
+
+/** "same_site_logins": also find the account saved for another page of this site (a sign-in moved to accounts.example.com), so it is updated, not saved twice. */
+async function reviewLogin(origin, sealed) {
+  const details = { sealedLogin: sealed };
+  if ((await getFeatures()).includes("same_site_logins")) details.sameSite = true;
+  return native("review_login", origin, details);
 }
 
 /** Items stored by 0.4.0 carry a single `updateChoice`. */
@@ -104,7 +147,8 @@ function setChoices(item, choices) {
   else delete item.updateChoices;
 }
 
-const publicChoices = (item) => choicesOf(item).map(({ id, title, username }) => ({ id, title: title || "", username: username || "" }));
+const publicChoices = (item) => choicesOf(item).map(({ id, title, username, related, site }) => ({ id, title: title || "", username: username || "",
+  ...(related === true ? { related: true, site: site || "" } : {}) }));
 
 /** A login name: control characters removed, at most 256 characters, trimmed. Empty lets the host choose. */
 function cleanTitle(value) {
@@ -149,12 +193,17 @@ async function cachedFeatures() {
 
 /** Ping the host (refreshing the feature list) and return its status word. */
 async function pingStatus() {
+  return (await pingDetail()).status;
+}
+
+/** The same ping, with why the host couldn't start ("hostError", see hostErrorKind) for the setup pages. */
+async function pingDetail() {
   const known = (await cachedFeatures())?.list || [];
   try {
     const response = await native("status", known.includes("status_no_origin") ? "" : STATUS_ORIGIN);
-    return response?.status || "error";
+    return { status: response?.status || "error" };
   } catch (error) {
-    return hostErrorStatus(error);
+    return { status: hostErrorStatus(error), hostError: hostErrorKind(error) };
   }
 }
 
@@ -1109,12 +1158,14 @@ async function handleDetailsApprove(page, message, prompts, prompt) {
 // Badge
 
 async function setBadge(tabId, { status, count, pending }) {
-  const text = pending ? "!" : count ? String(count) : status === "locked" ? "L" : "";
-  const color = pending || status === "locked" ? BADGE.warning : BADGE.success;
+  const offline = status === "offline" || status === "host_missing";
+  const text = pending ? "!" : count ? String(count) : status === "locked" ? "L" : offline ? BADGE_NOT_CONNECTED : "";
+  const color = pending || status === "locked" ? BADGE.warning : offline ? BADGE.neutral : BADGE.success;
   const title = pending ? "Nuvori: review a captured login"
     : count ? `Nuvori: ${count} saved login${count === 1 ? "" : "s"} for this site`
     : status === "locked" ? "Nuvori is locked"
     : status === "ok" ? "Nuvori: no saved login for this site"
+    : offline ? TITLE_NOT_CONNECTED
     : "Nuvori: not connected";
   await chrome.action.setBadgeText({ tabId, text });
   await chrome.action.setBadgeBackgroundColor({ tabId, color });
@@ -1135,6 +1186,47 @@ async function pageStatus(tab) {
 async function refreshActiveTab() {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   if (tab?.url?.startsWith("https://")) await pageStatus(tab);
+}
+
+// Whether Nuvori answered the last request, for the icon on tabs without a badge of their own
+// (new tabs, browser pages, HTTP pages). Every request updates it, with no extra pings: browser
+// start, the popup, the welcome page, unlock watching and page checks. The icon changes only when
+// the answer does. Kept in session storage so a restarted service worker remembers it.
+// Only the app says "ok" or "locked". The host answers some requests alone ("sealed" from
+// seal_login, "starting" from unlock_prompt), so other words don't prove the app is there.
+const CONNECTED_WORDS = ["ok", "locked"];
+const NOT_CONNECTED_WORDS = ["desktop_unavailable", "host_missing", "offline"];
+let hostConnection; // "connected" | "not_connected" | null (not known yet this session)
+
+async function knownConnection() {
+  if (hostConnection === undefined) {
+    const saved = await chrome.storage.session?.get(CONNECTION_KEY).catch(() => null);
+    hostConnection ??= saved?.[CONNECTION_KEY] ?? null;
+  }
+  return hostConnection;
+}
+
+/** Notes a status word from Nuvori or the browser; words that say nothing about the app change nothing. */
+async function noteConnection(status) {
+  const connected = CONNECTED_WORDS.includes(status);
+  if (!connected && !NOT_CONNECTED_WORDS.includes(status)) return;
+  const state = connected ? "connected" : "not_connected";
+  if ((await knownConnection()) === state) return;
+  hostConnection = state;
+  await chrome.storage.session?.set({ [CONNECTION_KEY]: state });
+  await setGlobalBadge();
+  // The active tab's own badge may still show the old answer.
+  if (connected) void refreshActiveTab().catch(() => {});
+}
+
+/** The icon on tabs without a badge of their own: "!" while a login waits for review, else "×" while Nuvori can't be reached. */
+async function setGlobalBadge(waiting) {
+  if (waiting === undefined) waiting = (await readPending()).filter((item) => ["confirm", "review"].includes(item.state)).length;
+  const offline = (await knownConnection()) === "not_connected";
+  await chrome.action.setBadgeText({ text: waiting ? "!" : offline ? BADGE_NOT_CONNECTED : "" });
+  await chrome.action.setBadgeBackgroundColor({ color: waiting ? BADGE.warning : BADGE.neutral });
+  await chrome.action.setBadgeTextColor?.({ color: BADGE.text });
+  await chrome.action.setTitle({ title: waiting ? "Nuvori: review a captured login" : offline ? TITLE_NOT_CONNECTED : TITLE_DEFAULT });
 }
 
 // ---------------------------------------------------------------------------
@@ -1180,7 +1272,8 @@ function watchForUnlock() {
 
 /** Browser start: ask for the Nuvori password once, unless turned off in Settings. */
 async function unlockOnStartup() {
-  if (!(await readSettings()).unlockOnStartup) return;
+  // Turned off: one status check still sets the toolbar icon (connected or not) for this session.
+  if (!(await readSettings()).unlockOnStartup) { await pingStatus(); return; }
   const result = await requestUnlock({ startup: true });
   void logEvent("startup_unlock", result, "");
 }
@@ -1228,9 +1321,7 @@ async function savePending(items) {
   const captures = items.filter((item) => item.transient).map(({ transient, ...item }) => item);
   await chrome.storage.local.set({ [STORAGE_KEY]: approved });
   await chrome.storage.session?.set({ [CAPTURES_KEY]: captures });
-  const waiting = items.filter((item) => ["confirm", "review"].includes(item.state)).length;
-  await chrome.action.setBadgeText({ text: waiting ? "!" : "" });
-  await chrome.action.setBadgeBackgroundColor({ color: BADGE.warning });
+  await setGlobalBadge(items.filter((item) => ["confirm", "review"].includes(item.state)).length);
 }
 
 /** Send one approved item to the vault. Never used for password replacement. */
@@ -1254,7 +1345,7 @@ async function flushPending() {
   let lastStatus = "none";
   for (let index = 0; index < items.length;) {
     const item = items[index];
-    if (["review", "confirm"].includes(item.state)) { index++; continue; }
+    if (["review", "confirm", "generated"].includes(item.state)) { index++; continue; }
     const result = await commitItem(item);
     if (result.outcome === "saved" || result.outcome === "already_saved") {
       lastStatus = result.outcome;
@@ -1296,7 +1387,7 @@ async function applyUpdate(items, item, credentialId) {
   }
   // A stale approval never retries the replacement automatically.
   if (["selection_expired", "account_exists"].includes(response?.status)) {
-    const review = await native("review_login", item.origin, { sealedLogin: item.sealed }).catch(() => ({ status: "offline" }));
+    const review = await reviewLogin(item.origin, item.sealed).catch(() => ({ status: "offline" }));
     if (review?.status === "already_saved") {
       items.splice(items.indexOf(item), 1);
       await savePending(items);
@@ -1338,6 +1429,10 @@ function promptView(prompt, item, features = []) {
     id: item.id, kind, host: hostOf(item.origin),
     username: kind === "update" && choices.length === 1 ? choices[0].username : prompt.username,
     choices: kind === "update" ? choices : [],
+    // "same_site_logins": the account is saved for another page of this site only, so it may be another account.
+    canSaveNew: kind === "update" && sameSiteOnly(item),
+    // An app this new keeps the replaced password in its Previous passwords (local to the PC).
+    keepsHistory: kind === "update" && features.includes("same_site_logins"),
     title: prompt.title || hostOf(item.origin).replace(/^www\./, ""),
     canTitle: kind === "save" && features.includes("login_title"),
     canEditUsername: kind === "save" && features.includes("login_edit"),
@@ -1559,7 +1654,7 @@ function takeSavedNote(page) {
 
 const PAGE_ACTIONS = ["page_status", "open_popup", "capture_submitted_login", "remember_username", "inline_query", "inline_fill", "inline_pending", "inline_approve",
   "inline_dont_suggest", "inline_unlock", "inline_items", "inline_fill_item", "inline_card_code", "capture_details", "inline_fill_frame",
-  "inline_all_logins", "inline_fill_any", "signin_reminders"];
+  "inline_all_logins", "inline_fill_any", "signin_reminders", "generate_offer", "generate_password"];
 
 // Capture rate limits: page scripts can submit forms (requestSubmit) during a user gesture, so
 // each tab gets one capture per 5 seconds and each site four per minute.
@@ -1608,7 +1703,7 @@ async function handleCapture(page, message) {
   try { sealed = await native("seal_login", page.origin, { username: username.trim(), password }); }
   catch { throw new Error("Open Nuvori on Windows to save this login."); }
   if (sealed?.status !== "sealed" || typeof sealed.sealedLogin !== "string") throw new Error("Open Nuvori on Windows to save this login.");
-  const review = await native("review_login", page.origin, { sealedLogin: sealed.sealedLogin }).catch(() => ({ status: "offline" }));
+  const review = await reviewLogin(page.origin, sealed.sealedLogin).catch(() => ({ status: "offline" }));
   if (review?.status === "already_saved") return { status: "already_saved" };
   const prompts = await readPrompts();
   let items = await readPending();
@@ -1651,7 +1746,9 @@ async function handleApprove(page, message) {
   if (!prompt) return { status: "missing", message: "This prompt expired. Open Nuvori to review pending logins." };
   const finish = async () => { delete prompts[page.tabId]; await writePrompts(prompts); };
   const allowed = { save: ["confirm"], never: ["confirm"], update: ["review"], dismiss: ["confirm", "review"] }[decision];
-  if (!allowed.includes(item.state)) return { status: "error", message: "This login changed. Open Nuvori to review it." };
+  // "Save as new": an account found only on another page of this site may be a different one.
+  const saveNew = decision === "save" && item.state === "review" && sameSiteOnly(item);
+  if (!allowed.includes(item.state) && !saveNew) return { status: "error", message: "This login changed. Open Nuvori to review it." };
 
   if (decision === "dismiss" || decision === "never") {
     items.splice(items.indexOf(item), 1);
@@ -1665,6 +1762,7 @@ async function handleApprove(page, message) {
   if (decision === "update") {
     if (!choicesOf(item).length) return { status: "error", message: "Open Nuvori to review this account." };
     const result = await applyUpdate(items, item, message.credentialId);
+    if (result.status === "saved" && dropGenerated(items, item.origin)) await savePending(items);
     if (result.status === "saved") { await finish(); forgetQueries(page.tabId); return { status: "updated" }; }
     if (result.status === "review") {
       prompt.createdAt = item.createdAt = Date.now();
@@ -1674,10 +1772,11 @@ async function handleApprove(page, message) {
     }
     if (result.unavailable && item.transient) {
       // The user chose Update while the vault was locked: keep it (encrypted) for the popup to finish.
-      if (!roomToPersist(items, item)) return { status: "error", message: "Too many logins are waiting for this site. Review them in Nuvori first." };
+      if (!roomForSave(items, item)) return { status: "error", message: "Too many logins are waiting for this site. Review them in Nuvori first." };
       delete item.transient;
       item.approved = true;
       setChoices(item, []); // Update tokens expire; the popup reviews again before replacing.
+      dropGenerated(items, item.origin);
       await savePending(items);
       await finish();
       return { status: "queued_update" };
@@ -1699,6 +1798,7 @@ async function handleApprove(page, message) {
   const result = await commitItem(item);
   if (result.outcome === "saved" || result.outcome === "already_saved") {
     items.splice(items.indexOf(item), 1);
+    dropGenerated(items, item.origin);
     await savePending(items);
     await finish();
     forgetQueries(page.tabId); // The new login shows in the list at once.
@@ -1719,16 +1819,118 @@ async function handleApprove(page, message) {
     await finish();
     return { status: "error", message: "This login expired. Sign in again to save it." };
   }
-  if (!roomToPersist(items, item)) {
+  if (!roomForSave(items, item)) {
     items.splice(items.indexOf(item), 1);
     await savePending(items);
     await finish();
     return { status: "error", message: "Too many logins are waiting for this site. Review them in Nuvori first." };
   }
   delete item.transient;
+  dropGenerated(items, item.origin);
   await savePending(items);
   await finish();
   return { status: "queued" };
+}
+
+// ---------------------------------------------------------------------------
+// Strong passwords for sign-up and change-password forms (passwordrules.js). The background makes
+// the password with crypto.getRandomValues, fitted to the field's passwordrules, maxlength and
+// minlength. Before the page gets it, the native host seals it (seal_login, DPAPI) and the sealed
+// copy goes into the pending queue as "generated", so it isn't lost when the site shows an error
+// or no save card appears. It waits there (7 days at most, like every pending login) until the
+// user saves or discards it in the popup; saving or updating this site's login from the card
+// drops it. It never commits by itself. Nothing is released from the vault, so Firefox has it too.
+
+if (typeof NuvoriPasswordRules === "undefined" && typeof importScripts === "function") {
+  try { importScripts("passwordrules.js"); } catch { /* strong passwords stay off */ }
+}
+const PASSWORD_RULES = () => (typeof NuvoriPasswordRules === "object" && NuvoriPasswordRules ? NuvoriPasswordRules : null);
+const GENERATED_PER_ORIGIN = 3;  // a site keeps its newest few
+const MAX_GENERATED = 10;
+const GENERATE_PER_MINUTE = 6;   // per site
+const generateLog = new Map();
+
+const isGenerated = (item, origin) => item.state === "generated" && (origin === undefined || item.origin === origin);
+
+/** Removes this site's generated passwords from `items` (a save or update of its login answers them). */
+function dropGenerated(items, origin) {
+  let dropped = false;
+  for (let index = items.length - 1; index >= 0; index--) {
+    if (isGenerated(items[index], origin)) { items.splice(index, 1); dropped = true; }
+  }
+  return dropped;
+}
+
+/** May an approved login move to chrome.storage.local, once this site's generated passwords make way? */
+const roomForSave = (items, item) => roomToPersist(items.filter((entry) => !isGenerated(entry, item.origin)), item);
+
+function generateAllowed(page) {
+  const time = Date.now();
+  const recent = (generateLog.get(page.origin) || []).filter((at) => time - at < 60 * 1000);
+  if (recent.length >= GENERATE_PER_MINUTE) return false;
+  recent.push(time);
+  generateLog.set(page.origin, recent);
+  while (generateLog.size > 256) generateLog.delete(generateLog.keys().next().value);
+  return true;
+}
+
+/** "generate_offer": may the list offer a strong password on this page? The same switches as the login list. */
+async function generateOffer(page) {
+  const settings = await readSettings();
+  if (!settings.inlineSuggestions || settings.noSuggest.includes(page.origin)) return { status: "disabled", theme: settings.theme };
+  return { status: PASSWORD_RULES() ? "ok" : "unsupported", theme: settings.theme };
+}
+
+/** "generate_password": make, seal and keep a password for this page, then hand it to the page. */
+async function handleGenerate(page, message) {
+  const offer = await generateOffer(page);
+  if (offer.status !== "ok") return offer;
+  const limits = message.rules && typeof message.rules === "object" ? message.rules : {};
+  const number = (value) => (Number.isSafeInteger(value) && value > 0 && value <= 100000 ? value : 0);
+  let username = typeof message.username === "string" && message.username.length <= 1024 ? message.username.replace(/\p{Cc}/gu, "").trim() : "";
+  // The account name from the previous page of a sign-up, as for a capture.
+  if (!username) username = await stepName(page);
+  // A change form in a site's settings: with exactly one login saved here, that is the account.
+  if (!username && message.kind === "change") username = await onlySavedAccount(page);
+  if (!username && !(await getFeatures()).includes("password_only")) {
+    return { status: "error", message: "Enter your username or email first, then try again." };
+  }
+  if (!generateAllowed(page)) return { status: "error", message: "Wait a moment, then try again." };
+  const made = PASSWORD_RULES().generate({
+    rules: typeof limits.passwordrules === "string" ? limits.passwordrules.slice(0, 2048) : "",
+    maxLength: number(limits.maxLength), minLength: number(limits.minLength),
+  });
+  const refuse = (result) => { made.password = ""; return result; };
+  let sealed;
+  try { sealed = await native("seal_login", page.origin, { username, password: made.password }); }
+  catch (error) { return refuse({ status: hostErrorStatus(error) }); }
+  if (sealed?.status !== "sealed" || typeof sealed.sealedLogin !== "string") {
+    return refuse({ status: "error", message: "Nuvori couldn't keep a copy of a new password, so it filled nothing. Try again." });
+  }
+  const title = cleanTitle(message.titleHint).slice(0, 80);
+  const kept = await runInOrder(async () => {
+    const items = await readPending();
+    // This site keeps its newest few generated passwords: the oldest makes way.
+    const own = items.filter((item) => isGenerated(item, page.origin)).sort((a, b) => a.createdAt - b.createdAt);
+    for (const old of own.slice(0, Math.max(0, own.length - GENERATED_PER_ORIGIN + 1))) items.splice(items.indexOf(old), 1);
+    const item = { id: crypto.randomUUID(), origin: page.origin, sealed: sealed.sealedLogin, state: "generated", createdAt: Date.now(), ...(title ? { title } : {}) };
+    if (items.filter((entry) => isGenerated(entry)).length >= MAX_GENERATED || !roomToPersist(items, item)) return null;
+    items.push(item);
+    await savePending(items);
+    return item.id;
+  });
+  if (!kept) return refuse({ status: "error", message: "Too many logins are waiting to save. Save or discard some in Nuvori first." });
+  // Release it only if the same tab still shows the same site. Otherwise no page ever got it, so
+  // its sealed copy goes too.
+  if (!(await stillThere(page))) {
+    await runInOrder(async () => {
+      const items = await readPending();
+      const index = items.findIndex((item) => item.id === kept);
+      if (index >= 0) { items.splice(index, 1); await savePending(items); }
+    });
+    return refuse({ status: "error", message: "The page changed. Try again." });
+  }
+  return { status: "ok", password: made.password, ...(made.note ? { note: made.note } : {}), theme: offer.theme };
 }
 
 /**
@@ -1884,9 +2086,26 @@ async function handlePageMessage(page, message) {
     case "inline_unlock":
       forgetQueries(page.tabId);
       return { status: await requestUnlock() };
+    case "generate_offer":
+      return generateOffer(page);
+    case "generate_password": {
+      const result = await handleGenerate(page, message);
+      void logEvent("generate_password", result.status, page.origin);
+      return result;
+    }
     default:
       return { status: "error" };
   }
+}
+
+// The welcome page (welcome.html) is the extension's own page, but it runs in a tab: it may check the
+// connection and ask for the unlock window, and nothing else that needs the extension's pages.
+const WELCOME_ACTIONS = ["connection_status", "unlock_app"];
+
+function welcomePageMessage(message, sender) {
+  const page = chrome.runtime.getURL?.("welcome.html");
+  return WELCOME_ACTIONS.includes(message?.action) && typeof page === "string" && page.length > 0
+    && sender?.frameId === 0 && typeof sender.url === "string" && sender.url.split(/[?#]/)[0] === page;
 }
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
@@ -1909,7 +2128,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
   // Page scripts can only use the page actions above. Saving, replacement,
   // and queue management otherwise require the extension's own pages.
-  if (sender.tab) return false;
+  if (sender.tab && !welcomePageMessage(message, sender)) return false;
+  if (message?.action === "connection_seen") {
+    // The popup talks to the host itself; it reports what it saw so the toolbar icon matches.
+    void noteConnection(typeof message.status === "string" ? message.status : "").catch(() => {});
+    sendResponse({ status: "ok" });
+    return false;
+  }
   if (message?.action === "update_pending") {
     runInOrder(async () => {
       const items = await readPending();
@@ -1938,6 +2163,21 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       const items = await readPending();
       const item = { id: crypto.randomUUID(), origin, sealed, createdAt: Date.now(), approved: true };
       if (!roomToPersist(items, item)) throw new Error("Too many logins are waiting. Unlock Nuvori before saving more.");
+      // "same_site_logins": when the account is saved for another page of this site, Pending offers
+      // to update it there (or to save it as new) instead of saving a second copy.
+      if ((await getFeatures()).includes("same_site_logins")) {
+        const review = await reviewLogin(origin, sealed).catch(() => null);
+        const waiting = () => ({ pending: items.length, review: items.filter((entry) => entry.state === "review").length });
+        if (review?.status === "already_saved") return { status: "already_saved", ...waiting() };
+        const choices = updateChoices(review);
+        if (choices.some((choice) => choice.related === true)) {
+          item.state = "review";
+          setChoices(item, choices);
+          items.push(item);
+          await savePending(items);
+          return { status: "review", ...waiting() };
+        }
+      }
       items.push(item);
       await savePending(items);
       return await flushPending();
@@ -1950,7 +2190,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       : readPending().then((items) => ({ pending: items.length, review: items.filter((item) => item.state === "review").length,
         items: items.map((item) => {
           const choices = publicChoices(item);
-          return { id: item.id, origin: item.origin, state: item.state, createdAt: item.createdAt, title: choices[0]?.title, username: choices[0]?.username, choices, canUpdate: choices.length > 0 };
+          return { id: item.id, origin: item.origin, state: item.state, createdAt: item.createdAt, title: choices[0]?.title, username: choices[0]?.username, choices, canUpdate: choices.length > 0,
+            canSaveNew: item.state === "review" && sameSiteOnly(item) };
         }) }))
     ).then(sendResponse, () => sendResponse({ status: "error", message: "Could not read pending logins." }));
     return true;
@@ -1960,9 +2201,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       const items = await readPending();
       const index = items.findIndex((item) => item.id === message.id);
       if (index < 0) return { status: "missing" };
+      // Save on a kept strong password: approved like a capture, then flushed.
+      if (message.action === "approve_pending" && items[index].state === "generated") items[index].state = "confirm";
       if (message.action === "retry_pending") {
         const item = items[index];
-        const response = await native("review_login", item.origin, { sealedLogin: item.sealed });
+        const response = await reviewLogin(item.origin, item.sealed);
         if (response?.status === "already_saved") items.splice(index, 1);
         else if (response?.status === "account_exists") { item.state = "review"; setChoices(item, updateChoices(response)); }
         else if (response?.status === "needs_save") { item.state = "confirm"; setChoices(item, []); }
@@ -1970,11 +2213,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         await savePending(items);
         return { status: "ok" };
       }
-      if (message.action === "approve_pending" && items[index].state !== "confirm") return { status: "error" };
+      if (message.action === "approve_pending" && items[index].state !== "confirm" && !(items[index].state === "review" && sameSiteOnly(items[index]))) return { status: "error" };
       if (message.action === "remove_pending") items.splice(index, 1);
       else {
         const item = items[index];
         if (item.transient && !roomToPersist(items, item)) return { status: "error", message: "Too many logins are waiting for this site." };
+        setChoices(item, []);
         delete item.state;
         delete item.transient;
         item.approved = true;
@@ -1994,8 +2238,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message?.action === "host_features" || message?.action === "connection_status") {
     (async () => {
       if (message.action === "connection_status") {
-        const status = await pingStatus();
-        return { status, features: featureCache?.list || [] };
+        const { status, hostError } = await pingDetail();
+        return { status, ...(hostError ? { hostError } : {}), features: featureCache?.list || [] };
       }
       return { status: "ok", features: await getFeatures() };
     })().then(sendResponse, () => sendResponse({ status: "error", features: [] }));
@@ -2013,9 +2257,31 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         const result = await queryItems(-1, origin, "code", false);
         return { status: result.status, items: result.items.slice(0, 20).map((choice) => ({ id: choice.id, title: clip(choice.title), subtitle: clip(choice.username), color: cardColor(choice.color) })) };
       }
-      const listing = await queryItems(-1, origin, "code", false);
-      const choice = listing.items.find((entry) => entry.id === message.id);
+      // Tokens are single use: each try starts from a fresh listing.
+      const listed = async () => {
+        const listing = await queryItems(-1, origin, "code", false);
+        return listing.items.find((entry) => entry.id === message.id);
+      };
+      let choice = await listed();
       if (!choice) return { status: "missing" };
+      // "copy_secret": Nuvori copies the code itself (out of clipboard history) and sends back only
+      // its time left. Only a host too old to read the request makes the browser copy instead.
+      if ((await getFeatures()).includes("copy_secret")) {
+        const copy = () => native("copy_secret", origin, { kind: "code", credentialId: choice.id, selectionToken: choice.selectionToken });
+        let response = await copy();
+        forgetItems(-1, origin, "code");
+        if (response?.status === "selection_expired" && (choice = await listed())) {
+          response = await copy();
+          forgetItems(-1, origin, "code");
+        }
+        void logEvent("copy_code", response?.status || "empty", page.origin);
+        if (response?.status === "ok") return { status: "copied", secondsLeft: Number(response.item?.code?.secondsLeft) || 0 };
+        if (!hostLacksAction(response)) {
+          return { status: response?.status || "error", message: response?.status === "copy_failed" ? clip(response.message, 200) : "" };
+        }
+        choice = await listed();
+        if (!choice) return { status: "missing" };
+      }
       const response = await native("fill_item", origin, { kind: "code", credentialId: choice.id, selectionToken: choice.selectionToken });
       forgetItems(-1, origin, "code");
       const value = response?.item?.code?.value;
@@ -2116,6 +2382,11 @@ chrome.alarms.onAlarm.addListener((alarm) => {
 });
 
 chrome.runtime.onStartup?.addListener(() => void unlockOnStartup().catch(() => {}));
+// A new install opens the welcome page: is this Windows, does Nuvori for Windows answer, what next.
+// tabs.create with the extension's own page needs no permission. Updates and reloads open nothing.
+chrome.runtime.onInstalled?.addListener((details) => {
+  if (details?.reason === "install") void chrome.tabs.create?.({ url: chrome.runtime.getURL("welcome.html") })?.catch?.(() => {});
+});
 chrome.tabs.onActivated.addListener(() => void refreshActiveTab().catch(() => {}));
 chrome.tabs.onUpdated.addListener((id, change, tab) => {
   if (change.status === "complete" && tab.url?.startsWith("https://")) void pageStatus({ id, url: tab.url }).catch(() => {});

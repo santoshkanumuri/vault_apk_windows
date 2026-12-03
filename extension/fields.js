@@ -204,6 +204,28 @@ var NuvoriFields = (() => {
     return null;
   }
 
+  /**
+   * The new-password fields of the sign-up or change-password form that `focused` is one of:
+   * { kind, fresh, username, rules }, or null (a sign-in form, or any other field). `rules` holds
+   * what limits a new password there: the first `passwordrules` text (focused field first), the
+   * smallest `maxlength` and the largest `minlength` of those fields (0 when none).
+   */
+  function newPasswordFields(focused, inputs, options = {}) {
+    const form = classifyForm(inputs, { ...options, focused });
+    if (!form || !focused || (form.kind !== "register" && form.kind !== "change") || !form.fresh.includes(focused)) return null;
+    const fields = [focused, ...form.fresh.filter((input) => input !== focused)];
+    const limit = (input, name) => {
+      const value = Number.parseInt(attr(input, name), 10);
+      return Number.isSafeInteger(value) && value > 0 ? value : 0;
+    };
+    const maxima = fields.map((input) => limit(input, "maxlength")).filter(Boolean);
+    const text = fields.map((input) => attr(input, "passwordrules").trim()).find(Boolean) || "";
+    return {
+      kind: form.kind, fresh: form.fresh, username: form.username,
+      rules: { passwordrules: text.slice(0, 2048), maxLength: maxima.length ? Math.min(...maxima) : 0, minLength: Math.max(0, ...fields.map((input) => limit(input, "minlength"))) },
+    };
+  }
+
   /** The username and password fields Nuvori should fill for the focused field. */
   function pairFields(focused, inputs, options = {}) {
     const form = classifyForm(inputs, { ...options, focused });
@@ -559,7 +581,7 @@ var NuvoriFields = (() => {
 
   return {
     roleOf, isUsernameField, isPasswordField, isNewPassword, splitPasswords, classifyForm,
-    suggestionKind, pairFields, pickCaptureFields, pickUsernameStep, buttonIntent, placeDropdown, boxIsUsable,
+    suggestionKind, newPasswordFields, pairFields, pickCaptureFields, pickUsernameStep, buttonIntent, placeDropdown, boxIsUsable,
     cardRoleOf, profileRoleOf, isCodeField, codeBoxes, detailFields, detailKind,
     luhn, normalizeExpiry, expiryText, optionValue, monthChoices, yearChoices, pickCardCapture, pickProfileCapture,
   };

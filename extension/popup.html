@@ -43,11 +43,10 @@
       <section id="setup" class="notice" data-tone="error" aria-labelledby="setup-title" hidden>
         <h2 id="setup-title">Connect Nuvori for Windows</h2>
         <p id="setup-lead">The extension can't reach the Windows app.</p>
-        <ol>
-          <li>Install and open Nuvori for Windows.</li>
-          <li>Register the browser host for this extension:<br /><code>register-native-host.ps1 -ExtensionId <span id="ext-id"></span></code></li>
-          <li>Unlock your vault, then choose Retry.</li>
-        </ol>
+        <div class="actions setup-links">
+          <a id="setup-store" class="btn small primary" href="https://apps.microsoft.com/detail/9MWN4TC0RWQK" target="_blank" rel="noopener noreferrer" hidden>Microsoft Store</a>
+          <a id="setup-help" class="btn small" href="welcome.html" target="_blank" rel="noopener">Setup help</a>
+        </div>
       </section>
 
       <section id="site-access" class="notice" data-tone="error" aria-labelledby="site-access-title" hidden>
@@ -73,6 +72,17 @@
         <div id="accounts-empty" class="card empty" hidden>
           <p class="empty-title">No saved login for this site</p>
           <p>Sign in on the page and Nuvori will offer to save it.</p>
+        </div>
+
+        <div id="same-site-section" hidden>
+          <button id="same-site-show" class="text-btn" type="button" aria-expanded="false" aria-controls="same-site-results">Show logins from other pages of this site</button>
+          <div id="same-site-results" hidden>
+            <div class="section-head">
+              <h2 id="same-site-title">From other pages of this site</h2>
+            </div>
+            <ul id="same-site" class="card list" aria-labelledby="same-site-title"></ul>
+          </div>
+          <p id="same-site-status" class="search-status" role="status"></p>
         </div>
 
         <div id="search-section" hidden>
@@ -275,7 +285,9 @@
     <script src="appearance-palette.js"></script>
     <script src="appearance.js"></script>
     <script src="signins.js"></script>
+    <script src="samesite.js"></script>
     <script src="loginsearch.js"></script>
+    <script src="connect.js"></script>
     <script src="popup.js"></script>
   </body>
 </html>

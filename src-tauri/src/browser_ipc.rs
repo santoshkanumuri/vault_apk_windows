@@ -49,7 +49,7 @@ use zeroize::Zeroize;
 use sha2::{Digest, Sha256};
 
 use crate::browser::{
-    BROWSER_PROTOCOL_VERSION, BrowserAction, BrowserRequest, BrowserResponse, CardDetails,
+    BROWSER_PROTOCOL_VERSION, BrowserAction, BrowserRequest, BrowserResponse, CardDetails, CodeValue,
     CredentialChoice, FilledItem, ItemKind, PendingDetails, PendingLogin, ProfileDetails, SelectedCredential,
     SignInDetails, SignInsAnswer, canonical_https_origin, valid_capture_username, valid_card_capture, valid_login_title,
     valid_profile_capture, valid_sign_in_details,
@@ -59,7 +59,11 @@ use crate::{
     dpapi,
 };
 
+#[cfg(not(test))]
 const PIPE_NAME: &str = r"\\.\pipe\nuvori-browser-v2";
+/// Tests open their own pipe, so a Nuvori running on the same PC never answers them.
+#[cfg(test)]
+const PIPE_NAME: &str = r"\\.\pipe\nuvori-browser-v2-test";
 const MAX_MESSAGE_SIZE: usize = 1024 * 1024;
 const MAX_CANDIDATES: usize = 200;
 /// "all_logins": the most logins one listing of every login returns.
@@ -115,6 +119,24 @@ static WINDOW_HANDLER: OnceLock<WindowHandler> = OnceLock::new();
 /// Set once by the app at startup. Without a handler, window requests only report the vault state.
 pub fn set_window_handler(handler: impl Fn(&BrowserAction, bool) + Send + Sync + 'static) {
     let _ = WINDOW_HANDLER.set(Box::new(handler));
+}
+
+/// "copy_secret": the app's clipboard (`clipboard::copy_ticket` and `copy_for_browser`). `ticket` is
+/// read before the secret is loaded; `copy` puts the secret on the clipboard only if the vault didn't
+/// lock since that ticket, and wipes it. Errors are short texts for the user. The native host never
+/// sets these, so it never writes the clipboard.
+struct CopyHandler {
+    ticket: Box<dyn Fn() -> u64 + Send + Sync>,
+    copy: Box<dyn Fn(String, u64) -> Result<(), String> + Send + Sync>,
+}
+static COPY_HANDLER: OnceLock<CopyHandler> = OnceLock::new();
+
+/// Set once by the app at startup. Without a handler, "copy_secret" is refused before its token is used.
+pub fn set_copy_handler(
+    ticket: impl Fn() -> u64 + Send + Sync + 'static,
+    copy: impl Fn(String, u64) -> Result<(), String> + Send + Sync + 'static,
+) {
+    let _ = COPY_HANDLER.set(CopyHandler { ticket: Box::new(ticket), copy: Box::new(copy) });
 }
 
 /// What the app does with the browser id that the native host adds to each request.
@@ -206,11 +228,13 @@ pub fn set_user_activity_hook(hook: impl Fn() + Send + Sync + 'static) {
 }
 
 /// Actions the extension sends only after the user chose something: filling a login, card,
-/// address or code, asking for a card's security code, saving or updating a login or details.
-/// Listings and checks (sent when a field gets focus) don't count, nor does polling for a code.
+/// address or code, copying a password or code, asking for a card's security code, saving or
+/// updating a login or details. Listings and checks (sent when a field gets focus) don't count,
+/// nor does polling for a code.
 fn user_started(action: &BrowserAction) -> bool {
     matches!(action, BrowserAction::FillCredential | BrowserAction::FillItem | BrowserAction::RequestCvv
-        | BrowserAction::CommitLogin | BrowserAction::UpdateLogin | BrowserAction::CommitDetails)
+        | BrowserAction::CommitLogin | BrowserAction::UpdateLogin | BrowserAction::CommitDetails
+        | BrowserAction::CopySecret)
 }
 
 /// `hand_over`: `allowed` checks the calling process ID; `close` ends this copy of the app after
@@ -267,6 +291,25 @@ pub trait BrowserCredentialProvider: Send + Sync + 'static {
     /// "all_logins": one login the user chose from that list, whatever site it is saved for.
     fn load_any_credential(&self, _id: &str) -> Result<Option<SelectedCredential>, BrowserIpcError> {
         Ok(None)
+    }
+
+    /// "same_site_logins": logins saved for another origin of this site (`site` says which), for
+    /// the popup's labelled list. Never the page's own list.
+    fn query_same_site_credentials(&self, _origin: &str) -> Result<Vec<LoginCandidate>, BrowserIpcError> {
+        Ok(Vec::new())
+    }
+    /// "same_site_logins": one login from that list, if it is still saved for this site.
+    fn load_same_site_credential(&self, _id: &str, _origin: &str) -> Result<Option<SelectedCredential>, BrowserIpcError> {
+        Ok(None)
+    }
+    /// "same_site_logins": `review_login`, but the account saved for another origin of this site
+    /// counts too (already saved with this password, or a different password to update).
+    fn review_login_on_site(&self, origin: &str, username: &str, password: &str) -> Result<bool, BrowserIpcError> {
+        self.review_login(origin, username, password)
+    }
+    /// "same_site_logins": `update_login` for an update choice saved for another origin of this site.
+    fn update_same_site_login(&self, _origin: &str, _id: &str, _username: &str, _password: &str, _expected_hash: &[u8; 32]) -> Result<(), BrowserIpcError> {
+        Err(BrowserIpcError::LoginConflict)
     }
 
     /// "cards" / "profiles" / "codes": (id, title, subtitle) for `kind`. `all` lists every code.
@@ -337,6 +380,9 @@ enum GrantKind {
     /// "all_logins": a login the user picked from every saved login, for a site it is not saved for.
     /// It fills only; it never updates the login.
     AnyLogin,
+    /// "same_site_logins": a login saved for another origin of this site, picked from the popup's
+    /// labelled list or chosen for an update. Released only after the app checks the site again.
+    SameSiteLogin,
     Item(ItemKind),
     Cvv,
 }
@@ -489,18 +535,20 @@ impl SelectionGrants {
         true
     }
 
-    /// The grant's kind (`Login` or `AnyLogin`) when the token may release this login here.
+    /// The grant's kind (`Login`, `AnyLogin` or `SameSiteLogin`) when the token may release this login here.
     fn consume(&mut self, token: &str, record_id: &str, origin: &str) -> Option<GrantKind> {
         let grant = self.grants.remove(token)?;
         (grant.expires > Instant::now() && grant.record_id == record_id && grant.origin == origin && grant.password_hash.is_none()
-            && matches!(grant.kind, GrantKind::Login | GrantKind::AnyLogin))
+            && matches!(grant.kind, GrantKind::Login | GrantKind::AnyLogin | GrantKind::SameSiteLogin))
             .then_some(grant.kind)
     }
 
-    fn consume_update(&mut self, token: &str, id: &str, origin: &str) -> Option<[u8; 32]> {
+    /// The approved password fingerprint and the grant's kind (`Login` or `SameSiteLogin`).
+    fn consume_update(&mut self, token: &str, id: &str, origin: &str) -> Option<([u8; 32], GrantKind)> {
         let grant = self.grants.remove(token)?;
-        if grant.expires <= Instant::now() || grant.record_id != id || grant.origin != origin || grant.kind != GrantKind::Login { return None; }
-        grant.password_hash
+        if grant.expires <= Instant::now() || grant.record_id != id || grant.origin != origin
+            || !matches!(grant.kind, GrantKind::Login | GrantKind::SameSiteLogin) { return None; }
+        grant.password_hash.map(|hash| (hash, grant.kind))
     }
 }
 
@@ -612,6 +660,7 @@ enum RequestKind {
     SiteIcon,
     SignInQuery,
     SignInRecord,
+    Copy,
 }
 
 impl From<&BrowserAction> for RequestKind {
@@ -633,6 +682,7 @@ impl From<&BrowserAction> for RequestKind {
             BrowserAction::SaveSiteIcon => Self::SiteIcon,
             BrowserAction::QuerySignIns => Self::SignInQuery,
             BrowserAction::RecordSignIn => Self::SignInRecord,
+            BrowserAction::CopySecret => Self::Copy,
         }
     }
 }
@@ -660,6 +710,8 @@ fn describe(action: RequestKind, host: Option<&str>, status: &str) -> (Level, St
             (Level::Warning, format!("Fill on {site} expired. Choose the account again"))
         }
         (RequestKind::Fill, _) => (Level::Warning, format!("Could not fill a login on {site}")),
+        (RequestKind::Copy, "ok") => (Level::Success, format!("Copied a password or code on {site}")),
+        (RequestKind::Copy, _) => (Level::Warning, format!("Could not copy a password or code on {site}")),
         (RequestKind::Save, "saved") => (Level::Success, format!("Saved a login from {site}")),
         (RequestKind::Update, "saved") => (Level::Success, format!("Updated a login for {site}")),
         (RequestKind::Update, "selection_expired") => {
@@ -1164,6 +1216,8 @@ fn handle_request_with(
     }
     let item_action = matches!(request.action, BrowserAction::QueryItems | BrowserAction::FillItem
         | BrowserAction::RequestCvv | BrowserAction::FillCvv);
+    // "copy_secret": a code names its kind; a login's password has none. Cards and addresses aren't copied.
+    let copied_code = matches!(request.action, BrowserAction::CopySecret) && request.kind == Some(ItemKind::Code);
     // An icon belongs to "save_site_icon" only, and that action needs one.
     if request.icon.is_some() != matches!(request.action, BrowserAction::SaveSiteIcon) {
         return Ok(BrowserResponse::invalid(request.request_id, "The browser request is incomplete."));
@@ -1171,12 +1225,13 @@ fn handle_request_with(
     // "sign_in_methods": a sign-in body belongs to "record_sign_in" only, and that action needs one.
     if request.sign_in.is_some() != matches!(request.action, BrowserAction::RecordSignIn)
         || request.sign_in.as_ref().is_some_and(|details| !valid_sign_in_details(details))
+        || !crate::browser::valid_same_site_request(&request)
     {
         return Ok(BrowserResponse::invalid(request.request_id, "The browser request is incomplete."));
     }
     // Only the native host takes captured fields ("seal_details"); the app never does.
     if request.card.is_some() || request.profile.is_some()
-        || (!item_action && request.kind.is_some())
+        || (!item_action && !copied_code && request.kind.is_some())
         || (request.all.is_some() && !(matches!(request.action, BrowserAction::QueryCredentials)
             || (matches!(request.action, BrowserAction::QueryItems) && request.kind == Some(ItemKind::Code))))
         || (item_action && request.kind.is_none())
@@ -1241,7 +1296,10 @@ fn handle_request_with(
             if every && !grants.lock().expect("browser grant lock poisoned").allow_bulk_listing() {
                 return Ok(BrowserResponse::invalid(request.request_id, "Too many requests. Try again in a minute."));
             }
-            let listed = if every { provider.query_all_credentials() } else { provider.query_credentials(&origin) };
+            let same_site = request.same_site == Some(true);
+            let listed = if every { provider.query_all_credentials() }
+                else if same_site { provider.query_same_site_credentials(&origin) }
+                else { provider.query_credentials(&origin) };
             let candidates = match listed {
                 Ok(candidates) => candidates,
                 Err(BrowserIpcError::VaultLocked) => {
@@ -1258,7 +1316,7 @@ fn handle_request_with(
                 if candidate.id.is_empty() || candidate.id.len() > 256 {
                     continue;
                 }
-                let kind = if every { GrantKind::AnyLogin } else { GrantKind::Login };
+                let kind = if every { GrantKind::AnyLogin } else if same_site { GrantKind::SameSiteLogin } else { GrantKind::Login };
                 let selection_token = token_store.issue_kind(candidate.id.clone(), &origin, kind)?;
                 credentials.push(CredentialChoice {
                     id: candidate.id,
@@ -1357,10 +1415,10 @@ fn handle_request_with(
                     sealed_login: None, features: None, appearance: None, item: None, icon_wanted: false, sign_ins: None,
                 });
             };
-            let loaded = if granted == GrantKind::AnyLogin {
-                provider.load_any_credential(&record_id)
-            } else {
-                provider.load_selected_credential(&record_id, &origin)
+            let loaded = match granted {
+                GrantKind::AnyLogin => provider.load_any_credential(&record_id),
+                GrantKind::SameSiteLogin => provider.load_same_site_credential(&record_id, &origin),
+                _ => provider.load_selected_credential(&record_id, &origin),
             };
             let selected = match loaded {
                 Ok(selected) => selected,
@@ -1389,6 +1447,7 @@ fn handle_request_with(
             }
             Ok(ok_response(request.request_id, None, Some(credential)))
         }
+        BrowserAction::CopySecret => copy_secret(request, &origin, provider.as_ref(), grants),
         BrowserAction::SealLogin | BrowserAction::SealDetails => Ok(BrowserResponse::invalid(
             request.request_id, "Use the registered native host to protect logins.",
         )),
@@ -1543,6 +1602,8 @@ fn handle_request_with(
         BrowserAction::CommitLogin | BrowserAction::UpdateLogin | BrowserAction::ReviewLogin => {
             let updating = matches!(request.action, BrowserAction::UpdateLogin);
             let reviewing = matches!(request.action, BrowserAction::ReviewLogin);
+            // "same_site_logins": the extension can show update choices saved for another origin of this site.
+            let same_site = request.same_site == Some(true);
             let Some(sealed) = request.sealed_login else {
                 return Ok(BrowserResponse::invalid(request.request_id, "Missing pending login."));
             };
@@ -1583,13 +1644,18 @@ fn handle_request_with(
                     return Ok(BrowserResponse::invalid(request.request_id, "Review this account before updating it."));
                 };
                 let expected = grants.lock().expect("browser grant lock poisoned").consume_update(&token, &id, &origin);
-                let Some(expected) = expected else {
+                let Some((expected, kind)) = expected else {
                     return Ok(BrowserResponse { version: BROWSER_PROTOCOL_VERSION, request_id: request.request_id,
                         status: "selection_expired".into(), message: "Review this update again; its approval expired.".into(),
                         credentials: None, credential: None, sealed_login: None, features: None, appearance: None, item: None, icon_wanted: false, sign_ins: None, });
                 };
-                provider.update_login(&origin, &id, &pending.username, &pending.password, &expected).map(|_| true)
-            } else if reviewing { provider.review_login(&origin, &pending.username, &pending.password) }
+                if kind == GrantKind::SameSiteLogin {
+                    provider.update_same_site_login(&origin, &id, &pending.username, &pending.password, &expected).map(|_| true)
+                } else {
+                    provider.update_login(&origin, &id, &pending.username, &pending.password, &expected).map(|_| true)
+                }
+            } else if reviewing && same_site { provider.review_login_on_site(&origin, &pending.username, &pending.password) }
+            else if reviewing { provider.review_login(&origin, &pending.username, &pending.password) }
             else { provider.save_new_login(&origin, &pending.username, &pending.password, title) };
             let (status, message) = match saved {
                 Ok(true) if reviewing => ("needs_save", "Review this new account before saving it."),
@@ -1604,20 +1670,29 @@ fn handle_request_with(
             // (empty for password-only forms). Each token is bound to its record, the origin and
             // that record's current password fingerprint, and expires like any selection.
             let credentials = if status == "account_exists" {
+                // Logins saved for this origin first, then (asked with `sameSite`) those saved for
+                // another origin of the site, each with the site it is saved for.
+                let on_site = if same_site { provider.query_same_site_credentials(&origin)? } else { Vec::new() };
                 let matches: Vec<_> = provider.query_credentials(&origin)?.into_iter()
-                    .filter(|candidate| crate::browser::same_account(&candidate.username, &pending.username)
+                    .map(|candidate| (candidate, false))
+                    .chain(on_site.into_iter().map(|candidate| (candidate, true)))
+                    .filter(|(candidate, _)| crate::browser::same_account(&candidate.username, &pending.username)
                         && !candidate.id.is_empty() && candidate.id.len() <= 256)
                     .take(MAX_CANDIDATES)
                     .collect();
                 let mut choices = Vec::with_capacity(matches.len());
-                for candidate in matches {
-                    let Some(mut selected) = provider.load_selected_credential(&candidate.id, &origin)? else { continue };
+                for (candidate, related) in matches {
+                    let loaded = if related { provider.load_same_site_credential(&candidate.id, &origin)? }
+                        else { provider.load_selected_credential(&candidate.id, &origin)? };
+                    let Some(mut selected) = loaded else { continue };
                     let hash: [u8; 32] = Sha256::digest(selected.password.as_bytes()).into();
                     selected.password.zeroize();
                     let mut grants = grants.lock().expect("browser grant lock poisoned");
-                    let token = grants.issue(candidate.id.clone(), &origin)?;
+                    let token = if related { grants.issue_kind(candidate.id.clone(), &origin, GrantKind::SameSiteLogin)? }
+                        else { grants.issue(candidate.id.clone(), &origin)? };
                     grants.grants.get_mut(&token).expect("issued update grant").password_hash = Some(hash);
-                    choices.push(CredentialChoice { id: candidate.id, title: candidate.title, username: candidate.username, selection_token: token, related: false, passkey: false, color: None, site: None, preview: None });
+                    let site = if related { candidate.site } else { None };
+                    choices.push(CredentialChoice { id: candidate.id, title: candidate.title, username: candidate.username, selection_token: token, related, passkey: false, color: None, site, preview: None });
                 }
                 (!choices.is_empty()).then_some(choices)
             } else { None };
@@ -1631,6 +1706,93 @@ fn handle_request_with(
             })
         }
     }
+}
+
+/// "copy_secret": releases one login's password or one code's current value, as a fill would, but
+/// hands it to the copy handler instead of the extension. The token is checked and used the same way.
+fn copy_secret(
+    request: BrowserRequest,
+    origin: &str,
+    provider: &dyn BrowserCredentialProvider,
+    grants: &Mutex<SelectionGrants>,
+) -> Result<BrowserResponse, BrowserIpcError> {
+    let request_id = request.request_id;
+    let (Some(record_id), Some(token)) = (request.credential_id, request.selection_token) else {
+        return Ok(BrowserResponse::invalid(request_id, "Choose an account before copying."));
+    };
+    if record_id.is_empty() || record_id.len() > 256 || token.len() != 64 || request.username.is_some()
+        || request.password.is_some() || request.sealed_login.is_some() || request.all.is_some()
+        || request.kind.is_some_and(|kind| kind != ItemKind::Code)
+    {
+        return Ok(BrowserResponse::invalid(request_id, "The selected account is invalid or expired."));
+    }
+    // Checked before the token is used, so the extension can still fill or copy another way.
+    let Some(handler) = COPY_HANDLER.get() else {
+        return Ok(BrowserResponse::invalid(request_id, "This copy of Nuvori can't copy for the browser."));
+    };
+    // Before the secret is loaded: a lock in between keeps it off the clipboard.
+    let ticket = (handler.ticket)();
+    let answer = |status: &str, message: &str| {
+        let mut response = ok_response(request_id.clone(), None, None);
+        response.status = status.to_owned();
+        response.message = message.to_owned();
+        response
+    };
+    let code = request.kind == Some(ItemKind::Code);
+    let (secret, seconds_left) = if code {
+        if !grants.lock().expect("browser grant lock poisoned").consume_item(&token, &record_id, origin, ItemKind::Code) {
+            return Ok(answer("selection_expired", "Choose the item again; this selection expired."));
+        }
+        let loaded = match provider.load_item(ItemKind::Code, &record_id, origin) {
+            Ok(loaded) => loaded,
+            Err(BrowserIpcError::VaultLocked) => return Ok(locked_response(request_id.clone())),
+            Err(error) => return Err(error),
+        };
+        let released = loaded
+            .filter(|item| item.id == record_id && item.kind == ItemKind::Code)
+            .and_then(|mut item| item.code.take())
+            .map(|mut code| (std::mem::take(&mut code.value), code.seconds_left))
+            .filter(|(value, _)| !value.is_empty());
+        let Some((value, seconds_left)) = released else {
+            return Ok(answer("credential_unavailable", "This item is no longer available."));
+        };
+        (value, Some(seconds_left))
+    } else {
+        let Some(granted) = grants.lock().expect("browser grant lock poisoned").consume(&token, &record_id, origin) else {
+            return Ok(answer("selection_expired", "Choose the account again; this selection expired."));
+        };
+        let loaded = if granted == GrantKind::AnyLogin {
+            provider.load_any_credential(&record_id)
+        } else {
+            provider.load_selected_credential(&record_id, origin)
+        };
+        let credential = match loaded {
+            Ok(credential) => credential,
+            Err(BrowserIpcError::VaultLocked) => return Ok(locked_response(request_id.clone())),
+            Err(error) => return Err(error),
+        };
+        let Some(mut credential) = credential.filter(|credential| credential.id == record_id) else {
+            return Ok(answer("credential_unavailable", "The selected account is no longer available for this site."));
+        };
+        let password = std::mem::take(&mut credential.password);
+        if password.is_empty() {
+            return Ok(answer("credential_unavailable", "This login has no saved password."));
+        }
+        (password, None)
+    };
+    // The handler wipes the secret, also when the copy fails.
+    if let Err(message) = (handler.copy)(secret, ticket) {
+        return Ok(answer("copy_failed", &message));
+    }
+    let mut response = answer("ok", "");
+    // A code's time left, so the extension can say when it changes. Never the code itself.
+    if let Some(seconds_left) = seconds_left {
+        response.item = Some(FilledItem {
+            id: record_id, kind: ItemKind::Code, card: None, profile: None,
+            code: Some(CodeValue { value: String::new(), seconds_left }), cvv_token: None,
+        });
+    }
+    Ok(response)
 }
 
 fn locked_response(request_id: String) -> BrowserResponse {
@@ -1805,6 +1967,10 @@ fn read_frame(reader: &mut impl Read) -> io::Result<Vec<u8>> {
     reader.read_exact(&mut message)?;
     Ok(message)
 }
+
+#[cfg(test)]
+#[path = "browser_ipc_same_site_tests.rs"]
+mod same_site_tests;
 
 #[cfg(test)]
 mod tests {
@@ -2048,7 +2214,7 @@ mod tests {
         assert!(grants.consume_update(&update, "login-1", "https://other.example.com").is_none());
         let update = grants.issue("login-1".into(), "https://example.com").unwrap();
         grants.grants.get_mut(&update).unwrap().password_hash = Some([7; 32]);
-        assert_eq!(grants.consume_update(&update, "login-1", "https://example.com"), Some([7; 32]));
+        assert_eq!(grants.consume_update(&update, "login-1", "https://example.com"), Some(([7; 32], GrantKind::Login)));
         assert!(grants.consume_update(&update, "login-1", "https://example.com").is_none());
     }
 
@@ -2196,7 +2362,7 @@ mod tests {
         status.origin = String::new();
         let locked = handle_request(status, &provider, &grants).unwrap();
         assert_eq!(locked.status, "locked");
-        assert_eq!(locked.features.as_ref().unwrap().len(), crate::browser::BROWSER_FEATURES.len());
+        assert_eq!(locked.features.as_ref().unwrap().len(), crate::browser::BROWSER_FEATURES.len() + crate::browser::LOGIN_MATCH_FEATURES.len());
         *provider.write().unwrap() = Some(Arc::new(ExampleProvider));
         let mut status = request(BrowserAction::Status, None, None);
         status.origin = String::new();
@@ -2391,7 +2557,7 @@ mod tests {
         let mut store = grants.lock().unwrap();
         let hash: [u8; 32] = Sha256::digest(b"old-b").into();
         assert!(store.consume_update(&choices[0].selection_token, "b", "https://example.com").is_none(), "token is bound to its record");
-        assert_eq!(store.consume_update(&choices[1].selection_token, "b", "https://example.com"), Some(hash));
+        assert_eq!(store.consume_update(&choices[1].selection_token, "b", "https://example.com"), Some((hash, GrantKind::Login)));
         assert!(store.consume_update(&choices[1].selection_token, "b", "https://example.com").is_none(), "one use");
         drop(store);
         let mut commit = request(BrowserAction::CommitLogin, None, None);
@@ -2592,7 +2758,7 @@ mod tests {
     fn sign_in_methods_are_listed_only_while_the_setting_is_on() {
         let on = live_features(ok_response("r".into(), None, None), true).features.unwrap();
         let off = live_features(ok_response("r".into(), None, None), false).features.unwrap();
-        assert_eq!(on.len(), crate::browser::BROWSER_FEATURES.len() + 1);
+        assert_eq!(on.len(), crate::browser::BROWSER_FEATURES.len() + crate::browser::LOGIN_MATCH_FEATURES.len() + 1);
         assert!(on.contains(&"sign_in_methods".to_owned()));
         assert!(!off.contains(&"sign_in_methods".to_owned()));
         let parsed: BrowserRequest = serde_json::from_str(
@@ -2636,6 +2802,165 @@ mod tests {
             .collect();
         assert_eq!(statuses.last().unwrap(), "rate_limited");
         assert!(statuses[..LOGIN_CHECKS_PER_MINUTE].iter().all(|status| status != "rate_limited"));
+    }
+
+    /// "copy_secret" in tests: copies land here instead of on the clipboard. A secret with "busy"
+    /// in it fails as a held clipboard would.
+    static TEST_CLIPBOARD: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+    /// The ticket every test copy must carry back, as clipboard.rs checks it against locks.
+    const TEST_TICKET: u64 = 42;
+
+    fn test_clipboard() -> &'static Mutex<Vec<String>> {
+        set_copy_handler(|| TEST_TICKET, |text, ticket| {
+            if ticket != TEST_TICKET {
+                return Err("Nuvori locked before copying. Unlock it and try again.".to_owned());
+            }
+            if text.contains("busy") {
+                return Err("The clipboard is busy. Try again.".to_owned());
+            }
+            TEST_CLIPBOARD.lock().unwrap().push(text);
+            Ok(())
+        });
+        &TEST_CLIPBOARD
+    }
+
+    /// Logins for copy.example (one with no password, one the clipboard refuses), one login saved
+    /// elsewhere that only the every-login listing offers, and one code.
+    struct CopyProvider;
+
+    impl BrowserCredentialProvider for CopyProvider {
+        fn query_credentials(&self, origin: &str) -> Result<Vec<LoginCandidate>, BrowserIpcError> {
+            let login = |id: &str| LoginCandidate { id: id.into(), title: id.into(), username: "me".into(), related: false, passkey: false, color: None, site: None, preview: None };
+            Ok(if origin == "https://copy.example" { vec![login("copy-login"), login("no-password"), login("held")] } else { Vec::new() })
+        }
+        fn load_selected_credential(&self, id: &str, origin: &str) -> Result<Option<SelectedCredential>, BrowserIpcError> {
+            let password = match id { "copy-login" => "copy-pass-1", "no-password" => "", "held" => "busy-pass", _ => return Ok(None) };
+            Ok((origin == "https://copy.example").then(|| SelectedCredential { id: id.into(), username: "me".into(), password: password.into() }))
+        }
+        fn query_all_credentials(&self) -> Result<Vec<LoginCandidate>, BrowserIpcError> {
+            Ok(vec![LoginCandidate { id: "far-login".into(), title: "Far".into(), username: "me".into(), related: false, passkey: false, color: None, site: Some("far.example".into()), preview: None }])
+        }
+        fn load_any_credential(&self, id: &str) -> Result<Option<SelectedCredential>, BrowserIpcError> {
+            Ok((id == "far-login").then(|| SelectedCredential { id: id.into(), username: "me".into(), password: "far-pass-2".into() }))
+        }
+        fn save_new_login(&self, _: &str, _: &str, _: &str, _: Option<&str>) -> Result<bool, BrowserIpcError> { Ok(true) }
+        fn update_login(&self, _: &str, _: &str, _: &str, _: &str, _: &[u8; 32]) -> Result<(), BrowserIpcError> { Ok(()) }
+        fn review_login(&self, _: &str, _: &str, _: &str) -> Result<bool, BrowserIpcError> { Ok(true) }
+        fn query_items(&self, kind: ItemKind, _: &str, _: bool) -> Result<Vec<LoginCandidate>, BrowserIpcError> {
+            Ok(if kind == ItemKind::Code {
+                vec![LoginCandidate { id: "code-1".into(), title: "Copy".into(), username: "me".into(), related: false, passkey: false, color: None, site: None, preview: None }]
+            } else { Vec::new() })
+        }
+        fn load_item(&self, kind: ItemKind, id: &str, _: &str) -> Result<Option<FilledItem>, BrowserIpcError> {
+            Ok((kind == ItemKind::Code && id == "code-1").then(|| FilledItem { id: id.into(), kind, card: None, profile: None,
+                code: Some(CodeValue { value: "731942".into(), seconds_left: 17 }), cvv_token: None }))
+        }
+    }
+
+    fn copy_request(origin: &str, id: &str, token: &str, kind: Option<ItemKind>) -> BrowserRequest {
+        let mut copy = request(BrowserAction::CopySecret, Some(id), Some(token));
+        copy.origin = origin.to_owned();
+        copy.kind = kind;
+        copy
+    }
+
+    #[test]
+    fn copy_secret_puts_the_chosen_password_on_the_clipboard_and_never_in_the_answer() {
+        let clipboard = test_clipboard();
+        let provider: RwLock<Option<Arc<dyn BrowserCredentialProvider>>> = RwLock::new(Some(Arc::new(CopyProvider)));
+        let grants = Mutex::new(SelectionGrants::default());
+        let listed = |all: Option<bool>| {
+            let mut query = request(BrowserAction::QueryCredentials, None, None);
+            query.origin = "https://copy.example".into();
+            query.all = all;
+            handle_request(query, &provider, &grants).unwrap().credentials.unwrap()
+        };
+        let token_for = |id: &str| listed(None).into_iter().find(|choice| choice.id == id).unwrap().selection_token;
+
+        let token = token_for("copy-login");
+        let copied = handle_request(copy_request("https://copy.example", "copy-login", &token, None), &provider, &grants).unwrap();
+        assert_eq!(copied.status, "ok");
+        assert!(copied.credential.is_none() && copied.item.is_none());
+        assert!(!serde_json::to_string(&copied).unwrap().contains("copy-pass-1"), "the password stays in the app");
+        assert!(clipboard.lock().unwrap().iter().any(|text| text == "copy-pass-1"));
+        // One use, as for a fill.
+        let replay = handle_request(copy_request("https://copy.example", "copy-login", &token, None), &provider, &grants).unwrap();
+        assert_eq!(replay.status, "selection_expired");
+        // Only on the site it was listed for, and only for that login.
+        let token = token_for("copy-login");
+        let elsewhere = handle_request(copy_request("https://other.example", "copy-login", &token, None), &provider, &grants).unwrap();
+        assert_eq!(elsewhere.status, "selection_expired");
+        let token = token_for("copy-login");
+        let other_login = handle_request(copy_request("https://copy.example", "held", &token, None), &provider, &grants).unwrap();
+        assert_eq!(other_login.status, "selection_expired");
+        // "all_logins": a login picked from every login copies on the page it was listed for.
+        let token = listed(Some(true)).remove(0).selection_token;
+        let far = handle_request(copy_request("https://copy.example", "far-login", &token, None), &provider, &grants).unwrap();
+        assert_eq!(far.status, "ok");
+        assert!(clipboard.lock().unwrap().iter().any(|text| text == "far-pass-2"));
+        // No password to copy, or a clipboard another program holds: said plainly, nothing copied.
+        let token = token_for("no-password");
+        let empty = handle_request(copy_request("https://copy.example", "no-password", &token, None), &provider, &grants).unwrap();
+        assert_eq!(empty.status, "credential_unavailable");
+        let token = token_for("held");
+        let held = handle_request(copy_request("https://copy.example", "held", &token, None), &provider, &grants).unwrap();
+        assert_eq!((held.status.as_str(), held.message.as_str()), ("copy_failed", "The clipboard is busy. Try again."));
+        assert!(!serde_json::to_string(&held).unwrap().contains("busy-pass"));
+        // A login token never copies a code, and fields of other actions are refused before the token is used.
+        let token = token_for("copy-login");
+        let as_code = handle_request(copy_request("https://copy.example", "copy-login", &token, Some(ItemKind::Code)), &provider, &grants).unwrap();
+        assert_eq!(as_code.status, "selection_expired");
+        let token = token_for("copy-login");
+        for refused in [
+            copy_request("https://copy.example", "copy-login", &token, Some(ItemKind::Card)),
+            copy_request("https://copy.example", "copy-login", &token, Some(ItemKind::Profile)),
+            { let mut with_password = copy_request("https://copy.example", "copy-login", &token, None); with_password.password = Some("x".into()); with_password },
+            { let mut every = copy_request("https://copy.example", "copy-login", &token, None); every.all = Some(true); every },
+            copy_request("https://copy.example", "copy-login", "short", None),
+        ] {
+            assert_eq!(handle_request(refused, &provider, &grants).unwrap().status, "invalid_request");
+        }
+        let still = handle_request(copy_request("https://copy.example", "copy-login", &token, None), &provider, &grants).unwrap();
+        assert_eq!(still.status, "ok", "a refused request leaves the token for the next try");
+        // Locked: nothing is released.
+        *provider.write().unwrap() = None;
+        let locked = handle_request(copy_request("https://copy.example", "copy-login", &"0".repeat(64), None), &provider, &grants).unwrap();
+        assert_eq!(locked.status, "locked");
+    }
+
+    #[test]
+    fn copy_secret_copies_a_code_and_answers_only_its_time_left() {
+        let clipboard = test_clipboard();
+        let provider: RwLock<Option<Arc<dyn BrowserCredentialProvider>>> = RwLock::new(Some(Arc::new(CopyProvider)));
+        let grants = Mutex::new(SelectionGrants::default());
+        let code_token = || {
+            let mut query = request(BrowserAction::QueryItems, None, None);
+            query.origin = "https://copy.example".into();
+            query.kind = Some(ItemKind::Code);
+            handle_request(query, &provider, &grants).unwrap().credentials.unwrap().remove(0).selection_token
+        };
+        let token = code_token();
+        let copied = handle_request(copy_request("https://copy.example", "code-1", &token, Some(ItemKind::Code)), &provider, &grants).unwrap();
+        assert_eq!(copied.status, "ok");
+        let code = copied.item.as_ref().unwrap().code.as_ref().unwrap();
+        assert_eq!((code.value.as_str(), code.seconds_left), ("", 17));
+        assert!(!serde_json::to_string(&copied).unwrap().contains("731942"), "the code stays in the app");
+        assert!(clipboard.lock().unwrap().iter().any(|text| text == "731942"));
+        let replay = handle_request(copy_request("https://copy.example", "code-1", &token, Some(ItemKind::Code)), &provider, &grants).unwrap();
+        assert_eq!(replay.status, "selection_expired");
+        // A code token never copies a login's password.
+        let token = code_token();
+        let as_login = handle_request(copy_request("https://copy.example", "code-1", &token, None), &provider, &grants).unwrap();
+        assert_eq!(as_login.status, "selection_expired");
+    }
+
+    #[test]
+    fn a_copy_counts_as_use_and_shows_in_activity() {
+        assert!(user_started(&BrowserAction::CopySecret));
+        assert_eq!(describe(RequestKind::Copy, Some("copy.example"), "ok"), (Level::Success, "Copied a password or code on copy.example".to_owned()));
+        assert_eq!(describe(RequestKind::Copy, Some("copy.example"), "copy_failed").0, Level::Warning);
+        assert_eq!(RequestKind::from(&BrowserAction::CopySecret), RequestKind::Copy);
     }
 
     #[test]

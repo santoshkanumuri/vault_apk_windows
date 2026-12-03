@@ -1,5 +1,6 @@
 import { ConfirmProvider } from "./app/confirm";
 import { useEffect } from "react";
+import { UpdateNotice } from "./pages/UpdateCheck";
 import { RouterProvider, useRouter } from "./app/router";
 import { PreferencesProvider } from "./app/settings";
 import { Shell } from "./app/Shell";
@@ -8,6 +9,7 @@ import { ToastProvider } from "./app/toast";
 import { SiteIconsProvider } from "./app/siteIcons";
 import { useVault, VaultProvider } from "./app/vault";
 import { SplashScreen, UnlockPage } from "./pages/Unlock";
+import { CardCodeCheckProvider } from "./pages/items/CardSecurityCode";
 
 function Gate() {
   const { ready, unlocked } = useVault();
@@ -15,7 +17,7 @@ function Gate() {
   // Forget history, scroll positions, and filters whenever the vault closes.
   useEffect(() => { if (!unlocked) reset(); }, [unlocked, reset]);
   if (!ready) return <SplashScreen />;
-  return unlocked ? <Shell /> : <UnlockPage />;
+  return unlocked ? <><Shell /><UpdateNotice /></> : <UnlockPage />;
 }
 
 export default function App() {
@@ -26,9 +28,11 @@ export default function App() {
           <ConfirmProvider>
             <VaultProvider>
               <SiteIconsProvider>
-                <RouterProvider>
-                  <Gate />
-                </RouterProvider>
+                <CardCodeCheckProvider>
+                  <RouterProvider>
+                    <Gate />
+                  </RouterProvider>
+                </CardCodeCheckProvider>
               </SiteIconsProvider>
             </VaultProvider>
           </ConfirmProvider>

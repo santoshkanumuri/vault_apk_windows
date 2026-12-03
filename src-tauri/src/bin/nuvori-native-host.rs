@@ -224,13 +224,17 @@ fn validate(request: &BrowserRequest) -> Result<(), &'static str> {
     // "sign_in_methods": a sign-in body belongs to "record_sign_in" only, and that action needs one.
     if request.sign_in.is_some() != matches!(request.action, Action::RecordSignIn)
         || request.sign_in.as_ref().is_some_and(|details| !browser::valid_sign_in_details(details))
+        // "same_site_logins": a site's own login listing and `review_login` only.
+        || !browser::valid_same_site_request(request)
     {
         return Err("The browser request is incomplete.");
     }
     // Item kinds, "all" and captured fields belong to their own actions only.
     let item_action = matches!(request.action, Action::QueryItems | Action::FillItem | Action::RequestCvv | Action::FillCvv);
     let sealing_details = matches!(request.action, Action::SealDetails);
-    if (request.kind.is_some() && !item_action && !sealing_details)
+    // "copy_secret": "code" for a code, no kind for a login's password.
+    let copied_code = matches!(request.action, Action::CopySecret) && request.kind == Some(ItemKind::Code);
+    if (request.kind.is_some() && !item_action && !sealing_details && !copied_code)
         || ((item_action || sealing_details) && request.kind.is_none())
         || (request.all.is_some() && !(matches!(request.action, Action::QueryCredentials)
             || (matches!(request.action, Action::QueryItems) && request.kind == Some(ItemKind::Code))))
@@ -273,6 +277,12 @@ fn validate(request: &BrowserRequest) -> Result<(), &'static str> {
                 && request.selection_token.as_deref().is_some_and(|token| !token.is_empty() && token.len() <= 512)
                 && request.username.is_none() && request.password.is_none()
                 && request.sealed_login.is_none()
+        }
+        // The app copies the chosen login's password or code itself; nothing secret rides along.
+        Action::CopySecret => {
+            request.credential_id.as_deref().is_some_and(|id| !id.is_empty() && id.len() <= 256)
+                && request.selection_token.as_deref().is_some_and(|token| !token.is_empty() && token.len() <= 512)
+                && no_secrets(request)
         }
         Action::SealLogin => {
             request.credential_id.is_none() && request.selection_token.is_none()
@@ -598,6 +608,29 @@ mod tests {
         assert!(ok(r#"{"version":2,"requestId":"r","action":"query_credentials","origin":"https://a.example","all":true}"#));
         assert!(!ok(r#"{"version":2,"requestId":"r","action":"fill_credential","origin":"https://a.example","credentialId":"i","selectionToken":"t","all":true}"#));
         assert!(!ok(r#"{"version":2,"requestId":"r","action":"query_items","origin":"https://a.example","kind":"profile","all":true}"#));
+    }
+
+    #[test]
+    fn copy_secret_carries_one_choice_and_nothing_secret() {
+        let ok = |json: &str| validate(&parse(json)).is_ok();
+        assert!(ok(r#"{"version":2,"requestId":"r","action":"copy_secret","origin":"https://a.example","credentialId":"i","selectionToken":"t"}"#));
+        assert!(ok(r#"{"version":2,"requestId":"r","action":"copy_secret","origin":"https://a.example","kind":"code","credentialId":"i","selectionToken":"t"}"#));
+        // Cards and addresses aren't copied; a choice and an HTTPS origin are required.
+        assert!(!ok(r#"{"version":2,"requestId":"r","action":"copy_secret","origin":"https://a.example","kind":"card","credentialId":"i","selectionToken":"t"}"#));
+        assert!(!ok(r#"{"version":2,"requestId":"r","action":"copy_secret","origin":"https://a.example","kind":"profile","credentialId":"i","selectionToken":"t"}"#));
+        assert!(!ok(r#"{"version":2,"requestId":"r","action":"copy_secret","origin":"https://a.example","credentialId":"i"}"#));
+        assert!(!ok(r#"{"version":2,"requestId":"r","action":"copy_secret","origin":"https://a.example","selectionToken":"t"}"#));
+        assert!(!ok(r#"{"version":2,"requestId":"r","action":"copy_secret","origin":"http://a.example","credentialId":"i","selectionToken":"t"}"#));
+        assert!(!ok(r#"{"version":2,"requestId":"r","action":"copy_secret","origin":"","credentialId":"i","selectionToken":"t"}"#));
+        // Nothing to copy may come from the browser, and no other action's fields ride along.
+        assert!(!ok(r#"{"version":2,"requestId":"r","action":"copy_secret","origin":"https://a.example","credentialId":"i","selectionToken":"t","password":"p"}"#));
+        assert!(!ok(r#"{"version":2,"requestId":"r","action":"copy_secret","origin":"https://a.example","credentialId":"i","selectionToken":"t","username":"u"}"#));
+        assert!(!ok(r#"{"version":2,"requestId":"r","action":"copy_secret","origin":"https://a.example","credentialId":"i","selectionToken":"t","sealedLogin":"x"}"#));
+        assert!(!ok(r#"{"version":2,"requestId":"r","action":"copy_secret","origin":"https://a.example","credentialId":"i","selectionToken":"t","all":true}"#));
+        assert!(!ok(r#"{"version":2,"requestId":"r","action":"copy_secret","origin":"https://a.example","credentialId":"i","selectionToken":"t","title":"x"}"#));
+        assert!(!ok(&format!(r#"{{"version":2,"requestId":"r","action":"copy_secret","origin":"https://a.example","credentialId":"{}","selectionToken":"t"}}"#, "i".repeat(257))));
+        // A code kind still belongs to item actions and this one only.
+        assert!(!ok(r#"{"version":2,"requestId":"r","action":"fill_credential","origin":"https://a.example","kind":"code","credentialId":"i","selectionToken":"t"}"#));
     }
 
     #[test]
