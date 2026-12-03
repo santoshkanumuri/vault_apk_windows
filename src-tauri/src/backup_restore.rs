@@ -1138,11 +1138,12 @@ mod tests {
         assert!(with_kit.entries[0].data_json.contains("correct-horse"));
 
         // Each way it doesn't open says why, in words the restore screen can show.
+        // Another kit: the message names the kit this file needs, not the one typed.
         let other = kit_key(&vectors, "other");
-        let other_id = vectors["keys"].as_array().unwrap().iter().find(|key| key["name"] == "other").unwrap()["kitIdText"].as_str().unwrap();
+        let file_kit = vectors["keys"].as_array().unwrap().iter().find(|key| key["name"] == "main").unwrap()["kitIdText"].as_str().unwrap();
         let refused = read_with_kit(Cursor::new(&file), &other).err().unwrap();
-        assert!(matches!(&refused, RestoreError::DifferentKit(id) if id == other_id), "{refused:?}");
-        assert_eq!(refused.to_string(), format!("This backup needs the Recovery Kit with kit ID {other_id}."));
+        assert!(matches!(&refused, RestoreError::DifferentKit(id) if id == file_kit), "{refused:?}");
+        assert_eq!(refused.to_string(), format!("This backup needs the Recovery Kit with kit ID {file_kit}."));
         let v2 = hex::decode(backup["fileV2Hex"].as_str().unwrap()).unwrap();
         assert!(matches!(read_with_kit(Cursor::new(&v2), &key), Err(RestoreError::NoKitSlot)));
         let mut changed = file.clone();
