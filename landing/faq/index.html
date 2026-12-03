@@ -75,7 +75,7 @@
    "url": "https://nuvori.santoshkanumuri.com/faq/#what-syncs",
    "acceptedAnswer": {
     "@type": "Answer",
-    "text": "<p>Sync copies your vault to every device in your sync group:<\/p><ul><li>Logins, cards, authenticator codes, notes and security questions.<\/li><li>Autofill details: names, emails, phone numbers and addresses.<\/li><li>Passkeys and photos.<\/li><li>Folders, device names, and your accent and background colors.<\/li><li>Website icons that Nuvori for Windows saves from your browser, starting with the next update of both apps.<\/li><\/ul><p>Some things stay on each device: most settings, <strong>Recently deleted<\/strong>, <strong>Previous passwords<\/strong>, passkey history and the activity log.<\/p><p>Each device keeps its own full copy. It works offline and catches up the next time it connects.<\/p>"
+    "text": "<p>Sync copies your vault to every device in your sync group:<\/p><ul><li>Logins, cards, authenticator codes, notes and security questions.<\/li><li>Autofill details: names, emails, phone numbers and addresses.<\/li><li>Passkeys and photos.<\/li><li>Folders, device names, and your accent and background colors.<\/li><li>Website icons that Nuvori for Windows saves from your browser.<\/li><\/ul><p>Some things stay on each device: most settings, <strong>Recently deleted<\/strong>, <strong>Previous passwords<\/strong>, passkey history, the logins you ignore in <strong>Password health<\/strong>, and the activity log.<\/p><p>Each device keeps its own full copy. It works offline and catches up the next time it connects.<\/p>"
    }
   },
   {
@@ -85,17 +85,47 @@
    "url": "https://nuvori.santoshkanumuri.com/faq/#same-master-password",
    "acceptedAnswer": {
     "@type": "Answer",
-    "text": "<p><strong>Phones and tablets:<\/strong> yes. All Android devices in one vault use the same master password. Pairing checks this before it copies anything.<\/p><p>If the new device's empty vault has another password, choose <strong>Change this empty vault's password<\/strong> on the pairing screen.<\/p><p><strong>Windows PCs:<\/strong> no. A PC has its own master password, and it can differ from your phone's. During pairing, you type your phone's master password once on the PC.<\/p><p>While other devices share your vault, the <strong>Change master password<\/strong> button on Android stays off.<\/p>"
+    "text": "<p>Yes. Every device in one vault uses the same master password, PCs included. Pairing checks it before it copies anything.<\/p><ul><li><strong>A new phone or tablet:<\/strong> create its vault with the same master password. If its empty vault has another password, choose <strong>Change this empty vault's password<\/strong> on the pairing screen.<\/li><li><strong>A new PC:<\/strong> choose <strong>I use Nuvori on my phone<\/strong> and enter <strong>Your phone's master password<\/strong>. A PC that already had a vault opens with your phone's master password after pairing.<\/li><\/ul><p><strong>To change it:<\/strong> on the managing phone, open <strong>Settings &gt; Security<\/strong> and tap <strong>Change master password<\/strong>. The new password applies to every paired device. Each one then asks for it: type it in <strong>New master password<\/strong> and select <strong>Use new password<\/strong>. Until you do, sync is paused on that device, and it still opens with its old password.<\/p><p>Other phones and PCs can't change it themselves. To give a PC a password of its own, leave the sync group under <strong>Settings &gt; Danger zone<\/strong>.<\/p>"
    }
   },
   {
    "@type": "Question",
    "@id": "https://nuvori.santoshkanumuri.com/faq/#forgot-master-password",
-   "name": "I forgot my master password. Can you reset it?",
+   "name": "I forgot my master password. What can I do?",
    "url": "https://nuvori.santoshkanumuri.com/faq/#forgot-master-password",
    "acceptedAnswer": {
     "@type": "Answer",
-    "text": "<p>No. Nobody can reset or recover it, including the developer. There is no Nuvori server with a copy. Backups also open only with a master password.<\/p><p>What you can still do:<\/p><ul><li><strong>Another device still unlocks:<\/strong> your items are safe there. Set up the forgotten device again as a new, empty device, and pair it. For a PC, see <a href=\"https://nuvori.santoshkanumuri.com/faq/#new-pc-or-reinstalled-windows\">I reinstalled Windows or got a new PC<\/a>. For a phone, see <a href=\"https://nuvori.santoshkanumuri.com/faq/#lost-phone-pc-synced\">I lost my phone, but my PC has my vault<\/a>.<\/li><li><strong>No device unlocks:<\/strong> the vault can't be opened. Start a new vault. On Android, uninstall and reinstall Nuvori. This deletes the old vault on that phone.<\/li><\/ul><p>Keep a copy of your master password somewhere safe, for example on paper at home.<\/p>"
+    "text": "<p>Nobody can look it up or reset it for you, including the developer. There is no Nuvori server with a copy. But while your fingerprint, face or Windows Hello still unlocks Nuvori, you can set a new master password without the old one.<\/p><p><strong>On your phone:<\/strong><\/p><ol><li>On the lock screen, tap <strong>Forgot it?<\/strong>, then <strong>Unlock with fingerprint or face<\/strong>.<\/li><li>Type a <strong>New master password<\/strong> and <strong>Confirm new password<\/strong>. Tap <strong>Set new password<\/strong> and confirm with your fingerprint or face.<\/li><\/ol><p>This works only until Nuvori next asks for the master password, for example after the phone restarts. If Nuvori is still unlocked, open <strong>Settings &gt; Security &gt; Change master password<\/strong> and tap <strong>Forgot your current password?<\/strong>.<\/p><p>If your devices sync, only the managing phone can set a new password. It then applies to every paired device, and each asks for it the next time it opens and syncs. On another phone, <strong>Forgot it?<\/strong> tells you which device to use.<\/p><p>Google Drive backup moves to the new password. The latest Drive backup made with the old password stays for 30 days. Backup files you saved yourself keep their original password.<\/p><p><strong>On your PC:<\/strong> on the unlock screen, select <strong>Forgot the password or starting over?<\/strong>, then <strong>Unlock with Windows Hello<\/strong>. Then set a new master password. This works only for a while after you last typed the master password: 1 day, unless you changed <strong>Require the master password again<\/strong>. If Nuvori is still unlocked, open <strong>Settings &gt; Security &gt; Change master password<\/strong> and select <strong>Don't remember it?<\/strong>.<\/p><p>A paired PC uses your phone's master password, so set the new one on the managing phone. Windows Hello keeps unlocking the PC, and the PC asks for the new password at its next sync.<\/p><p><strong>If none of this works:<\/strong><\/p><ul><li><strong>Another device still unlocks:<\/strong> your items are safe there. Start the forgotten device fresh, then pair it again.<\/li><li><strong>A PC:<\/strong> on the unlock screen, select <strong>Forgot the password or starting over?<\/strong> and choose <strong>Start fresh on this PC<\/strong>. Type RESET and select <strong>Delete and start fresh<\/strong>. Items that are only on this PC are lost. Pair again to get your synced items back.<\/li><li><strong>A phone:<\/strong> clear Nuvori's storage in Android Settings, under Apps. This permanently deletes the vault on that phone. Then restore a backup or pair it again.<\/li><li><strong>No device unlocks:<\/strong> only a backup can bring your items back, and it opens with the master password it was made with. If you remember an older password, a backup made with it may still open.<\/li><\/ul><p>Keep a copy of your master password somewhere safe, for example on paper at home.<\/p>"
+   }
+  },
+  {
+   "@type": "Question",
+   "@id": "https://nuvori.santoshkanumuri.com/faq/#windows-start-at-sign-in",
+   "name": "Can Nuvori for Windows start when I sign in to Windows?",
+   "url": "https://nuvori.santoshkanumuri.com/faq/#windows-start-at-sign-in",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "<p>Yes. It's off until you turn it on. Open <strong>Settings<\/strong> and, under <strong>App<\/strong>, turn on <strong>Start Nuvori when you sign in to Windows<\/strong>.<\/p><p>Nuvori then waits in the tray with your vault locked, so the shortcuts and the browser extension work right away. Sync and backups run once you unlock.<\/p><p>If Windows has Nuvori turned off in its startup apps, turn it on in Windows Settings under <strong>Apps &gt; Startup<\/strong>.<\/p>"
+   }
+  },
+  {
+   "@type": "Question",
+   "@id": "https://nuvori.santoshkanumuri.com/faq/#windows-updates",
+   "name": "How do I update Nuvori for Windows?",
+   "url": "https://nuvori.santoshkanumuri.com/faq/#windows-updates",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "<ul><li><strong>Microsoft Store version:<\/strong> the Microsoft Store updates it.<\/li><li><strong>Installer version:<\/strong> open <strong>Settings &gt; About<\/strong> and select <strong>Check for updates<\/strong>. If a new version is out, download it from the release page and run it over the one you have. Your vault stays.<\/li><\/ul><p>To be told about new versions, turn on <strong>Check for updates once a day<\/strong> in the same place. It's off until you turn it on.<\/p><p>The check asks GitHub whether a newer version is out, so GitHub sees your PC's IP address. Nothing is downloaded by itself. See also <a href=\"https://nuvori.santoshkanumuri.com/faq/#same-app-version\">Do all my devices need the same Nuvori version?<\/a><\/p>"
+   }
+  },
+  {
+   "@type": "Question",
+   "@id": "https://nuvori.santoshkanumuri.com/faq/#windows-keyboard-shortcuts",
+   "name": "Which keyboard shortcuts does Nuvori for Windows have?",
+   "url": "https://nuvori.santoshkanumuri.com/faq/#windows-keyboard-shortcuts",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "<p>Inside Nuvori:<\/p><ul><li><strong>Ctrl+K<\/strong> searches all your items. <strong>Ctrl+L<\/strong> locks the vault.<\/li><li>In a list, <strong>Up<\/strong>, <strong>Down<\/strong>, <strong>Home<\/strong> and <strong>End<\/strong> move, <strong>Enter<\/strong> opens the item, and <strong>Esc<\/strong> goes back to the list.<\/li><li><strong>Ctrl+C<\/strong> copies the username, <strong>Ctrl+Shift+C<\/strong> the password and <strong>Ctrl+T<\/strong> the code.<\/li><li>Right-click, <strong>Shift+F10<\/strong> or the Menu key opens an item's menu.<\/li><\/ul><p>When the window is at least 1100 pixels wide, the lists of logins, codes, questions, autofill profiles and notes show the item you pick beside the list.<\/p><p>From any app, set under <strong>Settings &gt; Security<\/strong>:<\/p><ul><li><strong>Quick search shortcut<\/strong> opens a small search window. It's on until you turn it off. Choose <strong>Ctrl+Shift+Space<\/strong> or <strong>Ctrl+Shift+L<\/strong>. The same copy keys work there, and it hides after a copy.<\/li><li><strong>Auto-type<\/strong> types a login into a desktop app with <strong>Ctrl+Shift+U<\/strong>. It's off until you turn it on.<\/li><\/ul><p>Older versions used Ctrl+Alt shortcuts. On many keyboards, Ctrl+Alt works as AltGr and types letters like ą and ń, so an update moves them to the shortcuts above.<\/p>"
    }
   },
   {
@@ -115,7 +145,17 @@
    "url": "https://nuvori.santoshkanumuri.com/faq/#import-again",
    "acceptedAnswer": {
     "@type": "Answer",
-    "text": "<p>No. You move your passwords into Nuvori once. After that, no browser needs an import.<\/p><ul><li><strong>The first time:<\/strong> export the passwords from your browser as a CSV file. Import the file in Nuvori for Android, then delete it. Sync takes the logins to your PC. Nuvori for Windows can also open a KeePass database.<\/li><li><strong>Every browser after that:<\/strong> add the extension. The extension has no vault of its own, so there is nothing to copy.<\/li><li><strong>Passkeys:<\/strong> the extension doesn't handle passkeys. Passkeys in Nuvori stay in your vault. Android 14 or newer and Windows 11 (Microsoft Store version) offer them in the system passkey prompt.<\/li><\/ul><p>The extension can also turn off the browser's own “Save password?” offer, so only Nuvori asks. Turn it on in the extension's <strong>Settings<\/strong>.<\/p>"
+    "text": "<p>No. You move your passwords into Nuvori once. After that, no browser needs an import.<\/p><ul><li><strong>The first time:<\/strong> export the passwords from your browser or old password manager as a file. Import it in Nuvori, then delete the file. On the PC, use <strong>Settings &gt; Your data &gt; Import passwords<\/strong>. On the phone, use <strong>Settings &gt; Backup and import &gt; Import passwords<\/strong>. Sync takes the logins to your other devices. See <a href=\"https://nuvori.santoshkanumuri.com/faq/#import-codes-folders-cards\">Does an import keep my 2FA codes, folders and cards?<\/a><\/li><li><strong>Every browser after that:<\/strong> add the extension. The extension has no vault of its own, so there is nothing to copy.<\/li><li><strong>Passkeys:<\/strong> the extension doesn't handle passkeys. Passkeys in Nuvori stay in your vault. Android 14 or newer and Windows 11 (Microsoft Store version) offer them in the system passkey prompt.<\/li><\/ul><p>The extension can also turn off the browser's own “Save password?” offer, so only Nuvori asks. Turn it on in the extension's <strong>Settings<\/strong>.<\/p>"
+   }
+  },
+  {
+   "@type": "Question",
+   "@id": "https://nuvori.santoshkanumuri.com/faq/#import-codes-folders-cards",
+   "name": "Does an import keep my 2FA codes, folders and cards?",
+   "url": "https://nuvori.santoshkanumuri.com/faq/#import-codes-folders-cards",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "<p>Yes, when the export file has them. Nuvori reads password CSV files from browsers and password managers, and unencrypted Bitwarden JSON exports.<\/p><ul><li><strong>2FA codes<\/strong> are saved in <strong>Codes<\/strong> and linked to their logins. A code you already have is linked, not saved twice.<\/li><li><strong>Folders<\/strong> become tags, such as “Imported: Work”.<\/li><li><strong>Cards<\/strong> and favorites come along too. A card counts as already saved when its number and expiry match a saved card.<\/li><li>A login's other HTTPS websites become linked websites, so it fills there too.<\/li><\/ul><p>Before anything is saved, you review the logins. The review also lists what else the file holds, under <strong>Also imported<\/strong> on the PC or <strong>Also in this file<\/strong> on the phone, and what can't be imported.<\/p><p>Passkeys can't come from an export file. On your phone, use <strong>Import passkeys from another manager<\/strong> under <strong>Settings &gt; Passkeys<\/strong>, if your old manager offers it. On the PC, <strong>Import from KeePass<\/strong> under <strong>Settings &gt; Your data<\/strong> opens a KeePass database.<\/p>"
    }
   },
   {
@@ -145,7 +185,7 @@
    "url": "https://nuvori.santoshkanumuri.com/faq/#add-phone-or-tablet",
    "acceptedAnswer": {
     "@type": "Answer",
-    "text": "<p>Put both devices on the same Wi-Fi and keep them unlocked during pairing.<\/p><ol><li>On the new device, install Nuvori. Choose <strong>Join an existing vault<\/strong> and create the vault with the same master password as your other phone. Tap <strong>Create and continue<\/strong>.<\/li><li>On the managing device, open <strong>Settings &gt; Devices &amp; sync<\/strong> and tap <strong>Create QR<\/strong>. Enter your master password and tap <strong>Verify and connect<\/strong>.<\/li><li>On the new device, tap <strong>Scan QR<\/strong> and point the camera at the code. Enter its master password and tap <strong>Verify and pair<\/strong>.<\/li><li>Check that both screens show the same code. Tap <strong>Codes match<\/strong>.<\/li><li>Wait while the vault copies. Then tap <strong>Done<\/strong>.<\/li><\/ol><p>The new device needs an empty vault. A device that already has items can't join this way.<\/p>"
+    "text": "<p>Put both devices on the same Wi-Fi and keep them unlocked during pairing.<\/p><ol><li>On the new device, install Nuvori. Choose <strong>Join an existing vault<\/strong> and tap <strong>Continue<\/strong>. Type your vault's master password in <strong>Master password from your other device<\/strong> and tap <strong>Continue to pairing<\/strong>.<\/li><li>On the managing device, open <strong>Settings &gt; Devices &amp; sync<\/strong> and tap <strong>Create QR<\/strong>. Enter your master password and tap <strong>Verify and connect<\/strong>.<\/li><li>Within 2 minutes, on the new device, tap <strong>Scan QR<\/strong> and point the camera at the code. If it asks for the master password, enter it and tap <strong>Verify and pair<\/strong>.<\/li><li>Check that both screens show the same code. Tap <strong>Codes match<\/strong>.<\/li><li>Wait while the vault copies. Then tap <strong>Done<\/strong>.<\/li><\/ol><p>A device that already has items keeps them. Items that differ show up for review. One vault can have up to 6 phones or tablets.<\/p><p>Can't connect? Guest, hotel and office Wi-Fi often stop devices from reaching each other. When pairing fails, Nuvori suggests <strong>Try a phone's hotspot<\/strong>: turn on the hotspot on one phone, connect the other device to it, and try again with a new QR.<\/p>"
    }
   },
   {
@@ -155,7 +195,7 @@
    "url": "https://nuvori.santoshkanumuri.com/faq/#add-windows-pc",
    "acceptedAnswer": {
     "@type": "Answer",
-    "text": "<p>Your phone adds PCs. A PC can't add other devices. One vault can have up to 2 PCs.<\/p><ol><li>Install Nuvori for Windows. Choose a master password and select <strong>Create vault<\/strong>.<\/li><li>On the PC, open <strong>Devices &amp; sync<\/strong>. Under <strong>Pair with your phone<\/strong>, keep <strong>Scan phone's QR<\/strong> selected.<\/li><li>On the managing phone, open <strong>Settings &gt; Devices &amp; sync<\/strong> and tap <strong>Create QR<\/strong>. Enter your master password and tap <strong>Verify and connect<\/strong>.<\/li><li>On the PC, select <strong>Use camera<\/strong> and hold the phone in front of it. No camera? Use <strong>Read QR image<\/strong> with a photo of the QR, or paste the link from <strong>Copy link<\/strong> into <strong>Setup link<\/strong>.<\/li><li>Type your phone's master password in <strong>Phone's master password<\/strong> and select <strong>Continue<\/strong>.<\/li><li>Check that both screens show the same code. Select <strong>Codes match<\/strong> on both devices.<\/li><\/ol><p>Best: pair a PC with an empty vault. If the PC already has items, it keeps them and adds them to your vault as new copies. Items that are also on your phone then show twice.<\/p><p>The first pairing always needs both devices on the same network, for example the same Wi-Fi or a phone hotspot.<\/p><p>If the PC can't reach the phone, choose <strong>Show QR to phone<\/strong> on the PC. Then, on the phone, tap <strong>Scan Windows QR if the PC cannot reach this phone<\/strong>.<\/p>"
+    "text": "<p>Your phone adds PCs. A PC can't add other devices. One vault can have up to 2 PCs.<\/p><ol><li>Install Nuvori for Windows. Choose <strong>I use Nuvori on my phone<\/strong>, enter <strong>Your phone's master password<\/strong> and select <strong>Continue<\/strong>. Nuvori opens <strong>Devices &amp; sync<\/strong>.<\/li><li>Under <strong>Pair with your phone<\/strong>, keep <strong>Scan phone's QR<\/strong> selected.<\/li><li>On the managing phone, open <strong>Settings &gt; Devices &amp; sync<\/strong> and tap <strong>Create QR<\/strong>. Enter your master password and tap <strong>Verify and connect<\/strong>.<\/li><li>On the PC, select <strong>Use camera<\/strong> and hold the phone in front of it. No camera? Use <strong>Read QR image<\/strong> with a photo of the QR, or paste the link from <strong>Copy link<\/strong> into <strong>Setup link<\/strong>.<\/li><li>Check that your phone's master password is in <strong>Phone's master password<\/strong> and select <strong>Continue<\/strong>.<\/li><li>Check that both screens show the same code. Select <strong>Codes match<\/strong> on both devices.<\/li><\/ol><p>A PC that already has items keeps them. Items your phone already has aren't added twice. After pairing, the PC opens with your phone's master password.<\/p><p>The first pairing always needs both devices on the same network, for example the same Wi-Fi or a phone hotspot. If pairing can't connect, the PC suggests a phone's hotspot: turn it on, connect the PC to it with <strong>Open Wi-Fi settings<\/strong>, then create a new QR on your phone and pair again.<\/p><p>If the PC can't reach the phone, choose <strong>Show QR to phone<\/strong> on the PC. Then, on the phone, tap <strong>Scan Windows QR if the PC cannot reach this phone<\/strong>.<\/p>"
    }
   },
   {
@@ -195,7 +235,7 @@
    "url": "https://nuvori.santoshkanumuri.com/faq/#device-offline-for-weeks",
    "acceptedAnswer": {
     "@type": "Answer",
-    "text": "<p>No. Each device keeps its own copy and works offline. When it connects again, it gets every change it missed and sends its own.<\/p><p>Nuvori doesn't remove a device just because it was away.<\/p><ul><li>Open Nuvori on it and unlock it, so it can sync.<\/li><li>If it missed app updates, update Nuvori first. See <a href=\"https://nuvori.santoshkanumuri.com/faq/#same-app-version\">Do all my devices need the same Nuvori version?<\/a><\/li><li>If the same item changed on both devices meanwhile, Nuvori asks which version to keep. See <a href=\"https://nuvori.santoshkanumuri.com/faq/#edited-on-two-devices\">What if I change the same item on two devices?<\/a><\/li><\/ul>"
+    "text": "<p>No. Each device keeps its own copy and works offline. When it connects again, it gets every change it missed and sends its own.<\/p><p>Nuvori doesn't remove a device just because it was away. Your other devices keep the sync history it still needs. If a device hasn't synced for over 3 months and that history has grown, Nuvori suggests removing it if you no longer use it. It never removes it by itself.<\/p><ul><li>Open Nuvori on it and unlock it, so it can sync.<\/li><li>If it missed app updates, update Nuvori first. See <a href=\"https://nuvori.santoshkanumuri.com/faq/#same-app-version\">Do all my devices need the same Nuvori version?<\/a><\/li><li>If the same item changed on both devices meanwhile, Nuvori asks which version to keep. See <a href=\"https://nuvori.santoshkanumuri.com/faq/#edited-on-two-devices\">What if I change the same item on two devices?<\/a><\/li><\/ul>"
    }
   },
   {
@@ -205,7 +245,7 @@
    "url": "https://nuvori.santoshkanumuri.com/faq/#edited-on-two-devices",
    "acceptedAnswer": {
     "@type": "Answer",
-    "text": "<p>If two devices change the same item before they sync with each other, Nuvori keeps both versions and asks you to choose. It doesn't quietly throw one away.<\/p><ul><li><strong>Phone:<\/strong> open <strong>Settings &gt; Devices &amp; sync<\/strong>. Under <strong>Conflicts to review<\/strong>, tap <strong>Review<\/strong>. Choose <strong>Keep this device's version<\/strong> or <strong>Use incoming version<\/strong>.<\/li><li><strong>PC:<\/strong> open <strong>Devices &amp; sync<\/strong> and select <strong>Review<\/strong>. Choose <strong>Keep this PC's version<\/strong> or <strong>Keep phone version<\/strong>.<\/li><\/ul><p>Your choice syncs to your other devices. Colors and website icons never ask: the newest change wins.<\/p>"
+    "text": "<p>If two devices change different fields of the same item before they sync, for example the password on one and the notes on the other, Nuvori keeps both changes on its own.<\/p><p>If they change the same field to different values, or one device deletes an item the other edited, Nuvori keeps both versions and asks you to choose. It doesn't quietly throw one away.<\/p><ul><li><strong>Phone:<\/strong> open <strong>Settings &gt; Devices &amp; sync<\/strong>. Under <strong>Conflicts to review<\/strong>, tap <strong>Review<\/strong>. Choose <strong>Keep this device's version<\/strong> or <strong>Use incoming version<\/strong>.<\/li><li><strong>PC:<\/strong> open <strong>Devices &amp; sync<\/strong> and select <strong>Review<\/strong>. Choose <strong>Keep this PC's version<\/strong> or <strong>Keep phone version<\/strong>.<\/li><\/ul><p>Your choice syncs to your other devices. Colors and website icons never ask: the newest change wins.<\/p>"
    }
   },
   {
@@ -215,7 +255,7 @@
    "url": "https://nuvori.santoshkanumuri.com/faq/#havent-synced-warning",
    "acceptedAnswer": {
     "@type": "Answer",
-    "text": "<p>Your phone shows this when it hasn't exchanged changes with your other devices for more than 3 days. Your items are safe. Each device still has its own copy.<\/p><ol><li>Open Nuvori on your other device and unlock it.<\/li><li>Put both devices on the same Wi-Fi, or turn on Google Drive sync on both.<\/li><li>Tap <strong>Sync now<\/strong>.<\/li><\/ol><p>The warning counts Google Drive syncs too. Older versions looked only at Wi-Fi sync, so update Nuvori on both devices if the warning stays.<\/p>"
+    "text": "<p>Nuvori shows this on your phone or PC when it hasn't exchanged changes with your other devices for more than 3 days. Your items are safe. Each device still has its own copy.<\/p><ol><li>Open Nuvori on your other device and unlock it.<\/li><li>Put both devices on the same Wi-Fi, or turn on Google Drive sync on both.<\/li><li>Tap <strong>Sync now<\/strong>.<\/li><\/ol><p>The warning counts Google Drive syncs too. Older versions looked only at Wi-Fi sync, so update Nuvori on both devices if the warning stays.<\/p>"
    }
   },
   {
@@ -225,7 +265,7 @@
    "url": "https://nuvori.santoshkanumuri.com/faq/#same-app-version",
    "acceptedAnswer": {
     "@type": "Answer",
-    "text": "<p>Your items sync between different versions. But some newer features start only when every device in the group has a version that knows them. For example:<\/p><ul><li>Website icons that your PC shares with your phone.<\/li><li>Shared accent and background colors.<\/li><li>Removing a device so the others still get its last changes.<\/li><\/ul><p>Until every device is updated, Nuvori waits with these changes. Nothing is lost.<\/p><p>If a device says changes <strong>could not be applied<\/strong> or <strong>could not be read<\/strong>, update Nuvori on all your devices. Then tap <strong>Retry changes<\/strong> on the phone. The easiest rule: keep every device up to date.<\/p>"
+    "text": "<p>Your items sync between different versions. But some newer features start only when every device in the group has a version that knows them. For example:<\/p><ul><li>Website icons that your PC shares with your phone.<\/li><li>Shared accent and background colors.<\/li><li>Removing a device so the others still get its last changes.<\/li><\/ul><p>Until every device is updated, Nuvori waits with these changes. Nothing is lost.<\/p><p>If the phone says changes <strong>could not be applied<\/strong>, or the PC says changes <strong>couldn't be read<\/strong>, update Nuvori on all your devices. Then tap <strong>Retry changes<\/strong> on the phone. The easiest rule: keep every device up to date.<\/p>"
    }
   },
   {
@@ -235,7 +275,7 @@
    "url": "https://nuvori.santoshkanumuri.com/faq/#managing-device",
    "acceptedAnswer": {
     "@type": "Answer",
-    "text": "<p>One phone or tablet in each group is the managing device. It adds new devices and removes old ones. Only an Android phone or tablet can manage the group, so the role can't move to a PC.<\/p><p>The managing device doesn't need to be online for everyday sync. Your other devices keep syncing with each other.<\/p><p>To move the role, for example to a new phone:<\/p><ol><li>Sync both devices.<\/li><li>On the managing device, open <strong>Settings &gt; Devices &amp; sync<\/strong>. Under <strong>Managing role<\/strong>, tap <strong>Offer to<\/strong> and the other device's name. Tap <strong>Offer<\/strong>.<\/li><li>On the other device, tap <strong>Accept managing role<\/strong>, then <strong>Accept<\/strong>.<\/li><li>Back on the old managing device, tap <strong>Complete transfer<\/strong>.<\/li><\/ol>"
+    "text": "<p>One phone or tablet in each group is the managing device. It adds new devices and removes old ones. Only an Android phone or tablet can manage the group, so the role can't move to a PC.<\/p><p>The managing device doesn't need to be online for everyday sync. Your other devices keep syncing with each other.<\/p><p>To move the role, for example to a new phone:<\/p><ol><li>Sync both devices.<\/li><li>On the managing device, open <strong>Settings &gt; Devices &amp; sync<\/strong>. Under <strong>Managing role<\/strong>, tap <strong>Offer to<\/strong> and the other device's name. Tap <strong>Offer<\/strong>.<\/li><li>On the other device, tap <strong>Accept managing role<\/strong>, then <strong>Accept<\/strong>.<\/li><li>Back on the old managing device, tap <strong>Complete transfer<\/strong>.<\/li><\/ol><p>Lost the managing device, or reset it? Another phone or tablet can take over. See <a href=\"https://nuvori.santoshkanumuri.com/faq/#lost-one-of-three\">I have three devices and lost one<\/a>.<\/p>"
    }
   },
   {
@@ -245,7 +285,7 @@
    "url": "https://nuvori.santoshkanumuri.com/faq/#lost-only-phone",
    "acceptedAnswer": {
     "@type": "Answer",
-    "text": "<p>Only from a Nuvori backup. Your vault was only on that phone, and Nuvori has no server copy. Android's own Google backup doesn't include Nuvori.<\/p><p>If <strong>Google Drive backup<\/strong> was on:<\/p><ol><li>Install Nuvori on the new phone. Choose <strong>Restore a backup<\/strong>.<\/li><li>Create a master password for this phone.<\/li><li>Tap <strong>Find backups in Google Drive<\/strong>. Sign in with the Google account of your old phone.<\/li><li>Pick the backup. Enter the old phone's master password in <strong>Master password of the backup<\/strong>.<\/li><li>Check what Nuvori found, and confirm to replace the new, empty vault.<\/li><\/ol><p>If you saved a <strong>.pvault<\/strong> file instead, tap <strong>Restore encrypted backup<\/strong> and choose the file.<\/p><p>Without a backup or another synced device, the vault can't be recovered. Google Drive backup is off until you turn it on, so turn it on today. See <a href=\"https://nuvori.santoshkanumuri.com/faq/#make-backup\">How do I make a backup?<\/a><\/p>"
+    "text": "<p>Yes, from another device that has your vault or from a Nuvori backup. Nuvori has no server copy, and Android's own Google backup doesn't include Nuvori.<\/p><p>Install Nuvori on the new phone and choose <strong>My old phone is gone<\/strong>. Under <strong>What do you still have?<\/strong>, pick <strong>Another phone or tablet<\/strong>, <strong>Only a Windows PC<\/strong> or <strong>No other device<\/strong>, and tap <strong>Continue<\/strong>. Nuvori shows the steps for your case.<\/p><p>With no other device, you need a backup. If <strong>Google Drive backup<\/strong> was on:<\/p><ol><li>Create a master password for this phone. Your old one is simplest.<\/li><li>Tap <strong>Find backups in Google Drive<\/strong>. Sign in with the Google account of your old phone.<\/li><li>Pick the backup. Enter the master password it was made with in <strong>Master password of the backup<\/strong> and tap <strong>Check backup<\/strong>.<\/li><li>Check what Nuvori found, and tap <strong>Replace vault<\/strong>.<\/li><\/ol><p>Google Drive backups from Nuvori for Windows restore here too. If you saved a <strong>.pvault<\/strong> file instead, tap <strong>Restore encrypted backup<\/strong> and choose the file. Changes made after the backup can't come back.<\/p><p>Without a backup or another synced device, the vault can't be recovered. Google Drive backup is off until you turn it on, so turn it on today. See <a href=\"https://nuvori.santoshkanumuri.com/faq/#make-backup\">How do I make a backup?<\/a><\/p>"
    }
   },
   {
@@ -255,7 +295,7 @@
    "url": "https://nuvori.santoshkanumuri.com/faq/#lost-phone-pc-synced",
    "acceptedAnswer": {
     "@type": "Answer",
-    "text": "<p>Your PC has every change that reached it before the phone was lost. Only the lost phone could add or remove devices, so the old group can't be repaired. Instead, you start a new group from the new phone, and the PC moves into it.<\/p><ol><li>On the new phone, install Nuvori and create a new, empty vault. Don't restore a backup on it.<\/li><li>On the PC, open <strong>Devices &amp; sync<\/strong> and select <strong>Leave group<\/strong>. Choose <strong>Keep this PC's items<\/strong>, then <strong>Leave group<\/strong>.<\/li><li>On the same Wi-Fi, pair the PC with the new phone, as in <a href=\"https://nuvori.santoshkanumuri.com/faq/#add-windows-pc\">How do I add a Windows PC?<\/a> On the PC, type the new phone's master password.<\/li><li>The PC adds its items to the new group, and they copy to the new phone. Keep both unlocked until nothing is waiting.<\/li><\/ol><p>The new group has new keys. The lost phone can't read anything you add from now on.<\/p><p>Changes that were only on the lost phone are gone. <strong>Already restored a backup on the new phone?<\/strong> Then choose <strong>Start with an empty vault<\/strong> on the PC in step 2. With <strong>Keep this PC's items<\/strong>, every item would show twice. Edits made only on the PC after that backup are then lost.<\/p><p>If the lost phone used Google Drive sync, also remove Nuvori's access in your Google account. See <a href=\"https://nuvori.santoshkanumuri.com/faq/#remove-lost-device\">How do I stop a lost or stolen device from getting new data?<\/a><\/p>"
+    "text": "<p>Your PC keeps your items and keeps working. Don't leave the group or reset the PC. A new phone takes over, and the PC pairs with it.<\/p><ol><li>On the new phone, install Nuvori and choose <strong>My old phone is gone<\/strong>, then <strong>Only a Windows PC<\/strong>. Create the vault with the master password you used before.<\/li><li>On the PC, open <strong>Devices &amp; sync<\/strong>. Under <strong>Devices<\/strong>, find “Lost” and your old phone's name, and choose <strong>Mark as lost<\/strong>. The PC then stops taking changes from it.<\/li><li>On the new phone, open <strong>Settings &gt; Devices &amp; sync<\/strong> and tap <strong>Create QR<\/strong>.<\/li><li>Within 2 minutes, on the PC, choose <strong>Scan phone's QR<\/strong>, scan the code and enter the new phone's master password. Confirm the matching code on both.<\/li><\/ol><p>The PC keeps its items, with no duplicates, and they sync to the new phone. The lost phone can't read anything you add from now on.<\/p><p>Changes that were only on the lost phone are gone, unless a backup has them. You can also start the new phone from a Google Drive backup with <strong>Restore a backup<\/strong>, then pair the PC the same way. Items that differ show up for review.<\/p><p>If the lost phone used Google Drive sync, also remove Nuvori's access in your Google account. See <a href=\"https://nuvori.santoshkanumuri.com/faq/#remove-lost-device\">How do I stop a lost or stolen device from getting new data?<\/a><\/p>"
    }
   },
   {
@@ -265,7 +305,7 @@
    "url": "https://nuvori.santoshkanumuri.com/faq/#new-phone-old-still-works",
    "acceptedAnswer": {
     "@type": "Answer",
-    "text": "<ol><li>Add the new phone to your vault, as in <a href=\"https://nuvori.santoshkanumuri.com/faq/#add-phone-or-tablet\">How do I add another phone or tablet?<\/a><\/li><li>Wait until the new phone shows all your items, and the old phone shows nothing waiting.<\/li><li>If the old phone is the managing device, move the role to the new phone: <strong>Offer to<\/strong> the new phone, <strong>Accept managing role<\/strong> there, then <strong>Complete transfer<\/strong> on the old phone. See <a href=\"https://nuvori.santoshkanumuri.com/faq/#managing-device\">What is the managing device?<\/a><\/li><li>On the old phone, open <strong>Settings &gt; Devices &amp; sync<\/strong>. Under <strong>Leave the group<\/strong>, tap <strong>Remove this device from the group<\/strong>, then <strong>Leave group<\/strong>. Or, on the new phone, tap <strong>Remove<\/strong> and the old phone's name on its card.<\/li><li>If you used them, turn on Google Drive sync and Google Drive backup on the new phone.<\/li><li>Uninstall Nuvori from the old phone before you reset it or give it away.<\/li><\/ol><p>If you use a watch for codes, set it up again from the new phone under <strong>Settings &gt; Watch codes<\/strong>.<\/p>"
+    "text": "<p>Keep the old phone until the new one has everything. On the managing phone, open <strong>Settings &gt; Devices &amp; sync<\/strong> and tap <strong>Show the steps<\/strong> under <strong>Replace this phone<\/strong>. The checklist marks each step when it's done:<\/p><ol><li><strong>Pair the new phone<\/strong>, as in <a href=\"https://nuvori.santoshkanumuri.com/faq/#add-phone-or-tablet\">How do I add another phone or tablet?<\/a><\/li><li><strong>Make it the managing device<\/strong>: tap <strong>Offer to<\/strong> and the new phone's name under <strong>Managing role<\/strong>, tap <strong>Accept managing role<\/strong> on the new phone, then <strong>Complete transfer<\/strong> on the old one. See <a href=\"https://nuvori.santoshkanumuri.com/faq/#managing-device\">What is the managing device?<\/a><\/li><li><strong>Connect Google Drive sync<\/strong> on the new phone, if you use it.<\/li><li><strong>Turn on Google Drive backup<\/strong> on the new phone.<\/li><li><strong>Pair your watch<\/strong> from the new phone under <strong>Settings &gt; Watch codes<\/strong>, if you use one.<\/li><li><strong>Leave and empty this phone<\/strong>: on the old phone, tap <strong>Remove this device from the group<\/strong>, choose <strong>Leave and empty this device<\/strong>, then <strong>Leave and empty<\/strong>. If it asks you to sync first, tap <strong>Sync now<\/strong> and try again.<\/li><\/ol><p>Emptied items stay in <strong>Recently deleted<\/strong> on the old phone for 30 days. Uninstall Nuvori or reset the phone before you give it away.<\/p>"
    }
   },
   {
@@ -275,7 +315,17 @@
    "url": "https://nuvori.santoshkanumuri.com/faq/#new-pc-or-reinstalled-windows",
    "acceptedAnswer": {
     "@type": "Answer",
-    "text": "<p>Your old PC is still listed in your group, and it counts toward the limit of 2 PCs. Remove it first.<\/p><ol><li>On the managing phone, open <strong>Settings &gt; Devices &amp; sync<\/strong>. On the old PC's card, tap <strong>Remove<\/strong> and its name, then <strong>Remove<\/strong>.<\/li><li>Install Nuvori for Windows on the new PC and select <strong>Create vault<\/strong>.<\/li><li>Pair it with your phone, as in <a href=\"https://nuvori.santoshkanumuri.com/faq/#add-windows-pc\">How do I add a Windows PC?<\/a><\/li><li>Install the browser extension again in each browser you use.<\/li><\/ol><p>The PC receives an encrypted copy of your vault from the phone. Changes that were only on the old PC, and never synced, are not in that copy.<\/p><p>Nuvori for Windows has no backup of its own. Your phone is where the vault comes back from.<\/p>"
+    "text": "<p><strong>Same PC, and Windows kept your files?<\/strong> When you install Nuvori again, it finds the old vault and shows <strong>Welcome back<\/strong>. Choose <strong>Unlock it<\/strong> to keep using it, or <strong>Start fresh on this PC<\/strong> to delete it and pair again.<\/p><p><strong>New PC, or Windows installed fresh:<\/strong> your old PC is still listed in your group, and it counts toward the limit of 2 PCs. Remove it first.<\/p><ol><li>On the managing phone, open <strong>Settings &gt; Devices &amp; sync<\/strong>. On the old PC's card, tap <strong>Remove<\/strong> and its name, then <strong>Remove<\/strong>.<\/li><li>Install Nuvori for Windows on the new PC. Choose <strong>I use Nuvori on my phone<\/strong> and enter your phone's master password.<\/li><li>Pair it with your phone, as in <a href=\"https://nuvori.santoshkanumuri.com/faq/#add-windows-pc\">How do I add a Windows PC?<\/a><\/li><li>Install the browser extension again in each browser you use.<\/li><\/ol><p>The PC receives an encrypted copy of your vault from the phone. Changes that were only on the old PC, and never synced, are not in that copy.<\/p><p>Using Nuvori for Windows without a phone? Restore a .pvault file you exported, under <strong>Settings &gt; Your data &gt; Restore from backup<\/strong>. A Google Drive backup restores only in Nuvori for Android for now: restore it on a phone, then pair the new PC with it.<\/p>"
+   }
+  },
+  {
+   "@type": "Question",
+   "@id": "https://nuvori.santoshkanumuri.com/faq/#windows-uninstall",
+   "name": "Does uninstalling Nuvori for Windows delete my vault?",
+   "url": "https://nuvori.santoshkanumuri.com/faq/#windows-uninstall",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "<p>Not with the installer version: its uninstaller keeps your vault on the PC. Its box <strong>Delete cached files and window preferences (your vault is kept)<\/strong> removes only those. If you install Nuvori again, it shows <strong>Welcome back<\/strong>, and you can unlock the same vault.<\/p><p>To delete the vault from this PC, for example before you give the PC away, do it in Nuvori first:<\/p><ol><li>Open <strong>Settings<\/strong> and, under <strong>Danger zone<\/strong>, select <strong>Reset this PC's vault<\/strong>, then <strong>Reset<\/strong>.<\/li><li>Type RESET and your master password, then select <strong>Delete this PC's vault<\/strong>.<\/li><\/ol><p>Your phone and other devices keep their copies. Remove the PC from your group on the managing phone too.<\/p>"
    }
   },
   {
@@ -285,7 +335,7 @@
    "url": "https://nuvori.santoshkanumuri.com/faq/#lost-one-of-three",
    "acceptedAnswer": {
     "@type": "Answer",
-    "text": "<p>Your other devices keep their copies and keep syncing with each other. The next step depends on which device you lost.<\/p><p><strong>You lost a device that is not the managing device:<\/strong><\/p><ol><li>On the managing phone, open <strong>Settings &gt; Devices &amp; sync<\/strong>.<\/li><li>On the lost device's card, tap <strong>Remove<\/strong> and its name.<\/li><li>If the dialog names another of your devices, cancel and sync that device first. Then it gets every change the lost device made. Tap <strong>Remove<\/strong> to finish.<\/li><\/ol><p><strong>You lost the managing device:<\/strong> the others still sync, but no device can add or remove devices, and the old group can't be repaired. Start a new group from a phone or tablet you keep:<\/p><ol><li>Choose the phone or tablet with the newest items. Sync all your devices first, until nothing is waiting.<\/li><li>On that device, open <strong>Settings &gt; Devices &amp; sync<\/strong>. Tap <strong>Remove this device from the group<\/strong>, then <strong>Leave group<\/strong>. It keeps its items, gets new keys, and can now add devices.<\/li><li>On your PC, select <strong>Leave group<\/strong> and choose <strong>Start with an empty vault<\/strong>. Then pair it with the device from step 2.<\/li><li>Another phone or tablet must join with an empty vault. Clear Nuvori's storage in Android settings, or reinstall Nuvori, then pair it.<\/li><\/ol><p>Changes that reach only the old group after step 2 are not copied over. If you have only a PC left, see <a href=\"https://nuvori.santoshkanumuri.com/faq/#lost-phone-pc-synced\">I lost my phone, but my PC has my vault<\/a>.<\/p>"
+    "text": "<p>Your other devices keep their copies and keep syncing with each other. The next step depends on which device you lost.<\/p><p><strong>You lost a device that is not the managing device:<\/strong><\/p><ol><li>On the managing phone, open <strong>Settings &gt; Devices &amp; sync<\/strong>.<\/li><li>On the lost device's card, tap <strong>Remove<\/strong> and its name.<\/li><li>If the dialog names another of your devices, cancel and sync that device first. Then it gets every change the lost device made. Tap <strong>Remove<\/strong> to finish.<\/li><\/ol><p><strong>You lost the managing device:<\/strong> the others still sync, but no device can add or remove devices until another one takes over. Choose a phone or tablet you keep, ideally the one with the newest items:<\/p><ol><li>On it, open <strong>Settings &gt; Devices &amp; sync<\/strong>. Under <strong>Leave the group<\/strong>, tap <strong>Mark [lost phone] as lost<\/strong> and confirm with <strong>Mark as lost<\/strong>.<\/li><li>Tap <strong>Make this the managing device<\/strong>, then <strong>Start new group<\/strong>. This device keeps its items and manages a new group.<\/li><li>Tap <strong>Create QR<\/strong> there, and pair your other devices with it one at a time, each within 2 minutes:<ul><li>On another phone or tablet, mark the lost phone as lost the same way, then tap <strong>Scan QR<\/strong>.<\/li><li>On a PC, open <strong>Devices &amp; sync<\/strong>, choose <strong>Mark as lost<\/strong> next to “Lost” and the phone's name, then <strong>Scan phone's QR<\/strong>.<\/li><\/ul><\/li><\/ol><p>Each device keeps its items, with no duplicates. Items that differ show up for review. The lost phone can't read anything you add after that.<\/p><p>If the managing phone hasn't been seen for over a week, your other devices suggest marking it as lost. You can undo it if the phone comes back. If you have only a PC left, see <a href=\"https://nuvori.santoshkanumuri.com/faq/#lost-phone-pc-synced\">I lost my phone, but my PC has my vault<\/a>.<\/p>"
    }
   },
   {
@@ -295,7 +345,7 @@
    "url": "https://nuvori.santoshkanumuri.com/faq/#remove-lost-device",
    "acceptedAnswer": {
     "@type": "Answer",
-    "text": "<p>Remove it from your sync group on the managing phone. The lost device doesn't need to agree.<\/p><ol><li>Open <strong>Settings &gt; Devices &amp; sync<\/strong>.<\/li><li>On the lost device's card, tap <strong>Remove<\/strong> and its name. Tap <strong>Remove<\/strong> to confirm.<\/li><\/ol><p>Your other devices learn about it at their next sync, over Wi-Fi or Google Drive. Then they refuse its changes and stop syncing with it.<\/p><p>Removal doesn't change your vault's encryption keys. So if the lost device used Google Drive sync, also do this:<\/p><ol><li>Remove Nuvori's access in your Google account's security settings.<\/li><li>Select <strong>Sign in again<\/strong> on each device you keep.<\/li><\/ol><p>For the strongest protection, start a new group, which gets new keys. See <a href=\"https://nuvori.santoshkanumuri.com/faq/#start-new-sync-group\">How do I leave a sync group or start a new one?<\/a> If you lost the managing phone, you can't remove it. See <a href=\"https://nuvori.santoshkanumuri.com/faq/#lost-one-of-three\">I have three devices and lost one<\/a>.<\/p><p>Removal can't erase what is already on the lost device. That copy stays encrypted, and the vault locks when the screen turns off. If you think someone knows your master password, change the passwords of your most important accounts.<\/p>"
+    "text": "<p>Remove it from your sync group on the managing phone. The lost device doesn't need to agree.<\/p><ol><li>Open <strong>Settings &gt; Devices &amp; sync<\/strong>.<\/li><li>On the lost device's card, tap <strong>Remove<\/strong> and its name. Tap <strong>Remove<\/strong> to confirm.<\/li><\/ol><p>Removing a device changes your group's sync keys, so the removed device can't read anything you add from now on. Your other devices learn about it at their next sync, over Wi-Fi or Google Drive, and refuse its changes. If one of your devices needs a Nuvori update first, the dialog names it and the button reads <strong>Remove anyway<\/strong>. Then the keys can't change yet: the removed device can't send changes, but it could still read new ones. Update that device first, then remove.<\/p><p>If the lost device used Google Drive sync, also do this:<\/p><ol><li>Remove Nuvori's access in your Google account's security settings.<\/li><li>Select <strong>Sign in again<\/strong> on each device you keep.<\/li><\/ol><p>If you lost the managing phone, you can't remove it. Mark it as lost instead. See <a href=\"https://nuvori.santoshkanumuri.com/faq/#lost-one-of-three\">I have three devices and lost one<\/a>.<\/p><p>Removal can't erase what is already on the lost device. That copy stays encrypted, and the vault locks when the screen turns off. If you think someone knows your master password, change the passwords of your most important accounts.<\/p>"
    }
   },
   {
@@ -305,7 +355,7 @@
    "url": "https://nuvori.santoshkanumuri.com/faq/#start-new-sync-group",
    "acceptedAnswer": {
     "@type": "Answer",
-    "text": "<ul><li><strong>A phone or tablet:<\/strong> open <strong>Settings &gt; Devices &amp; sync<\/strong>. Under <strong>Leave the group<\/strong>, tap <strong>Remove this device from the group<\/strong>, then <strong>Leave group<\/strong>. It keeps its items as a separate vault.<\/li><li><strong>The managing device:<\/strong> move the role first. See <a href=\"https://nuvori.santoshkanumuri.com/faq/#managing-device\">What is the managing device?<\/a> Or tap <strong>Start a separate group on this device instead<\/strong>. The other devices keep their copies, but no one can add or remove devices in the old group.<\/li><li><strong>A PC:<\/strong> open <strong>Devices &amp; sync<\/strong> and select <strong>Leave group<\/strong>. Choose <strong>Keep this PC's items<\/strong> or <strong>Start with an empty vault<\/strong>.<\/li><\/ul><p>A phone or tablet that left starts its own group with new keys. Pair new devices with it as usual. If you used a watch, pair it again for codes.<\/p><p>Devices that join the new group must start empty. On a PC, choose <strong>Start with an empty vault<\/strong> when it leaves. On a phone, clear Nuvori's storage or reinstall it. Your old sync files stay in Google Drive until you delete them.<\/p><p>Sync every device first, and resolve conflicts. A phone can't leave while changes are still waiting. A device can't rejoin a group it left as it is: a PC needs <strong>Reset this PC's vault<\/strong> in Settings first, and a phone needs a fresh install.<\/p>"
+    "text": "<ul><li><strong>A phone or tablet:<\/strong> open <strong>Settings &gt; Devices &amp; sync<\/strong>. Under <strong>Leave the group<\/strong>, tap <strong>Remove this device from the group<\/strong>. Choose <strong>Keep this device's items<\/strong> and tap <strong>Leave group<\/strong>, or choose <strong>Leave and empty this device<\/strong> and tap <strong>Leave and empty<\/strong>.<\/li><li><strong>The managing device:<\/strong> move the role first. See <a href=\"https://nuvori.santoshkanumuri.com/faq/#managing-device\">What is the managing device?<\/a> Or tap <strong>Start a separate group on this device instead<\/strong>, then <strong>Start separate group<\/strong>. It keeps its vault and starts a new group with new keys. The other devices keep their copies, but no one can add or remove devices in the old group until it has a managing device again.<\/li><li><strong>A PC:<\/strong> open <strong>Devices &amp; sync<\/strong>, or <strong>Settings &gt; Danger zone<\/strong>, and select <strong>Leave group<\/strong>. Choose <strong>Keep this PC's items<\/strong> and select <strong>Leave group<\/strong>, or <strong>Start with an empty vault<\/strong> and select <strong>Leave and empty this PC<\/strong>.<\/li><\/ul><p>A device that left or was removed can pair again later as a new device, with any managing phone:<\/p><ul><li>If it kept its items, they are added as new copies when it pairs again.<\/li><li>If it was emptied, it starts clean. On a phone, emptied items stay in <strong>Recently deleted<\/strong> on that phone for 30 days.<\/li><\/ul><p>If you used a watch, pair it again for codes. The old group's sync files stay in Google Drive until you delete them. See <a href=\"https://nuvori.santoshkanumuri.com/faq/#google-drive-space\">How much Google Drive space does Nuvori use?<\/a><\/p><p>Sync every device first, and resolve conflicts. A phone can't leave while changes are still waiting to arrive.<\/p>"
    }
   },
   {
@@ -315,7 +365,17 @@
    "url": "https://nuvori.santoshkanumuri.com/faq/#make-backup",
    "acceptedAnswer": {
     "@type": "Answer",
-    "text": "<p>You make backups on your Android phone. There are two kinds, and you can use both. Google Drive backup is off until you turn it on. We recommend it, especially if Nuvori is only on one phone.<\/p><p><strong>Google Drive backup (automatic):<\/strong><\/p><ol><li>Open <strong>Settings &gt; Backup and import<\/strong>.<\/li><li>Under <strong>Google Drive backup<\/strong>, choose how often in <strong>Back up every<\/strong>.<\/li><li>Tap <strong>Turn on Google Drive backup<\/strong> and choose your Google account.<\/li><li>Enter your master password and tap <strong>Turn on<\/strong>.<\/li><\/ol><p>Backups run while Nuvori is unlocked. <strong>Back up now<\/strong> makes one right away.<\/p><p><strong>Backup file (manual):<\/strong><\/p><ol><li>Open <strong>Settings &gt; Backup and import<\/strong>.<\/li><li>Under <strong>Encrypted backup<\/strong>, tap <strong>Export encrypted backup<\/strong>.<\/li><li>Enter your master password and choose where to save the <strong>.pvault<\/strong> file.<\/li><\/ol><p>Both kinds include your items, photos and passkeys, and open only with your master password. Nuvori for Windows has no backup feature. It gets your vault by pairing with your phone.<\/p>"
+    "text": "<p>Both apps make backups. There are two kinds, and you can use both. Google Drive backup is off until you turn it on. We recommend it, especially if Nuvori is only on one device.<\/p><p><strong>Google Drive backup (automatic), on the phone:<\/strong><\/p><ol><li>Open <strong>Settings &gt; Backup and import<\/strong>.<\/li><li>Under <strong>Google Drive backup<\/strong>, choose how often in <strong>Back up every<\/strong>.<\/li><li>Tap <strong>Turn on Google Drive backup<\/strong> and choose your Google account.<\/li><li>Enter your master password and tap <strong>Turn on<\/strong>.<\/li><\/ol><p><strong>Google Drive backup, on the PC:<\/strong> open <strong>Settings &gt; Your data &gt; Google Drive backup<\/strong>. Select <strong>Connect Google Drive<\/strong> if the PC isn't connected yet, then <strong>Turn on backup<\/strong>, and choose how often: every hour, day, week or month.<\/p><p>Backups run while Nuvori is unlocked. A missed one runs at the next unlock, and <strong>Back up now<\/strong> makes one right away. If backups stop working or get old, Nuvori tells you.<\/p><p><strong>Backup file (manual):<\/strong> on the phone, open <strong>Settings &gt; Backup and import<\/strong> and tap <strong>Export encrypted backup<\/strong> under <strong>Encrypted backup<\/strong>. On the PC, open <strong>Settings &gt; Your data<\/strong> and select <strong>Export encrypted backup<\/strong>. Enter your master password and choose where to save the <strong>.pvault<\/strong> file.<\/p><p>Both kinds include your items, photos and passkeys, and open only with your master password. Backups from the PC restore in Nuvori for Android too. To make sure a Google Drive backup opens, see <a href=\"https://nuvori.santoshkanumuri.com/faq/#check-backup\">How do I know my backup works?<\/a><\/p>"
+   }
+  },
+  {
+   "@type": "Question",
+   "@id": "https://nuvori.santoshkanumuri.com/faq/#check-backup",
+   "name": "How do I know my backup works?",
+   "url": "https://nuvori.santoshkanumuri.com/faq/#check-backup",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "<p>Check it. Nuvori downloads this device's newest Google Drive backup, opens it with the password you enter and counts what it holds.<\/p><ol><li>On the phone, open <strong>Settings &gt; Backup and import<\/strong>. On the PC, open <strong>Settings &gt; Your data &gt; Google Drive backup<\/strong>.<\/li><li>On the Google Drive backup card, select <strong>Check a backup<\/strong>.<\/li><li>Enter the <strong>Master password of the backup<\/strong> and select <strong>Check<\/strong>.<\/li><\/ol><p><strong>Opens with your password<\/strong> means the backup works. It also shows how many items and photos it has, and when it was made. Nothing in your vault changes. The downloaded copy is deleted right after on the phone, and the PC saves nothing of it.<\/p><p>If the password doesn't open it, try the master password you had when the backup was made. After you change your master password, and every 6 months, Nuvori reminds you to check again.<\/p>"
    }
   },
   {
@@ -325,7 +385,7 @@
    "url": "https://nuvori.santoshkanumuri.com/faq/#where-keep-backup",
    "acceptedAnswer": {
     "@type": "Answer",
-    "text": "<p>Sync is not a backup. If you delete an item on one device, sync deletes it on the others too. A backup is a copy from one moment.<\/p><p>Good places for a <strong>.pvault<\/strong> file:<\/p><ul><li>A USB stick or external drive that you keep at home.<\/li><li>A cloud folder you trust. The file is encrypted, but anyone with the file and your master password can open it.<\/li><li>More than one place. Make a new file after big changes.<\/li><\/ul><p>Google Drive backup keeps itself up to date. Nuvori keeps this phone's newest backup and the one before it, in a hidden Nuvori folder.<\/p><p>A backup always needs the master password from when it was made. If you change your master password later, older backup files still need the old one.<\/p>"
+    "text": "<p>Sync is not a backup. If you delete an item on one device, sync deletes it on the others too. A backup is a copy from one moment.<\/p><p>Good places for a <strong>.pvault<\/strong> file:<\/p><ul><li>A USB stick or external drive that you keep at home.<\/li><li>A cloud folder you trust. The file is encrypted, but anyone with the file and your master password can open it.<\/li><li>More than one place. Make a new file after big changes.<\/li><\/ul><p>Google Drive backup keeps itself up to date. Nuvori keeps each phone's and each PC's newest two backups, in a hidden Nuvori folder.<\/p><p>A backup always needs the master password from when it was made. If you change your master password later, backup files you saved still need the old one. New Google Drive backups use the new password. On the PC, enter it once when the Google Drive backup card asks.<\/p>"
    }
   },
   {
@@ -335,7 +395,7 @@
    "url": "https://nuvori.santoshkanumuri.com/faq/#restore-backup",
    "acceptedAnswer": {
     "@type": "Answer",
-    "text": "<p>A restore replaces the whole vault on this phone. Nuvori checks the backup and shows what it contains before it replaces anything.<\/p><ol><li>Open <strong>Settings &gt; Backup and import<\/strong>. On a new phone, you can also choose <strong>Restore a backup<\/strong> during setup.<\/li><li>For Google Drive, tap <strong>Find backups in Google Drive<\/strong> and pick a backup. For a file, tap <strong>Restore encrypted backup<\/strong> and choose the .pvault file.<\/li><li>Enter the master password that was in use when the backup was made.<\/li><li>Check the summary and confirm.<\/li><li>Unlock Nuvori again with this phone's master password.<\/li><\/ol><p>Then set up fingerprint unlock again, and pair your other devices again if you use sync. Restore works only on Android.<\/p>"
+    "text": "<p>A restore replaces the whole vault on this device, including <strong>Recently deleted<\/strong>. Nuvori checks the backup and shows what it contains before it replaces anything.<\/p><p><strong>On the phone:<\/strong><\/p><ol><li>Open <strong>Settings &gt; Backup and import<\/strong>. On a new phone, you can also choose <strong>Restore a backup<\/strong> during setup.<\/li><li>For Google Drive, tap <strong>Find backups in Google Drive<\/strong> and pick a backup. For a file, tap <strong>Restore encrypted backup<\/strong> and choose the .pvault file.<\/li><li>Enter the master password that was in use when the backup was made, and tap <strong>Check backup<\/strong>.<\/li><li>Check the summary and tap <strong>Replace vault<\/strong>.<\/li><li>Unlock Nuvori again with this phone's current master password, not the backup's.<\/li><\/ol><p><strong>On the PC:<\/strong> open <strong>Settings &gt; Your data &gt; Restore from backup<\/strong> and choose a .pvault file from Nuvori for Windows or Android. Enter its <strong>Backup password<\/strong> and select <strong>Open backup<\/strong>. To keep a copy of the vault you have now, select <strong>Save this vault first<\/strong>. Then enter your current master password and select <strong>Replace vault<\/strong>. A Google Drive backup restores only on a phone for now.<\/p><p>Afterward, set up fingerprint unlock again on the phone. The restored vault isn't paired with any device. On the phone, the <strong>Reconnect your other devices<\/strong> card shows how to pair them again. Each device keeps its items, with no duplicates.<\/p>"
    }
   },
   {
@@ -345,7 +405,7 @@
    "url": "https://nuvori.santoshkanumuri.com/faq/#restore-on-paired-device",
    "acceptedAnswer": {
     "@type": "Answer",
-    "text": "<p>You can, but it takes that device out of the group without telling the others. The restored vault becomes a separate vault and stops syncing. Your other devices keep their own copies, don't get the restored items, and still list the device until the managing phone removes it. If you restore on the managing phone, the old group has no managing device anymore.<\/p><p>On a synced device you usually don't need a restore:<\/p><ul><li>To get back a deleted item, use <strong>Recently deleted<\/strong>. See <a href=\"https://nuvori.santoshkanumuri.com/faq/#recover-deleted-item\">I deleted an item by mistake<\/a>.<\/li><li>To fix one device, remove it from the group and pair it again as an empty device. It gets a fresh copy from the others.<\/li><\/ul><p>If the whole group needs the backup's contents, restore it on one phone. Then start the group again from that phone: the other devices join it with empty vaults.<\/p>"
+    "text": "<p>You can, but that device leaves its sync group. Before anything changes, Nuvori warns: <strong>This device will leave its sync group.<\/strong> It tells the managing device, which removes it. The restored vault doesn't sync until you pair the device again.<\/p><p>On the managing phone, the old group would have no managing device. Tap <strong>Move managing role first<\/strong> to hand the role to another phone or tablet, or <strong>Restore anyway<\/strong>. A PC can restore a backup too: it leaves its group the same way.<\/p><p>On a synced device you usually don't need a restore:<\/p><ul><li>To get back a deleted item, use <strong>Recently deleted<\/strong>. See <a href=\"https://nuvori.santoshkanumuri.com/faq/#recover-deleted-item\">I deleted an item by mistake<\/a>.<\/li><li>To fix one device, remove it from the group and pair it again. It gets a fresh copy from the others.<\/li><\/ul><p>After a restore, pair the device with your group again. It keeps the restored items, with no duplicates, and items that differ show up for review.<\/p>"
    }
   },
   {
@@ -355,7 +415,17 @@
    "url": "https://nuvori.santoshkanumuri.com/faq/#recover-deleted-item",
    "acceptedAnswer": {
     "@type": "Answer",
-    "text": "<p>Yes, for 30 days.<\/p><ol><li>Open <strong>Settings &gt; Recently deleted<\/strong> on your phone or PC.<\/li><li>Find the item and select <strong>Restore<\/strong>.<\/li><\/ol><p>On your phone, items deleted on another device show up here too. A restored item syncs to your other devices again. Photos and passkeys are not kept here.<\/p><p>Need an older password of a login? Open the login on your phone and look under <strong>Previous passwords<\/strong>. It keeps the last 10.<\/p>"
+    "text": "<p>Yes, for 30 days.<\/p><ol><li>Open <strong>Recently deleted<\/strong>: <strong>Settings &gt; Recently deleted<\/strong> on your phone, or <strong>Settings &gt; Your data &gt; Recently deleted<\/strong> on your PC.<\/li><li>Find the item and select <strong>Restore<\/strong>.<\/li><\/ol><p>Items and passkeys deleted on another device show up here too. A restored item syncs to your other devices again. A restored passkey is the same passkey, so it keeps working on its website. Photos are not kept here.<\/p><p><strong>Delete for good<\/strong> removes an item from this list. A passkey deleted for good can't come back, so if the website has no other way to sign in, you could lose access to that account.<\/p><p>Need an older password of a login? Open the login on your phone and look under <strong>Previous passwords<\/strong>. It keeps the last 10.<\/p>"
+   }
+  },
+  {
+   "@type": "Question",
+   "@id": "https://nuvori.santoshkanumuri.com/faq/#export-passwords",
+   "name": "Can I export my passwords and 2FA codes to another app?",
+   "url": "https://nuvori.santoshkanumuri.com/faq/#export-passwords",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "<p>Yes. Both apps export unencrypted files that other password managers, browsers and authenticator apps can import.<\/p><ol><li>On the phone, open <strong>Settings &gt; Backup and import<\/strong> and find <strong>Unencrypted export<\/strong>. On the PC, open <strong>Settings &gt; Your data<\/strong>.<\/li><li>Choose <strong>Export logins (unencrypted CSV)<\/strong> or <strong>Export codes (unencrypted)<\/strong>.<\/li><li>For logins, turn on <strong>Include 2FA codes<\/strong> to add each login's linked code. On the phone, codes can be a <strong>Text file, one otpauth link per line<\/strong>, or <strong>QR codes for Google Authenticator<\/strong> to scan with your new phone.<\/li><li>Enter your master password and select <strong>Choose where to save<\/strong>. Fingerprint, face and Windows Hello can't approve an export.<\/li><\/ol><p>Only logins and 2FA codes are exported. Cards and notes aren't. An encrypted backup keeps everything, but only Nuvori opens it.<\/p><p>This file isn't encrypted. Anyone who opens it can read every password in it. Import it where you need it, then delete it. Don't email it or keep it in a shared or cloud folder.<\/p>"
    }
   },
   {
@@ -365,7 +435,7 @@
    "url": "https://nuvori.santoshkanumuri.com/faq/#android-autofill-setup",
    "acceptedAnswer": {
     "@type": "Answer",
-    "text": "<ol><li>Open <strong>Settings &gt; Autofill and codes<\/strong>.<\/li><li>If it says <strong>Nuvori is not your Autofill service<\/strong>, tap <strong>Choose Nuvori autofill<\/strong> and select Nuvori.<\/li><li>On Android 14 or newer, also tap <strong>Enable passwords and passkeys<\/strong> and turn on Nuvori.<\/li><li>For Chrome or Brave, tap <strong>Open browser autofill settings<\/strong>. Turn on autofill using another service, then restart the browser.<\/li><\/ol><p>Nuvori offers a login only on the website or app it is saved for, and fills websites only over HTTPS.<\/p>"
+    "text": "<ol><li>Open <strong>Settings &gt; Autofill and codes<\/strong>.<\/li><li>If it says <strong>Nuvori is not your Autofill service<\/strong>, tap <strong>Choose Nuvori autofill<\/strong> and select Nuvori.<\/li><li>On Android 14 or newer, also tap <strong>Enable passwords and passkeys<\/strong> and turn on Nuvori.<\/li><li>Nuvori then shows whether each browser, such as Chrome, Brave or Edge, uses it. Next to a browser that doesn't, tap <strong>Turn on<\/strong> or <strong>Open setting<\/strong> and choose <strong>Autofill using another service<\/strong>. The browser restarts.<\/li><\/ol><p>Nuvori offers a login only on the website or app it is saved for, and on the websites listed under its <strong>Also fills on<\/strong>. It fills websites only over HTTPS.<\/p>"
    }
   },
   {
@@ -375,7 +445,7 @@
    "url": "https://nuvori.santoshkanumuri.com/faq/#keyboard-or-account-picker",
    "acceptedAnswer": {
     "@type": "Answer",
-    "text": "<p>Yes, it's a setting. Open <strong>Settings &gt; Autofill and codes<\/strong> and find <strong>How logins appear<\/strong>:<\/p><ul><li><strong>Account picker<\/strong> (the default): after you unlock, Nuvori shows the logins for this app or site right away. Tap one to fill it, or search all your logins.<\/li><li><strong>Keyboard suggestions<\/strong>: after you unlock, your logins appear in the keyboard. Tap the field again if the keyboard closed. <strong>Choose another login<\/strong> opens the account picker.<\/li><\/ul><p>Codes and new passwords always use the picker. Keyboards without inline suggestions show Android's suggestion menu instead.<\/p>"
+    "text": "<p>Yes, it's a setting. Open <strong>Settings &gt; Autofill and codes<\/strong> and find <strong>How logins appear<\/strong>:<\/p><ul><li><strong>Account picker<\/strong> (the default): after you unlock, Nuvori shows the logins for this app or site right away. Tap one to fill it, or search all your logins.<\/li><li><strong>Keyboard suggestions<\/strong>: after you unlock, your logins appear in the keyboard. Tap the field again if the keyboard closed. <strong>Choose another login<\/strong> opens the account picker.<\/li><\/ul><p>Codes and new passwords always use the picker. Keyboards without inline suggestions show Android's suggestion menu instead.<\/p><p>With <strong>Fill the only match right away<\/strong>, on by default, Nuvori skips the choice when exactly one saved login fits the app or website. It fills that login as soon as you unlock and says which account it used. Turn it off to choose from the list every time, for example to use another account.<\/p>"
    }
   },
   {
@@ -385,7 +455,7 @@
    "url": "https://nuvori.santoshkanumuri.com/faq/#quick-copy-tile",
    "acceptedAnswer": {
     "@type": "Answer",
-    "text": "<p>A Quick Settings tile on Android. It copies a password, code, card detail or security answer when autofill can't help. It works even if another app is your autofill service.<\/p><ol><li>Open <strong>Settings &gt; Autofill and codes<\/strong> and tap <strong>Add Quick copy tile<\/strong>.<\/li><li>Pull down Quick Settings, tap <strong>Quick copy<\/strong> and unlock.<\/li><li>Choose <strong>Passwords<\/strong>, <strong>TOTP<\/strong>, <strong>Cards<\/strong> or <strong>Questions<\/strong>. Tap a field to copy it.<\/li><\/ol><p>The other fields of that item stay in your notifications for 2 minutes, so you can paste them one by one.<\/p>"
+    "text": "<p>A Quick Settings tile on Android. It copies a password, code, card detail or security answer when autofill can't help. It works even if another app is your autofill service.<\/p><ol><li>Open <strong>Settings &gt; Autofill and codes<\/strong> and tap <strong>Add Quick copy tile<\/strong>.<\/li><li>Pull down Quick Settings, tap <strong>Quick copy<\/strong> and unlock.<\/li><li>Choose <strong>Passwords<\/strong>, <strong>Codes<\/strong>, <strong>Cards<\/strong> or <strong>Questions<\/strong>. Tap a field to copy it.<\/li><\/ol><p>The other fields of that item stay in your notifications for 2 minutes, so you can paste them one by one.<\/p>"
    }
   },
   {
@@ -415,7 +485,7 @@
    "url": "https://nuvori.santoshkanumuri.com/faq/#passkeys-sync",
    "acceptedAnswer": {
     "@type": "Answer",
-    "text": "<p>Yes. Passkeys are stored encrypted in your vault. They sync to your other devices and are included in backups. Passkey history and the request list stay on each device.<\/p><ul><li>On Android 14 or newer, Nuvori can create and use passkeys in apps and websites.<\/li><li>On Windows 11, turn on <strong>Passkeys in Windows<\/strong> in Nuvori's settings.<\/li><li>To sign in on a computer with a passkey from your phone, choose the computer's option to use a phone. Scan the QR code with your phone, tap <strong>Unlock Nuvori<\/strong> and pick the passkey.<\/li><\/ul>"
+    "text": "<p>Yes. Passkeys are stored encrypted in your vault. They sync to your other devices and are included in backups. A deleted passkey stays in <strong>Recently deleted<\/strong> for 30 days. See <a href=\"https://nuvori.santoshkanumuri.com/faq/#recover-deleted-item\">I deleted an item by mistake<\/a>. Passkey history and the request list stay on each device.<\/p><ul><li>On Android 14 or newer, Nuvori can create and use passkeys in apps and websites.<\/li><li>On Windows 11, turn on <strong>Passkeys in Windows<\/strong> in Nuvori's settings.<\/li><li>To sign in on a computer with a passkey from your phone, choose the computer's option to use a phone. Scan the QR code with your phone, tap <strong>Unlock Nuvori<\/strong> and pick the passkey.<\/li><\/ul>"
    }
   },
   {
@@ -425,7 +495,7 @@
    "url": "https://nuvori.santoshkanumuri.com/faq/#where-website-icons-come-from",
    "acceptedAnswer": {
     "@type": "Answer",
-    "text": "<p>From two places. Nuvori never asks an icon service, so no icon service learns which sites you use.<\/p><ul><li><strong>Built-in logos:<\/strong> both apps include logos for about 800 popular sites.<\/li><li><strong>Icons from your browser:<\/strong> when you use a site that already has a login or passkey in Nuvori, the browser extension on your PC takes that site's own icon and sends a small copy to Nuvori for Windows. The browser usually has the icon in its cache already. If not, the extension fetches it from the address the page gives, without cookies. Starting with the next update, sync also shares it with your other devices.<\/li><\/ul><p>Sites without an icon show their first letter.<\/p><p>To turn icons off, use <strong>Settings &gt; Appearance &gt; Website icons<\/strong> on the phone, or <strong>Settings &gt; Website icons<\/strong> on the PC.<\/p>"
+    "text": "<p>From two places. Nuvori never asks an icon service, so no icon service learns which sites you use.<\/p><ul><li><strong>Built-in logos:<\/strong> both apps include logos for about 800 popular sites.<\/li><li><strong>Icons from your browser:<\/strong> when you use a site that already has a login or passkey in Nuvori, the browser extension on your PC takes that site's own icon and sends a small copy to Nuvori for Windows. The browser usually has the icon in its cache already. If not, the extension fetches it from the address the page gives, without cookies. Sync shares it with your other devices.<\/li><\/ul><p>Sites without an icon show their first letter.<\/p><p>To turn icons off, use <strong>Settings &gt; Appearance &gt; Website icons<\/strong> on the phone, or <strong>Website icons<\/strong> under <strong>Settings &gt; App<\/strong> on the PC.<\/p>"
    }
   },
   {
@@ -435,7 +505,7 @@
    "url": "https://nuvori.santoshkanumuri.com/faq/#icons-from-pc-on-phone",
    "acceptedAnswer": {
     "@type": "Answer",
-    "text": "<p>Your phone never saves icons from websites itself. Today it shows the built-in logos. Sharing the icons your PC saves comes in the next update of both apps. After that update, check these:<\/p><ul><li>Every device in your group has the update. The PC shares icons only when every device supports them. Until then, it waits.<\/li><li>The devices synced after you used the site on the PC.<\/li><li><strong>Website icons<\/strong> is on in the phone's <strong>Appearance<\/strong> settings.<\/li><\/ul>"
+    "text": "<p>Your phone never saves icons from websites itself. It shows the built-in logos, and the icons your PC saves and shares through sync. If they don't show, check these:<\/p><ul><li>Every device in your group has an up-to-date Nuvori. The PC shares icons only when every device supports them. Until then, it waits.<\/li><li>The devices synced after you used the site on the PC.<\/li><li><strong>Website icons<\/strong> is on in the phone's <strong>Appearance<\/strong> settings.<\/li><\/ul>"
    }
   },
   {
@@ -445,7 +515,7 @@
    "url": "https://nuvori.santoshkanumuri.com/faq/#site-changed-its-logo",
    "acceptedAnswer": {
     "@type": "Answer",
-    "text": "<p>Your PC asks the browser for a saved site's icon again after 30 days, the next time you use that site. If the logo really changed, the PC saves the new icon. Starting with the next update, sync also passes it on to your other devices. So a new logo can take up to a month to show.<\/p><p>Small differences in how two browsers draw the same logo don't count as a change, so your devices don't swap icons back and forth.<\/p><p>Built-in logos change only with an app update.<\/p><p>To refresh all icons now, select <strong>Remove saved icons<\/strong> under <strong>Settings &gt; Website icons<\/strong> on the PC. Each site gets its icon again the next time you use it.<\/p>"
+    "text": "<p>Your PC asks the browser for a saved site's icon again after 30 days, the next time you use that site. If the logo really changed, the PC saves the new icon, and sync passes it on to your other devices. So a new logo can take up to a month to show.<\/p><p>Small differences in how two browsers draw the same logo don't count as a change, so your devices don't swap icons back and forth.<\/p><p>Built-in logos change only with an app update.<\/p><p>To refresh all icons now, select <strong>Remove saved icons<\/strong> under <strong>Website icons<\/strong> in the PC's settings. Each site gets its icon again the next time you use it.<\/p>"
    }
   },
   {
@@ -455,7 +525,7 @@
    "url": "https://nuvori.santoshkanumuri.com/faq/#sync-history-growth",
    "acceptedAnswer": {
     "@type": "Answer",
-    "text": "<p>Partly, yes. To sync safely, each device keeps a signed record of the changes in your vault. Nuvori doesn't clean up old records yet, so this record grows a little with each change.<\/p><p>It stays small: one change takes about 2 KB. With 20 edits a day, that is about 15 MB a year on each device, and about the same in Google Drive if you use Drive sync. You won't notice it in your storage.<\/p><p>One limit matters today. A new device receives the whole record when it joins, and that transfer has a size limit. After about a year of heavy use, pairing a new device can stop with <strong>Sync history is too large for enrollment<\/strong>. Your existing devices keep syncing normally. If you see this message, contact us. A fix that sends only your current items is planned.<\/p><p>Other lists have limits:<\/p><ul><li><strong>Recently deleted:<\/strong> 30 days.<\/li><li><strong>Previous passwords:<\/strong> the last 10 per login.<\/li><li><strong>Passkey history:<\/strong> at most 3,000 entries. <strong>Passkey requests:<\/strong> the last 100.<\/li><li><strong>Activity log<\/strong> on the PC: at most 500 events, kept only until Nuvori quits.<\/li><li>Website icons saved on the PC: at most 2,000.<\/li><\/ul><p>Google Drive sync files also stay in your Drive. See <a href=\"https://nuvori.santoshkanumuri.com/faq/#google-drive-space\">How much Google Drive space does Nuvori use?<\/a><\/p>"
+    "text": "<p>No. To sync safely, each device keeps a signed record of the changes in your vault. Once all your active devices have a change, Nuvori deletes it from the record on each device. Old sync files in Google Drive are removed the same way.<\/p><p>A device that is away holds this cleanup back until it syncs again, so it can still catch up. If it's gone for good, remove it or mark it as lost. See <a href=\"https://nuvori.santoshkanumuri.com/faq/#device-offline-for-weeks\">One of my devices was off for weeks<\/a>.<\/p><p>A new device gets a signed copy of your current items, not the whole history. So pairing works however long you have used Nuvori.<\/p><p>Other lists have limits:<\/p><ul><li><strong>Recently deleted:<\/strong> 30 days.<\/li><li><strong>Previous passwords:<\/strong> the last 10 per login.<\/li><li><strong>Passkey history:<\/strong> at most 3,000 entries. <strong>Passkey requests:<\/strong> the last 100.<\/li><li><strong>Activity log<\/strong> on the PC: at most 500 events, kept only until Nuvori quits.<\/li><li>Website icons saved on the PC: at most 2,000.<\/li><\/ul><p>See also <a href=\"https://nuvori.santoshkanumuri.com/faq/#google-drive-space\">How much Google Drive space does Nuvori use?<\/a><\/p>"
    }
   },
   {
@@ -475,7 +545,7 @@
    "url": "https://nuvori.santoshkanumuri.com/faq/#google-drive-space",
    "acceptedAnswer": {
     "@type": "Answer",
-    "text": "<p>Nuvori uses a hidden app folder in your own Drive. It counts toward your Google storage.<\/p><ul><li><strong>Sync:<\/strong> encrypted changes and photos. Nuvori doesn't delete old sync files yet, so the folder grows slowly.<\/li><li><strong>Backup:<\/strong> each phone keeps its newest backup and the one before it.<\/li><\/ul><p>When your Drive is full, Nuvori says so on the Google Drive card. Free some space, then sync again.<\/p><p>To delete everything, open Google Drive in a web browser, go to its settings, then the page that manages apps. Find Nuvori and delete its hidden app data. Do this only when no device uses Google Drive sync or backup anymore. Otherwise, the next sync uploads the files again.<\/p>"
+    "text": "<p>Nuvori uses a hidden app folder in your own Drive. It counts toward your Google storage.<\/p><ul><li><strong>Sync:<\/strong> encrypted changes and photos. Old changes are removed once all your active devices have them. A device that is away holds this back until it syncs.<\/li><li><strong>Backup:<\/strong> each phone and each PC keeps its newest two backups.<\/li><\/ul><p>When your Drive is full, Nuvori says so on the Google Drive card. Free some space, then sync again.<\/p><p>To delete everything, open Google Drive in a web browser, go to its settings, then the page that manages apps. Find Nuvori and delete its hidden app data. Do this only when no device uses Google Drive sync or backup anymore. Otherwise, the next sync uploads the files again.<\/p>"
    }
   },
   {
@@ -485,7 +555,7 @@
    "url": "https://nuvori.santoshkanumuri.com/faq/#sync-stuck",
    "acceptedAnswer": {
     "@type": "Answer",
-    "text": "<ol><li>Unlock Nuvori on both devices. A PC syncs only while it is unlocked.<\/li><li>Put both devices on the same Wi-Fi. Guest networks and some routers stop devices from reaching each other. A phone hotspot often works.<\/li><li>Tap <strong>Sync now<\/strong> on both.<\/li><li>If a device isn't found, enter its address by hand. On the phone, tap <strong>Show connection details<\/strong>, then <strong>Connection help<\/strong> on the device card, and enter the other device's Wi-Fi IP address. On the PC, use <strong>Optional device address<\/strong> under <strong>Connection<\/strong>, then <strong>Save and sync<\/strong>.<\/li><li>If Nuvori says changes <strong>could not be applied<\/strong> or <strong>could not be read<\/strong>, update Nuvori on every device. Then tap <strong>Retry changes<\/strong>.<\/li><li>Check <strong>Conflicts to review<\/strong>. Nuvori waits for your choice on items changed on two devices.<\/li><\/ol><p>Still stuck? The PC's <strong>Activity log<\/strong> shows recent sync messages. <a href=\"https://nuvori.santoshkanumuri.com/faq/#contact\">Tell us what happened<\/a>.<\/p>"
+    "text": "<ol><li>Unlock Nuvori on both devices. A PC syncs only while it is unlocked.<\/li><li>Put both devices on the same Wi-Fi. Guest networks and some routers stop devices from reaching each other. A phone hotspot often works.<\/li><li>Tap <strong>Sync now<\/strong> on both.<\/li><li>If a device isn't found, enter its address by hand. On the phone, tap <strong>Show connection details<\/strong>, then <strong>Connection help<\/strong> on the device card, and enter the other device's Wi-Fi IP address. On the PC, use <strong>Optional device address<\/strong> under <strong>Connection<\/strong>, then <strong>Save and sync<\/strong>.<\/li><li>If the phone says changes <strong>could not be applied<\/strong>, or the PC says changes <strong>couldn't be read<\/strong>, update Nuvori on every device. Then tap <strong>Retry changes<\/strong> on the phone.<\/li><li>Check <strong>Conflicts to review<\/strong>. Nuvori waits for your choice on items changed on two devices.<\/li><\/ol><p>Still stuck? The PC's <strong>Activity log<\/strong> shows recent sync messages. <a href=\"https://nuvori.santoshkanumuri.com/faq/#contact\">Tell us what happened<\/a>.<\/p>"
    }
   },
   {
@@ -505,7 +575,7 @@
    "url": "https://nuvori.santoshkanumuri.com/faq/#extension-not-filling",
    "acceptedAnswer": {
     "@type": "Answer",
-    "text": "<ol><li>Start Nuvori for Windows and unlock it. The extension can't fill while the vault is locked.<\/li><li>Click the Nuvori icon in the toolbar. If it says <strong>Not connected<\/strong>, follow the steps it shows.<\/li><li>In Nuvori, open <strong>Settings &gt; Browser extension<\/strong>. Make sure your browser is listed and <strong>Connected<\/strong>. If not, select <strong>Reconnect all<\/strong> and restart the browser.<\/li><li>Check the address bar. Nuvori fills passwords only on HTTPS sites.<\/li><li>Open the login in Nuvori and check that this site's address is saved in it.<\/li><li>No suggestions under the field? In the extension, check <strong>Suggest logins in pages<\/strong>, and that the site is not under <strong>Don't suggest on<\/strong>.<\/li><li>Still nothing? Select <strong>Test connection<\/strong> under <strong>Diagnostics<\/strong> in the extension.<\/li><\/ol>"
+    "text": "<ol><li>Start Nuvori for Windows and unlock it. The extension can't fill while the vault is locked.<\/li><li>Click the Nuvori icon in the toolbar. If it says <strong>Not connected<\/strong>, follow the steps it shows.<\/li><li>In Nuvori, open <strong>Settings &gt; Browser extension<\/strong>. Make sure your browser is listed and <strong>Connected<\/strong>. If not, select <strong>Reconnect all<\/strong> and restart the browser.<\/li><li>Check the address bar. Nuvori fills passwords only on HTTPS sites. A login saved with an http address counts as https.<\/li><li>Open the login in Nuvori and check that this site's address is its website, or is listed under <strong>Also fills on<\/strong>. A login saved for another address of the same site, such as login.example.com on www.example.com, shows in the list marked <strong>Same site<\/strong>.<\/li><li>No suggestions under the field? In the extension, check <strong>Suggest logins in pages<\/strong>, and that the site is not under <strong>Don't suggest on<\/strong>.<\/li><li>Still nothing? Select <strong>Test connection<\/strong> under <strong>Diagnostics<\/strong> in the extension.<\/li><\/ol>"
    }
   },
   {
@@ -515,7 +585,7 @@
    "url": "https://nuvori.santoshkanumuri.com/faq/#android-login-not-offered",
    "acceptedAnswer": {
     "@type": "Answer",
-    "text": "<ul><li>Check that Nuvori is your autofill service in <strong>Settings &gt; Autofill and codes<\/strong>.<\/li><li>In Chrome or Brave, turn on autofill using another service, then restart the browser.<\/li><li>Open the login and check its saved website. A different subdomain needs its own website.<\/li><li>For an app, edit the login and add the app under <strong>Autofill apps<\/strong>.<\/li><li>HTTP pages, unverified browsers and confusing forms are not filled. Some apps block autofill completely.<\/li><li>When autofill can't help, copy from the <a href=\"https://nuvori.santoshkanumuri.com/faq/#quick-copy-tile\">Quick copy tile<\/a>.<\/li><\/ul><p><strong>Passkey requests<\/strong> under <strong>Settings &gt; Passkeys<\/strong> shows whether an app asked Nuvori at all.<\/p>"
+    "text": "<ul><li>Check that Nuvori is your autofill service in <strong>Settings &gt; Autofill and codes<\/strong>.<\/li><li>In Chrome or Brave, turn on autofill using another service, then restart the browser.<\/li><li>Open the login and check its saved website. Another address of the same site, such as login.example.com, needs to be under <strong>Also fills on<\/strong>: edit the login and tap <strong>Add a website<\/strong>.<\/li><li>For an app, edit the login and add the app under <strong>Autofill apps<\/strong>.<\/li><li>HTTP pages, unverified browsers and confusing forms are not filled. Some apps block autofill completely.<\/li><li>When autofill can't help, copy from the <a href=\"https://nuvori.santoshkanumuri.com/faq/#quick-copy-tile\">Quick copy tile<\/a>.<\/li><\/ul><p><strong>Passkey requests<\/strong> under <strong>Settings &gt; Passkeys<\/strong> shows whether an app asked Nuvori at all.<\/p>"
    }
   },
   {
@@ -525,7 +595,7 @@
    "url": "https://nuvori.santoshkanumuri.com/faq/#why-trust-nuvori",
    "acceptedAnswer": {
     "@type": "Answer",
-    "text": "<p>You don't have to, yet. Nuvori is new and has no track record. Here is what it is, what it is not, and how you can check it yourself.<\/p><p><strong>What Nuvori is not<\/strong><\/p><ul><li>Not a new idea. Bitwarden, 1Password, Proton Pass and KeePassXC also keep your passwords outside the browser. They have years of track record and independent audits. If you need that today, choose one of them.<\/li><li>Not audited. No independent security firm has reviewed Nuvori yet.<\/li><\/ul><p><strong>How Nuvori is built<\/strong><\/p><ul><li>One developer builds Nuvori, with AI coding tools.<\/li><li>The apps and the extension have more than 1,600 automated tests. The release notes of each version list the tests it passed.<\/li><li>The source code is public on GitHub: the <a href=\"https://github.com/santoshkanumuri/vault_apk\">Android app<\/a>, and the <a href=\"https://github.com/santoshkanumuri/vault_apk_windows\">Windows app and extension<\/a>. Anyone can read how it works.<\/li><\/ul><p><strong>Built so that one mistake costs less<\/strong><\/p><ul><li>No account and no server, so there is no central store of vaults to break into.<\/li><li>Your vault is encrypted on each of your devices. Your master password protects the key with Argon2id, and Nuvori never stores the master password.<\/li><li>Wi-Fi and Google Drive sync carry only encrypted, signed changes.<\/li><li>The browser extension has no vault of its own. It never receives your vault key or your vault, only the login you pick.<\/li><li>No analytics, crash reports or ads.<\/li><\/ul><p><strong>Leaving Nuvori<\/strong><\/p><ul><li>Today: open each item and copy it, or keep an encrypted backup, which only Nuvori can open.<\/li><li>Planned: export your passwords as a CSV file that other password managers can import.<\/li><\/ul><p>Found a security problem? Please write to <a href=\"mailto:santosh.kanumuri@hotmail.com\">santosh.kanumuri@hotmail.com<\/a> before you publish it. Other problems go to <a href=\"https://github.com/santoshkanumuri/vault_apk_windows/issues\">GitHub issues<\/a>.<\/p>"
+    "text": "<p>You don't have to, yet. Nuvori is new and has no track record. Here is what it is, what it is not, and how you can check it yourself.<\/p><p><strong>What Nuvori is not<\/strong><\/p><ul><li>Not a new idea. Bitwarden, 1Password, Proton Pass and KeePassXC also keep your passwords outside the browser. They have years of track record and independent audits. If you need that today, choose one of them.<\/li><li>Not audited. No independent security firm has reviewed Nuvori yet.<\/li><\/ul><p><strong>How Nuvori is built<\/strong><\/p><ul><li>One developer builds Nuvori, with AI coding tools.<\/li><li>The apps and the extension have more than 1,600 automated tests. The release notes of each version list the tests it passed.<\/li><li>The source code is public on GitHub: the <a href=\"https://github.com/santoshkanumuri/vault_apk\">Android app<\/a>, and the <a href=\"https://github.com/santoshkanumuri/vault_apk_windows\">Windows app and extension<\/a>. Anyone can read how it works.<\/li><\/ul><p><strong>Built so that one mistake costs less<\/strong><\/p><ul><li>No account and no server, so there is no central store of vaults to break into.<\/li><li>Your vault is encrypted on each of your devices. Your master password protects the key with Argon2id, and Nuvori never stores the master password.<\/li><li>Wi-Fi and Google Drive sync carry only encrypted, signed changes.<\/li><li>The browser extension has no vault of its own. It never receives your vault key or your vault, only the login you pick.<\/li><li>No analytics, crash reports or ads.<\/li><\/ul><p><strong>Leaving Nuvori<\/strong><\/p><ul><li>Export your logins as a CSV file, and your 2FA codes as otpauth links, which other password managers and authenticator apps can import. See <a href=\"https://nuvori.santoshkanumuri.com/faq/#export-passwords\">Can I export my passwords and 2FA codes to another app?<\/a><\/li><li>Cards and notes aren't exported: copy them from each item. An encrypted backup keeps everything, but only Nuvori can open it.<\/li><\/ul><p>Found a security problem? Please write to <a href=\"mailto:santosh.kanumuri@hotmail.com\">santosh.kanumuri@hotmail.com<\/a> before you publish it. Other problems go to <a href=\"https://github.com/santoshkanumuri/vault_apk_windows/issues\">GitHub issues<\/a>.<\/p>"
    }
   },
   {
@@ -535,7 +605,7 @@
    "url": "https://nuvori.santoshkanumuri.com/faq/#can-nuvori-see-my-data",
    "acceptedAnswer": {
     "@type": "Answer",
-    "text": "<p>No. Your vault is encrypted on each of your devices. There is no Nuvori account and no Nuvori server, so there is nowhere to send it.<\/p><ul><li>Wi-Fi sync goes straight between your devices, encrypted.<\/li><li>Google Drive sync and backup store only encrypted files in your own Drive.<\/li><li>The apps and the extension collect no analytics, crash reports or advertising IDs.<\/li><\/ul><p>Nuvori has not had an independent security audit. The <a href=\"https://nuvori.santoshkanumuri.com/privacy/\">privacy policy<\/a> has all the details.<\/p>"
+    "text": "<p>No. Your vault is encrypted on each of your devices. There is no Nuvori account and no Nuvori server, so there is nowhere to send it.<\/p><ul><li>Wi-Fi sync goes straight between your devices, encrypted.<\/li><li>Google Drive sync and backup store only encrypted files in your own Drive.<\/li><li>The apps and the extension collect no analytics, crash reports or advertising IDs.<\/li><li>Nuvori for Windows asks GitHub for new versions only when you select <strong>Check for updates<\/strong>, or once a day if you turn that on. GitHub sees your PC's IP address and that the request comes from Nuvori.<\/li><\/ul><p>Nuvori has not had an independent security audit. The <a href=\"https://nuvori.santoshkanumuri.com/privacy/\">privacy policy<\/a> has all the details.<\/p>"
    }
   },
   {
@@ -546,6 +616,16 @@
    "acceptedAnswer": {
     "@type": "Answer",
     "text": "<p>Google can't read your items. Every change and photo is encrypted on your device before it is uploaded. Nuvori asks only for its own hidden app folder, and can't see your other Drive files.<\/p><p>Google can see that your account uses Nuvori, how many files there are, their sizes, and when they were written. File names use short codes, not your device names or websites.<\/p><p>Google could delete or hold back files. That would delay sync, but it can't change your items: every device checks the signature on each change.<\/p>"
+   }
+  },
+  {
+   "@type": "Question",
+   "@id": "https://nuvori.santoshkanumuri.com/faq/#password-health",
+   "name": "How do I find reused or weak passwords?",
+   "url": "https://nuvori.santoshkanumuri.com/faq/#password-health",
+   "acceptedAnswer": {
+    "@type": "Answer",
+    "text": "<p>Use <strong>Password health<\/strong>. Nuvori checks your logins on the device itself. Nothing is sent anywhere, and no password is shown.<\/p><ul><li><strong>Phone:<\/strong> open <strong>Settings &gt; Backup and import<\/strong> and tap <strong>Check password health<\/strong>, or tap <strong>Password health<\/strong> on the Passwords list.<\/li><li><strong>PC:<\/strong> open <strong>Settings<\/strong> and select <strong>Check password health<\/strong> under <strong>Password health<\/strong>. Or press Ctrl+K and search for it.<\/li><\/ul><p>It lists three kinds:<\/p><ul><li><strong>Reused passwords:<\/strong> logins that share a password with a login on another site.<\/li><li><strong>Weak passwords:<\/strong> short or simple enough to guess.<\/li><li><strong>Not changed in over a year:<\/strong> going by when this device saw the password change, or else when the login was added.<\/li><\/ul><p>Change those passwords on their websites, then save the new ones in Nuvori. If you can't change one, choose <strong>Ignore<\/strong>. Only that device remembers what you ignore.<\/p>"
    }
   }
  ]
@@ -646,10 +726,9 @@
                   <li>Autofill details: names, emails, phone numbers and addresses.</li>
                   <li>Passkeys and photos.</li>
                   <li>Folders, device names, and your accent and background colors.</li>
-                  <li>Website icons that Nuvori for Windows saves from your browser, starting with the next update of both apps.</li>
+                  <li>Website icons that Nuvori for Windows saves from your browser.</li>
                 </ul>
-                <p>Some things stay on each device: most settings, <strong>Recently deleted</strong>, <strong>Previous passwords</strong>, passkey history and the activity log.</p>
-                <!-- verify: "most settings stay local" — only colors (appearance-v1) and website icons (site-icons-v1) are synced settings-like records in AppearanceSync.kt / SiteIconSync.kt; no other settings sync found. -->
+                <p>Some things stay on each device: most settings, <strong>Recently deleted</strong>, <strong>Previous passwords</strong>, passkey history, the logins you ignore in <strong>Password health</strong>, and the activity log.</p>
                 <p>Each device keeps its own full copy. It works offline and catches up the next time it connects.</p>
               </div>
             </details>
@@ -657,24 +736,80 @@
             <details class="qa" id="same-master-password">
               <summary><span class="qa__q">Do all my devices need the same master password?</span><span class="faq__plus" aria-hidden="true"></span></summary>
               <div class="faq__body">
-                <p><strong>Phones and tablets:</strong> yes. All Android devices in one vault use the same master password. Pairing checks this before it copies anything.</p>
-                <p>If the new device's empty vault has another password, choose <strong>Change this empty vault's password</strong> on the pairing screen.</p>
-                <p><strong>Windows PCs:</strong> no. A PC has its own master password, and it can differ from your phone's. During pairing, you type your phone's master password once on the PC.</p>
-                <p>While other devices share your vault, the <strong>Change master password</strong> button on Android stays off.</p>
+                <p>Yes. Every device in one vault uses the same master password, PCs included. Pairing checks it before it copies anything.</p>
+                <ul>
+                  <li><strong>A new phone or tablet:</strong> create its vault with the same master password. If its empty vault has another password, choose <strong>Change this empty vault's password</strong> on the pairing screen.</li>
+                  <li><strong>A new PC:</strong> choose <strong>I use Nuvori on my phone</strong> and enter <strong>Your phone's master password</strong>. A PC that already had a vault opens with your phone's master password after pairing.</li>
+                </ul>
+                <p><strong>To change it:</strong> on the managing phone, open <strong>Settings &gt; Security</strong> and tap <strong>Change master password</strong>. The new password applies to every paired device. Each one then asks for it: type it in <strong>New master password</strong> and select <strong>Use new password</strong>. Until you do, sync is paused on that device, and it still opens with its old password.</p>
+                <p>Other phones and PCs can't change it themselves. To give a PC a password of its own, leave the sync group under <strong>Settings &gt; Danger zone</strong>.</p>
               </div>
             </details>
 
             <details class="qa" id="forgot-master-password">
-              <summary><span class="qa__q">I forgot my master password. Can you reset it?</span><span class="faq__plus" aria-hidden="true"></span></summary>
+              <summary><span class="qa__q">I forgot my master password. What can I do?</span><span class="faq__plus" aria-hidden="true"></span></summary>
               <div class="faq__body">
-                <p>No. Nobody can reset or recover it, including the developer. There is no Nuvori server with a copy. Backups also open only with a master password.</p>
-                <p>What you can still do:</p>
+                <p>Nobody can look it up or reset it for you, including the developer. There is no Nuvori server with a copy. But while your fingerprint, face or Windows Hello still unlocks Nuvori, you can set a new master password without the old one.</p>
+                <p><strong>On your phone:</strong></p>
+                <ol>
+                  <li>On the lock screen, tap <strong>Forgot it?</strong>, then <strong>Unlock with fingerprint or face</strong>.</li>
+                  <li>Type a <strong>New master password</strong> and <strong>Confirm new password</strong>. Tap <strong>Set new password</strong> and confirm with your fingerprint or face.</li>
+                </ol>
+                <p>This works only until Nuvori next asks for the master password, for example after the phone restarts. If Nuvori is still unlocked, open <strong>Settings &gt; Security &gt; Change master password</strong> and tap <strong>Forgot your current password?</strong>.</p>
+                <p>If your devices sync, only the managing phone can set a new password. It then applies to every paired device, and each asks for it the next time it opens and syncs. On another phone, <strong>Forgot it?</strong> tells you which device to use.</p>
+                <p>Google Drive backup moves to the new password. The latest Drive backup made with the old password stays for 30 days. Backup files you saved yourself keep their original password.</p>
+                <p><strong>On your PC:</strong> on the unlock screen, select <strong>Forgot the password or starting over?</strong>, then <strong>Unlock with Windows Hello</strong>. Then set a new master password. This works only for a while after you last typed the master password: 1 day, unless you changed <strong>Require the master password again</strong>. If Nuvori is still unlocked, open <strong>Settings &gt; Security &gt; Change master password</strong> and select <strong>Don't remember it?</strong>.</p>
+                <p>A paired PC uses your phone's master password, so set the new one on the managing phone. Windows Hello keeps unlocking the PC, and the PC asks for the new password at its next sync.</p>
+                <p><strong>If none of this works:</strong></p>
                 <ul>
-                  <li><strong>Another device still unlocks:</strong> your items are safe there. Set up the forgotten device again as a new, empty device, and pair it. For a PC, see <a href="#new-pc-or-reinstalled-windows">I reinstalled Windows or got a new PC</a>. For a phone, see <a href="#lost-phone-pc-synced">I lost my phone, but my PC has my vault</a>.</li>
-                  <li><strong>No device unlocks:</strong> the vault can't be opened. Start a new vault. On Android, uninstall and reinstall Nuvori. This deletes the old vault on that phone.</li>
+                  <li><strong>Another device still unlocks:</strong> your items are safe there. Start the forgotten device fresh, then pair it again.</li>
+                  <li><strong>A PC:</strong> on the unlock screen, select <strong>Forgot the password or starting over?</strong> and choose <strong>Start fresh on this PC</strong>. Type RESET and select <strong>Delete and start fresh</strong>. Items that are only on this PC are lost. Pair again to get your synced items back.</li>
+                  <li><strong>A phone:</strong> clear Nuvori's storage in Android Settings, under Apps. This permanently deletes the vault on that phone. Then restore a backup or pair it again.</li>
+                  <li><strong>No device unlocks:</strong> only a backup can bring your items back, and it opens with the master password it was made with. If you remember an older password, a backup made with it may still open.</li>
                 </ul>
-                <!-- verify: how to start over on Windows when the PC's password is forgotten. "Reset this PC's vault" (Settings > Danger zone) needs an unlocked vault; the unlock screen has no reset. Whether uninstalling removes the PC's vault file was not checked. -->
                 <p class="note">Keep a copy of your master password somewhere safe, for example on paper at home.</p>
+              </div>
+            </details>
+
+            <details class="qa" id="windows-start-at-sign-in" data-keywords="startup autostart start automatically boot login tray background windows">
+              <summary><span class="qa__q">Can Nuvori for Windows start when I sign in to Windows?</span><span class="faq__plus" aria-hidden="true"></span></summary>
+              <div class="faq__body">
+                <p>Yes. It's off until you turn it on. Open <strong>Settings</strong> and, under <strong>App</strong>, turn on <strong>Start Nuvori when you sign in to Windows</strong>.</p>
+                <p>Nuvori then waits in the tray with your vault locked, so the shortcuts and the browser extension work right away. Sync and backups run once you unlock.</p>
+                <p>If Windows has Nuvori turned off in its startup apps, turn it on in Windows Settings under <strong>Apps &gt; Startup</strong>.</p>
+              </div>
+            </details>
+
+            <details class="qa" id="windows-updates" data-keywords="update upgrade new version latest check github installer store">
+              <summary><span class="qa__q">How do I update Nuvori for Windows?</span><span class="faq__plus" aria-hidden="true"></span></summary>
+              <div class="faq__body">
+                <ul>
+                  <li><strong>Microsoft Store version:</strong> the Microsoft Store updates it.</li>
+                  <li><strong>Installer version:</strong> open <strong>Settings &gt; About</strong> and select <strong>Check for updates</strong>. If a new version is out, download it from the release page and run it over the one you have. Your vault stays.</li>
+                </ul>
+                <p>To be told about new versions, turn on <strong>Check for updates once a day</strong> in the same place. It's off until you turn it on.</p>
+                <p>The check asks GitHub whether a newer version is out, so GitHub sees your PC's IP address. Nothing is downloaded by itself. See also <a href="#same-app-version">Do all my devices need the same Nuvori version?</a></p>
+                <!-- verify: the Microsoft Store line is standard Store behaviour, not in this repo's code. The update check rows show only in the installer build (SettingsPage.tsx: !build.storeBuild). -->
+              </div>
+            </details>
+
+            <details class="qa" id="windows-keyboard-shortcuts" data-keywords="keyboard shortcut shortcuts hotkey keys quick search auto-type autotype ctrl copy list two pane">
+              <summary><span class="qa__q">Which keyboard shortcuts does Nuvori for Windows have?</span><span class="faq__plus" aria-hidden="true"></span></summary>
+              <div class="faq__body">
+                <p>Inside Nuvori:</p>
+                <ul>
+                  <li><strong>Ctrl+K</strong> searches all your items. <strong>Ctrl+L</strong> locks the vault.</li>
+                  <li>In a list, <strong>Up</strong>, <strong>Down</strong>, <strong>Home</strong> and <strong>End</strong> move, <strong>Enter</strong> opens the item, and <strong>Esc</strong> goes back to the list.</li>
+                  <li><strong>Ctrl+C</strong> copies the username, <strong>Ctrl+Shift+C</strong> the password and <strong>Ctrl+T</strong> the code.</li>
+                  <li>Right-click, <strong>Shift+F10</strong> or the Menu key opens an item's menu.</li>
+                </ul>
+                <p>When the window is at least 1100 pixels wide, the lists of logins, codes, questions, autofill profiles and notes show the item you pick beside the list.</p>
+                <p>From any app, set under <strong>Settings &gt; Security</strong>:</p>
+                <ul>
+                  <li><strong>Quick search shortcut</strong> opens a small search window. It's on until you turn it off. Choose <strong>Ctrl+Shift+Space</strong> or <strong>Ctrl+Shift+L</strong>. The same copy keys work there, and it hides after a copy.</li>
+                  <li><strong>Auto-type</strong> types a login into a desktop app with <strong>Ctrl+Shift+U</strong>. It's off until you turn it on.</li>
+                </ul>
+                <p>Older versions used Ctrl+Alt shortcuts. On many keyboards, Ctrl+Alt works as AltGr and types letters like ą and ń, so an update moves them to the shortcuts above.</p>
               </div>
             </details>
 
@@ -705,12 +840,26 @@
               <div class="faq__body">
                 <p>No. You move your passwords into Nuvori once. After that, no browser needs an import.</p>
                 <ul>
-                  <li><strong>The first time:</strong> export the passwords from your browser as a CSV file. Import the file in Nuvori for Android, then delete it. Sync takes the logins to your PC. Nuvori for Windows can also open a KeePass database.</li>
+                  <li><strong>The first time:</strong> export the passwords from your browser or old password manager as a file. Import it in Nuvori, then delete the file. On the PC, use <strong>Settings &gt; Your data &gt; Import passwords</strong>. On the phone, use <strong>Settings &gt; Backup and import &gt; Import passwords</strong>. Sync takes the logins to your other devices. See <a href="#import-codes-folders-cards">Does an import keep my 2FA codes, folders and cards?</a></li>
                   <li><strong>Every browser after that:</strong> add the extension. The extension has no vault of its own, so there is nothing to copy.</li>
                   <li><strong>Passkeys:</strong> the extension doesn't handle passkeys. Passkeys in Nuvori stay in your vault. Android 14 or newer and Windows 11 (Microsoft Store version) offer them in the system passkey prompt.</li>
                 </ul>
                 <p class="note">The extension can also turn off the browser's own &ldquo;Save password?&rdquo; offer, so only Nuvori asks. Turn it on in the extension's <strong>Settings</strong>.</p>
-                <!-- verify: Android import formats in card_app BrowserPasswords.kt (Chromium, Firefox, Safari, 1Password, LastPass, KeePass CSV, Bitwarden CSV/JSON); Windows import is KeePass only (keepass_import.rs). Passkeys: extension/README.md "Passkeys"; passkey_plugin.rs (MSIX only). Browser saving switch: extension/popup.js BROWSER_SETTINGS. -->
+              </div>
+            </details>
+
+            <details class="qa" id="import-codes-folders-cards" data-keywords="import csv json bitwarden keepass 2fa totp codes folders tags cards favorites export file">
+              <summary><span class="qa__q">Does an import keep my 2FA codes, folders and cards?</span><span class="faq__plus" aria-hidden="true"></span></summary>
+              <div class="faq__body">
+                <p>Yes, when the export file has them. Nuvori reads password CSV files from browsers and password managers, and unencrypted Bitwarden JSON exports.</p>
+                <ul>
+                  <li><strong>2FA codes</strong> are saved in <strong>Codes</strong> and linked to their logins. A code you already have is linked, not saved twice.</li>
+                  <li><strong>Folders</strong> become tags, such as “Imported: Work”.</li>
+                  <li><strong>Cards</strong> and favorites come along too. A card counts as already saved when its number and expiry match a saved card.</li>
+                  <li>A login's other HTTPS websites become linked websites, so it fills there too.</li>
+                </ul>
+                <p>Before anything is saved, you review the logins. The review also lists what else the file holds, under <strong>Also imported</strong> on the PC or <strong>Also in this file</strong> on the phone, and what can't be imported.</p>
+                <p>Passkeys can't come from an export file. On your phone, use <strong>Import passkeys from another manager</strong> under <strong>Settings &gt; Passkeys</strong>, if your old manager offers it. On the PC, <strong>Import from KeePass</strong> under <strong>Settings &gt; Your data</strong> opens a KeePass database.</p>
               </div>
             </details>
 
@@ -757,13 +906,14 @@
               <div class="faq__body">
                 <p>Put both devices on the same Wi-Fi and keep them unlocked during pairing.</p>
                 <ol>
-                  <li>On the new device, install Nuvori. Choose <strong>Join an existing vault</strong> and create the vault with the same master password as your other phone. Tap <strong>Create and continue</strong>.</li>
+                  <li>On the new device, install Nuvori. Choose <strong>Join an existing vault</strong> and tap <strong>Continue</strong>. Type your vault's master password in <strong>Master password from your other device</strong> and tap <strong>Continue to pairing</strong>.</li>
                   <li>On the managing device, open <strong>Settings &gt; Devices &amp; sync</strong> and tap <strong>Create QR</strong>. Enter your master password and tap <strong>Verify and connect</strong>.</li>
-                  <li>On the new device, tap <strong>Scan QR</strong> and point the camera at the code. Enter its master password and tap <strong>Verify and pair</strong>.</li>
+                  <li>Within 2 minutes, on the new device, tap <strong>Scan QR</strong> and point the camera at the code. If it asks for the master password, enter it and tap <strong>Verify and pair</strong>.</li>
                   <li>Check that both screens show the same code. Tap <strong>Codes match</strong>.</li>
                   <li>Wait while the vault copies. Then tap <strong>Done</strong>.</li>
                 </ol>
-                <p>The new device needs an empty vault. A device that already has items can't join this way.</p>
+                <p>A device that already has items keeps them. Items that differ show up for review. One vault can have up to 6 phones or tablets.</p>
+                <p>Can't connect? Guest, hotel and office Wi-Fi often stop devices from reaching each other. When pairing fails, Nuvori suggests <strong>Try a phone's hotspot</strong>: turn on the hotspot on one phone, connect the other device to it, and try again with a new QR.</p>
                 <figure>
                   <img src="../assets/faq/android-sync-devices.webp" alt="The Devices &amp; sync screen on Android: a sync status card with a Sync now button, and the devices in this vault with their status." width="540" height="1200" loading="lazy">
                   <figcaption>Settings &gt; Devices &amp; sync on the phone. Sample devices.</figcaption>
@@ -776,16 +926,15 @@
               <div class="faq__body">
                 <p>Your phone adds PCs. A PC can't add other devices. One vault can have up to 2 PCs.</p>
                 <ol>
-                  <li>Install Nuvori for Windows. Choose a master password and select <strong>Create vault</strong>.</li>
-                  <li>On the PC, open <strong>Devices &amp; sync</strong>. Under <strong>Pair with your phone</strong>, keep <strong>Scan phone's QR</strong> selected.</li>
+                  <li>Install Nuvori for Windows. Choose <strong>I use Nuvori on my phone</strong>, enter <strong>Your phone's master password</strong> and select <strong>Continue</strong>. Nuvori opens <strong>Devices &amp; sync</strong>.</li>
+                  <li>Under <strong>Pair with your phone</strong>, keep <strong>Scan phone's QR</strong> selected.</li>
                   <li>On the managing phone, open <strong>Settings &gt; Devices &amp; sync</strong> and tap <strong>Create QR</strong>. Enter your master password and tap <strong>Verify and connect</strong>.</li>
                   <li>On the PC, select <strong>Use camera</strong> and hold the phone in front of it. No camera? Use <strong>Read QR image</strong> with a photo of the QR, or paste the link from <strong>Copy link</strong> into <strong>Setup link</strong>.</li>
-                  <li>Type your phone's master password in <strong>Phone's master password</strong> and select <strong>Continue</strong>.</li>
+                  <li>Check that your phone's master password is in <strong>Phone's master password</strong> and select <strong>Continue</strong>.</li>
                   <li>Check that both screens show the same code. Select <strong>Codes match</strong> on both devices.</li>
                 </ol>
-                <p>Best: pair a PC with an empty vault. If the PC already has items, it keeps them and adds them to your vault as new copies. Items that are also on your phone then show twice.</p>
-                <!-- verify: may change if duplicate fix ships (snapshot_import.rs migrate_inventory re-issues every local item under a new ID; proposal P2 in sync-lifecycle-report.md). -->
-                <p>The first pairing always needs both devices on the same network, for example the same Wi-Fi or a phone hotspot.</p>
+                <p>A PC that already has items keeps them. Items your phone already has aren't added twice. After pairing, the PC opens with your phone's master password.</p>
+                <p>The first pairing always needs both devices on the same network, for example the same Wi-Fi or a phone hotspot. If pairing can't connect, the PC suggests a phone's hotspot: turn it on, connect the PC to it with <strong>Open Wi-Fi settings</strong>, then create a new QR on your phone and pair again.</p>
                 <p class="note">If the PC can't reach the phone, choose <strong>Show QR to phone</strong> on the PC. Then, on the phone, tap <strong>Scan Windows QR if the PC cannot reach this phone</strong>.</p>
                 <figure>
                   <img src="../assets/faq/windows-sync-devices.webp" alt="The Devices &amp; sync page in Nuvori for Windows: the devices in the group, with the phone marked as the managing device, and the connection settings." width="1200" height="750" loading="lazy">
@@ -839,8 +988,7 @@
               <summary><span class="qa__q">One of my devices was off for weeks. Is that a problem?</span><span class="faq__plus" aria-hidden="true"></span></summary>
               <div class="faq__body">
                 <p>No. Each device keeps its own copy and works offline. When it connects again, it gets every change it missed and sends its own.</p>
-                <p>Nuvori doesn't remove a device just because it was away.</p>
-                <!-- verify: no automatic removal or expiry for long-offline devices (PERSONAL-DEVICE-SYNC.md: "Do not automatically remove a tablet after 30 or 45 days"); storage/catch-up limits are being checked separately. -->
+                <p>Nuvori doesn't remove a device just because it was away. Your other devices keep the sync history it still needs. If a device hasn't synced for over 3 months and that history has grown, Nuvori suggests removing it if you no longer use it. It never removes it by itself.</p>
                 <ul>
                   <li>Open Nuvori on it and unlock it, so it can sync.</li>
                   <li>If it missed app updates, update Nuvori first. See <a href="#same-app-version">Do all my devices need the same Nuvori version?</a></li>
@@ -852,7 +1000,8 @@
             <details class="qa" id="edited-on-two-devices">
               <summary><span class="qa__q">What if I change the same item on two devices?</span><span class="faq__plus" aria-hidden="true"></span></summary>
               <div class="faq__body">
-                <p>If two devices change the same item before they sync with each other, Nuvori keeps both versions and asks you to choose. It doesn't quietly throw one away.</p>
+                <p>If two devices change different fields of the same item before they sync, for example the password on one and the notes on the other, Nuvori keeps both changes on its own.</p>
+                <p>If they change the same field to different values, or one device deletes an item the other edited, Nuvori keeps both versions and asks you to choose. It doesn't quietly throw one away.</p>
                 <ul>
                   <li><strong>Phone:</strong> open <strong>Settings &gt; Devices &amp; sync</strong>. Under <strong>Conflicts to review</strong>, tap <strong>Review</strong>. Choose <strong>Keep this device's version</strong> or <strong>Use incoming version</strong>.</li>
                   <li><strong>PC:</strong> open <strong>Devices &amp; sync</strong> and select <strong>Review</strong>. Choose <strong>Keep this PC's version</strong> or <strong>Keep phone version</strong>.</li>
@@ -864,7 +1013,7 @@
             <details class="qa" id="havent-synced-warning">
               <summary><span class="qa__q">Home says “Devices haven't synced in 3 days”. What should I do?</span><span class="faq__plus" aria-hidden="true"></span></summary>
               <div class="faq__body">
-                <p>Your phone shows this when it hasn't exchanged changes with your other devices for more than 3 days. Your items are safe. Each device still has its own copy.</p>
+                <p>Nuvori shows this on your phone or PC when it hasn't exchanged changes with your other devices for more than 3 days. Your items are safe. Each device still has its own copy.</p>
                 <ol>
                   <li>Open Nuvori on your other device and unlock it.</li>
                   <li>Put both devices on the same Wi-Fi, or turn on Google Drive sync on both.</li>
@@ -884,7 +1033,7 @@
                   <li>Removing a device so the others still get its last changes.</li>
                 </ul>
                 <p>Until every device is updated, Nuvori waits with these changes. Nothing is lost.</p>
-                <p>If a device says changes <strong>could not be applied</strong> or <strong>could not be read</strong>, update Nuvori on all your devices. Then tap <strong>Retry changes</strong> on the phone. The easiest rule: keep every device up to date.</p>
+                <p>If the phone says changes <strong>could not be applied</strong>, or the PC says changes <strong>couldn't be read</strong>, update Nuvori on all your devices. Then tap <strong>Retry changes</strong> on the phone. The easiest rule: keep every device up to date.</p>
               </div>
             </details>
 
@@ -900,6 +1049,7 @@
                   <li>On the other device, tap <strong>Accept managing role</strong>, then <strong>Accept</strong>.</li>
                   <li>Back on the old managing device, tap <strong>Complete transfer</strong>.</li>
                 </ol>
+                <p>Lost the managing device, or reset it? Another phone or tablet can take over. See <a href="#lost-one-of-three">I have three devices and lost one</a>.</p>
               </div>
             </details>
 
@@ -914,16 +1064,16 @@
             <details class="qa" id="lost-only-phone">
               <summary><span class="qa__q">I lost my only phone. Can I get my vault back?</span><span class="faq__plus" aria-hidden="true"></span></summary>
               <div class="faq__body">
-                <p>Only from a Nuvori backup. Your vault was only on that phone, and Nuvori has no server copy. Android's own Google backup doesn't include Nuvori.</p>
-                <p>If <strong>Google Drive backup</strong> was on:</p>
+                <p>Yes, from another device that has your vault or from a Nuvori backup. Nuvori has no server copy, and Android's own Google backup doesn't include Nuvori.</p>
+                <p>Install Nuvori on the new phone and choose <strong>My old phone is gone</strong>. Under <strong>What do you still have?</strong>, pick <strong>Another phone or tablet</strong>, <strong>Only a Windows PC</strong> or <strong>No other device</strong>, and tap <strong>Continue</strong>. Nuvori shows the steps for your case.</p>
+                <p>With no other device, you need a backup. If <strong>Google Drive backup</strong> was on:</p>
                 <ol>
-                  <li>Install Nuvori on the new phone. Choose <strong>Restore a backup</strong>.</li>
-                  <li>Create a master password for this phone.</li>
+                  <li>Create a master password for this phone. Your old one is simplest.</li>
                   <li>Tap <strong>Find backups in Google Drive</strong>. Sign in with the Google account of your old phone.</li>
-                  <li>Pick the backup. Enter the old phone's master password in <strong>Master password of the backup</strong>.</li>
-                  <li>Check what Nuvori found, and confirm to replace the new, empty vault.</li>
+                  <li>Pick the backup. Enter the master password it was made with in <strong>Master password of the backup</strong> and tap <strong>Check backup</strong>.</li>
+                  <li>Check what Nuvori found, and tap <strong>Replace vault</strong>.</li>
                 </ol>
-                <p>If you saved a <strong>.pvault</strong> file instead, tap <strong>Restore encrypted backup</strong> and choose the file.</p>
+                <p>Google Drive backups from Nuvori for Windows restore here too. If you saved a <strong>.pvault</strong> file instead, tap <strong>Restore encrypted backup</strong> and choose the file. Changes made after the backup can't come back.</p>
                 <p class="note note--warn">Without a backup or another synced device, the vault can't be recovered. Google Drive backup is off until you turn it on, so turn it on today. See <a href="#make-backup">How do I make a backup?</a></p>
               </div>
             </details>
@@ -931,47 +1081,62 @@
             <details class="qa" id="lost-phone-pc-synced">
               <summary><span class="qa__q">I lost my phone, but my PC has my vault. What now?</span><span class="faq__plus" aria-hidden="true"></span></summary>
               <div class="faq__body">
-                <p>Your PC has every change that reached it before the phone was lost. Only the lost phone could add or remove devices, so the old group can't be repaired. Instead, you start a new group from the new phone, and the PC moves into it.</p>
+                <p>Your PC keeps your items and keeps working. Don't leave the group or reset the PC. A new phone takes over, and the PC pairs with it.</p>
                 <ol>
-                  <li>On the new phone, install Nuvori and create a new, empty vault. Don't restore a backup on it.</li>
-                  <li>On the PC, open <strong>Devices &amp; sync</strong> and select <strong>Leave group</strong>. Choose <strong>Keep this PC's items</strong>, then <strong>Leave group</strong>.</li>
-                  <li>On the same Wi-Fi, pair the PC with the new phone, as in <a href="#add-windows-pc">How do I add a Windows PC?</a> On the PC, type the new phone's master password.</li>
-                  <li>The PC adds its items to the new group, and they copy to the new phone. Keep both unlocked until nothing is waiting.</li>
+                  <li>On the new phone, install Nuvori and choose <strong>My old phone is gone</strong>, then <strong>Only a Windows PC</strong>. Create the vault with the master password you used before.</li>
+                  <li>On the PC, open <strong>Devices &amp; sync</strong>. Under <strong>Devices</strong>, find “Lost” and your old phone's name, and choose <strong>Mark as lost</strong>. The PC then stops taking changes from it.</li>
+                  <li>On the new phone, open <strong>Settings &gt; Devices &amp; sync</strong> and tap <strong>Create QR</strong>.</li>
+                  <li>Within 2 minutes, on the PC, choose <strong>Scan phone's QR</strong>, scan the code and enter the new phone's master password. Confirm the matching code on both.</li>
                 </ol>
-                <p>The new group has new keys. The lost phone can't read anything you add from now on.</p>
-                <p class="note">Changes that were only on the lost phone are gone. <strong>Already restored a backup on the new phone?</strong> Then choose <strong>Start with an empty vault</strong> on the PC in step 2. With <strong>Keep this PC's items</strong>, every item would show twice. Edits made only on the PC after that backup are then lost.</p>
+                <p>The PC keeps its items, with no duplicates, and they sync to the new phone. The lost phone can't read anything you add from now on.</p>
+                <p class="note">Changes that were only on the lost phone are gone, unless a backup has them. You can also start the new phone from a Google Drive backup with <strong>Restore a backup</strong>, then pair the PC the same way. Items that differ show up for review.</p>
                 <p>If the lost phone used Google Drive sync, also remove Nuvori's access in your Google account. See <a href="#remove-lost-device">How do I stop a lost or stolen device from getting new data?</a></p>
-                <!-- verify: may change if duplicate fix ships. Path from sync-lifecycle-report.md scenario 2 (source-traced, not run on devices): a new phone with no group can host "Create QR"; the PC's kept items are re-issued with new IDs (snapshot_import.rs migrate_inventory). The report suggests the new phone use the PC's master password; the Windows pairing only checks the phone password typed on the PC, so this answer does not require it. -->
               </div>
             </details>
 
             <details class="qa" id="new-phone-old-still-works">
               <summary><span class="qa__q">I got a new phone and my old one still works. How do I switch?</span><span class="faq__plus" aria-hidden="true"></span></summary>
               <div class="faq__body">
+                <p>Keep the old phone until the new one has everything. On the managing phone, open <strong>Settings &gt; Devices &amp; sync</strong> and tap <strong>Show the steps</strong> under <strong>Replace this phone</strong>. The checklist marks each step when it's done:</p>
                 <ol>
-                  <li>Add the new phone to your vault, as in <a href="#add-phone-or-tablet">How do I add another phone or tablet?</a></li>
-                  <li>Wait until the new phone shows all your items, and the old phone shows nothing waiting.</li>
-                  <li>If the old phone is the managing device, move the role to the new phone: <strong>Offer to</strong> the new phone, <strong>Accept managing role</strong> there, then <strong>Complete transfer</strong> on the old phone. See <a href="#managing-device">What is the managing device?</a></li>
-                  <li>On the old phone, open <strong>Settings &gt; Devices &amp; sync</strong>. Under <strong>Leave the group</strong>, tap <strong>Remove this device from the group</strong>, then <strong>Leave group</strong>. Or, on the new phone, tap <strong>Remove</strong> and the old phone's name on its card.</li>
-                  <li>If you used them, turn on Google Drive sync and Google Drive backup on the new phone.</li>
-                  <li>Uninstall Nuvori from the old phone before you reset it or give it away.</li>
+                  <li><strong>Pair the new phone</strong>, as in <a href="#add-phone-or-tablet">How do I add another phone or tablet?</a></li>
+                  <li><strong>Make it the managing device</strong>: tap <strong>Offer to</strong> and the new phone's name under <strong>Managing role</strong>, tap <strong>Accept managing role</strong> on the new phone, then <strong>Complete transfer</strong> on the old one. See <a href="#managing-device">What is the managing device?</a></li>
+                  <li><strong>Connect Google Drive sync</strong> on the new phone, if you use it.</li>
+                  <li><strong>Turn on Google Drive backup</strong> on the new phone.</li>
+                  <li><strong>Pair your watch</strong> from the new phone under <strong>Settings &gt; Watch codes</strong>, if you use one.</li>
+                  <li><strong>Leave and empty this phone</strong>: on the old phone, tap <strong>Remove this device from the group</strong>, choose <strong>Leave and empty this device</strong>, then <strong>Leave and empty</strong>. If it asks you to sync first, tap <strong>Sync now</strong> and try again.</li>
                 </ol>
-                <p>If you use a watch for codes, set it up again from the new phone under <strong>Settings &gt; Watch codes</strong>.</p>
+                <p class="note">Emptied items stay in <strong>Recently deleted</strong> on the old phone for 30 days. Uninstall Nuvori or reset the phone before you give it away.</p>
               </div>
             </details>
 
             <details class="qa" id="new-pc-or-reinstalled-windows">
               <summary><span class="qa__q">I reinstalled Windows or got a new PC. How do I set it up again?</span><span class="faq__plus" aria-hidden="true"></span></summary>
               <div class="faq__body">
-                <p>Your old PC is still listed in your group, and it counts toward the limit of 2 PCs. Remove it first.</p>
+                <p><strong>Same PC, and Windows kept your files?</strong> When you install Nuvori again, it finds the old vault and shows <strong>Welcome back</strong>. Choose <strong>Unlock it</strong> to keep using it, or <strong>Start fresh on this PC</strong> to delete it and pair again.</p>
+                <p><strong>New PC, or Windows installed fresh:</strong> your old PC is still listed in your group, and it counts toward the limit of 2 PCs. Remove it first.</p>
                 <ol>
                   <li>On the managing phone, open <strong>Settings &gt; Devices &amp; sync</strong>. On the old PC's card, tap <strong>Remove</strong> and its name, then <strong>Remove</strong>.</li>
-                  <li>Install Nuvori for Windows on the new PC and select <strong>Create vault</strong>.</li>
+                  <li>Install Nuvori for Windows on the new PC. Choose <strong>I use Nuvori on my phone</strong> and enter your phone's master password.</li>
                   <li>Pair it with your phone, as in <a href="#add-windows-pc">How do I add a Windows PC?</a></li>
                   <li>Install the browser extension again in each browser you use.</li>
                 </ol>
                 <p>The PC receives an encrypted copy of your vault from the phone. Changes that were only on the old PC, and never synced, are not in that copy.</p>
-                <p>Nuvori for Windows has no backup of its own. Your phone is where the vault comes back from.</p>
+                <p>Using Nuvori for Windows without a phone? Restore a .pvault file you exported, under <strong>Settings &gt; Your data &gt; Restore from backup</strong>. A Google Drive backup restores only in Nuvori for Android for now: restore it on a phone, then pair the new PC with it.</p>
+              </div>
+            </details>
+
+            <details class="qa" id="windows-uninstall" data-keywords="uninstall remove delete app vault give away sell pc reset">
+              <summary><span class="qa__q">Does uninstalling Nuvori for Windows delete my vault?</span><span class="faq__plus" aria-hidden="true"></span></summary>
+              <div class="faq__body">
+                <p>Not with the installer version: its uninstaller keeps your vault on the PC. Its box <strong>Delete cached files and window preferences (your vault is kept)</strong> removes only those. If you install Nuvori again, it shows <strong>Welcome back</strong>, and you can unlock the same vault.</p>
+                <p>To delete the vault from this PC, for example before you give the PC away, do it in Nuvori first:</p>
+                <ol>
+                  <li>Open <strong>Settings</strong> and, under <strong>Danger zone</strong>, select <strong>Reset this PC's vault</strong>, then <strong>Reset</strong>.</li>
+                  <li>Type RESET and your master password, then select <strong>Delete this PC's vault</strong>.</li>
+                </ol>
+                <p>Your phone and other devices keep their copies. Remove the PC from your group on the managing phone too.</p>
+                <!-- verify: what uninstalling the Microsoft Store (MSIX) build does to %APPDATA%\com.nuvori.desktop was not checked; this answer describes the installer build (src-tauri/nsis/hooks.nsh). -->
               </div>
             </details>
 
@@ -985,15 +1150,19 @@
                   <li>On the lost device's card, tap <strong>Remove</strong> and its name.</li>
                   <li>If the dialog names another of your devices, cancel and sync that device first. Then it gets every change the lost device made. Tap <strong>Remove</strong> to finish.</li>
                 </ol>
-                <p><strong>You lost the managing device:</strong> the others still sync, but no device can add or remove devices, and the old group can't be repaired. Start a new group from a phone or tablet you keep:</p>
+                <p><strong>You lost the managing device:</strong> the others still sync, but no device can add or remove devices until another one takes over. Choose a phone or tablet you keep, ideally the one with the newest items:</p>
                 <ol>
-                  <li>Choose the phone or tablet with the newest items. Sync all your devices first, until nothing is waiting.</li>
-                  <li>On that device, open <strong>Settings &gt; Devices &amp; sync</strong>. Tap <strong>Remove this device from the group</strong>, then <strong>Leave group</strong>. It keeps its items, gets new keys, and can now add devices.</li>
-                  <li>On your PC, select <strong>Leave group</strong> and choose <strong>Start with an empty vault</strong>. Then pair it with the device from step 2.</li>
-                  <li>Another phone or tablet must join with an empty vault. Clear Nuvori's storage in Android settings, or reinstall Nuvori, then pair it.</li>
+                  <li>On it, open <strong>Settings &gt; Devices &amp; sync</strong>. Under <strong>Leave the group</strong>, tap <strong>Mark [lost phone] as lost</strong> and confirm with <strong>Mark as lost</strong>.</li>
+                  <li>Tap <strong>Make this the managing device</strong>, then <strong>Start new group</strong>. This device keeps its items and manages a new group.</li>
+                  <li>Tap <strong>Create QR</strong> there, and pair your other devices with it one at a time, each within 2 minutes:
+                    <ul>
+                      <li>On another phone or tablet, mark the lost phone as lost the same way, then tap <strong>Scan QR</strong>.</li>
+                      <li>On a PC, open <strong>Devices &amp; sync</strong>, choose <strong>Mark as lost</strong> next to “Lost” and the phone's name, then <strong>Scan phone's QR</strong>.</li>
+                    </ul>
+                  </li>
                 </ol>
-                <p class="note">Changes that reach only the old group after step 2 are not copied over. If you have only a PC left, see <a href="#lost-phone-pc-synced">I lost my phone, but my PC has my vault</a>.</p>
-                <!-- verify: lost-manager recovery from sync-lifecycle-report.md scenarios 4 and 8 (source-traced, not run on devices). The PC uses "Start with an empty vault" because kept items are re-issued as new copies (may change if duplicate fix ships). -->
+                <p>Each device keeps its items, with no duplicates. Items that differ show up for review. The lost phone can't read anything you add after that.</p>
+                <p class="note">If the managing phone hasn't been seen for over a week, your other devices suggest marking it as lost. You can undo it if the phone comes back. If you have only a PC left, see <a href="#lost-phone-pc-synced">I lost my phone, but my PC has my vault</a>.</p>
               </div>
             </details>
 
@@ -1005,19 +1174,14 @@
                   <li>Open <strong>Settings &gt; Devices &amp; sync</strong>.</li>
                   <li>On the lost device's card, tap <strong>Remove</strong> and its name. Tap <strong>Remove</strong> to confirm.</li>
                 </ol>
-                <p>Your other devices learn about it at their next sync, over Wi-Fi or Google Drive. Then they refuse its changes and stop syncing with it.</p>
-                <p>Removal doesn't change your vault's encryption keys. So if the lost device used Google Drive sync, also do this:</p>
+                <p>Removing a device changes your group's sync keys, so the removed device can't read anything you add from now on. Your other devices learn about it at their next sync, over Wi-Fi or Google Drive, and refuse its changes. If one of your devices needs a Nuvori update first, the dialog names it and the button reads <strong>Remove anyway</strong>. Then the keys can't change yet: the removed device can't send changes, but it could still read new ones. Update that device first, then remove.</p>
+                <p>If the lost device used Google Drive sync, also do this:</p>
                 <ol>
                   <li>Remove Nuvori's access in your Google account's security settings.</li>
                   <li>Select <strong>Sign in again</strong> on each device you keep.</li>
                 </ol>
-                <p>For the strongest protection, start a new group, which gets new keys. See <a href="#start-new-sync-group">How do I leave a sync group or start a new one?</a> If you lost the managing phone, you can't remove it. See <a href="#lost-one-of-three">I have three devices and lost one</a>.</p>
+                <p>If you lost the managing phone, you can't remove it. Mark it as lost instead. See <a href="#lost-one-of-three">I have three devices and lost one</a>.</p>
                 <p class="note">Removal can't erase what is already on the lost device. That copy stays encrypted, and the vault locks when the screen turns off. If you think someone knows your master password, change the passwords of your most important accounts.</p>
-                <!-- verify: recheck when key rotation ships (card_app_windows/docs/KEY-ROTATION.md is "design, not implemented"; sync-lifecycle-report.md section 1). -->
-                <figure>
-                  <img src="../assets/faq/android-remove-device.webp" alt="The confirmation to remove a device on Android. It says the device doesn't need to approve, and that removal doesn't change the vault's encryption keys." width="540" height="1200" loading="lazy">
-                  <figcaption>Removing a device from the managing phone.</figcaption>
-                </figure>
               </div>
             </details>
 
@@ -1025,13 +1189,17 @@
               <summary><span class="qa__q">How do I leave a sync group or start a new one?</span><span class="faq__plus" aria-hidden="true"></span></summary>
               <div class="faq__body">
                 <ul>
-                  <li><strong>A phone or tablet:</strong> open <strong>Settings &gt; Devices &amp; sync</strong>. Under <strong>Leave the group</strong>, tap <strong>Remove this device from the group</strong>, then <strong>Leave group</strong>. It keeps its items as a separate vault.</li>
-                  <li><strong>The managing device:</strong> move the role first. See <a href="#managing-device">What is the managing device?</a> Or tap <strong>Start a separate group on this device instead</strong>. The other devices keep their copies, but no one can add or remove devices in the old group.</li>
-                  <li><strong>A PC:</strong> open <strong>Devices &amp; sync</strong> and select <strong>Leave group</strong>. Choose <strong>Keep this PC's items</strong> or <strong>Start with an empty vault</strong>.</li>
+                  <li><strong>A phone or tablet:</strong> open <strong>Settings &gt; Devices &amp; sync</strong>. Under <strong>Leave the group</strong>, tap <strong>Remove this device from the group</strong>. Choose <strong>Keep this device's items</strong> and tap <strong>Leave group</strong>, or choose <strong>Leave and empty this device</strong> and tap <strong>Leave and empty</strong>.</li>
+                  <li><strong>The managing device:</strong> move the role first. See <a href="#managing-device">What is the managing device?</a> Or tap <strong>Start a separate group on this device instead</strong>, then <strong>Start separate group</strong>. It keeps its vault and starts a new group with new keys. The other devices keep their copies, but no one can add or remove devices in the old group until it has a managing device again.</li>
+                  <li><strong>A PC:</strong> open <strong>Devices &amp; sync</strong>, or <strong>Settings &gt; Danger zone</strong>, and select <strong>Leave group</strong>. Choose <strong>Keep this PC's items</strong> and select <strong>Leave group</strong>, or <strong>Start with an empty vault</strong> and select <strong>Leave and empty this PC</strong>.</li>
                 </ul>
-                <p>A phone or tablet that left starts its own group with new keys. Pair new devices with it as usual. If you used a watch, pair it again for codes.</p>
-                <p>Devices that join the new group must start empty. On a PC, choose <strong>Start with an empty vault</strong> when it leaves. On a phone, clear Nuvori's storage or reinstall it. Your old sync files stay in Google Drive until you delete them.</p>
-                <p class="note">Sync every device first, and resolve conflicts. A phone can't leave while changes are still waiting. A device can't rejoin a group it left as it is: a PC needs <strong>Reset this PC's vault</strong> in Settings first, and a phone needs a fresh install.</p>
+                <p>A device that left or was removed can pair again later as a new device, with any managing phone:</p>
+                <ul>
+                  <li>If it kept its items, they are added as new copies when it pairs again.</li>
+                  <li>If it was emptied, it starts clean. On a phone, emptied items stay in <strong>Recently deleted</strong> on that phone for 30 days.</li>
+                </ul>
+                <p>If you used a watch, pair it again for codes. The old group's sync files stay in Google Drive until you delete them. See <a href="#google-drive-space">How much Google Drive space does Nuvori use?</a></p>
+                <p class="note">Sync every device first, and resolve conflicts. A phone can't leave while changes are still waiting to arrive.</p>
               </div>
             </details>
 
@@ -1046,26 +1214,36 @@
             <details class="qa" id="make-backup">
               <summary><span class="qa__q">How do I make a backup?</span><span class="faq__plus" aria-hidden="true"></span></summary>
               <div class="faq__body">
-                <p>You make backups on your Android phone. There are two kinds, and you can use both. Google Drive backup is off until you turn it on. We recommend it, especially if Nuvori is only on one phone.</p>
-                <p><strong>Google Drive backup (automatic):</strong></p>
+                <p>Both apps make backups. There are two kinds, and you can use both. Google Drive backup is off until you turn it on. We recommend it, especially if Nuvori is only on one device.</p>
+                <p><strong>Google Drive backup (automatic), on the phone:</strong></p>
                 <ol>
                   <li>Open <strong>Settings &gt; Backup and import</strong>.</li>
                   <li>Under <strong>Google Drive backup</strong>, choose how often in <strong>Back up every</strong>.</li>
                   <li>Tap <strong>Turn on Google Drive backup</strong> and choose your Google account.</li>
                   <li>Enter your master password and tap <strong>Turn on</strong>.</li>
                 </ol>
-                <p>Backups run while Nuvori is unlocked. <strong>Back up now</strong> makes one right away.</p>
-                <p><strong>Backup file (manual):</strong></p>
-                <ol>
-                  <li>Open <strong>Settings &gt; Backup and import</strong>.</li>
-                  <li>Under <strong>Encrypted backup</strong>, tap <strong>Export encrypted backup</strong>.</li>
-                  <li>Enter your master password and choose where to save the <strong>.pvault</strong> file.</li>
-                </ol>
-                <p>Both kinds include your items, photos and passkeys, and open only with your master password. Nuvori for Windows has no backup feature. It gets your vault by pairing with your phone.</p>
+                <p><strong>Google Drive backup, on the PC:</strong> open <strong>Settings &gt; Your data &gt; Google Drive backup</strong>. Select <strong>Connect Google Drive</strong> if the PC isn't connected yet, then <strong>Turn on backup</strong>, and choose how often: every hour, day, week or month.</p>
+                <p>Backups run while Nuvori is unlocked. A missed one runs at the next unlock, and <strong>Back up now</strong> makes one right away. If backups stop working or get old, Nuvori tells you.</p>
+                <p><strong>Backup file (manual):</strong> on the phone, open <strong>Settings &gt; Backup and import</strong> and tap <strong>Export encrypted backup</strong> under <strong>Encrypted backup</strong>. On the PC, open <strong>Settings &gt; Your data</strong> and select <strong>Export encrypted backup</strong>. Enter your master password and choose where to save the <strong>.pvault</strong> file.</p>
+                <p>Both kinds include your items, photos and passkeys, and open only with your master password. Backups from the PC restore in Nuvori for Android too. To make sure a Google Drive backup opens, see <a href="#check-backup">How do I know my backup works?</a></p>
                 <figure>
                   <img src="../assets/faq/android-backup-export.webp" alt="The Backup and import screen on Android: Turn on Google Drive backup, Export encrypted backup, Restore encrypted backup, and Find backups in Google Drive." width="540" height="1200" loading="lazy">
                   <figcaption>Settings &gt; Backup and import.</figcaption>
                 </figure>
+              </div>
+            </details>
+
+            <details class="qa" id="check-backup" data-keywords="check test verify backup works opens restore drill password">
+              <summary><span class="qa__q">How do I know my backup works?</span><span class="faq__plus" aria-hidden="true"></span></summary>
+              <div class="faq__body">
+                <p>Check it. Nuvori downloads this device's newest Google Drive backup, opens it with the password you enter and counts what it holds.</p>
+                <ol>
+                  <li>On the phone, open <strong>Settings &gt; Backup and import</strong>. On the PC, open <strong>Settings &gt; Your data &gt; Google Drive backup</strong>.</li>
+                  <li>On the Google Drive backup card, select <strong>Check a backup</strong>.</li>
+                  <li>Enter the <strong>Master password of the backup</strong> and select <strong>Check</strong>.</li>
+                </ol>
+                <p><strong>Opens with your password</strong> means the backup works. It also shows how many items and photos it has, and when it was made. Nothing in your vault changes. The downloaded copy is deleted right after on the phone, and the PC saves nothing of it.</p>
+                <p>If the password doesn't open it, try the master password you had when the backup was made. After you change your master password, and every 6 months, Nuvori reminds you to check again.</p>
               </div>
             </details>
 
@@ -1079,37 +1257,39 @@
                   <li>A cloud folder you trust. The file is encrypted, but anyone with the file and your master password can open it.</li>
                   <li>More than one place. Make a new file after big changes.</li>
                 </ul>
-                <p>Google Drive backup keeps itself up to date. Nuvori keeps this phone's newest backup and the one before it, in a hidden Nuvori folder.</p>
-                <p class="note">A backup always needs the master password from when it was made. If you change your master password later, older backup files still need the old one.</p>
+                <p>Google Drive backup keeps itself up to date. Nuvori keeps each phone's and each PC's newest two backups, in a hidden Nuvori folder.</p>
+                <p class="note">A backup always needs the master password from when it was made. If you change your master password later, backup files you saved still need the old one. New Google Drive backups use the new password. On the PC, enter it once when the Google Drive backup card asks.</p>
               </div>
             </details>
 
             <details class="qa" id="restore-backup">
               <summary><span class="qa__q">How do I restore a backup?</span><span class="faq__plus" aria-hidden="true"></span></summary>
               <div class="faq__body">
-                <p>A restore replaces the whole vault on this phone. Nuvori checks the backup and shows what it contains before it replaces anything.</p>
+                <p>A restore replaces the whole vault on this device, including <strong>Recently deleted</strong>. Nuvori checks the backup and shows what it contains before it replaces anything.</p>
+                <p><strong>On the phone:</strong></p>
                 <ol>
                   <li>Open <strong>Settings &gt; Backup and import</strong>. On a new phone, you can also choose <strong>Restore a backup</strong> during setup.</li>
                   <li>For Google Drive, tap <strong>Find backups in Google Drive</strong> and pick a backup. For a file, tap <strong>Restore encrypted backup</strong> and choose the .pvault file.</li>
-                  <li>Enter the master password that was in use when the backup was made.</li>
-                  <li>Check the summary and confirm.</li>
-                  <li>Unlock Nuvori again with this phone's master password.</li>
+                  <li>Enter the master password that was in use when the backup was made, and tap <strong>Check backup</strong>.</li>
+                  <li>Check the summary and tap <strong>Replace vault</strong>.</li>
+                  <li>Unlock Nuvori again with this phone's current master password, not the backup's.</li>
                 </ol>
-                <p>Then set up fingerprint unlock again, and pair your other devices again if you use sync. Restore works only on Android.</p>
+                <p><strong>On the PC:</strong> open <strong>Settings &gt; Your data &gt; Restore from backup</strong> and choose a .pvault file from Nuvori for Windows or Android. Enter its <strong>Backup password</strong> and select <strong>Open backup</strong>. To keep a copy of the vault you have now, select <strong>Save this vault first</strong>. Then enter your current master password and select <strong>Replace vault</strong>. A Google Drive backup restores only on a phone for now.</p>
+                <p>Afterward, set up fingerprint unlock again on the phone. The restored vault isn't paired with any device. On the phone, the <strong>Reconnect your other devices</strong> card shows how to pair them again. Each device keeps its items, with no duplicates.</p>
               </div>
             </details>
 
             <details class="qa" id="restore-on-paired-device">
               <summary><span class="qa__q">Can I restore a backup on a device that is already in a sync group?</span><span class="faq__plus" aria-hidden="true"></span></summary>
               <div class="faq__body">
-                <p>You can, but it takes that device out of the group without telling the others. The restored vault becomes a separate vault and stops syncing. Your other devices keep their own copies, don't get the restored items, and still list the device until the managing phone removes it. If you restore on the managing phone, the old group has no managing device anymore.</p>
+                <p>You can, but that device leaves its sync group. Before anything changes, Nuvori warns: <strong>This device will leave its sync group.</strong> It tells the managing device, which removes it. The restored vault doesn't sync until you pair the device again.</p>
+                <p>On the managing phone, the old group would have no managing device. Tap <strong>Move managing role first</strong> to hand the role to another phone or tablet, or <strong>Restore anyway</strong>. A PC can restore a backup too: it leaves its group the same way.</p>
                 <p>On a synced device you usually don't need a restore:</p>
                 <ul>
                   <li>To get back a deleted item, use <strong>Recently deleted</strong>. See <a href="#recover-deleted-item">I deleted an item by mistake</a>.</li>
-                  <li>To fix one device, remove it from the group and pair it again as an empty device. It gets a fresh copy from the others.</li>
+                  <li>To fix one device, remove it from the group and pair it again. It gets a fresh copy from the others.</li>
                 </ul>
-                <p>If the whole group needs the backup's contents, restore it on one phone. Then start the group again from that phone: the other devices join it with empty vaults.</p>
-                <!-- verify: restore on a paired device (sync-lifecycle-report.md scenario 9, source-traced; proposal P6 may add a leave request or block restore on the manager). -->
+                <p>After a restore, pair the device with your group again. It keeps the restored items, with no duplicates, and items that differ show up for review.</p>
               </div>
             </details>
 
@@ -1118,11 +1298,27 @@
               <div class="faq__body">
                 <p>Yes, for 30 days.</p>
                 <ol>
-                  <li>Open <strong>Settings &gt; Recently deleted</strong> on your phone or PC.</li>
+                  <li>Open <strong>Recently deleted</strong>: <strong>Settings &gt; Recently deleted</strong> on your phone, or <strong>Settings &gt; Your data &gt; Recently deleted</strong> on your PC.</li>
                   <li>Find the item and select <strong>Restore</strong>.</li>
                 </ol>
-                <p>On your phone, items deleted on another device show up here too. A restored item syncs to your other devices again. Photos and passkeys are not kept here.</p>
+                <p>Items and passkeys deleted on another device show up here too. A restored item syncs to your other devices again. A restored passkey is the same passkey, so it keeps working on its website. Photos are not kept here.</p>
+                <p><strong>Delete for good</strong> removes an item from this list. A passkey deleted for good can't come back, so if the website has no other way to sign in, you could lose access to that account.</p>
                 <p>Need an older password of a login? Open the login on your phone and look under <strong>Previous passwords</strong>. It keeps the last 10.</p>
+              </div>
+            </details>
+
+            <details class="qa" id="export-passwords" data-keywords="export csv leave move switch another password manager otpauth 2fa codes google authenticator unencrypted">
+              <summary><span class="qa__q">Can I export my passwords and 2FA codes to another app?</span><span class="faq__plus" aria-hidden="true"></span></summary>
+              <div class="faq__body">
+                <p>Yes. Both apps export unencrypted files that other password managers, browsers and authenticator apps can import.</p>
+                <ol>
+                  <li>On the phone, open <strong>Settings &gt; Backup and import</strong> and find <strong>Unencrypted export</strong>. On the PC, open <strong>Settings &gt; Your data</strong>.</li>
+                  <li>Choose <strong>Export logins (unencrypted CSV)</strong> or <strong>Export codes (unencrypted)</strong>.</li>
+                  <li>For logins, turn on <strong>Include 2FA codes</strong> to add each login's linked code. On the phone, codes can be a <strong>Text file, one otpauth link per line</strong>, or <strong>QR codes for Google Authenticator</strong> to scan with your new phone.</li>
+                  <li>Enter your master password and select <strong>Choose where to save</strong>. Fingerprint, face and Windows Hello can't approve an export.</li>
+                </ol>
+                <p>Only logins and 2FA codes are exported. Cards and notes aren't. An encrypted backup keeps everything, but only Nuvori opens it.</p>
+                <p class="note note--warn">This file isn't encrypted. Anyone who opens it can read every password in it. Import it where you need it, then delete it. Don't email it or keep it in a shared or cloud folder.</p>
               </div>
             </details>
 
@@ -1141,9 +1337,9 @@
                   <li>Open <strong>Settings &gt; Autofill and codes</strong>.</li>
                   <li>If it says <strong>Nuvori is not your Autofill service</strong>, tap <strong>Choose Nuvori autofill</strong> and select Nuvori.</li>
                   <li>On Android 14 or newer, also tap <strong>Enable passwords and passkeys</strong> and turn on Nuvori.</li>
-                  <li>For Chrome or Brave, tap <strong>Open browser autofill settings</strong>. Turn on autofill using another service, then restart the browser.</li>
+                  <li>Nuvori then shows whether each browser, such as Chrome, Brave or Edge, uses it. Next to a browser that doesn't, tap <strong>Turn on</strong> or <strong>Open setting</strong> and choose <strong>Autofill using another service</strong>. The browser restarts.</li>
                 </ol>
-                <p>Nuvori offers a login only on the website or app it is saved for, and fills websites only over HTTPS.</p>
+                <p>Nuvori offers a login only on the website or app it is saved for, and on the websites listed under its <strong>Also fills on</strong>. It fills websites only over HTTPS.</p>
               </div>
             </details>
 
@@ -1156,6 +1352,7 @@
                   <li><strong>Keyboard suggestions</strong>: after you unlock, your logins appear in the keyboard. Tap the field again if the keyboard closed. <strong>Choose another login</strong> opens the account picker.</li>
                 </ul>
                 <p>Codes and new passwords always use the picker. Keyboards without inline suggestions show Android's suggestion menu instead.</p>
+                <p>With <strong>Fill the only match right away</strong>, on by default, Nuvori skips the choice when exactly one saved login fits the app or website. It fills that login as soon as you unlock and says which account it used. Turn it off to choose from the list every time, for example to use another account.</p>
                 <figure>
                   <img src="../assets/faq/android-autofill.webp" alt="The Autofill and codes screen on Android, with How logins appear set to Account picker. Keyboard suggestions is the other choice." width="540" height="1200" loading="lazy">
                   <figcaption>Settings &gt; Autofill and codes &gt; How logins appear.</figcaption>
@@ -1170,7 +1367,7 @@
                 <ol>
                   <li>Open <strong>Settings &gt; Autofill and codes</strong> and tap <strong>Add Quick copy tile</strong>.</li>
                   <li>Pull down Quick Settings, tap <strong>Quick copy</strong> and unlock.</li>
-                  <li>Choose <strong>Passwords</strong>, <strong>TOTP</strong>, <strong>Cards</strong> or <strong>Questions</strong>. Tap a field to copy it.</li>
+                  <li>Choose <strong>Passwords</strong>, <strong>Codes</strong>, <strong>Cards</strong> or <strong>Questions</strong>. Tap a field to copy it.</li>
                 </ol>
                 <p>The other fields of that item stay in your notifications for 2 minutes, so you can paste them one by one.</p>
                 <figure>
@@ -1217,7 +1414,7 @@
             <details class="qa" id="passkeys-sync">
               <summary><span class="qa__q">Do my passkeys sync and get backed up?</span><span class="faq__plus" aria-hidden="true"></span></summary>
               <div class="faq__body">
-                <p>Yes. Passkeys are stored encrypted in your vault. They sync to your other devices and are included in backups. Passkey history and the request list stay on each device.</p>
+                <p>Yes. Passkeys are stored encrypted in your vault. They sync to your other devices and are included in backups. A deleted passkey stays in <strong>Recently deleted</strong> for 30 days. See <a href="#recover-deleted-item">I deleted an item by mistake</a>. Passkey history and the request list stay on each device.</p>
                 <ul>
                   <li>On Android 14 or newer, Nuvori can create and use passkeys in apps and websites.</li>
                   <li>On Windows 11, turn on <strong>Passkeys in Windows</strong> in Nuvori's settings.</li>
@@ -1240,33 +1437,32 @@
                 <p>From two places. Nuvori never asks an icon service, so no icon service learns which sites you use.</p>
                 <ul>
                   <li><strong>Built-in logos:</strong> both apps include logos for about 800 popular sites.</li>
-                  <li><strong>Icons from your browser:</strong> when you use a site that already has a login or passkey in Nuvori, the browser extension on your PC takes that site's own icon and sends a small copy to Nuvori for Windows. The browser usually has the icon in its cache already. If not, the extension fetches it from the address the page gives, without cookies. Starting with the next update, sync also shares it with your other devices.</li>
+                  <li><strong>Icons from your browser:</strong> when you use a site that already has a login or passkey in Nuvori, the browser extension on your PC takes that site's own icon and sends a small copy to Nuvori for Windows. The browser usually has the icon in its cache already. If not, the extension fetches it from the address the page gives, without cookies. Sync shares it with your other devices.</li>
                 </ul>
                 <p>Sites without an icon show their first letter.</p>
-                <p>To turn icons off, use <strong>Settings &gt; Appearance &gt; Website icons</strong> on the phone, or <strong>Settings &gt; Website icons</strong> on the PC.</p>
+                <p>To turn icons off, use <strong>Settings &gt; Appearance &gt; Website icons</strong> on the phone, or <strong>Website icons</strong> under <strong>Settings &gt; App</strong> on the PC.</p>
               </div>
             </details>
 
             <details class="qa" id="icons-from-pc-on-phone">
               <summary><span class="qa__q">Why doesn't my phone show the icons my PC shows?</span><span class="faq__plus" aria-hidden="true"></span></summary>
               <div class="faq__body">
-                <p>Your phone never saves icons from websites itself. Today it shows the built-in logos. Sharing the icons your PC saves comes in the next update of both apps. After that update, check these:</p>
+                <p>Your phone never saves icons from websites itself. It shows the built-in logos, and the icons your PC saves and shares through sync. If they don't show, check these:</p>
                 <ul>
-                  <li>Every device in your group has the update. The PC shares icons only when every device supports them. Until then, it waits.</li>
+                  <li>Every device in your group has an up-to-date Nuvori. The PC shares icons only when every device supports them. Until then, it waits.</li>
                   <li>The devices synced after you used the site on the PC.</li>
                   <li><strong>Website icons</strong> is on in the phone's <strong>Appearance</strong> settings.</li>
                 </ul>
-                <!-- verify: icon sharing (site-icons-v1: site_icon_sync.rs, SiteIconSync.kt) is in the current source, not in the published release notes (Windows 2.3.0 says icons "are not synced"). Add the minimum versions here when it ships. -->
               </div>
             </details>
 
             <details class="qa" id="site-changed-its-logo">
               <summary><span class="qa__q">A website changed its logo. When does Nuvori update it?</span><span class="faq__plus" aria-hidden="true"></span></summary>
               <div class="faq__body">
-                <p>Your PC asks the browser for a saved site's icon again after 30 days, the next time you use that site. If the logo really changed, the PC saves the new icon. Starting with the next update, sync also passes it on to your other devices. So a new logo can take up to a month to show.</p>
+                <p>Your PC asks the browser for a saved site's icon again after 30 days, the next time you use that site. If the logo really changed, the PC saves the new icon, and sync passes it on to your other devices. So a new logo can take up to a month to show.</p>
                 <p>Small differences in how two browsers draw the same logo don't count as a change, so your devices don't swap icons back and forth.</p>
                 <p>Built-in logos change only with an app update.</p>
-                <p>To refresh all icons now, select <strong>Remove saved icons</strong> under <strong>Settings &gt; Website icons</strong> on the PC. Each site gets its icon again the next time you use it.</p>
+                <p>To refresh all icons now, select <strong>Remove saved icons</strong> under <strong>Website icons</strong> in the PC's settings. Each site gets its icon again the next time you use it.</p>
                 <!-- verify: after "Remove saved icons", the phone keeps the icons it already received until a new icon for that site arrives (sync only sends new icons, never removals). -->
               </div>
             </details>
@@ -1282,9 +1478,9 @@
             <details class="qa" id="sync-history-growth">
               <summary><span class="qa__q">Does sync history keep growing forever?</span><span class="faq__plus" aria-hidden="true"></span></summary>
               <div class="faq__body">
-                <p>Partly, yes. To sync safely, each device keeps a signed record of the changes in your vault. Nuvori doesn't clean up old records yet, so this record grows a little with each change.</p>
-                <p>It stays small: one change takes about 2 KB. With 20 edits a day, that is about 15 MB a year on each device, and about the same in Google Drive if you use Drive sync. You won't notice it in your storage.</p>
-                <p class="note note--warn">One limit matters today. A new device receives the whole record when it joins, and that transfer has a size limit. After about a year of heavy use, pairing a new device can stop with <strong>Sync history is too large for enrollment</strong>. Your existing devices keep syncing normally. If you see this message, contact us. A fix that sends only your current items is planned.</p>
+                <p>No. To sync safely, each device keeps a signed record of the changes in your vault. Once all your active devices have a change, Nuvori deletes it from the record on each device. Old sync files in Google Drive are removed the same way.</p>
+                <p>A device that is away holds this cleanup back until it syncs again, so it can still catch up. If it's gone for good, remove it or mark it as lost. See <a href="#device-offline-for-weeks">One of my devices was off for weeks</a>.</p>
+                <p>A new device gets a signed copy of your current items, not the whole history. So pairing works however long you have used Nuvori.</p>
                 <p>Other lists have limits:</p>
                 <ul>
                   <li><strong>Recently deleted:</strong> 30 days.</li>
@@ -1293,8 +1489,7 @@
                   <li><strong>Activity log</strong> on the PC: at most 500 events, kept only until Nuvori quits.</li>
                   <li>Website icons saved on the PC: at most 2,000.</li>
                 </ul>
-                <p>Google Drive sync files also stay in your Drive. See <a href="#google-drive-space">How much Google Drive space does Nuvori use?</a></p>
-                <!-- verify: numbers from growth-icons-report.md (1,798 B per login change; 16 MiB enrollment snapshot limit in SyncSnapshot.kt:237 and snapshot.rs:28, about 9,300 changes). Update when compaction or checkpoint enrollment ships (proposal P1). -->
+                <p>See also <a href="#google-drive-space">How much Google Drive space does Nuvori use?</a></p>
               </div>
             </details>
 
@@ -1317,8 +1512,8 @@
               <div class="faq__body">
                 <p>Nuvori uses a hidden app folder in your own Drive. It counts toward your Google storage.</p>
                 <ul>
-                  <li><strong>Sync:</strong> encrypted changes and photos. Nuvori doesn't delete old sync files yet, so the folder grows slowly.</li>
-                  <li><strong>Backup:</strong> each phone keeps its newest backup and the one before it.</li>
+                  <li><strong>Sync:</strong> encrypted changes and photos. Old changes are removed once all your active devices have them. A device that is away holds this back until it syncs.</li>
+                  <li><strong>Backup:</strong> each phone and each PC keeps its newest two backups.</li>
                 </ul>
                 <p>When your Drive is full, Nuvori says so on the Google Drive card. Free some space, then sync again.</p>
                 <p>To delete everything, open Google Drive in a web browser, go to its settings, then the page that manages apps. Find Nuvori and delete its hidden app data. Do this only when no device uses Google Drive sync or backup anymore. Otherwise, the next sync uploads the files again.</p>
@@ -1341,7 +1536,7 @@
                   <li>Put both devices on the same Wi-Fi. Guest networks and some routers stop devices from reaching each other. A phone hotspot often works.</li>
                   <li>Tap <strong>Sync now</strong> on both.</li>
                   <li>If a device isn't found, enter its address by hand. On the phone, tap <strong>Show connection details</strong>, then <strong>Connection help</strong> on the device card, and enter the other device's Wi-Fi IP address. On the PC, use <strong>Optional device address</strong> under <strong>Connection</strong>, then <strong>Save and sync</strong>.</li>
-                  <li>If Nuvori says changes <strong>could not be applied</strong> or <strong>could not be read</strong>, update Nuvori on every device. Then tap <strong>Retry changes</strong>.</li>
+                  <li>If the phone says changes <strong>could not be applied</strong>, or the PC says changes <strong>couldn't be read</strong>, update Nuvori on every device. Then tap <strong>Retry changes</strong> on the phone.</li>
                   <li>Check <strong>Conflicts to review</strong>. Nuvori waits for your choice on items changed on two devices.</li>
                 </ol>
                 <p>Still stuck? The PC's <strong>Activity log</strong> shows recent sync messages. <a href="#contact">Tell us what happened</a>.</p>
@@ -1370,8 +1565,8 @@
                   <li>Start Nuvori for Windows and unlock it. The extension can't fill while the vault is locked.</li>
                   <li>Click the Nuvori icon in the toolbar. If it says <strong>Not connected</strong>, follow the steps it shows.</li>
                   <li>In Nuvori, open <strong>Settings &gt; Browser extension</strong>. Make sure your browser is listed and <strong>Connected</strong>. If not, select <strong>Reconnect all</strong> and restart the browser.</li>
-                  <li>Check the address bar. Nuvori fills passwords only on HTTPS sites.</li>
-                  <li>Open the login in Nuvori and check that this site's address is saved in it.</li>
+                  <li>Check the address bar. Nuvori fills passwords only on HTTPS sites. A login saved with an http address counts as https.</li>
+                  <li>Open the login in Nuvori and check that this site's address is its website, or is listed under <strong>Also fills on</strong>. A login saved for another address of the same site, such as login.example.com on www.example.com, shows in the list marked <strong>Same site</strong>.</li>
                   <li>No suggestions under the field? In the extension, check <strong>Suggest logins in pages</strong>, and that the site is not under <strong>Don't suggest on</strong>.</li>
                   <li>Still nothing? Select <strong>Test connection</strong> under <strong>Diagnostics</strong> in the extension.</li>
                 </ol>
@@ -1384,7 +1579,7 @@
                 <ul>
                   <li>Check that Nuvori is your autofill service in <strong>Settings &gt; Autofill and codes</strong>.</li>
                   <li>In Chrome or Brave, turn on autofill using another service, then restart the browser.</li>
-                  <li>Open the login and check its saved website. A different subdomain needs its own website.</li>
+                  <li>Open the login and check its saved website. Another address of the same site, such as login.example.com, needs to be under <strong>Also fills on</strong>: edit the login and tap <strong>Add a website</strong>.</li>
                   <li>For an app, edit the login and add the app under <strong>Autofill apps</strong>.</li>
                   <li>HTTP pages, unverified browsers and confusing forms are not filled. Some apps block autofill completely.</li>
                   <li>When autofill can't help, copy from the <a href="#quick-copy-tile">Quick copy tile</a>.</li>
@@ -1426,8 +1621,8 @@
                 </ul>
                 <p><strong>Leaving Nuvori</strong></p>
                 <ul>
-                  <li>Today: open each item and copy it, or keep an encrypted backup, which only Nuvori can open.</li>
-                  <li>Planned: export your passwords as a CSV file that other password managers can import.</li>
+                  <li>Export your logins as a CSV file, and your 2FA codes as otpauth links, which other password managers and authenticator apps can import. See <a href="#export-passwords">Can I export my passwords and 2FA codes to another app?</a></li>
+                  <li>Cards and notes aren't exported: copy them from each item. An encrypted backup keeps everything, but only Nuvori can open it.</li>
                 </ul>
                 <p>Found a security problem? Please write to <a href="mailto:santosh.kanumuri@hotmail.com">santosh.kanumuri@hotmail.com</a> before you publish it. Other problems go to <a href="https://github.com/santoshkanumuri/vault_apk_windows/issues">GitHub issues</a>.</p>
               </div>
@@ -1441,6 +1636,7 @@
                   <li>Wi-Fi sync goes straight between your devices, encrypted.</li>
                   <li>Google Drive sync and backup store only encrypted files in your own Drive.</li>
                   <li>The apps and the extension collect no analytics, crash reports or advertising IDs.</li>
+                  <li>Nuvori for Windows asks GitHub for new versions only when you select <strong>Check for updates</strong>, or once a day if you turn that on. GitHub sees your PC's IP address and that the request comes from Nuvori.</li>
                 </ul>
                 <p>Nuvori has not had an independent security audit. The <a href="../privacy/">privacy policy</a> has all the details.</p>
               </div>
@@ -1452,6 +1648,24 @@
                 <p>Google can't read your items. Every change and photo is encrypted on your device before it is uploaded. Nuvori asks only for its own hidden app folder, and can't see your other Drive files.</p>
                 <p>Google can see that your account uses Nuvori, how many files there are, their sizes, and when they were written. File names use short codes, not your device names or websites.</p>
                 <p>Google could delete or hold back files. That would delay sync, but it can't change your items: every device checks the signature on each change.</p>
+              </div>
+            </details>
+
+            <details class="qa" id="password-health" data-keywords="password health reused weak old audit security check report breach strong">
+              <summary><span class="qa__q">How do I find reused or weak passwords?</span><span class="faq__plus" aria-hidden="true"></span></summary>
+              <div class="faq__body">
+                <p>Use <strong>Password health</strong>. Nuvori checks your logins on the device itself. Nothing is sent anywhere, and no password is shown.</p>
+                <ul>
+                  <li><strong>Phone:</strong> open <strong>Settings &gt; Backup and import</strong> and tap <strong>Check password health</strong>, or tap <strong>Password health</strong> on the Passwords list.</li>
+                  <li><strong>PC:</strong> open <strong>Settings</strong> and select <strong>Check password health</strong> under <strong>Password health</strong>. Or press Ctrl+K and search for it.</li>
+                </ul>
+                <p>It lists three kinds:</p>
+                <ul>
+                  <li><strong>Reused passwords:</strong> logins that share a password with a login on another site.</li>
+                  <li><strong>Weak passwords:</strong> short or simple enough to guess.</li>
+                  <li><strong>Not changed in over a year:</strong> going by when this device saw the password change, or else when the login was added.</li>
+                </ul>
+                <p>Change those passwords on their websites, then save the new ones in Nuvori. If you can't change one, choose <strong>Ignore</strong>. Only that device remembers what you ignore.</p>
               </div>
             </details>
 
