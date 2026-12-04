@@ -62,6 +62,9 @@ try {
                     required = @('authenticationInfo', 'personallyIdentifyingInfo', 'financialAndPaymentInfo', 'websiteContent')
                 }
             }
+            # Firefox for Android reads data_collection_permissions from 142 (desktop: 140). Without
+            # its own floor, Android takes 140 from "gecko" and addons.mozilla.org warns.
+            gecko_android = [ordered]@{ strict_min_version = '142.0' }
         })
         $json = $manifest | ConvertTo-Json -Depth 20
         [IO.File]::WriteAllText((Join-Path $stage 'manifest.json'), $json, [Text.UTF8Encoding]::new($false))
