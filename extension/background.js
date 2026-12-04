@@ -289,6 +289,21 @@ const sameName = (left, right) => left.trim().toLowerCase() === right.trim().toL
 /** Stable: entries that `first` accepts come first, the rest keep their order. */
 const firstBy = (list, first) => [...list.filter(first), ...list.filter((entry) => !first(entry))];
 
+/**
+ * A page's codes, best first. Apps with linked codes send `linkedLogin` (the account name of the
+ * login saved for this site that links the code) and list those codes first. Order:
+ * 1. the code linked to the login of the account used on the previous page (`name`);
+ * 2. the other linked codes;
+ * 3. codes whose name or account contains that account;
+ * 4. the rest, in the app's order.
+ */
+function codesInOrder(items, name) {
+  const account = name.trim().toLowerCase();
+  const linked = (choice) => typeof choice.linkedLogin === "string";
+  const named = (choice) => !!account && `${choice.title || ""} ${choice.username || ""}`.toLowerCase().includes(account);
+  return firstBy(firstBy(firstBy(items, named), linked), (choice) => !!account && linked(choice) && sameName(choice.linkedLogin, account));
+}
+
 // ---------------------------------------------------------------------------
 // Website icon capture. Only when the app answers a query with iconWanted: true (it says so only for a
 // site that already has a login or passkey). The page's favicon is fetched with no cookies, re-encoded
@@ -934,11 +949,7 @@ async function handleItems(page, message) {
   const unavailable = await itemsUnavailable(kind);
   if (unavailable) return { status: unavailable, theme: settings.theme, items: [] };
   const result = await queryItems(page.tabId, page.origin, kind, false);
-  // The code for the account used on the previous page comes first.
-  const name = kind === "code" ? (await stepName(page)).toLowerCase() : "";
-  const items = name
-    ? firstBy(result.items, (choice) => `${choice.title || ""} ${choice.username || ""}`.toLowerCase().includes(name))
-    : result.items;
+  const items = kind === "code" ? codesInOrder(result.items, await stepName(page)) : result.items;
   return {
     status: result.status, theme: settings.theme, host: hostOf(page.origin),
     items: items.slice(0, 50).map((choice) => ({

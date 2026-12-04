@@ -1,5 +1,5 @@
 use std::{
-    collections::{BTreeSet, HashMap},
+    collections::{BTreeMap, BTreeSet, HashMap},
     fs::File,
     io::{self, Read, Write},
     os::windows::io::FromRawHandle,
@@ -331,6 +331,10 @@ pub trait BrowserCredentialProvider: Send + Sync + 'static {
     /// "Most used" (item_usage.rs): the ids of the logins that earn the badge. Empty when unknown.
     fn most_used_logins(&self) -> BTreeSet<String> {
         BTreeSet::new()
+    }
+    /// Codes linked to a login saved for `origin`: code id to that login's account name. Empty when unknown.
+    fn linked_code_logins(&self, _origin: &str) -> BTreeMap<String, String> {
+        BTreeMap::new()
     }
     /// One use of a login the browser filled or copied, for "Most used". Best effort.
     fn record_login_use(&self, _id: &str) {}
@@ -1336,6 +1340,7 @@ fn handle_request_with(
                     color: None,
                     site: candidate.site,
                     preview: None,
+                    linked_login: None,
                 });
             }
             let mut response = ok_response(request.request_id, Some(credentials), None);
@@ -1476,6 +1481,8 @@ fn handle_request_with(
                 Err(BrowserIpcError::VaultLocked) => return Ok(locked_response(request.request_id)),
                 Err(error) => return Err(error),
             };
+            // Codes linked to a login saved for this site, read before the token lock.
+            let linked = if kind == ItemKind::Code { provider.linked_code_logins(&origin) } else { BTreeMap::new() };
             let mut token_store = grants.lock().expect("browser grant lock poisoned");
             let mut choices = Vec::new();
             for candidate in candidates.into_iter().take(MAX_CANDIDATES) {
@@ -1483,8 +1490,9 @@ fn handle_request_with(
                     continue;
                 }
                 let selection_token = token_store.issue_kind(candidate.id.clone(), &origin, GrantKind::Item(kind))?;
+                let linked_login = linked.get(&candidate.id).cloned();
                 choices.push(CredentialChoice { id: candidate.id, title: candidate.title, username: candidate.username, selection_token, related: false, passkey: false, most_used: false, color: candidate.color, site: None,
-                    preview: if kind == ItemKind::Profile { candidate.preview } else { None } });
+                    preview: if kind == ItemKind::Profile { candidate.preview } else { None }, linked_login });
             }
             Ok(ok_response(request.request_id, Some(choices), None))
         }
@@ -1701,7 +1709,7 @@ fn handle_request_with(
                         else { grants.issue(candidate.id.clone(), &origin)? };
                     grants.grants.get_mut(&token).expect("issued update grant").password_hash = Some(hash);
                     let site = if related { candidate.site } else { None };
-                    choices.push(CredentialChoice { id: candidate.id, title: candidate.title, username: candidate.username, selection_token: token, related, passkey: false, most_used: false, color: None, site, preview: None });
+                    choices.push(CredentialChoice { id: candidate.id, title: candidate.title, username: candidate.username, selection_token: token, related, passkey: false, most_used: false, color: None, site, preview: None, linked_login: None });
                 }
                 (!choices.is_empty()).then_some(choices)
             } else { None };
@@ -2902,6 +2910,9 @@ mod tests {
                 vec![LoginCandidate { id: "code-1".into(), title: "Copy".into(), username: "me".into(), related: false, passkey: false, color: None, site: None, preview: None }]
             } else { Vec::new() })
         }
+        fn linked_code_logins(&self, origin: &str) -> BTreeMap<String, String> {
+            if origin == "https://copy.example" { BTreeMap::from([("code-1".to_owned(), "me".to_owned())]) } else { BTreeMap::new() }
+        }
         fn load_item(&self, kind: ItemKind, id: &str, _: &str) -> Result<Option<FilledItem>, BrowserIpcError> {
             Ok((kind == ItemKind::Code && id == "code-1").then(|| FilledItem { id: id.into(), kind, card: None, profile: None,
                 code: Some(CodeValue { value: "731942".into(), seconds_left: 17 }), cvv_token: None }))
@@ -2977,6 +2988,20 @@ mod tests {
         *provider.write().unwrap() = None;
         let locked = handle_request(copy_request("https://copy.example", "copy-login", &"0".repeat(64), None), &provider, &grants).unwrap();
         assert_eq!(locked.status, "locked");
+    }
+
+    #[test]
+    fn a_code_linked_to_the_sites_login_names_that_login() {
+        let provider: RwLock<Option<Arc<dyn BrowserCredentialProvider>>> = RwLock::new(Some(Arc::new(CopyProvider)));
+        let grants = Mutex::new(SelectionGrants::default());
+        let listed = |origin: &str, kind: ItemKind| {
+            let mut query = request(BrowserAction::QueryItems, None, None);
+            query.origin = origin.into();
+            query.kind = Some(kind);
+            serde_json::to_value(handle_request(query, &provider, &grants).unwrap()).unwrap()
+        };
+        assert_eq!(listed("https://copy.example", ItemKind::Code)["credentials"][0]["linkedLogin"], "me");
+        assert!(listed("https://other.example", ItemKind::Code)["credentials"][0].get("linkedLogin").is_none(), "only for this site");
     }
 
     #[test]

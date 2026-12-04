@@ -189,6 +189,11 @@ impl BrowserCredentialProvider for VaultBrowserProvider {
         item_usage::most_used(vault.connection(), activity::now_millis() as i64).unwrap_or_default()
     }
 
+    fn linked_code_logins(&self, origin: &str) -> std::collections::BTreeMap<String, String> {
+        let Ok(app) = self.state.lock() else { return Default::default() };
+        app.unlocked.as_ref().and_then(|vault| vault.browser_linked_codes(origin).ok()).unwrap_or_default()
+    }
+
     fn record_login_use(&self, id: &str) {
         if let Ok(mut app) = self.state.lock()
             && let Some(vault) = app.unlocked.as_mut()

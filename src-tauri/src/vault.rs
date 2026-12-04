@@ -2500,14 +2500,31 @@ impl UnlockedVault {
         Ok(self.entry_of_type(id, "AUTOFILL")?.map(|entry| profile_of(&entry)))
     }
 
-    /// "codes": authenticator codes as (id, service, account). Without `all`, only codes whose
-    /// service names the site, whose site list includes it, or whose account is a login saved for
-    /// it. Matches come first either way.
+    /// Codes linked to a login saved for `origin` (its `linkedAuthenticatorId`), as code id to that
+    /// login's account name. A code linked from two logins keeps the first. The extension puts these
+    /// first, and the one for the account used on the previous page before them all.
+    pub fn browser_linked_codes(&self, origin: &str) -> Result<BTreeMap<String, String>, VaultError> {
+        let logins: BTreeSet<String> = self.matching_logins(origin)?.into_iter().map(|(id, _, _)| id).collect();
+        let mut linked = BTreeMap::new();
+        for entry in self.entries_of_type("PASSWORD")? {
+            let (Some(id), Some(code)) = (entry["id"].as_str(), entry["linkedAuthenticatorId"].as_str()) else { continue };
+            if !code.is_empty() && logins.contains(id) {
+                linked.entry(code.to_owned()).or_insert_with(|| entry["primaryValue"].as_str().unwrap_or("").to_owned());
+            }
+        }
+        Ok(linked)
+    }
+
+    /// "codes": authenticator codes as (id, service, account). Without `all`, only codes linked to a
+    /// login saved for the site, whose service names the site, whose site list includes it, or whose
+    /// account is a login saved for it. Linked codes come first, then the other matches, either way.
     pub fn browser_codes(&self, origin: &str, all: bool) -> Result<Vec<(String, String, String)>, VaultError> {
         let label = site_label(origin);
+        let linked = self.browser_linked_codes(origin)?;
         let usernames: Vec<String> = self.matching_logins(origin)?.into_iter()
             .map(|(_, _, username)| username.trim().to_lowercase()).filter(|name| !name.is_empty()).collect();
-        let mut codes: Vec<(bool, String, String, String)> = self.entries_of_type("AUTHENTICATOR")?.iter().filter_map(|entry| {
+        // Rank 0: linked to this site's login; 1: another match; 2: listed only with `all`.
+        let mut codes: Vec<(u8, String, String, String)> = self.entries_of_type("AUTHENTICATOR")?.iter().filter_map(|entry| {
             let title = entry["title"].as_str().unwrap_or("").to_owned();
             let account = entry["primaryValue"].as_str().unwrap_or("").to_owned();
             let service = squash(&title);
@@ -2517,10 +2534,11 @@ impl UnlockedVault {
             let listed = entry["autofillOrigins"].as_str().unwrap_or("")
                 .split([',', ' ', '\n']).any(|site| browser::stored_login_origin(site.trim()).as_deref() == Some(origin));
             let same_account = !account.trim().is_empty() && usernames.contains(&account.trim().to_lowercase());
-            let matched = named || listed || same_account;
-            (matched || all).then(|| Some((matched, entry["id"].as_str()?.to_owned(), title, account)))?
+            let id = entry["id"].as_str()?;
+            let rank = if linked.contains_key(id) { 0 } else if named || listed || same_account { 1 } else { 2 };
+            (rank < 2 || all).then(|| (rank, id.to_owned(), title, account))
         }).collect();
-        codes.sort_by(|left, right| right.0.cmp(&left.0).then_with(|| left.2.to_lowercase().cmp(&right.2.to_lowercase())));
+        codes.sort_by(|left, right| left.0.cmp(&right.0).then_with(|| left.2.to_lowercase().cmp(&right.2.to_lowercase())));
         Ok(codes.into_iter().map(|(_, id, title, account)| (id, title, account)).collect())
     }
 
@@ -4019,6 +4037,18 @@ mod tests {
         let all = vault.browser_codes("https://github.com", true).unwrap();
         assert_eq!(all.len(), 3);
         assert_eq!(all[0].0, named["id"].as_str().unwrap(), "matches first");
+        // A code linked to the site's login comes first, before codes matched by name or account,
+        // even when its own name says nothing about the site.
+        let linked = vault.save_entry(serde_json::json!({"type": "AUTHENTICATOR", "title": "Zeta key", "primaryValue": "",
+            "secondaryValue": "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"})).unwrap();
+        let linked_id = linked["id"].as_str().unwrap();
+        vault.save_entry(serde_json::json!({"type": "PASSWORD", "title": "Mail 2", "primaryValue": "second@example.com",
+            "secondaryValue": "pw", "tertiaryValue": "https://mail.example.org", "linkedAuthenticatorId": linked_id})).unwrap();
+        assert_eq!(ids(vault.browser_codes("https://mail.example.org", false).unwrap()), vec![linked_id, by_account["id"].as_str().unwrap()]);
+        assert_eq!(vault.browser_linked_codes("https://mail.example.org").unwrap(),
+            BTreeMap::from([(linked_id.to_owned(), "second@example.com".to_owned())]));
+        assert!(vault.browser_linked_codes("https://github.com").unwrap().is_empty(), "linked to another site's login");
+        assert_eq!(vault.browser_codes("https://github.com", true).unwrap().len(), 4);
         let code = vault.browser_code(named["id"].as_str().unwrap(), 59).unwrap().unwrap();
         assert_eq!((code.value.as_str(), code.seconds_left), ("287082", 1));
 

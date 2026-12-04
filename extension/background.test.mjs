@@ -874,6 +874,24 @@ test("Most used: a login the app marks keeps the mark in the page's list, and on
     { id: "c", title: "Old app", username: "carol" }]));
 });
 
+test("codes linked to this site's logins come first, the one for the account in use before them all", async () => {
+  const state = await worker((request) => request.action === "status" ? { status: "ok", features: ALL_FEATURES }
+    : request.action === "query_items" ? { status: "ok", credentials: [
+      // The app lists linked codes first; "Zeta" names no account, so only its link ties it to Bob.
+      { id: "alice-linked", title: "Example", username: "alice", selectionToken: "k1", linkedLogin: "alice@example.com" },
+      { id: "bob-linked", title: "Zeta", username: "", selectionToken: "k2", linkedLogin: "Bob@Example.com" },
+      { id: "bob-named", title: "Example", username: "bob@example.com", selectionToken: "k3" },
+      { id: "other", title: "Example", username: "carol", selectionToken: "k4" }] }
+    : { status: "ok" });
+  const ids = async (url) => Array.from((await state.send({ action: "inline_items", kind: "code" }, page(url))).items, (item) => item.id);
+  assert.deepEqual(await ids("https://example.com/otp"), ["alice-linked", "bob-linked", "bob-named", "other"], "linked codes first");
+  assert.equal((await state.send({ action: "remember_username", username: "bob@example.com" }, page())).status, "ok");
+  assert.deepEqual(await ids("https://example.com/otp"), ["bob-linked", "alice-linked", "bob-named", "other"],
+    "the code linked to the account in use leads, even over a code named after that account");
+  const listed = await state.send({ action: "inline_items", kind: "code" }, page("https://example.com/otp"));
+  assert.equal(JSON.stringify(listed).includes("linkedLogin"), false, "the page never sees which login links a code");
+});
+
 test("two-step sign-in: the account from the first page leads the list and names a password-only save", async () => {
   const state = await worker((request) => request.action === "status" ? { status: "ok", features: ALL_FEATURES }
     : request.action === "query_credentials" ? { status: "ok", credentials: [

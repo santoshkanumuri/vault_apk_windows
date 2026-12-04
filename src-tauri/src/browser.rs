@@ -239,6 +239,10 @@ pub struct CredentialChoice {
     /// for the focused field (as the browser's own Autofill does). Older extensions ignore it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub preview: Option<ProfileDetails>,
+    /// Codes only: linked to a login saved for this site; the value is that login's account name
+    /// ("" when it has none). The extension lists linked codes first. Older extensions ignore it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub linked_login: Option<String>,
 }
 
 #[derive(Debug, Deserialize, Serialize)]
@@ -847,7 +851,7 @@ mod tests {
             id: "record-1".to_owned(),
             title: "Work".to_owned(),
             username: "user@example.com".to_owned(),
-            selection_token: "one-time-token".to_owned(), related: false, passkey: false, most_used: false, color: None, site: None, preview: None }];
+            selection_token: "one-time-token".to_owned(), related: false, passkey: false, most_used: false, color: None, site: None, preview: None, linked_login: None }];
         let json = serde_json::to_value(choices).unwrap();
         assert!(json[0].get("password").is_none());
 
