@@ -1,9 +1,9 @@
-import { useMemo, useRef, useState, useEffect, type FormEvent } from "react";
-import { CopyPlus, FileText, Folder, Pencil, Plus, Save, SearchX, Trash2, X } from "lucide-react";
+import { useMemo, useRef, useState, type FormEvent } from "react";
+import { CopyPlus, FileText, Folder, Pencil, Plus, SearchX, Trash2, X } from "lucide-react";
 import { Button, IconButton } from "../../components/Button";
 import { Avatar, EmptyState } from "../../components/Display";
 import { CopyButton } from "../../components/DetailField";
-import { Checkbox, TextField } from "../../components/Field";
+import { TextField } from "../../components/Field";
 import { ListRow, useNewIds } from "../../components/ListRow";
 import { Spinner } from "../../components/Spinner";
 import { StatusBanner } from "../../components/Status";
@@ -16,7 +16,9 @@ import { foldersFor, sortItems, type SortMode } from "../../lib/entries";
 import { formatDateTime, relativeTime } from "../../lib/format";
 import { deleteMessage, restoreDeleted } from "../../lib/trash";
 import { FolderDialog } from "../FolderDialog";
-import { useUnsavedGuard } from "../items/ItemEditor";
+import { FolderChecks, useSaveShortcut, useUnsavedGuard } from "../items/ItemEditor";
+import { FormActions, FormSection, MoreDetails } from "../../components/FormParts";
+import { itemFormText } from "../../text/item-form";
 import { AddButton, FolderPicker, SortPicker } from "../items/Toolbar";
 import { TopbarTools } from "../../app/topbar";
 import { searchText } from "../../text/search";
@@ -173,18 +175,16 @@ export function NoteEditorPage({ id }: { id?: string }) {
   const [noteDoc, setNoteDoc] = useState<RichDocument>(opened.document);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [tried, setTried] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(() => initial.groupIds.length > 0);
   const form = useRef<HTMLFormElement>(null);
   const dirty = JSON.stringify(draft) !== JSON.stringify(initial) || !sameDocument(noteDoc, opened.document);
   useUnsavedGuard(dirty && !busy);
+  useSaveShortcut(form);
   const folders = foldersFor(groups, "NOTE");
-
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") { event.preventDefault(); form.current?.requestSubmit(); }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  // Problems show once Save has been pressed, and each clears as soon as it's fixed.
+  const titleProblem = tried && !draft.title.trim() ? itemFormText.addTitle : undefined;
+  const bodyProblem = tried && !plainText(noteDoc).trim() ? itemFormText.writeSomething : undefined;
 
   const save = async (event: FormEvent) => {
     event.preventDefault();
@@ -196,7 +196,11 @@ export function NoteEditorPage({ id }: { id?: string }) {
       return;
     }
     const [body, rich] = fields;
-    if (!draft.title.trim() || !plainText(noteDoc).trim()) { setError(codeText.addATitleAndSomeText); return; }
+    setTried(true);
+    if (!draft.title.trim() || !plainText(noteDoc).trim()) {
+      window.setTimeout(() => (form.current?.querySelector<HTMLElement>("[aria-invalid=true]") ?? form.current?.querySelector<HTMLElement>("[contenteditable=true]"))?.focus(), 0);
+      return;
+    }
     setBusy(true); setError("");
     try {
       const saved = await api.saveNote({ id: existing?.id, title: draft.title.trim(), body, groupIds: draft.groupIds, rich });
@@ -216,24 +220,20 @@ export function NoteEditorPage({ id }: { id?: string }) {
 
   return (
     <div className="page page-narrow">
-      <form ref={form} className="card card-padded form-stack" onSubmit={(event) => void save(event)} noValidate>
+      <form ref={form} className="fp-form" onSubmit={(event) => void save(event)} noValidate aria-busy={busy}>
         {error && <StatusBanner kind="error">{error}</StatusBanner>}
-        <TextField label={strings.title} value={draft.title} onValue={(title) => setDraft((current) => ({ ...current, title }))} maxLength={500} autoFocus={!existing} required />
-        <FormattingNotice source={opened.source} editing />
-        <RichNoteEditor label={strings.note} initial={opened.document} onChange={setNoteDoc} />
+        <FormSection title={itemFormText.noteSection}>
+          <TextField label={itemFormText.noteTitle} value={draft.title} onValue={(title) => setDraft((current) => ({ ...current, title }))} error={titleProblem} maxLength={500} autoFocus={!existing} required />
+          <FormattingNotice source={opened.source} editing />
+          <RichNoteEditor label={strings.note} initial={opened.document} onChange={setNoteDoc} />
+          {bodyProblem && <StatusBanner kind="error">{bodyProblem}</StatusBanner>}
+        </FormSection>
         {folders.length > 0 && (
-          <fieldset className="fieldset">
-            <legend>{strings.folders}</legend>
-            <div className="check-grid">
-              {folders.map((folder) => <Checkbox key={folder.id} label={folder.name} checked={draft.groupIds.includes(folder.id)}
-                onChange={(checked) => setDraft((current) => ({ ...current, groupIds: checked ? [...current.groupIds, folder.id] : current.groupIds.filter((value) => value !== folder.id) }))} />)}
-            </div>
-          </fieldset>
+          <MoreDetails open={moreOpen} onOpen={setMoreOpen} hint={itemFormText.moreHint([itemFormText.folders])}>
+            <FolderChecks folders={folders} chosen={draft.groupIds} onChange={(groupIds) => setDraft((current) => ({ ...current, groupIds }))} />
+          </MoreDetails>
         )}
-        <div className="form-actions">
-          <Button variant="ghost" onClick={() => void router.back()} disabled={busy}>{strings.cancel}</Button>
-          <Button variant="primary" type="submit" icon={Save} busy={busy}>{strings.saveNote}</Button>
-        </div>
+        <FormActions saveLabel={strings.saveNote} busy={busy} onCancel={() => void router.back()} />
       </form>
     </div>
   );

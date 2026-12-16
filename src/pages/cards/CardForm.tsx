@@ -1,8 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent, type KeyboardEvent } from "react";
-import { Check, ChevronRight, TriangleAlert } from "lucide-react";
-import { Button } from "../../components/Button";
+import { Check, TriangleAlert } from "lucide-react";
 import { CardColorPicker } from "../../components/CardColorPicker";
-import { Kbd } from "../../components/Display";
+import { FormActions, FormLabel, FormSection, MoreDetails } from "../../components/FormParts";
 import { Checkbox, PasswordField, Segmented, TextArea, TextField } from "../../components/Field";
 import { StatusBanner } from "../../components/Status";
 import { useToast } from "../../app/toast";
@@ -10,7 +9,7 @@ import { useVault } from "../../app/vault";
 import { DEFAULT_CARD_COLOR, css, toHex, usedColors } from "../../lib/cardColors";
 import { networkMark } from "../../lib/cardFace";
 import { checkCard, draftNetwork, hasProblems, networkFieldOpen, suggestedName, typeCode, type CardDraft } from "../../lib/cardForm";
-import { detectNetwork, expiryEnd, expiryState, groupDigits, networkKey, networkWord, parseExpiry, securityCodeLength, typeExpiry } from "../../lib/cardRules";
+import { detectNetwork, expiryState, groupDigits, networkKey, networkWord, parseExpiry, securityCodeLength, typeExpiry } from "../../lib/cardRules";
 import { foldersFor } from "../../lib/entries";
 import { cx } from "../../lib/format";
 import { strings } from "../../strings";
@@ -195,8 +194,7 @@ export function CardForm({ draft, onDraft, layout, now, persist, onCancel, previ
           <StatusBanner kind="warning" title={text.detailsLookOff(checks.warnings.length)}>{text.fixOrSave(checks.warnings.length)}</StatusBanner>
         )}
 
-        <fieldset className="cf-section">
-          <legend className="cf-section-title">{f.detailsSection}</legend>
+        <FormSection title={f.detailsSection}>
           <div className={cx("field", numberError && "has-error")}>
             <div className="field-label-row"><label htmlFor={numberId}>{text.cardNumber}</label></div>
             <div className="cf-number">
@@ -217,14 +215,13 @@ export function CardForm({ draft, onDraft, layout, now, persist, onCancel, previ
               trailing={keepingCode && draft.id ? <button type="button" className="link-button" disabled={revealing} onClick={() => void showSavedCode()}>{cardCodeText.showSaved}</button> : undefined} />
           </div>
           <TextField label={text.nameOnCard} value={draft.holder} onValue={(value) => onDraft({ holder: value })} autoComplete="off" spellCheck={false} autoCapitalize="words" maxLength={100} />
-        </fieldset>
+        </FormSection>
 
-        <fieldset className="cf-section">
-          <legend className="cf-section-title">{f.lookSection}</legend>
+        <FormSection title={f.lookSection}>
           <TextField label={text.cardName} value={draft.title} onValue={(value) => onDraft({ title: value })} placeholder={suggestion ?? text.cardNamePlaceholder}
             hint={suggestion ? f.cardNameHint(suggestion) : f.cardNameHintPlain} autoComplete="off" maxLength={300} />
           <div className="field">
-            <div className="field-label-row"><span className="cf-label" id={typeLabelId}>{text.type}</span></div>
+            <FormLabel id={typeLabelId}>{text.type}</FormLabel>
             <Segmented label={text.type} value={draft.kind} onChange={(kind) => onDraft({ kind })} options={[{ value: "CREDIT", label: text.credit }, { value: "DEBIT", label: text.debit }]} />
           </div>
           {showNetworkField ? (
@@ -236,7 +233,7 @@ export function CardForm({ draft, onDraft, layout, now, persist, onCancel, previ
               ) : undefined} />
           ) : (
             <div className="field">
-              <div className="field-label-row"><span className="cf-label">{text.network}</span></div>
+              <FormLabel>{text.network}</FormLabel>
               <div className="cf-network">
                 {word ? <>
                   <MarkPlate network={network} />
@@ -259,14 +256,9 @@ export function CardForm({ draft, onDraft, layout, now, persist, onCancel, previ
             <button type="button" className="link-button cw-more-colors" aria-expanded={draft.moreColors} onClick={() => onDraft({ moreColors: !draft.moreColors })}>{draft.moreColors ? text.fewerColors : text.moreColors}</button>
             {draft.moreColors && <CardColorPicker value={draft.color} onChange={(value) => onDraft({ color: value })} used={usedColors(otherColors)} title={face.title} lastDigits={draft.number.slice(-4)} />}
           </fieldset>
-        </fieldset>
+        </FormSection>
 
-        <details className="cf-more" open={draft.moreOpen} onToggle={(event) => { const open = event.currentTarget.open; if (open !== draft.moreOpen) onDraft({ moreOpen: open }); }}>
-          <summary>
-            <ChevronRight className="cf-more-chevron" aria-hidden="true" />
-            <span className="cf-more-text"><strong>{f.moreDetails}</strong><span>{f.moreDetailsHint}</span></span>
-          </summary>
-          <div className="cf-more-body">
+        <MoreDetails open={draft.moreOpen} onOpen={(open) => onDraft({ moreOpen: open })} hint={f.moreDetailsHint}>
             <TextArea label={strings.notes} value={draft.notes} onValue={(value) => onDraft({ notes: value })} rows={3} />
             <TextField label={strings.tags} value={draft.tags} onValue={(value) => onDraft({ tags: value })} placeholder={strings.workTravel} hint={strings.separateWithCommas} />
             {folders.length > 0 && (
@@ -279,14 +271,9 @@ export function CardForm({ draft, onDraft, layout, now, persist, onCancel, previ
               </fieldset>
             )}
             <Checkbox label={strings.favorite} checked={draft.favorite} onChange={(value) => onDraft({ favorite: value })} />
-          </div>
-        </details>
+          </MoreDetails>
 
-        <div className="form-actions cf-actions">
-          <span className="push-start cw-save-keys"><Kbd>Ctrl</Kbd><Kbd>S</Kbd> {text.savesWith}</span>
-          <Button variant="ghost" onClick={onCancel} disabled={busy}>{text.cancel}</Button>
-          <Button variant="primary" type="submit" icon={Check} busy={busy}>{draft.id ? f.saveChanges : text.saveCard}</Button>
-        </div>
+        <FormActions saveLabel={draft.id ? f.saveChanges : text.saveCard} busy={busy} onCancel={onCancel} />
       </form>
     </div>
   );
