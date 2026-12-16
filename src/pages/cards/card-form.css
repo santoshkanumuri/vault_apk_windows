@@ -16,11 +16,7 @@
   .cf-page > .cf-preview { position: static; }
 }
 
-/* Sections: a small heading and the fields under it, with room between. */
-.cf-section { min-width: 0; margin: 0; padding: 0; border: 0; display: grid; gap: var(--s3); }
-.cf-section + .cf-section { padding-top: var(--s4); border-top: 1px solid var(--hairline); }
-.cf-section-title { padding: 0; margin-bottom: 2px; color: var(--muted); font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
-.cf-label { font-size: 13px; font-weight: 600; color: var(--text); }
+/* Sections, More details and the Save bar come from components/form-parts.css. */
 .cf-form .segmented { justify-self: start; min-width: 200px; }
 .cf-form .segmented button { min-height: 34px; }
 .cf-expiry-row { align-items: start; }
@@ -54,34 +50,19 @@
 .cf-swatch.cw-swatch:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .cf-swatch:hover > span { box-shadow: inset 0 0 0 1px rgb(0 0 0 / .2), 0 0 0 3px var(--hover); }
 
-/* More details: one row that opens. */
-.cf-more { border-top: 1px solid var(--hairline); padding-top: var(--s3); }
-.cf-more > summary { list-style: none; display: flex; align-items: center; gap: 10px; min-height: 44px; margin: 0 -8px; padding: 4px 8px; border-radius: var(--r-control); cursor: pointer; }
-.cf-more > summary::-webkit-details-marker { display: none; }
-.cf-more > summary:hover { background: var(--hover); }
-.cf-more > summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 0; }
-.cf-more-chevron { width: 18px; height: 18px; flex: none; color: var(--muted); transition: transform var(--t-fast) var(--ease); }
-.cf-more[open] .cf-more-chevron { transform: rotate(90deg); }
-.cf-more-text { display: grid; gap: 1px; }
-.cf-more-text strong { font-weight: 600; font-size: 13.5px; }
-.cf-more-text span { color: var(--muted); font-size: 12.5px; }
-.cf-more-body { display: grid; gap: var(--s4); padding-top: var(--s3); }
-
-/* Save stays in reach at the bottom. The panel's version lines up with the panel's padding. */
-.cf-actions { position: sticky; bottom: 0; z-index: 1; padding: 10px 0 14px; background: var(--surface); }
-.cf-panel .cf-actions { margin: 0 -16px -18px; padding: 10px 16px 14px; }
-.cf-page .cf-actions { background: var(--bg); }
+/* The Save bar: the panel's lines up with the panel's padding; the page's sits on the page. */
+.cf-panel .fp-actions { margin: 0 -16px -18px; padding: 10px 16px 14px; background: var(--surface); }
+.cf-page .fp-actions { background: var(--bg); }
 
 /* Large text: the expiry and the code stack, the mark steps out of the way. */
 @media (max-width: 460px) { .cf-expiry-row { grid-template-columns: minmax(0, 1fr); } }
 
 @media (prefers-reduced-motion: reduce) {
-  .cf-number-mark, .cf-more-chevron { transition: none; }
+  .cf-number-mark { transition: none; }
 }
 @media (forced-colors: active) {
   .cf-plate { forced-color-adjust: none; border: 1px solid CanvasText; }
   .cf-network { border-color: CanvasText; }
   .cf-swatch > span { forced-color-adjust: none; border: 1px solid CanvasText; }
   .cf-swatch.cw-swatch[aria-checked="true"] { outline: 3px solid Highlight; }
-  .cf-more > summary:focus-visible { outline: 2px solid Highlight; }
 }

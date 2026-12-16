@@ -1,0 +1,33 @@
+/* The shared pieces of the add and edit forms (FormParts.tsx). fp- is the form; each form adds its own fields. */
+
+/* A form on its page: one column, the width the card form uses. */
+.fp-form { min-width: 0; max-width: 580px; margin: 0 auto; display: grid; gap: var(--s4); }
+
+/* Sections: a small heading and the fields under it, with room between. */
+.fp-section { min-width: 0; margin: 0; padding: 0; border: 0; display: grid; gap: var(--s3); }
+.fp-section + .fp-section { padding-top: var(--s4); border-top: 1px solid var(--hairline); }
+.fp-section-title { padding: 0; margin-bottom: 2px; color: var(--muted); font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+.fp-label { font-size: 13px; font-weight: 600; color: var(--text); }
+
+/* More details: one row that opens. */
+.fp-more { border-top: 1px solid var(--hairline); padding-top: var(--s3); }
+.fp-more > summary { list-style: none; display: flex; align-items: center; gap: 10px; min-height: 44px; margin: 0 -8px; padding: 4px 8px; border-radius: var(--r-control); cursor: pointer; }
+.fp-more > summary::-webkit-details-marker { display: none; }
+.fp-more > summary:hover { background: var(--hover); }
+.fp-more > summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 0; }
+.fp-more-chevron { width: 18px; height: 18px; flex: none; color: var(--muted); transition: transform var(--t-fast) var(--ease); }
+.fp-more[open] .fp-more-chevron { transform: rotate(90deg); }
+.fp-more-text { display: grid; gap: 1px; }
+.fp-more-text strong { font-weight: 600; font-size: 13.5px; }
+.fp-more-text span { color: var(--muted); font-size: 12.5px; }
+.fp-more-body { display: grid; gap: var(--s4); padding-top: var(--s3); }
+/* A fold inside a section (code settings): no rule above it. */
+.fp-section .fp-more { border-top: 0; padding-top: 0; }
+
+/* Save stays in reach at the bottom. */
+.fp-actions { position: sticky; bottom: 0; z-index: 1; padding: 10px 0 14px; background: var(--bg); }
+.fp-save-keys { color: var(--muted); font-size: 12px; }
+.fp-save-keys .kbd { margin: 0 1px; }
+
+@media (prefers-reduced-motion: reduce) { .fp-more-chevron { transition: none; } }
+@media (forced-colors: active) { .fp-more > summary:focus-visible { outline: 2px solid Highlight; } }
