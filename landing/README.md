@@ -107,13 +107,16 @@ After you add or change a question, rebuild the FAQPage structured data (see [Se
 | `features/index.html` | The hub: one live example (the same login on the phone, the PC and in the browser) and one entry per page. |
 | `features/android/`, `features/windows/`, `features/extension/`, `features/setup-and-sync/` | One page each. A page keeps its own styles and scripts in its folder (`android.css`, `android.js`, and so on). |
 | `features/mock.css` | The shared kit. `fp-` classes lay out every features page; `mk-` classes draw the apps; `mi-` classes are the icons. |
+| `features/tabs.css`, `features/tabs.js` | One screen per page: the App and Page rows, and the Topic and Try tabs that show one example at a time. |
 | `features/mock.js` | The engine. It reads `data-` attributes and makes the mocks work: screens, tabs, sheets, copy, reveal, live authenticator codes, toasts. No dependencies, nothing stored, nothing sent. Page scripts can use `window.NuvoriMock`. |
 | `../scripts/check-feature-mocks.py` | Static checks for every features page (see [Check a features page](#check-a-features-page)). |
 | `../scripts/landing-mock.test.mjs` | Tests for the engine's codes, site initials and password generator. |
 
 ### Build a features page
 
-A page in `features/<name>/` links, in this order: `../../site.css?v=…`, `../mock.css?v=…`, its own CSS; and at the end of `<body>`: `../../site.js?v=…`, `../mock.js?v=…` (both `defer`), then its own script. It also needs everything in [Every new page needs](#every-new-page-needs), a `Features` crumb in its `BreadcrumbList`, and a run of `seo.py`.
+A page in `features/<name>/` links, in this order: `../../site.css?v=…`, `../mock.css?v=…`, `../tabs.css?v=…`, its own CSS; and at the end of `<body>`: `../../site.js?v=…`, `../mock.js?v=…` (both `defer`), its own script, then `../tabs.js?v=…`. It also needs everything in [Every new page needs](#every-new-page-needs), a `Features` crumb in its `BreadcrumbList`, and a run of `seo.py`.
+
+- **One screen.** Every features page, the hub included, has the same `nav.fp-nav` right after `.fp-head`: a row of links to each app (**App**) and, for an app with more than one page, a row of its pages (**Page**). Copy it from a page at the same depth, mark this page's link `aria-current="page"` and its app's link `aria-current="true"`. When you add a page, add its link to that block on every features page. On a page with an "On this page" list (`.fp-toc`), `tabs.js` turns the sections into a row of tabs (**Topic**) and the `.fp-demo` examples of the chosen section into a second row (**Try**), so one example shows at a time under the buttons, with **Previous** and **Next** below it. The address follows the example (`#passwords`, or the section's id when it has one example), and any id inside a section opens it. The labels are the `.fp-toc` link texts and each example's `h3`, so a new section or example needs no script change. Without JavaScript the page stays one long page.
 
 - **Layout.** `.fp` holds the page. `.fp-head` has the `h1` and `.fp-lead`; `.fp-toc` lists the sections. Each part of the page (setup, daily use, a screen) is a `.fp-section` with an `h2`. Each feature in it is a `.fp-demo`: `.fp-demo__intro` (an `h3` and what it is for), `.fp-demo__mock` (the mock) and `.fp-demo__parts` (a `dl.fp-parts`: the app's exact label, then a plain sentence on what it does). On wide screens a phone or watch sits beside the text; use `.fp-demo--wide` for a Windows window or a browser, which need the full width.
 - **A mock** is a `<figure class="mk" data-mk aria-label="Interactive example of Nuvori for Android, not the real app">` around one frame, with a `<figcaption class="mk-cap">` that says what it is and holds the **Start over** button (`data-reset`).
@@ -214,7 +217,7 @@ python scripts/landing/seo.py ..\card_app_windows --check  # changes nothing; ex
 - **Fonts.** Self-hosted in `assets/fonts/` (about 52 KB together), so no font service sees visitors. Every page preloads `atkinson-hyperlegible-next.woff2`. The `"Atkinson Fallback"` faces in `site.css` scale Arial per weight (size, ascent and descent measured from the font file), so text doesn't move when the font arrives (CLS 0).
 - **Hero.** No animation. The `h1` is plain text and is the LCP element.
 - **Images.** Screenshots and QR codes load lazily (`loading="lazy"`); QR codes sit in closed `<details>`, so they load only when opened.
-- After changing `site.css`, `site.js` or `faq/faq.js`, change their `?v=` in every page. After changing `features/mock.css` or `features/mock.js`, change their `?v=` in every page under `features/`.
+- After changing `site.css`, `site.js` or `faq/faq.js`, change their `?v=` in every page. After changing `features/mock.css`, `features/mock.js`, `features/tabs.css` or `features/tabs.js`, change their `?v=` in every page under `features/`.
 
 ### Off-site checklist (for the owner)
 

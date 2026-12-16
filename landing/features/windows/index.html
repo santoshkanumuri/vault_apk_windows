@@ -32,6 +32,7 @@
   <link rel="preload" href="../../assets/fonts/atkinson-hyperlegible-next.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="../../site.css?v=20261203">
   <link rel="stylesheet" href="../mock.css?v=20261203">
+  <link rel="stylesheet" href="../tabs.css?v=20261216">
   <link rel="stylesheet" href="windows.css?v=20261203">
   <script>
     document.documentElement.classList.add("js");
@@ -113,6 +114,27 @@
         <p class="fp-lead">Everything you do in Nuvori for Windows from day to day: unlocking, finding a login, copying a password or a code, adding and editing items, and keeping notes. Each example below is a mock you can press, with sample data, and every part is explained beside it.</p>
         <p class="fp-where">Setting up, pairing with your phone and backups are on <a href="../setup-and-sync/">Setup and sync</a>. Filling in your browser is on <a href="../extension/">the extension page</a>.</p>
       </header>
+      <nav class="fp-nav" aria-label="Features">
+        <div class="fp-nav__row">
+          <span class="fp-nav__label" id="fp-nav-apps-label">App</span>
+          <ul class="fp-bar fp-nav__apps" aria-labelledby="fp-nav-apps-label">
+            <li><a href="../">Overview</a></li>
+            <li><a href="../android/">Android</a></li>
+            <li><a href="./" aria-current="page">Windows</a></li>
+            <li><a href="../extension/">Browser extension</a></li>
+            <li><a href="../setup-and-sync/">Setup and sync</a></li>
+            <li><a href="../recovery-kit/">Recovery Kit</a></li>
+          </ul>
+        </div>
+        <div class="fp-nav__row">
+          <span class="fp-nav__label" id="fp-nav-pages-label">Page</span>
+          <ul class="fp-bar fp-bar--sub fp-nav__parts" aria-labelledby="fp-nav-pages-label">
+            <li><a href="./" aria-current="page">Everyday screens</a></li>
+            <li><a href="cards-and-care/">Cards and vault care</a></li>
+            <li><a href="settings/">Settings and other apps</a></li>
+          </ul>
+        </div>
+      </nav>
 
       <nav class="fp-toc" aria-labelledby="toc-h">
         <h2 id="toc-h">On this page</h2>
@@ -672,5 +694,6 @@
   <script src="../../site.js?v=20261123" defer></script>
   <script src="../mock.js?v=20261203" defer></script>
   <script src="windows.js?v=20261203" defer></script>
+  <script src="../tabs.js?v=20261216" defer></script>
 </body>
 </html>
