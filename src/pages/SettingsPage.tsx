@@ -20,7 +20,9 @@ import { DuplicatePasswordsSection } from "./DuplicatePasswords";
 import { useRouter } from "../app/router";
 import { ScreenCaptureRow } from "./ScreenCaptureRow";
 import { RECOVERY_KIT_SECTION, RecoveryKitRow } from "./RecoveryKit";
-import { autoLockChoices, clipboardChoices, usePreferences } from "../app/settings";
+import { clipboardChoices, usePreferences } from "../app/settings";
+import { AUTO_LOCK_CHOICES, choiceFor, settingFor } from "../lib/autoLock";
+import { autoLockText } from "../text/auto-lock";
 import { AccentPicker, AppearancePreview, SurfacePicker } from "../components/AppearancePicker";
 import { capInterval, confirmsFirst, DAY_MS, WEEK_MS } from "../lib/helloWindow";
 import { DEFAULT_ACCENT, DEFAULT_SURFACE, useTheme, type ThemePreference } from "../app/theme";
@@ -50,7 +52,8 @@ import { PasswordHealthSettingsGroup } from "./PasswordHealth";
 
 export function SettingsPage({ section }: { section?: string }) {
   const { preference, setPreference, resolved, accent, surface, pendingSync, setAppearance } = useTheme();
-  const { autoLockMinutes, setAutoLockMinutes, clipboardSeconds, setClipboardSeconds } = usePreferences();
+  const { autoLock, setAutoLock, clipboardSeconds, setClipboardSeconds } = usePreferences();
+  const autoLockChoice = choiceFor(autoLock);
   const { snapshot } = useVault();
   const router = useRouter();
   const toast = useToast();
@@ -89,9 +92,15 @@ export function SettingsPage({ section }: { section?: string }) {
         <QuickSearchRow />
         <AutoTypeRow />
         {build && <PasskeyProviderRow state={build.passkeyProvider} />}
-        <SettingsRow icon={Timer} title={strings.autoLock} description={strings.lockAfterThisLongWithoutMouse}
-          control={<select className="input select select-compact" aria-label={strings.autoLock} value={autoLockMinutes} onChange={(event) => { const value = Number(event.target.value); setAutoLockMinutes(value); toast.success(value ? codeText.autoLockAfterMin(value) : codeText.autoLockOff); }}>
-            {autoLockChoices.map((value) => <option key={value} value={value}>{value === 0 ? codeText.never : codeText.min(value)}</option>)}
+        <SettingsRow icon={Timer} title={strings.autoLock}
+          description={autoLockChoice === "never" ? autoLockText.descriptionNever : autoLockChoice === "windows" ? autoLockText.descriptionWindows : autoLockText.description}
+          control={<select className="input select select-compact" aria-label={strings.autoLock} value={autoLockChoice} onChange={(event) => {
+            const value = settingFor(event.target.value);
+            if (!value) return;
+            setAutoLock(value);
+            toast.success(value.minutes ? autoLockText.toastDelay(value.minutes) : value.withWindows ? autoLockText.toastWindows : autoLockText.toastNever);
+          }}>
+            {AUTO_LOCK_CHOICES.map((choice) => <option key={choice} value={choice}>{choice === "never" ? autoLockText.choiceNever : choice === "windows" ? autoLockText.choiceWindows : autoLockText.choiceDelay(Number(choice))}</option>)}
           </select>} />
         <SettingsRow icon={Clipboard} title={strings.clearCopiedSecrets}
           description={clipboardSeconds ? codeText.clearTheClipboardSAfterCopying(clipboardSeconds) : codeText.copiedSecretsStayOnTheClipboard}

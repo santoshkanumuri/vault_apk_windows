@@ -217,7 +217,7 @@ const mockBrowsers: MockBrowser[] = [
   { id: "thorium", name: "Thorium Nightly", family: "unknown", connected: false, askAtStart: true, lastSeen: null, registered: false },
 ];
 const mockAutoTypeState = { enabled: false, preset: "ctrl-shift-u", pressEnter: true };
-const mockAutoLock = { minutes: 15, saved: false };
+const mockAutoLock = { minutes: 15, withWindows: true, saved: false };
 /** "Allow screenshots of Nuvori" (screen_capture.rs); hidden from capture by default. */
 const mockScreenCapture = { allowed: false, thisRunOnly: false };
 const autoTypePresets = [{ id: "ctrl-alt-a", label: "Ctrl+Alt+A" }, { id: "ctrl-alt-k", label: "Ctrl+Alt+K" }, { id: "ctrl-shift-u", label: "Ctrl+Shift+U" }];
@@ -296,8 +296,8 @@ export async function mockInvoke(command: string, args: Record<string, unknown> 
       state.entries = []; state.notes = []; state.groups = []; state.passkeys = []; state.conflicts = []; state.sync.conflicts = 0; state.removedNotice = null;
       log("warning", "security", "Started fresh on this PC: deleted the vault without its password");
       return snapshot();
-    case "auto_lock_status": return { minutes: mockAutoLock.minutes, saved: mockAutoLock.saved };
-    case "set_auto_lock": mockAutoLock.minutes = Number(args.minutes) || 0; mockAutoLock.saved = true; return { minutes: mockAutoLock.minutes, saved: true };
+    case "auto_lock_status": return { ...mockAutoLock };
+    case "set_auto_lock": mockAutoLock.minutes = Number(args.minutes) || 0; mockAutoLock.withWindows = mockAutoLock.minutes > 0 || args.withWindows === true; mockAutoLock.saved = true; return { ...mockAutoLock };
     case "note_user_activity": return undefined;
     case "screen_capture_status": return { ...mockScreenCapture };
     case "set_screen_capture": mockScreenCapture.allowed = args.allowed === true; mockScreenCapture.thisRunOnly = false; log("info", "security", mockScreenCapture.allowed ? "Screenshots of Nuvori allowed" : "Nuvori hidden from screenshots again"); return { ...mockScreenCapture };

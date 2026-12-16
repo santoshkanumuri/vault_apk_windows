@@ -119,12 +119,14 @@ export function useLock() {
   const toast = useToast();
   return useCallback(async (options?: { force?: boolean; reason?: string }) => {
     if (!unlocked) return;
-    if (!options?.force && !(await router.root({ page: "home" }))) return;
+    // The page stays as it is, so the next unlock comes back to it (lib/lastScreen.ts).
+    if (!options?.force && !(await router.confirmLeave())) return;
     try {
       const next = await api.lockVault();
       clearClipboardNow();
-      router.reset();
+      // Locked first, so the page is gone before history resets and isn't remembered as Home.
       setSnapshot(next);
+      router.reset();
       toast.info(options?.reason ?? codeText.vaultLocked);
     } catch (error) {
       toast.error(error, codeText.couldnTLockTheVault);

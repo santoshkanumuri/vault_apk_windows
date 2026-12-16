@@ -5,10 +5,11 @@
 //! - Idle: a background thread locks the vault once nothing has counted as user activity for the
 //!   configured minutes. Activity is the app's windows reporting input (`note_user_activity`,
 //!   throttled by the page) and browser requests that a user started (a fill, a save).
-//! - Windows: the vault also locks when the Windows session locks (Win+L, lid, screen lock) and
-//!   when the PC goes to sleep or hibernates.
+//! - Windows: with a delay chosen, or with "When Windows locks", the vault also locks when the
+//!   Windows session locks (Win+L, lid, screen lock) and when the PC goes to sleep or hibernates.
+//!   "Never" (0 minutes, not with Windows) never locks by itself: only Lock, Quit or a restart do.
 //!
-//! The minutes are a device-only preference in `auto-lock.json` next to the vault. Older builds
+//! The choice is a device-only preference in `auto-lock.json` next to the vault. Older builds
 //! kept it in the main window's localStorage; until this file exists, the main window sends that
 //! value once (`saved` is false until then). The main window's own timer still runs as a second,
 //! weaker path.
@@ -25,7 +26,7 @@ use serde::Serialize;
 const SETTINGS_FILE: &str = "auto-lock.json";
 /// The main window's default before this setting moved to the backend.
 pub const DEFAULT_MINUTES: u32 = 15;
-/// The longest delay accepted (one day). 0 turns idle locking off; session lock and sleep still lock.
+/// The longest delay accepted (one day). 0 turns idle locking off.
 pub const MAX_MINUTES: u32 = 24 * 60;
 const TICK: Duration = Duration::from_secs(5);
 
@@ -51,19 +52,33 @@ impl Reason {
 #[serde(rename_all = "camelCase")]
 pub struct Status {
     pub minutes: u32,
+    /// Also locks when Windows locks or the PC sleeps. Always true with a delay; with 0 minutes,
+    /// true is "When Windows locks" and false is "Never".
+    pub with_windows: bool,
     /// False until a value was saved in the backend: the main window then sends its old one.
     pub saved: bool,
 }
 
-/// `{"minutes": n}`; anything else (or a value over `MAX_MINUTES`) is `None`.
-pub fn parse_settings(text: &str) -> Option<u32> {
-    let value = serde_json::from_str::<serde_json::Value>(text).ok()?;
-    let minutes = u32::try_from(value.get("minutes")?.as_u64()?).ok()?;
-    (minutes <= MAX_MINUTES).then_some(minutes)
+/// A delay always locks with Windows too; only 0 minutes can leave it out.
+pub fn normalize(minutes: u32, with_windows: Option<bool>) -> (u32, bool) {
+    (minutes, minutes > 0 || with_windows.unwrap_or(false))
 }
 
-pub fn settings_json(minutes: u32) -> String {
-    serde_json::json!({ "minutes": minutes }).to_string()
+/// `{"minutes": n, "withWindows": b}`. Without `withWindows` (older builds), 0 minutes is Never:
+/// the user chose Never, and Settings said it stays unlocked until they lock it. Anything else
+/// (or a value over `MAX_MINUTES`) is `None`.
+pub fn parse_settings(text: &str) -> Option<(u32, bool)> {
+    let value = serde_json::from_str::<serde_json::Value>(text).ok()?;
+    let minutes = u32::try_from(value.get("minutes")?.as_u64()?).ok()?;
+    let with_windows = match value.get("withWindows") {
+        None => None,
+        Some(flag) => Some(flag.as_bool()?),
+    };
+    (minutes <= MAX_MINUTES).then(|| normalize(minutes, with_windows))
+}
+
+pub fn settings_json(minutes: u32, with_windows: bool) -> String {
+    serde_json::json!({ "minutes": minutes, "withWindows": with_windows }).to_string()
 }
 
 /// Idle time since the last activity. The larger of the monotonic and the wall-clock time, so time
@@ -81,6 +96,7 @@ pub fn idle_expired(minutes: u32, idle: Duration) -> bool {
 
 struct Inner {
     minutes: u32,
+    with_windows: bool,
     saved: bool,
     last_activity: (Instant, SystemTime),
 }
@@ -100,37 +116,47 @@ impl AutoLock {
     pub fn new(directory: PathBuf) -> Arc<Self> {
         let file = directory.join(SETTINGS_FILE);
         let saved = std::fs::read_to_string(&file).ok().and_then(|text| parse_settings(&text));
+        let (minutes, with_windows) = saved.unwrap_or(normalize(DEFAULT_MINUTES, None));
         Arc::new(Self {
             file: Some(file),
-            inner: Mutex::new(Inner { minutes: saved.unwrap_or(DEFAULT_MINUTES), saved: saved.is_some(), last_activity: now() }),
+            inner: Mutex::new(Inner { minutes, with_windows, saved: saved.is_some(), last_activity: now() }),
         })
     }
 
     #[cfg(test)]
-    fn in_memory(minutes: u32) -> Self {
-        Self { file: None, inner: Mutex::new(Inner { minutes, saved: false, last_activity: now() }) }
+    fn in_memory(minutes: u32, with_windows: Option<bool>) -> Self {
+        let (minutes, with_windows) = normalize(minutes, with_windows);
+        Self { file: None, inner: Mutex::new(Inner { minutes, with_windows, saved: false, last_activity: now() }) }
     }
 
     pub fn status(&self) -> Status {
         let inner = self.inner.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-        Status { minutes: inner.minutes, saved: inner.saved }
+        Status { minutes: inner.minutes, with_windows: inner.with_windows, saved: inner.saved }
     }
 
-    /// Saves a new delay. A value that can't be saved still applies until the app closes.
-    pub fn set_minutes(&self, minutes: u32) -> Result<Status, String> {
+    /// True when a Windows lock or sleep should lock the vault: never with "Never".
+    pub fn locks_with_windows(&self) -> bool {
+        self.inner.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).with_windows
+    }
+
+    /// Saves a new choice. `with_windows` left out keeps the older meaning: a delay locks with
+    /// Windows, 0 is Never. A value that can't be saved still applies until the app closes.
+    pub fn set_minutes(&self, minutes: u32, with_windows: Option<bool>) -> Result<Status, String> {
         if minutes > MAX_MINUTES {
             return Err("Choose a shorter auto-lock delay".to_owned());
         }
+        let (minutes, with_windows) = normalize(minutes, with_windows);
         {
             let mut inner = self.inner.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
             inner.minutes = minutes;
+            inner.with_windows = with_windows;
             inner.saved = true;
             inner.last_activity = now();
         }
         if let Some(file) = &self.file {
             file.parent()
                 .map_or(Ok(()), std::fs::create_dir_all)
-                .and_then(|()| std::fs::write(file, settings_json(minutes)))
+                .and_then(|()| std::fs::write(file, settings_json(minutes, with_windows)))
                 .map_err(|_| "The auto-lock setting could not be saved".to_owned())?;
         }
         Ok(self.status())
@@ -160,8 +186,9 @@ impl AutoLock {
         }
     }
 
-    /// Starts the idle timer, and on Windows the session lock and sleep watcher. `is_unlocked`
-    /// answers `None` when it can't tell right now; `lock` locks the vault (and may block).
+    /// Starts the idle timer, and on Windows the session lock and sleep watcher, which locks only
+    /// while `locks_with_windows`. `is_unlocked` answers `None` when it can't tell right now;
+    /// `lock` locks the vault (and may block).
     pub fn start(
         self: &Arc<Self>,
         is_unlocked: impl Fn() -> Option<bool> + Send + 'static,
@@ -178,7 +205,14 @@ impl AutoLock {
             }
         });
         #[cfg(windows)]
-        session::watch(move |reason| lock(reason));
+        {
+            let watcher = Arc::clone(self);
+            session::watch(move |reason| {
+                if watcher.locks_with_windows() {
+                    lock(reason);
+                }
+            });
+        }
         #[cfg(not(windows))]
         drop(lock);
     }
@@ -286,10 +320,17 @@ mod tests {
 
     #[test]
     fn settings_parse_and_reject_bad_values() {
-        assert_eq!(parse_settings(&settings_json(5)), Some(5));
-        assert_eq!(parse_settings(r#"{"minutes":0}"#), Some(0));
-        assert_eq!(parse_settings(r#"{"minutes":1440}"#), Some(1440));
-        for text in ["", "not json", "{}", r#"{"minutes":-1}"#, r#"{"minutes":1441}"#, r#"{"minutes":"5"}"#, r#"{"minutes":2.5}"#] {
+        assert_eq!(parse_settings(&settings_json(5, true)), Some((5, true)));
+        assert_eq!(parse_settings(&settings_json(0, true)), Some((0, true)), "When Windows locks");
+        assert_eq!(parse_settings(&settings_json(0, false)), Some((0, false)), "Never");
+        // Older files had no withWindows: a delay locks with Windows, 0 is Never.
+        assert_eq!(parse_settings(r#"{"minutes":0}"#), Some((0, false)));
+        assert_eq!(parse_settings(r#"{"minutes":15}"#), Some((15, true)));
+        assert_eq!(parse_settings(r#"{"minutes":1440}"#), Some((1440, true)));
+        // A delay can't leave Windows locks out.
+        assert_eq!(parse_settings(r#"{"minutes":30,"withWindows":false}"#), Some((30, true)));
+        for text in ["", "not json", "{}", r#"{"minutes":-1}"#, r#"{"minutes":1441}"#, r#"{"minutes":"5"}"#, r#"{"minutes":2.5}"#,
+            r#"{"minutes":0,"withWindows":"yes"}"#, r#"{"minutes":0,"withWindows":null}"#] {
             assert_eq!(parse_settings(text), None, "{text}");
         }
     }
@@ -308,7 +349,7 @@ mod tests {
 
     #[test]
     fn the_timer_locks_only_an_unlocked_vault_after_the_delay_and_activity_resets_it() {
-        let auto = AutoLock::in_memory(1);
+        let auto = AutoLock::in_memory(1, None);
         let start = now();
         let after = |seconds: u64| (start.0 + Duration::from_secs(seconds), start.1 + Duration::from_secs(seconds));
         auto.inner.lock().unwrap().last_activity = start;
@@ -327,12 +368,45 @@ mod tests {
     fn a_new_delay_is_saved_and_read_back() {
         let directory = std::env::temp_dir().join(format!("nuvori-auto-lock-{}", uuid::Uuid::new_v4()));
         let auto = AutoLock::new(directory.clone());
-        assert_eq!(auto.status(), Status { minutes: DEFAULT_MINUTES, saved: false });
-        assert_eq!(auto.set_minutes(5).unwrap(), Status { minutes: 5, saved: true });
-        assert!(auto.set_minutes(MAX_MINUTES + 1).is_err());
-        assert_eq!(AutoLock::new(directory.clone()).status(), Status { minutes: 5, saved: true });
-        auto.set_minutes(0).unwrap();
-        assert_eq!(AutoLock::new(directory.clone()).status(), Status { minutes: 0, saved: true });
+        assert_eq!(auto.status(), Status { minutes: DEFAULT_MINUTES, with_windows: true, saved: false });
+        assert_eq!(auto.set_minutes(5, None).unwrap(), Status { minutes: 5, with_windows: true, saved: true });
+        assert!(auto.set_minutes(MAX_MINUTES + 1, None).is_err());
+        assert_eq!(AutoLock::new(directory.clone()).status(), Status { minutes: 5, with_windows: true, saved: true });
+        auto.set_minutes(480, Some(false)).unwrap();
+        assert_eq!(AutoLock::new(directory.clone()).status(), Status { minutes: 480, with_windows: true, saved: true });
+        auto.set_minutes(0, Some(true)).unwrap();
+        assert_eq!(AutoLock::new(directory.clone()).status(), Status { minutes: 0, with_windows: true, saved: true });
+        auto.set_minutes(0, Some(false)).unwrap();
+        assert_eq!(AutoLock::new(directory.clone()).status(), Status { minutes: 0, with_windows: false, saved: true });
+        // The main window's one-time move of an older value sends minutes only.
+        auto.set_minutes(0, None).unwrap();
+        assert_eq!(AutoLock::new(directory.clone()).status(), Status { minutes: 0, with_windows: false, saved: true });
         let _ = std::fs::remove_dir_all(directory);
+    }
+
+    #[test]
+    fn never_ignores_windows_locks_and_sleep_and_never_times_out() {
+        let start = now();
+        let after = |seconds: u64| (start.0 + Duration::from_secs(seconds), start.1 + Duration::from_secs(seconds));
+        let never = AutoLock::in_memory(0, Some(false));
+        never.inner.lock().unwrap().last_activity = start;
+        assert!(!never.locks_with_windows(), "Never: Win+L and sleep leave the vault unlocked");
+        // A night, and a week, with no input.
+        assert!(!never.step(Some(true), after(12 * 60 * 60)));
+        assert!(!never.step(Some(true), after(7 * 24 * 60 * 60)));
+
+        let with_windows = AutoLock::in_memory(0, Some(true));
+        with_windows.inner.lock().unwrap().last_activity = start;
+        assert!(with_windows.locks_with_windows(), "When Windows locks");
+        assert!(!with_windows.step(Some(true), after(7 * 24 * 60 * 60)), "but no idle timer");
+
+        for minutes in [1, 5, 15, 30, 60, 120, 240, 480] {
+            let timed = AutoLock::in_memory(minutes, Some(false));
+            timed.inner.lock().unwrap().last_activity = start;
+            assert!(timed.locks_with_windows(), "{minutes} min also locks with Windows");
+            let seconds = u64::from(minutes) * 60;
+            assert!(!timed.step(Some(true), after(seconds - 1)), "{minutes} min");
+            assert!(timed.step(Some(true), after(seconds)), "{minutes} min");
+        }
     }
 }

@@ -2519,8 +2519,12 @@ fn auto_lock_status(auto_lock: State<'_, Arc<auto_lock::AutoLock>>) -> auto_lock
 }
 
 #[tauri::command]
-fn set_auto_lock(minutes: u32, auto_lock: State<'_, Arc<auto_lock::AutoLock>>) -> Result<auto_lock::Status, String> {
-    auto_lock.set_minutes(minutes)
+fn set_auto_lock(
+    minutes: u32,
+    with_windows: Option<bool>,
+    auto_lock: State<'_, Arc<auto_lock::AutoLock>>,
+) -> Result<auto_lock::Status, String> {
+    auto_lock.set_minutes(minutes, with_windows)
 }
 
 /// The app's windows report user input here (throttled by the page): it restarts the idle time.

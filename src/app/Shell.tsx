@@ -37,6 +37,7 @@ import { passwordHealthText } from "../text/password-health";
 import { categories, categoryForType, type Category } from "../lib/entries";
 import { cx } from "../lib/format";
 import { useLock } from "./hooks";
+import { saveLastScreen } from "../lib/lastScreen";
 import { isTransient, routeKey, useRouter, type Route } from "./router";
 import { usePreferences } from "./settings";
 import { useTheme } from "./theme";
@@ -198,6 +199,10 @@ export function Shell() {
     window.addEventListener("mouseup", onMouse);
     return () => { window.removeEventListener("keydown", onKey); window.removeEventListener("mouseup", onMouse); };
   }, [route, section, back, lock, router, openSearch]);
+
+  // Remember the open page, so unlock and reopening from the tray come back to it. This page is
+  // only mounted while the vault is unlocked, so a lock never saves Home over it.
+  useEffect(() => { saveLastScreen(router.stack); }, [router.stack]);
 
   // Auto-lock after inactivity.
   useEffect(() => {
