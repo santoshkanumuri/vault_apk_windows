@@ -87,6 +87,7 @@ mod store_build;
 pub mod store_launch;
 mod store_update;
 pub mod sync;
+mod sync_windows;
 mod totp;
 pub mod unlock_throttle;
 mod update_check;
@@ -1428,13 +1429,50 @@ struct LoopPlan {
     drive: bool,
     schedule: lan_sync::Schedule,
     on_open: bool,
+    /// The group's vault id, the one its ports and sync windows derive from (`sync_windows.rs`).
+    vault_id: Option<String>,
+}
+
+/// How long the automatic loop sleeps between ticks. Short, so a sync window, a clock change or
+/// the PC waking from sleep is noticed within seconds.
+const LOOP_TICK: Duration = Duration::from_secs(2);
+
+fn millis(duration: Duration) -> i64 {
+    i64::try_from(duration.as_millis()).unwrap_or(i64::MAX)
+}
+
+/// Sync windows: whether a Wi-Fi pass is due now for the open window of `vault_id`. The device
+/// list is read only when a pass would be due: once every active paired device finished a session
+/// with this PC since the window opened (either way), the window's retries are skipped.
+fn window_pass_due(state: &ManagedState, sync: &SyncController, vault_id: &str, now_ms: i64,
+    progress: &sync_windows::WindowProgress) -> Option<i64> {
+    let start = sync_windows::decide(vault_id, now_ms, progress, false).pass_for?;
+    let peers = (|| {
+        let mut app = state.lock().ok()?;
+        let local = app.store.identity_store().get_or_create().ok()?.device_id;
+        lan_sync::active_peers(app.unlocked.as_mut()?, &local)
+    })();
+    let reached = peers.is_some_and(|peers| sync.tracker.reached_all_since(&peers, start));
+    sync_windows::decide(vault_id, now_ms, progress, reached).pass_for
 }
 
 fn start_background_sync(state: ManagedState, pairing: Arc<PairingController>, sync: Arc<SyncController>) {
     thread::spawn(move || {
         let (mut wifi, mut drive) = (WayClock::default(), WayClock::default());
+        // Sync windows: the passes run in the current window, and a pass owed after the PC woke.
+        let mut window = sync_windows::WindowProgress::default();
+        let mut resumed = false;
+        let mut tick = (Instant::now(), sync_windows::wall_now_ms());
         loop {
-            thread::sleep(Duration::from_secs(2));
+            let asleep = Instant::now();
+            thread::sleep(LOOP_TICK);
+            let (mono, wall) = (Instant::now(), sync_windows::wall_now_ms());
+            // The PC slept or hibernated since the last tick: one pass at once (below).
+            if sync_windows::resumed_from_sleep(millis(LOOP_TICK), millis(mono.saturating_duration_since(asleep)),
+                wall.saturating_sub(tick.1), millis(mono.saturating_duration_since(tick.0))) {
+                resumed = true;
+            }
+            tick = (mono, wall);
             if pairing.is_active().unwrap_or(true) { continue; }
             // A queued leave request is retried every 5 minutes for up to 30 days, over Wi-Fi and
             // through Google Drive.
@@ -1453,17 +1491,22 @@ fn start_background_sync(state: ManagedState, pairing: Arc<PairingController>, s
                 let schedule = lan_sync::schedule(vault.connection());
                 let drive = google_drive::client().is_some() && lan_sync::cloud::account(vault.connection()).is_some();
                 let on_open = lan_sync::sync_on_open(vault.connection());
-                Some(LoopPlan { seen: (address, revision), automatic, drive, schedule, on_open })
+                let vault_id = vault.connection().query_row("SELECT vault_id FROM sync_group_state", [], |row| row.get::<_, String>(0)).ok();
+                Some(LoopPlan { seen: (address, revision), automatic, drive, schedule, on_open, vault_id })
             })();
             let Some(plan) = plan else {
                 if wifi.retry_at.is_some() { sync.tracker.schedule_retry(None); }
                 (wifi, drive) = (WayClock::default(), WayClock::default());
+                // Locked (or not paired): the first pass after unlocking runs at once anyway.
+                window = sync_windows::WindowProgress::default();
+                resumed = false;
                 continue;
             };
             // Wi-Fi sync switched off, or Google Drive disconnected: that way starts fresh later.
             if !plan.automatic {
                 if wifi.retry_at.is_some() { sync.tracker.schedule_retry(None); }
                 wifi = WayClock::default();
+                window = sync_windows::WindowProgress::default();
             }
             if !plan.drive { drive = WayClock::default(); }
             // A successful pass of any kind (also Sync now) ends the Wi-Fi retry delay early.
@@ -1477,16 +1520,31 @@ fn start_background_sync(state: ManagedState, pairing: Arc<PairingController>, s
             let open_requested = sync.open_requested.load(std::sync::atomic::Ordering::SeqCst);
             if open_requested && !plan.on_open { sync.open_requested.store(false, std::sync::atomic::Ordering::SeqCst); }
             let opened = open_requested && plan.on_open;
-            let ways = if opened { Ways { wifi: true, drive: plan.drive } } else { Ways {
-                wifi: plan.automatic && wifi.due(&plan.seen, Some(Duration::from_secs(plan.schedule.wifi_seconds)), now),
+            // Sync windows (automatic Wi-Fi sync on only): phones without a background service
+            // listen only at the group's agreed times, so this PC dials then, whatever the
+            // interval or a retry delay says, and retries in the window for devices not reached.
+            let window_due = plan.vault_id.as_deref().filter(|_| plan.automatic)
+                .and_then(|vault_id| window_pass_due(&state, &sync, vault_id, sync_windows::wall_now_ms(), &window));
+            let ways = if opened { Ways { wifi: true, drive: plan.drive } } else if resumed {
+                // Woke from sleep: every way that runs automatically checks once, now.
+                Ways { wifi: plan.automatic, drive: plan.drive }
+            } else { Ways {
+                wifi: plan.automatic && (window_due.is_some()
+                    || wifi.due(&plan.seen, Some(Duration::from_secs(plan.schedule.wifi_seconds)), now)),
                 drive: plan.drive && drive.due(&plan.seen, (plan.schedule.drive_seconds > 0)
                     .then(|| Duration::from_secs(plan.schedule.drive_seconds)), now),
             } };
-            if !ways.wifi && !ways.drive { continue; }
+            if !ways.wifi && !ways.drive { resumed = false; continue; }
             if sync.gate.try_lock().is_err() { continue; }
             if opened { sync.open_requested.store(false, std::sync::atomic::Ordering::SeqCst); }
+            resumed = false;
             if ways.wifi { wifi.start(&plan.seen, now); }
             if ways.drive { drive.start(&plan.seen, now); }
+            // Any Wi-Fi pass that starts inside a window counts as that window's next pass.
+            if ways.wifi && let Some(vault_id) = plan.vault_id.as_deref() {
+                let started = sync_windows::wall_now_ms();
+                if let Some(start) = sync_windows::open_window_start_ms(vault_id, started) { window.record(start, started); }
+            }
             let outcome = sync.exchange(&state, &pairing.helper_path, &plan.seen.0, false, ways, opened);
             let finished = Instant::now();
             if let Some(result) = &outcome.drive {

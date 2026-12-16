@@ -340,6 +340,9 @@ struct TrackerState {
     session_peer: Option<String>,
     /// M12: devices whose last session failed. Cleared by that device's next good session.
     device_failures: BTreeMap<String, (FailureClass, String)>,
+    /// Sync windows: when each device last finished a session with this PC, either way, in
+    /// wall-clock UTC milliseconds (`sync_windows::wall_now_ms`).
+    reached_at: BTreeMap<String, i64>,
 }
 
 impl TrackerState {
@@ -468,12 +471,29 @@ impl SyncTracker {
     }
 
     pub(crate) fn device_succeeded(&self, peer: &str) {
-        self.update(|state| { state.device_failures.remove(peer); });
+        self.device_succeeded_at(peer, crate::sync_windows::wall_now_ms());
+    }
+
+    fn device_succeeded_at(&self, peer: &str, now_ms: i64) {
+        self.update(|state| {
+            state.device_failures.remove(peer);
+            state.reached_at.insert(peer.to_owned(), now_ms);
+        });
+    }
+
+    /// Sync windows: true when every device in `peers` finished a session with this PC (either
+    /// way) at or after `since_ms`, wall-clock UTC milliseconds. True for no devices.
+    pub(crate) fn reached_all_since(&self, peers: &std::collections::BTreeSet<String>, since_ms: i64) -> bool {
+        self.state.lock().is_ok_and(|state| peers.iter()
+            .all(|peer| state.reached_at.get(peer).is_some_and(|at| *at >= since_ms)))
     }
 
     /// Forgets devices that are no longer active members.
     pub(crate) fn keep_devices(&self, active: &std::collections::BTreeSet<String>) {
-        self.update(|state| state.device_failures.retain(|peer, _| active.contains(peer)));
+        self.update(|state| {
+            state.device_failures.retain(|peer, _| active.contains(peer));
+            state.reached_at.retain(|peer, _| active.contains(peer));
+        });
     }
 
     pub fn fail(&self, message: &str) {
@@ -656,6 +676,16 @@ pub(crate) fn configure(vault: &mut UnlockedVault, address: &str, automatic: boo
     if !address.trim().is_empty() { endpoint(address, &id)?; }
     db.execute("INSERT INTO sync_exchange_state (vault_id, phone_address, automatic) VALUES (?1, ?2, ?3) ON CONFLICT(vault_id) DO UPDATE SET phone_address = excluded.phone_address, automatic = excluded.automatic", params![id, address.trim(), automatic]).map_err(storage_error)?;
     Ok(())
+}
+
+/// Sync windows: the active paired devices other than this PC, the ones a window pass tries to reach.
+/// `None` when the device list can't be read or verified.
+pub(crate) fn active_peers(vault: &mut UnlockedVault, local_device: &str) -> Option<std::collections::BTreeSet<String>> {
+    let events = vault.stored_membership().ok()?;
+    let membership = membership::verify(&events).ok()?;
+    Some(membership.members.values()
+        .filter(|member| member.active && member.device_id != local_device)
+        .map(|member| member.device_id.clone()).collect())
 }
 
 /// Checks every discovered or last-authenticated endpoint, so one offline peer cannot block others.
@@ -1326,9 +1356,10 @@ fn endpoint(address: &str, vault_id: &str) -> Result<SocketAddr> {
     Ok(endpoint)
 }
 
-/// Java's `String.hashCode` of the group ID, the same number Android derives its ports from.
+/// Java's `String.hashCode` of the group ID, the same number Android derives its ports from
+/// (and, with a prefix, its sync windows: `sync_windows.rs`).
 fn group_hash(vault_id: &str) -> i32 {
-    vault_id.encode_utf16().fold(0i32, |hash, c| hash.wrapping_mul(31).wrapping_add(i32::from(c)))
+    crate::sync_windows::java_string_hash(vault_id)
 }
 
 /// L5: the first of the ports this group listens on, and how many there are: 20000 to 32767, below
@@ -5144,4 +5175,21 @@ mod tests {
         assert_eq!(sent, b"busy1");
     }
 
+    /// Sync windows: a window's retries are for devices not reached since it opened, either way.
+    #[test]
+    fn a_window_counts_devices_reached_since_it_opened() {
+        let tracker = SyncTracker::default();
+        let peers = std::collections::BTreeSet::from(["pixel".to_owned(), "tablet".to_owned()]);
+        assert!(tracker.reached_all_since(&std::collections::BTreeSet::new(), 1_000), "no devices: nothing to reach");
+        assert!(!tracker.reached_all_since(&peers, 1_000));
+        tracker.device_succeeded_at("pixel", 900);
+        tracker.device_succeeded_at("tablet", 1_500);
+        assert!(!tracker.reached_all_since(&peers, 1_000), "the phone was reached before the window opened");
+        tracker.device_succeeded_at("pixel", 1_000);
+        assert!(tracker.reached_all_since(&peers, 1_000));
+        assert!(!tracker.reached_all_since(&peers, 1_001));
+        // A device that left the group is forgotten.
+        tracker.keep_devices(&std::collections::BTreeSet::from(["pixel".to_owned()]));
+        assert!(!tracker.reached_all_since(&peers, 1_000));
+    }
 }

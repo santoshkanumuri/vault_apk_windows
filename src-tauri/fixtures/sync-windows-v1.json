@@ -1,0 +1,217 @@
+{
+ "period_seconds": 900,
+ "listen_seconds": 90,
+ "prefix": "nuvori-sync-windows-v1:",
+ "cases": [
+  {
+   "vault_id": "",
+   "now_ms": 0,
+   "offset_seconds": 629,
+   "next_start_ms": 629000,
+   "open_window_start_ms": null
+  },
+  {
+   "vault_id": "",
+   "now_ms": 1,
+   "offset_seconds": 629,
+   "next_start_ms": 629000,
+   "open_window_start_ms": null
+  },
+  {
+   "vault_id": "",
+   "now_ms": 899999,
+   "offset_seconds": 629,
+   "next_start_ms": 1529000,
+   "open_window_start_ms": null
+  },
+  {
+   "vault_id": "",
+   "now_ms": 1797456000000,
+   "offset_seconds": 629,
+   "next_start_ms": 1797456329000,
+   "open_window_start_ms": null
+  },
+  {
+   "vault_id": "",
+   "now_ms": 1797456123456,
+   "offset_seconds": 629,
+   "next_start_ms": 1797456329000,
+   "open_window_start_ms": null
+  },
+  {
+   "vault_id": "",
+   "now_ms": -5000,
+   "offset_seconds": 629,
+   "next_start_ms": 629000,
+   "open_window_start_ms": null
+  },
+  {
+   "vault_id": "0b5f3e2a-6c1d-4f7e-9a8b-1c2d3e4f5a6b",
+   "now_ms": 0,
+   "offset_seconds": 647,
+   "next_start_ms": 647000,
+   "open_window_start_ms": null
+  },
+  {
+   "vault_id": "0b5f3e2a-6c1d-4f7e-9a8b-1c2d3e4f5a6b",
+   "now_ms": 1,
+   "offset_seconds": 647,
+   "next_start_ms": 647000,
+   "open_window_start_ms": null
+  },
+  {
+   "vault_id": "0b5f3e2a-6c1d-4f7e-9a8b-1c2d3e4f5a6b",
+   "now_ms": 899999,
+   "offset_seconds": 647,
+   "next_start_ms": 1547000,
+   "open_window_start_ms": null
+  },
+  {
+   "vault_id": "0b5f3e2a-6c1d-4f7e-9a8b-1c2d3e4f5a6b",
+   "now_ms": 1797456000000,
+   "offset_seconds": 647,
+   "next_start_ms": 1797456347000,
+   "open_window_start_ms": null
+  },
+  {
+   "vault_id": "0b5f3e2a-6c1d-4f7e-9a8b-1c2d3e4f5a6b",
+   "now_ms": 1797456123456,
+   "offset_seconds": 647,
+   "next_start_ms": 1797456347000,
+   "open_window_start_ms": null
+  },
+  {
+   "vault_id": "0b5f3e2a-6c1d-4f7e-9a8b-1c2d3e4f5a6b",
+   "now_ms": -5000,
+   "offset_seconds": 647,
+   "next_start_ms": 647000,
+   "open_window_start_ms": null
+  },
+  {
+   "vault_id": "vault-ÿé✓",
+   "now_ms": 0,
+   "offset_seconds": 577,
+   "next_start_ms": 577000,
+   "open_window_start_ms": null
+  },
+  {
+   "vault_id": "vault-ÿé✓",
+   "now_ms": 1,
+   "offset_seconds": 577,
+   "next_start_ms": 577000,
+   "open_window_start_ms": null
+  },
+  {
+   "vault_id": "vault-ÿé✓",
+   "now_ms": 899999,
+   "offset_seconds": 577,
+   "next_start_ms": 1477000,
+   "open_window_start_ms": null
+  },
+  {
+   "vault_id": "vault-ÿé✓",
+   "now_ms": 1797456000000,
+   "offset_seconds": 577,
+   "next_start_ms": 1797456277000,
+   "open_window_start_ms": null
+  },
+  {
+   "vault_id": "vault-ÿé✓",
+   "now_ms": 1797456123456,
+   "offset_seconds": 577,
+   "next_start_ms": 1797456277000,
+   "open_window_start_ms": null
+  },
+  {
+   "vault_id": "vault-ÿé✓",
+   "now_ms": -5000,
+   "offset_seconds": 577,
+   "next_start_ms": 577000,
+   "open_window_start_ms": null
+  },
+  {
+   "vault_id": "ABC",
+   "now_ms": 0,
+   "offset_seconds": 649,
+   "next_start_ms": 649000,
+   "open_window_start_ms": null
+  },
+  {
+   "vault_id": "ABC",
+   "now_ms": 1,
+   "offset_seconds": 649,
+   "next_start_ms": 649000,
+   "open_window_start_ms": null
+  },
+  {
+   "vault_id": "ABC",
+   "now_ms": 899999,
+   "offset_seconds": 649,
+   "next_start_ms": 1549000,
+   "open_window_start_ms": null
+  },
+  {
+   "vault_id": "ABC",
+   "now_ms": 1797456000000,
+   "offset_seconds": 649,
+   "next_start_ms": 1797456349000,
+   "open_window_start_ms": null
+  },
+  {
+   "vault_id": "ABC",
+   "now_ms": 1797456123456,
+   "offset_seconds": 649,
+   "next_start_ms": 1797456349000,
+   "open_window_start_ms": null
+  },
+  {
+   "vault_id": "ABC",
+   "now_ms": -5000,
+   "offset_seconds": 649,
+   "next_start_ms": 649000,
+   "open_window_start_ms": null
+  },
+  {
+   "vault_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "now_ms": 0,
+   "offset_seconds": 333,
+   "next_start_ms": 333000,
+   "open_window_start_ms": null
+  },
+  {
+   "vault_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "now_ms": 1,
+   "offset_seconds": 333,
+   "next_start_ms": 333000,
+   "open_window_start_ms": null
+  },
+  {
+   "vault_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "now_ms": 899999,
+   "offset_seconds": 333,
+   "next_start_ms": 1233000,
+   "open_window_start_ms": null
+  },
+  {
+   "vault_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "now_ms": 1797456000000,
+   "offset_seconds": 333,
+   "next_start_ms": 1797456033000,
+   "open_window_start_ms": null
+  },
+  {
+   "vault_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "now_ms": 1797456123456,
+   "offset_seconds": 333,
+   "next_start_ms": 1797456933000,
+   "open_window_start_ms": null
+  },
+  {
+   "vault_id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "now_ms": -5000,
+   "offset_seconds": 333,
+   "next_start_ms": 333000,
+   "open_window_start_ms": null
+  }
+ ]
+}
