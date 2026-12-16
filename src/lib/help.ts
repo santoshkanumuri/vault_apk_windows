@@ -104,7 +104,7 @@ export const helpTopics: HelpTopic[] = [
     section: "Locking and unlocking",
     question: "When does Nuvori lock itself?",
     answer:
-      "After the time you choose for auto-lock, measured from your last mouse or keyboard activity. Choose Never to leave it unlocked until you lock it yourself or close Nuvori.",
+      "After the time you choose for auto-lock, from 1 minute to 8 hours, measured from your last mouse or keyboard activity, and also whenever Windows locks or the PC goes to sleep. Choose When Windows locks to lock only then. Choose Never to leave it unlocked, also when Windows locks or sleeps, until you lock it yourself, quit Nuvori or restart the PC. Closing the window doesn't lock it: Nuvori keeps running in the tray, and opens again on the page you left.",
     go: { label: "Open Security settings", route: SECURITY },
   },
   {

@@ -10,6 +10,7 @@ import { useBuildStatus } from "../app/hooks";
 import { useRouter, type Route } from "../app/router";
 import { useToast } from "../app/toast";
 import { call, usingDevMock } from "../lib/api";
+import { hasLastScreen } from "../lib/lastScreen";
 import { humanError } from "../lib/errors";
 import { relativeTime } from "../lib/format";
 import type { UpdateCheckStatus } from "../lib/updateCheck";
@@ -76,7 +77,9 @@ export function useUpdateReminderAtUnlock(unlocked: boolean): boolean {
   const router = useRouter();
   const routerRef = useRef(router);
   routerRef.current = router;
-  const headedHome = () => routerRef.current.stack.length === 1 && routerRef.current.route.page === "home";
+  // Unlock goes back to the page that was open, if any (App.tsx); the reminder waits for an
+  // unlock that opens Home.
+  const headedHome = () => routerRef.current.stack.length === 1 && routerRef.current.route.page === "home" && !hasLastScreen();
   // One question per unlock, also when React runs the effect twice in development.
   const asked = useRef<Promise<UpdateReminder | null> | null>(null);
   const shown = useRef(false);

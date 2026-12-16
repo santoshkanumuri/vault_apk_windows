@@ -9,14 +9,20 @@ import { ThemeProvider } from "./app/theme";
 import { ToastProvider } from "./app/toast";
 import { SiteIconsProvider } from "./app/siteIcons";
 import { useVault, VaultProvider } from "./app/vault";
+import { readLastScreen } from "./lib/lastScreen";
 import { SplashScreen, UnlockPage } from "./pages/Unlock";
 import { CardCodeCheckProvider } from "./pages/items/CardSecurityCode";
 
 function Gate() {
   const { ready, unlocked } = useVault();
-  const { reset } = useRouter();
-  // Forget history, scroll positions, and filters whenever the vault closes.
-  useEffect(() => { if (!unlocked) reset(); }, [unlocked, reset]);
+  const { reset, restore } = useRouter();
+  // Forget history, scroll positions, and filters whenever the vault closes. On unlock, and when
+  // the window opens again from the tray, go back to the page that was open (lib/lastScreen.ts).
+  useEffect(() => {
+    if (!unlocked) { reset(); return; }
+    const last = readLastScreen();
+    if (last) restore(last);
+  }, [unlocked, reset, restore]);
   // An update reminder, when one is waiting, opens in place of Home right after unlock.
   const homeReady = useUpdateReminderAtUnlock(unlocked);
   if (!ready) return <SplashScreen />;

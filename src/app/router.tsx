@@ -54,6 +54,10 @@ type RouterValue = {
   navigate: (route: Route, options?: { replace?: boolean; above?: string }) => Promise<boolean>;
   /** Top-level navigation: resets history to this route. */
   root: (route: Route) => Promise<boolean>;
+  /** Asks an editor with unsaved changes whether to leave, without navigating. */
+  confirmLeave: () => Promise<boolean>;
+  /** Puts back a remembered history (lib/lastScreen.ts) right after unlock. */
+  restore: (stack: Route[]) => void;
   back: () => Promise<boolean>;
   /** Set by editors with unsaved changes. Returning false cancels navigation. */
   setGuard: (guard: Guard | null) => void;
@@ -146,6 +150,14 @@ export function RouterProvider({ children }: { children: ReactNode }) {
 
   const setGuard = useCallback((next: Guard | null) => { guard.current = next; }, []);
 
+  const restore = useCallback((next: Route[]) => {
+    if (!next.length) return;
+    guard.current = null;
+    direction.current = "root";
+    flash(null);
+    setStack(next);
+  }, [flash]);
+
   const reset = useCallback(() => {
     guard.current = null;
     scrollPositions.current.clear();
@@ -159,8 +171,8 @@ export function RouterProvider({ children }: { children: ReactNode }) {
     route: stack[stack.length - 1],
     stack,
     canGoBack: stack.length > 1,
-    navigate, root, back, setGuard, highlight, direction, scrollPositions, scrollElement, routeState, reset
-  }), [stack, navigate, root, back, setGuard, highlight, reset]);
+    navigate, root, confirmLeave: allow, restore, back, setGuard, highlight, direction, scrollPositions, scrollElement, routeState, reset
+  }), [stack, navigate, root, allow, restore, back, setGuard, highlight, reset]);
 
   return <RouterContext.Provider value={value}>{children}</RouterContext.Provider>;
 }

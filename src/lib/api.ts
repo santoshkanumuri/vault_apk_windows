@@ -298,7 +298,12 @@ export async function call<T>(command: string, args?: Record<string, unknown>): 
 }
 
 /** `saved` is false until the backend has its own value; the main window then sends its old one. */
-export type AutoLockStatus = { minutes: number; saved: boolean };
+export type AutoLockStatus = {
+  minutes: number;
+  /** Also locks when Windows locks or the PC sleeps. With 0 minutes: true is "When Windows locks", false is "Never". */
+  withWindows: boolean;
+  saved: boolean;
+};
 
 /** Auto-type (auto_type.rs): a shortcut that types a login into any desktop app. */
 export type AutoTypeStatus = {
@@ -432,7 +437,8 @@ export const api = {
   hideMainWindow: () => call<void>("hide_main_window"),
   /** Auto-lock lives in the backend (auto_lock.rs): it locks with no window open. */
   autoLockStatus: () => call<AutoLockStatus>("auto_lock_status"),
-  setAutoLock: (minutes: number) => call<AutoLockStatus>("set_auto_lock", { minutes }),
+  /** `withWindows` left out: a delay locks with Windows, 0 is Never. */
+  setAutoLock: (minutes: number, withWindows?: boolean) => call<AutoLockStatus>("set_auto_lock", withWindows === undefined ? { minutes } : { minutes, withWindows }),
   noteUserActivity: () => call<void>("note_user_activity"),
   /** A secret on the clipboard without history or cloud sync; the backend clears it (clipboard.rs). */
   copySecret: (text: string, clearAfterSeconds: number) => call<void>("copy_secret", { text, clearAfterSeconds }),
