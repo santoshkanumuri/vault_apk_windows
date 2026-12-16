@@ -82,6 +82,8 @@ impl IncomingApply {
             crate::item_usage_sync::ENTITY_TYPE => true,
             // A delete is readable but invalid: `validate_payload` sets it aside.
             crate::master_password::ENTITY_TYPE => true,
+            // A delete is readable but invalid: `validate_payload` sets it aside.
+            crate::password_history_sync::ENTITY_TYPE => true,
             _ => false,
         };
         if !supported {
@@ -189,6 +191,16 @@ impl IncomingApply {
             if changed {
                 crate::sign_ins::notify_changed();
             }
+            return Ok(outcome);
+        }
+
+        if operation.entity_type == crate::password_history_sync::ENTITY_TYPE {
+            // The entity id is an HMAC of the login's id: checked here, with the key.
+            let (entry_id, history) = crate::password_history_sync::parse_payload(&payload, &operation.entity_id, content_key)
+                .ok_or(ApplyError::InvalidPayload)?;
+            let outcome = apply_password_history(&transaction, operation, &entry_id, &history)?;
+            mark_applied(&transaction, operation, outcome)?;
+            transaction.commit()?;
             return Ok(outcome);
         }
 
@@ -592,6 +604,45 @@ fn apply_sign_in_method(
     Ok((ApplyOutcome::Applied, changed))
 }
 
+/// `password-history-v1`: the incoming list merges into this PC's (`password_history_sync::merge`), whatever
+/// the order of the changes, so there is never a conflict. The record keeps the merge of both versions;
+/// the list does not wait to be written: it came from the group.
+fn apply_password_history(
+    transaction: &Transaction<'_>,
+    operation: &ChangeRecord,
+    entry_id: &str,
+    history: &crate::password_history_sync::History,
+) -> Result<ApplyOutcome, ApplyError> {
+    let record: Option<(RecordVersion, i64)> = transaction
+        .query_row(
+            "SELECT record_version_json, revision FROM vault_records WHERE entity_type = ?1 AND entity_id = ?2",
+            params![operation.entity_type, operation.entity_id],
+            |row| Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?)),
+        )
+        .optional()?
+        .map(|(json, revision)| serde_json::from_str::<RecordVersion>(&json).map(|version| (version, revision)))
+        .transpose()?;
+    let relation = record.as_ref().map(|(version, _)| operation.record_version.relation_to(version));
+    if matches!(relation, Some(VersionRelation::Before | VersionRelation::Equal)) {
+        return Ok(ApplyOutcome::Obsolete);
+    }
+    let dominates = relation.is_none_or(|relation| relation == VersionRelation::After);
+    let merged = record.as_ref().map_or_else(|| operation.record_version.clone(), |(version, _)| version.merged(&operation.record_version));
+    let revision = record.as_ref().map_or(0, |(_, revision)| *revision).max(to_i64(operation.base_revision)?);
+    let next_revision = revision.checked_add(1).ok_or(ApplyError::IntegerOverflow)?;
+    transaction.execute(
+        "INSERT INTO vault_records (entity_type, entity_id, payload_ciphertext, revision, record_version_json)
+         VALUES (?1, ?2, ?3, ?4, ?5)
+         ON CONFLICT(entity_type, entity_id) DO UPDATE SET payload_ciphertext =
+             CASE WHEN ?6 THEN excluded.payload_ciphertext ELSE vault_records.payload_ciphertext END,
+             revision = excluded.revision, record_version_json = excluded.record_version_json",
+        params![operation.entity_type, operation.entity_id, operation.payload_ciphertext, next_revision,
+            serde_json::to_string(&merged)?, dominates],
+    )?;
+    crate::password_history_sync::store_received(transaction, entry_id, history)?;
+    Ok(ApplyOutcome::Applied)
+}
+
 /// Materializes an operation that wins, then closes every open conflict for the record whose
 /// two versions it includes (Android resolves conflicts the same way).
 pub(crate) fn materialize_checked(
@@ -881,6 +932,12 @@ pub(crate) fn clear_authenticator_links(connection: &Connection, id: &str) -> ru
 }
 
 fn validate_payload(operation: &ChangeRecord, payload: &Value) -> Result<(), ApplyError> {
+    if operation.entity_type == crate::password_history_sync::ENTITY_TYPE {
+        // `password-history-v1`: always an upsert (checked in full, with the id, in
+        // `IncomingApply::apply_with_appearance`).
+        let valid = operation.kind == ChangeKind::Upsert && crate::password_history_sync::parse_history(payload).is_some();
+        return if valid { Ok(()) } else { Err(ApplyError::InvalidPayload) };
+    }
     if operation.entity_type == crate::master_password::ENTITY_TYPE {
         // `master-password-v1`: a check under the vault ID or a switch under the author's own device
         // ID, always an upsert. Whether a check's author was the managing device is decided on read.
@@ -1235,8 +1292,10 @@ fn materialize(
                         params![operation.entity_id, serde_json::to_string(entry)?],
                     )?;
                 } else {
-                    // This PC keeps the password that a paired device replaced (local_recovery.rs).
-                    crate::local_recovery::note_entry_write(transaction, &operation.entity_id, entry, local_now())?;
+                    // This PC keeps the password that a paired device replaced (local_recovery.rs), at
+                    // the time of that change: a clear made after it on any device then removes it.
+                    let replaced_at = crate::password_history_sync::millis(&operation.occurred_at_utc).unwrap_or_else(local_now);
+                    crate::local_recovery::note_entry_write(transaction, &operation.entity_id, entry, replaced_at)?;
                     transaction.execute(
                     "INSERT INTO local_entries (id, type, data_json, updated_at)
                      VALUES (?1, ?2, ?3, ?4)

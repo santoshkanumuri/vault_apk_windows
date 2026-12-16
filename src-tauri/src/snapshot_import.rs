@@ -189,6 +189,7 @@ impl PreparedEnrollment {
         adopt_site_icons(connection, &self.metadata);
         adopt_sign_in_methods(connection, &self.metadata);
         adopt_item_usage(connection, &self.metadata);
+        adopt_password_history(connection, &self.metadata);
         Ok(summary)
     }
 }
@@ -207,6 +208,7 @@ pub fn commit_empty(
     adopt_site_icons(connection, &metadata);
     adopt_sign_in_methods(connection, &metadata);
     adopt_item_usage(connection, &metadata);
+    adopt_password_history(connection, &metadata);
     Ok(())
 }
 
@@ -300,6 +302,24 @@ fn adopt_item_usage(connection: &Connection, metadata: &VerifiedSnapshotMetadata
     }
 }
 
+/// What each previous-passwords entity settles on (`password_history_sync::snapshot_choices`).
+fn password_history_choices(metadata: &VerifiedSnapshotMetadata) -> Vec<crate::password_history_sync::SnapshotChoice<'_>> {
+    let operations: Vec<&ChangeRecord> = metadata
+        .operations
+        .iter()
+        .filter(|operation| operation.entity_type == crate::password_history_sync::ENTITY_TYPE)
+        .collect();
+    crate::password_history_sync::snapshot_choices(&operations, &*metadata.content_key)
+}
+
+/// After the commit: a joining device merges the group's previous passwords into its own. Best effort:
+/// a later change of a list reaches this device through sync anyway.
+fn adopt_password_history(connection: &Connection, metadata: &VerifiedSnapshotMetadata) {
+    if let Err(error) = crate::password_history_sync::adopt_from_snapshot(connection, &password_history_choices(metadata)) {
+        crate::activity::diagnostic(crate::activity::Category::Pairing, "Could not save the group's previous passwords", error);
+    }
+}
+
 type CurrentRecord<'a> = (&'a SnapshotRecordState, &'a ChangeRecord);
 type PresentRecords<'a> = HashSet<(&'a str, &'a str)>;
 
@@ -351,6 +371,7 @@ fn validate_snapshot<'a>(
     let icon_choices = site_icon_choices(metadata);
     let sign_in_choices = sign_in_choices(metadata);
     let usage_choices = item_usage_choices(metadata);
+    let password_history_choices = password_history_choices(metadata);
     for record in &metadata.records {
         let key = (record.entity_type.as_str(), record.entity_id.as_str());
         if key == (crate::appearance::ENTITY_TYPE, crate::appearance::ENTITY_ID) {
@@ -381,6 +402,14 @@ fn validate_snapshot<'a>(
             // Keep the group's version with the latest writer's change of a live method; the rows
             // themselves are stored after the commit (`adopt_sign_in_methods`).
             if let Some(choice) = sign_in_choices.iter().find(|choice| choice.entity_id == key.1 && choice.method.is_some()) {
+                current_records.push((record, choice.operation));
+            }
+            continue;
+        }
+        if key.0 == crate::password_history_sync::ENTITY_TYPE {
+            // Keep the group's version with its latest writer's change; the lists themselves are
+            // merged after the commit (`adopt_password_history`).
+            if let Some(choice) = password_history_choices.iter().find(|choice| choice.entity_id == key.1) {
                 current_records.push((record, choice.operation));
             }
             continue;

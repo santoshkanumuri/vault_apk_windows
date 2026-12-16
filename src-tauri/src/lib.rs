@@ -76,6 +76,7 @@ mod recovery_kit_record;
 pub mod refusal;
 mod screen_capture;
 pub mod site_icon_sync;
+pub mod password_history_sync;
 pub mod sign_in_sync;
 pub mod sign_ins;
 pub mod site_icons;
