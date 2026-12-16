@@ -19,7 +19,7 @@ var NuvoriFields = (() => {
   // Words a site uses for its account box in a name or id that isn't one of USERNAME_NAMES
   // ("ctl00_txtUserName"), or in its placeholder, aria-label, title or label ("Username/Wizard
   // Number", "Member ID", "Email or phone"). Compared after normalize().
-  const USERNAME_WORDS = /username|userid|userlogin|loginid|loginname|loginemail|signinid|signinname|signinemail|memberid|membernumber|membershipnumber|membershipid|loyaltynumber|loyaltyid|rewardsnumber|customerid|customernumber|accountid|accountname|emailorphone|phoneoremail|emailormobile|mobileoremail|emailorusername|usernameoremail/;
+  const USERNAME_WORDS = /username|userid|userlogin|loginid|loginname|loginemail|signinid|signinname|signinemail|memberid|membernumber|membershipnumber|membershipid|loyaltynumber|loyaltyid|rewardsnumber|customerid|customernumber|accountid|accountname|emailorphone|phoneoremail|emailormobile|mobileoremail|emailorusername|usernameoremail|emailor(?!order|confirmation|booking|reservation|tracking)[a-z0-9]{0,24}(?:number|id)|(?<!order|confirmation|booking|reservation|tracking)(?:number|id)oremail/;
   const OTP_HINTS = new Set(["onetimecode", "2faappotpcode"]);
   const OTP_NAMES = new Set(["otp", "totp", "otpcode", "totpcode", "onetimecode", "onetimepassword", "twofactor",
     "twofactorcode", "2fa", "2facode", "mfa", "mfacode", "authcode", "authenticationcode", "authenticatorcode",

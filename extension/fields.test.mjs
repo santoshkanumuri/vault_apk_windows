@@ -378,6 +378,9 @@ test("detection: an account box named by its words, not only by an exact name, i
   assert.equal(F.roleOf(input("text", { name: "ctl00$Main$txtUserName" })), "USERNAME");
   assert.equal(F.roleOf(input("text", { "aria-label": "Member ID" })), "USERNAME");
   assert.equal(F.roleOf(input("text", { placeholder: "Email or phone" })), "USERNAME");
+  // An airline's sign-in dialog: "Email or MileagePlus® number".
+  assert.equal(F.roleOf(input("text", {}), () => "Email or MileagePlus® number"), "USERNAME");
+  assert.equal(F.roleOf(input("text", { placeholder: "Membership number or email" })), "USERNAME");
   // A label the page draws next to the box counts when the caller reads it.
   const labelled = input("text", { id: "f1" });
   assert.equal(F.roleOf(labelled), null);
@@ -389,6 +392,10 @@ test("detection: search, code, password and name boxes never become the username
   assert.equal(F.roleOf(input("text", { placeholder: "Search usernames" })), null);
   assert.equal(F.roleOf(input("text", { "aria-label": "Promo code for member ID" })), null);
   assert.equal(F.roleOf(input("text", { placeholder: "First name" })), null);
+  assert.equal(F.roleOf(input("text", { placeholder: "Email or order number" })), null, "order lookup, not an account");
+  assert.equal(F.roleOf(input("text", { placeholder: "Email or confirmation number" })), null);
+  assert.equal(F.roleOf(input("text", { placeholder: "Order number or email" })), null);
+  assert.equal(F.roleOf(input("text", {}), () => "Enter the code shown above"), null);
   assert.equal(F.roleOf(input("text", { placeholder: "Username", autocomplete: "one-time-code" })), "OTP");
   assert.equal(F.roleOf(input("tel", { placeholder: "Username" })), null, "only text and email boxes");
 });
