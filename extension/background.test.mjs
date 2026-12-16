@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import vm from "node:vm";
 
 const source = readFileSync(fileURLToPath(new URL("./background.js", import.meta.url)), "utf8");
+const profilesSource = readFileSync(fileURLToPath(new URL("./profiles.js", import.meta.url)), "utf8");
 
 function area(data) {
   return {
@@ -16,7 +17,7 @@ function area(data) {
   };
 }
 
-async function worker(hostReply, { tabUrl = "https://example.com/next", setTimeout = () => 0, frames = [], frameReply, extensionUrl } = {}) {
+async function worker(hostReply, { tabUrl = "https://example.com/next", setTimeout = () => 0, frames = [], frameReply, extensionUrl, profiles = false } = {}) {
   const data = {};
   const session = {};
   const requests = [];
@@ -51,7 +52,10 @@ async function worker(hostReply, { tabUrl = "https://example.com/next", setTimeo
       },
     },
   };
-  vm.runInNewContext(source, { chrome, URL, Date: FakeDate, setTimeout, crypto: { randomUUID: () => `id-${++uuid}` } });
+  const context = vm.createContext({ chrome, URL, Date: FakeDate, setTimeout, Intl, crypto: { randomUUID: () => `id-${++uuid}` } });
+  // profiles.js: the service worker loads it with importScripts; the Firefox build lists it before background.js.
+  if (profiles) vm.runInContext(profilesSource, context);
+  vm.runInContext(source, context);
   await new Promise(setImmediate);
   const send = (message, sender = {}) => new Promise((resolve) => { if (!listener(message, sender, resolve)) resolve({ status: "rejected" }); });
   return { data, session, requests, sent, send, alarm, alarms, clock, startup: () => startup() };
@@ -1133,4 +1137,33 @@ test("popup cards: listed for the tab, filled into the page's form, and only for
   const delivered = state.sent.find((entry) => entry.message.action === "popup_fill");
   assert.equal(delivered.options.frameId, 0, "the card goes to the top page only");
   assert.equal(delivered.message.card.number, "4111111111111111");
+});
+
+test("details: an address whose every value is already saved, written another way or spread over two addresses, is not offered again", async () => {
+  const saved = [
+    { id: "p1", title: "Home", username: "Test Person", selectionToken: "t1",
+      preview: { name: "Test Person", email: "test.person@example.com", phone: "+1 (512) 555-0100", address1: "1 Sample Road", city: "Austin", state: "TX", postalCode: "78701", country: "United States" } },
+    { id: "p2", title: "Work", username: "Test Person", selectionToken: "t2", preview: { name: "Test Person", email: "work@example.com" } },
+  ];
+  const state = await worker((request) => request.action === "status" ? { status: "ok", features: ALL_FEATURES }
+    : request.action === "query_items" ? { status: "ok", credentials: saved }
+    : request.action === "seal_details" ? { status: "sealed", sealedLogin: "s" } : request.action === "review_details" ? { status: "needs_save" } : { status: "none" }, { profiles: true });
+  // The same values as the site wrote them back, with the work email from the other address.
+  const known = await state.send({ action: "capture_details", kind: "profile", profile: {
+    name: "test person", email: "WORK@example.com", phone: "512-555-0100", address1: "1 Sample Road", city: "Austin", state: "Texas", postalCode: "78701-1234", country: "US" } }, page());
+  assert.equal(known.status, "already_saved");
+  assert.equal(state.requests.some((request) => request.action === "seal_details"), false, "nothing is sealed or offered");
+  // One new value: the card offers it, and says which part is new.
+  state.clock.now += 60_000;
+  const fresh = await state.send({ action: "capture_details", kind: "profile", profile: { name: "Test Person", email: "new@example.com", city: "Austin" } }, page());
+  assert.equal(fresh.status, "review");
+  assert.deepEqual([...fresh.prompt.summary[0]], ["New", "Email"]);
+});
+
+test("details: without saved values from the app (older app, or locked), the app's own check decides as before", async () => {
+  const state = await worker((request) => request.action === "status" ? { status: "ok", features: ALL_FEATURES }
+    : request.action === "query_items" ? { status: "locked" }
+    : request.action === "seal_details" ? { status: "sealed", sealedLogin: "s" } : request.action === "review_details" ? { status: "already_saved" } : { status: "none" }, { profiles: true });
+  assert.equal((await state.send({ action: "capture_details", kind: "profile", profile: { address1: "1 Sample Road", city: "Austin" } }, page())).status, "already_saved");
+  assert.ok(state.requests.some((request) => request.action === "review_details"));
 });

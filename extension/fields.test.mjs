@@ -369,3 +369,40 @@ test("captures: a valid card without its code, and an address with a street and 
   assert.equal(address.city, "Pune");
   assert.equal(F.pickProfileCapture([given, family]), null, "a name alone is not an address");
 });
+
+test("detection: an account box named by its words, not only by an exact name, is the username", () => {
+  // A two-step sign-in box such as a rental site's "Username/Wizard Number".
+  const wizard = input("text", { id: "ident-7f3", placeholder: "Enter your Username/Wizard Number" });
+  assert.equal(F.roleOf(wizard), "USERNAME");
+  assert.equal(F.suggestionKind(wizard, [wizard]), "username-step");
+  assert.equal(F.roleOf(input("text", { name: "ctl00$Main$txtUserName" })), "USERNAME");
+  assert.equal(F.roleOf(input("text", { "aria-label": "Member ID" })), "USERNAME");
+  assert.equal(F.roleOf(input("text", { placeholder: "Email or phone" })), "USERNAME");
+  // An airline's sign-in dialog: "Email or MileagePlus® number".
+  assert.equal(F.roleOf(input("text", {}), () => "Email or MileagePlus® number"), "USERNAME");
+  assert.equal(F.roleOf(input("text", { placeholder: "Membership number or email" })), "USERNAME");
+  // A label the page draws next to the box counts when the caller reads it.
+  const labelled = input("text", { id: "f1" });
+  assert.equal(F.roleOf(labelled), null);
+  assert.equal(F.roleOf(labelled, () => "Customer number"), "USERNAME");
+  assert.equal(F.suggestionKind(labelled, [labelled], { labelOf: () => "Customer number" }), "username-step");
+});
+
+test("detection: search, code, password and name boxes never become the username by their words", () => {
+  assert.equal(F.roleOf(input("text", { placeholder: "Search usernames" })), null);
+  assert.equal(F.roleOf(input("text", { "aria-label": "Promo code for member ID" })), null);
+  assert.equal(F.roleOf(input("text", { placeholder: "First name" })), null);
+  assert.equal(F.roleOf(input("text", { placeholder: "Email or order number" })), null, "order lookup, not an account");
+  assert.equal(F.roleOf(input("text", { placeholder: "Email or confirmation number" })), null);
+  assert.equal(F.roleOf(input("text", { placeholder: "Order number or email" })), null);
+  assert.equal(F.roleOf(input("text", {}), () => "Enter the code shown above"), null);
+  assert.equal(F.roleOf(input("text", { placeholder: "Username", autocomplete: "one-time-code" })), "OTP");
+  assert.equal(F.roleOf(input("tel", { placeholder: "Username" })), null, "only text and email boxes");
+});
+
+test("detection: a travel search box is not an address part", () => {
+  assert.equal(F.profileRoleOf(input("text", { placeholder: "Enter a city, zip code or airport", name: "pickupLocation" })), null);
+  assert.equal(F.profileRoleOf(input("text", { "aria-label": "Return location city" })), null);
+  assert.equal(F.profileRoleOf(input("text", { name: "city" })), "city");
+  assert.equal(F.profileRoleOf(input("text", { name: "checkout[shipping_address][zip]" })), "postalCode");
+});

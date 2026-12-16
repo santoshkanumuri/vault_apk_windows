@@ -88,9 +88,24 @@ function hostErrorStatus(error) {
   return hostErrorKind(error) === "failed" ? "offline" : "host_missing";
 }
 
+if (typeof NuvoriNativePort === "undefined" && typeof importScripts === "function") {
+  try { importScripts("nativeport.js"); } catch { /* one host per request, as before */ }
+}
+let nativeClient = null;
+if (typeof NuvoriProfiles === "undefined" && typeof importScripts === "function") {
+  try { importScripts("profiles.js"); } catch { /* the app's own check decides what is already saved */ }
+}
+
+/** One request to the native host, on a port that stays open for the next one (nativeport.js). */
+function hostSend(message) {
+  if (typeof NuvoriNativePort === "undefined") return chrome.runtime.sendNativeMessage(HOST_NAME, message);
+  nativeClient ||= NuvoriNativePort.create(chrome.runtime, HOST_NAME);
+  return nativeClient.send(message);
+}
+
 async function native(action, origin, details = {}) {
   try {
-    const response = await chrome.runtime.sendNativeMessage(HOST_NAME, { version: 2, requestId: crypto.randomUUID(), action, origin, ...details });
+    const response = await hostSend({ version: 2, requestId: crypto.randomUUID(), action, origin, ...details });
     if (action === "status") await noteFeatures(response);
     void logEvent(action, response?.status || "empty", origin);
     void noteConnection(response?.status).catch(() => {});
@@ -1084,6 +1099,24 @@ function detailsPromptView(prompt) {
   };
 }
 
+/**
+ * Whether every value of a submitted address is already in Nuvori, each part in some saved address
+ * (profiles.js compares them as a person reads them). Then nothing is offered for saving: before,
+ * a form that held one saved value written another way, or values from two saved addresses, was
+ * offered as a new address, and saving it added a near copy. Only an app that sends the saved
+ * values (previews) can tell; otherwise the app's own check decides, as before.
+ */
+async function profileCheck(page, profile) {
+  if (typeof NuvoriProfiles === "undefined") return { known: false, fresh: [] };
+  const listing = await queryItems(page.tabId, page.origin, "profile", false, { fresh: true });
+  if (listing.status !== "ok") return { known: false, fresh: [] };
+  const previews = listing.items.map((item) => profilePreview(item.preview)).filter(Boolean);
+  if (!previews.length) return { known: false, fresh: [] };
+  return { known: NuvoriProfiles.alreadySaved(profile, previews), fresh: NuvoriProfiles.newParts(profile, previews) };
+}
+const PART_NAMES = { name: "name", email: "email", phone: "phone", address1: "street", address2: "address line 2", unit: "apartment",
+  city: "city", state: "state", postalCode: "postal code", country: "country" };
+
 async function handleDetailsCapture(page, message) {
   const settings = await readSettings();
   if (!settings.saveDetails || settings.neverSave.includes(page.origin)) return { status: "never" };
@@ -1112,6 +1145,18 @@ async function handleDetailsCapture(page, message) {
     throw new Error("Unknown details");
   }
   if (!captureAllowed(page)) return { status: "limited" };
+  if (kind === "profile") {
+    const check = await profileCheck(page, fields.profile);
+    if (check.known) {
+      void logEvent("details_known", "ok", page.origin);
+      return { status: "already_saved" };
+    }
+    // Some of it is saved already: the card says which values are new.
+    const fresh = check.fresh.map((part) => PART_NAMES[part]).filter(Boolean);
+    if (fresh.length && fresh.length < Object.values(fields.profile).filter(Boolean).length) {
+      summary.unshift(["New", fresh.join(", ").replace(/^./, (letter) => letter.toUpperCase())]);
+    }
+  }
   let sealed;
   try { sealed = await native("seal_details", page.origin, { kind, ...fields }); }
   catch { throw new Error("Open Nuvori on Windows to save these details."); }

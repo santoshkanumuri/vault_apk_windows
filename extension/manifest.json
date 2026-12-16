@@ -30,6 +30,7 @@
       ],
       "js": [
         "fields.js",
+        "profiles.js",
         "appearance-palette.js",
         "signins.js",
         "suggestions.js"

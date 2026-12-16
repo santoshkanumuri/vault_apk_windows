@@ -16,6 +16,10 @@ var NuvoriFields = (() => {
     // Sign-in screens often ask for a server or workspace before the password; that box is not the account.
     "server", "workspace", "domain", "host", "tenant", "company", "organization", "organisation", "captcha", "website"];
   const SECRET_TOKENS = ["password", "passwd", "pwd", "passcode"];
+  // Words a site uses for its account box in a name or id that isn't one of USERNAME_NAMES
+  // ("ctl00_txtUserName"), or in its placeholder, aria-label, title or label ("Username/Wizard
+  // Number", "Member ID", "Email or phone"). Compared after normalize().
+  const USERNAME_WORDS = /username|userid|userlogin|loginid|loginname|loginemail|signinid|signinname|signinemail|memberid|membernumber|membershipnumber|membershipid|loyaltynumber|loyaltyid|rewardsnumber|customerid|customernumber|accountid|accountname|emailorphone|phoneoremail|emailormobile|mobileoremail|emailorusername|usernameoremail|emailor(?!order|confirmation|booking|reservation|tracking)[a-z0-9]{0,24}(?:number|id)|(?<!order|confirmation|booking|reservation|tracking)(?:number|id)oremail/;
   const OTP_HINTS = new Set(["onetimecode", "2faappotpcode"]);
   const OTP_NAMES = new Set(["otp", "totp", "otpcode", "totpcode", "onetimecode", "onetimepassword", "twofactor",
     "twofactorcode", "2fa", "2facode", "mfa", "mfacode", "authcode", "authenticationcode", "authenticatorcode",
@@ -45,7 +49,7 @@ var NuvoriFields = (() => {
     texts.map(normalize).some((text) => text && negatives.some((word) => text.includes(word)));
 
   /** USERNAME | PASSWORD | NEW_PASSWORD | OTP | null for one input (ignores visibility). */
-  function roleOf(input) {
+  function roleOf(input, labelOf) {
     if (!input) return null;
     const type = typeOf(input);
     // Hidden inputs are never fields the user sees; card details are never a login.
@@ -58,12 +62,12 @@ var NuvoriFields = (() => {
     // A masked code box is still a code: its name wins over its input type.
     if (!explicitPurposes(input).length && OTP_TYPES.has(type) && names(input).some((name) => OTP_NAMES.has(normalize(name)))) return "OTP";
     if (type === "password") return "PASSWORD";
-    if (isUsernameField(input)) return "USERNAME";
+    if (isUsernameField(input, labelOf)) return "USERNAME";
     return null;
   }
 
   /** Recognize account identifiers without guessing from arbitrary text fields. */
-  function isUsernameField(input) {
+  function isUsernameField(input, labelOf) {
     const type = typeOf(input);
     if (!ACCOUNT_TYPES.has(type)) return false;
     const norm = purposes(input);
@@ -71,7 +75,12 @@ var NuvoriFields = (() => {
     if (norm.some((token) => USERNAME_HINTS.has(token)) || type === "email") return true;
     // An explicit purpose such as one-time-code, name or tel takes precedence.
     if (explicitPurposes(input).length) return false;
-    return names(input).some((name) => USERNAME_NAMES.has(normalize(name)));
+    if (names(input).some((name) => USERNAME_NAMES.has(normalize(name)))) return true;
+    // The words around the box: a search, code or password box never counts, whatever else it says.
+    const label = typeof labelOf === "function" ? String(labelOf(input) || "") : "";
+    const texts = [...names(input), attr(input, "placeholder"), attr(input, "aria-label"), attr(input, "title"), label];
+    if (hasNegative(texts)) return false;
+    return texts.some((text) => USERNAME_WORDS.test(normalize(text)));
   }
 
   function isPasswordField(input) {
@@ -140,8 +149,8 @@ var NuvoriFields = (() => {
    * The role of `input`, where `secret(input)` says the page showed it as a password field earlier: a "show
    * password" button turns it into a text field, and it is still the password when the form is sent.
    */
-  function secretRole(input, secret) {
-    const role = roleOf(input);
+  function secretRole(input, secret, labelOf) {
+    const role = roleOf(input, labelOf);
     if (role === "PASSWORD" || role === "NEW_PASSWORD" || typeOf(input) === "hidden" || !secret(input)) return role;
     return purposes(input).includes("newpassword") ? "NEW_PASSWORD" : "PASSWORD";
   }
@@ -153,8 +162,8 @@ var NuvoriFields = (() => {
    * Returns { kind, username, password, fresh, otp, pin } or null when unsure.
    * kind: "login" | "register" | "change" | "username" | "otp".
    */
-  function classifyForm(inputs, { live = () => true, groupOf = (input) => input?.form ?? null, focused = null, secret = () => false } = {}) {
-    const items = inputs.filter((input) => input === focused || live(input)).map((input) => ({ input, role: secretRole(input, secret), group: groupOf(input) }));
+  function classifyForm(inputs, { live = () => true, groupOf = (input) => input?.form ?? null, focused = null, secret = () => false, labelOf } = {}) {
+    const items = inputs.filter((input) => input === focused || live(input)).map((input) => ({ input, role: secretRole(input, secret, labelOf), group: groupOf(input) }));
     const credentialGroups = [...new Set(items.filter((item) => ["PASSWORD", "NEW_PASSWORD", "OTP"].includes(item.role)).map((item) => item.group))];
     if (!credentialGroups.length) {
       // A username-only step (password on the next page): exactly one candidate.
@@ -305,7 +314,9 @@ var NuvoriFields = (() => {
     addressline3: "unit", addresslevel2: "city", addresslevel1: "state", postalcode: "postalCode",
     country: "country", countryname: "country" };
   const TEXT_TYPES = new Set(["", "text", "tel", "email", "number", "search", "select-one", "textarea", "url"]);
-  const NOT_DETAILS = /search|coupon|promo|voucher|gift|captcha|referral|newsletter|comment|message|quantity|qty/;
+  // Also a travel or booking search box ("Pick-up location", "Enter a city, zip code or airport"):
+  // an address typed there starts the page's own search, which can replace the form being filled.
+  const NOT_DETAILS = /search|coupon|promo|voucher|gift|captcha|referral|newsletter|comment|message|quantity|qty|pickup|dropoff|returnlocation|airport|departure|arrival|flyingfrom|flyingto|travelfrom|travelto|wherefrom|whereto/;
   // "2fa" never as part of "fax" (a field named "22faxphone" is a fax number, not a code).
   const CODE_WORDS = /otp|totp|onetime|2fa(?!x)|twofa(?!x)|twofactor|2step|twostep|mfa|authcode|authenticat|verificationcode|verifycode|securitycode|logincode|signincode|6digit|sixdigit|8digit/;
   const AUTHENTICATOR_WORDS = /authenticat|totp|2fa(?!x)|twofa(?!x)|twofactor|2step|twostep|mfa/;

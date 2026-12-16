@@ -324,6 +324,6 @@ test("background: only the top page of an HTTPS site, and only while suggestions
 
 test("the Firefox build loads passwordrules.js before the background", () => {
   const script = readFileSync(new URL("../scripts/package-extension.ps1", import.meta.url), "utf8");
-  assert.match(script, /scripts = @\('signins\.js', 'passwordrules\.js', 'background\.js'\)/);
+  assert.match(script, /scripts = @\('signins\.js', 'passwordrules\.js', 'nativeport\.js', 'profiles\.js', 'background\.js'\)/);
   assert.match(readFileSync(new URL("./background.js", import.meta.url), "utf8"), /importScripts\("passwordrules\.js"\)/);
 });

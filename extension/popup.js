@@ -60,6 +60,9 @@ let tabId;
 let origin;
 let capturedLogin;
 let busy = false;
+// Looking up this site's accounts. Only the Find button waits for it: the rest of the popup stays
+// usable, so a click while the list loads (or while a locked vault is retried) is never swallowed.
+let finding = false;
 let retryTimer;
 let retryDelay = 2000;
 let pendingLoaded = false;
@@ -141,9 +144,19 @@ function makeRequest(action, requestOrigin, details = {}) {
   };
 }
 
+// The popup's own host connection: open while the popup is, so its first load and each click after
+// it reuse one running host instead of starting a new one per request (nativeport.js).
+let hostClient = null;
+
+function hostSend(request) {
+  if (typeof NuvoriNativePort === "undefined") return chrome.runtime.sendNativeMessage(HOST_NAME, request);
+  hostClient ||= NuvoriNativePort.create(chrome.runtime, HOST_NAME, { idleMs: 60 * 1000 });
+  return hostClient.send(request);
+}
+
 async function callHost(request) {
   try {
-    const response = await chrome.runtime.sendNativeMessage(HOST_NAME, request);
+    const response = await hostSend(request);
     logEvent(request.action, response?.status || "empty", request.origin);
     if (response?.status === "locked") setConnection("locked");
     else if (response?.status === "desktop_unavailable") setConnection("offline", CONNECTION_TEXT.offline, "app");
@@ -183,7 +196,7 @@ function showMessage(text) {
 
 function setBusy(value) {
   busy = value;
-  findButton.disabled = value;
+  findButton.disabled = value || finding;
   captureButton.disabled = value || !origin;
   saveButton.disabled = value;
   cancelSaveButton.disabled = value;
@@ -1150,9 +1163,10 @@ $("#grant-sites")?.addEventListener("click", async () => {
 void checkSiteAccess();
 
 async function findAccounts() {
-  if (busy) return;
+  if (finding) return;
   clearTimeout(retryTimer);
-  setBusy(true);
+  finding = true;
+  findButton.disabled = true;
   choices.replaceChildren();
   emptyAccounts.hidden = true;
   resetSameSite();
@@ -1178,6 +1192,8 @@ async function findAccounts() {
     }
     showMessage("");
     choices.append(...usable.map(accountRow));
+    // Rows drawn while another action runs wait for it like the rest.
+    if (busy) for (const button of choices.querySelectorAll("button")) button.disabled = true;
   } catch (error) {
     showMessage(error instanceof Error ? error.message : "Could not reach Nuvori for Windows.");
     if (["locked", "offline"].includes(connection.dataset.state)) {
@@ -1188,7 +1204,8 @@ async function findAccounts() {
       retryDelay = Math.min(retryDelay * 2, 15000);
     }
   } finally {
-    setBusy(false);
+    finding = false;
+    findButton.disabled = busy;
   }
 }
 
