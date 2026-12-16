@@ -631,7 +631,7 @@ test("manifest: least privilege, HTTPS-only hosts, no activeTab", () => {
   const [guard, main] = manifest.content_scripts;
   assert.deepEqual(guard, { matches: ["https://*/*"], js: ["guard.js"], run_at: "document_start" });
   assert.deepEqual(main.matches, ["https://*/*"]);
-  assert.deepEqual(main.js, ["fields.js", "appearance-palette.js", "signins.js", "suggestions.js"]);
+  assert.deepEqual(main.js, ["fields.js", "profiles.js", "appearance-palette.js", "signins.js", "suggestions.js"]);
   // Frames get the script for card, address and code forms; no permission was added for it.
   assert.equal(main.all_frames, true);
   assert.equal(main.match_about_blank, undefined);
@@ -891,4 +891,17 @@ test("search: the popup loads it, and no content script does", () => {
   const scripts = (manifest.content_scripts || []).flatMap((entry) => entry.js || []);
   assert.equal(scripts.includes("loginsearch.js"), false);
   assert.equal(JSON.stringify(manifest.web_accessible_resources || []).includes("loginsearch"), false);
+});
+
+test("while the accounts load or a locked vault is retried, only Find waits; the other buttons stay usable", async () => {
+  let release;
+  const state = await popup([], (request) => request.action === "query_credentials" && !release
+    ? new Promise((resolve) => { release = () => resolve({ status: "ok", credentials: [] }); })
+    : { status: "ok", credentials: [] });
+  assert.equal(typeof release, "function", "the lookup is still running");
+  assert.equal(state.elements["#find"].disabled, true);
+  for (const name of ["#capture", "#retry-pending", "#show-password"]) assert.equal(state.elements[name].disabled, false, name);
+  release();
+  await new Promise(setImmediate);
+  assert.equal(state.elements["#find"].disabled, false);
 });

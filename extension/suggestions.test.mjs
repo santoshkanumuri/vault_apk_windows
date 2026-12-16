@@ -6,6 +6,7 @@ import vm from "node:vm";
 const fieldsSource = readFileSync(new URL("./fields.js", import.meta.url), "utf8");
 const source = readFileSync(new URL("./suggestions.js", import.meta.url), "utf8");
 const guardSource = readFileSync(new URL("./guard.js", import.meta.url), "utf8");
+const profilesSource = readFileSync(new URL("./profiles.js", import.meta.url), "utf8");
 
 // --- A tiny DOM with real prototype chains (EventTarget > Node > Element / Document /
 // DocumentFragment > ShadowRoot), so the script's captured prototype methods work and
@@ -97,7 +98,15 @@ function makeDom() {
       const siblings = this.parent ? this.parent.children.filter((node) => node instanceof ElementF) : [];
       return siblings[siblings.indexOf(this) - 1] || null;
     }
-    matches(selector) { return selector === ":modal" ? Boolean(this.modal) : false; }
+    // ":modal", tag names and [attribute=value], each alone or in a comma list.
+    matches(selector) {
+      if (selector === ":modal") return Boolean(this.modal);
+      return selector.split(",").map((part) => part.trim()).some((part) => {
+        const attribute = /^\[([a-z-]+)=([a-z]+)\]$/.exec(part);
+        if (attribute) return this.attrs[attribute[1]] === attribute[2];
+        return /^[a-z]+$/.test(part) && part.toUpperCase() === this._tag;
+      });
+    }
     get shadowRoot() { return null; }
     setAttribute(name, value) { this.attrs[name] = String(value); this.mutated?.(name); }
     getAttribute(name) { return name in this.attrs ? this.attrs[name] : null; }
@@ -193,7 +202,7 @@ function makeDom() {
   return { doc, Node: NodeF, Element: ElementF, Input, Form, Label, ShadowRoot: ShadowRootF, DocumentFragment: DocumentFragmentF, Document: DocumentF, EventTarget: EventTargetF };
 }
 
-async function page({ protocol = "https:", reply = () => ({ status: "none" }), build, before, intersection = true, firefox = false, guard = false } = {}) {
+async function page({ protocol = "https:", reply = () => ({ status: "none" }), build, before, intersection = true, firefox = false, guard = false, lateReports = false } = {}) {
   const dom = makeDom();
   const { doc, Input, Form } = dom;
   const form = new Form();
@@ -213,6 +222,7 @@ async function page({ protocol = "https:", reply = () => ({ status: "none" }), b
   doc.created = created;
   const visibility = { visible: true };
   const observers = [];
+  const intersections = [];
   const userActivation = { isActive: true };
   const window = Object.assign(new dom.EventTarget(), { innerWidth: 1200, innerHeight: 800 });
   window.top = window;
@@ -227,10 +237,11 @@ async function page({ protocol = "https:", reply = () => ({ status: "none" }), b
     performance: { now: () => clock.now },
     setTimeout: (callback, delay) => { timers.push({ callback, delay }); return timers.length; },
     clearTimeout: (id) => { if (timers[id - 1]) timers[id - 1].cancelled = true; },
-    MutationObserver: class { constructor(callback) { this.callback = callback; observers.push(this); } observe(node) { node.mutated = (name) => this.active && this.callback([{ target: node, attributeName: name }]); this.active = true; } disconnect() { this.active = false; } },
+    MutationObserver: class { constructor(callback) { this.callback = callback; observers.push(this); } observe(node) { node.mutated = (name, target = node) => this.active && this.callback([{ target, attributeName: name }]); this.active = true; } disconnect() { this.active = false; } },
     ...(intersection ? { IntersectionObserver: class {
-      constructor(callback) { this.callback = callback; }
-      observe(target) { queueMicrotask(() => this.callback([{ target, isVisible: visibility.visible, isIntersecting: true }])); }
+      constructor(callback) { this.callback = callback; intersections.push(this); }
+      // lateReports: the test sends each report itself (report()), as a real observer does after its delay.
+      observe(target) { this.target = target; if (!lateReports) queueMicrotask(() => this.callback([{ target, isVisible: visibility.visible, isIntersecting: true }])); }
       unobserve() {}
     }, IntersectionObserverEntry: class { get isVisible() { return false; } } } : {}),
     // Firefox: IntersectionObserver v1 only (no isVisible, no trackVisibility).
@@ -242,6 +253,7 @@ async function page({ protocol = "https:", reply = () => ({ status: "none" }), b
   if (guard) vm.runInContext(guardSource, context);
   before?.(dom, { form, username, password, context });
   vm.runInContext(fieldsSource, context);
+  vm.runInContext(profilesSource, context);
   vm.runInContext(source, context);
   await settle();
   const hosts = () => doc._root.children.filter((child) => child.closedRoot);
@@ -255,6 +267,7 @@ async function page({ protocol = "https:", reply = () => ({ status: "none" }), b
       await settle();
     },
     focus: async (node) => { node.focus(); await settle(); },
+    report: async (isVisible) => { for (const io of intersections) if (io.target) io.callback([{ target: io.target, isVisible, isIntersecting: true }]); await settle(); },
     runTimers: async () => { for (const timer of timers.splice(0)) if (!timer.cancelled) timer.callback(); await settle(); },
     find: (host, predicate) => inside(host).find(predicate),
     click: async (node, init = {}) => { doc.pointed = node; node.dispatchEvent({ type: "click", isTrusted: true, detail: 1, clientX: 10, clientY: 10, preventDefault() {}, stopPropagation() {}, ...init }); doc.pointed = null; await settle(); },
@@ -884,16 +897,17 @@ test("P1: another popover, dialog or fullscreen change resets activation until v
   const state = await page({ reply: (message) => message.action === "inline_pending" ? { status: "ok", prompt: savePrompt } : { status: "saved" } });
   const [card] = state.hosts();
   const save = state.find(card, (node) => node.attrs["data-decision"] === "save");
+  const popover = () => { const node = new state.Element("div"); node.attrs.popover = "auto"; return node; };
   for (const type of ["beforetoggle", "toggle", "fullscreenchange"]) {
     state.clock.now += 450;
     state.visibility.visible = false;
-    state.doc.fire(type, { target: new state.Element("div") });
+    state.doc.fire(type, { target: type === "fullscreenchange" ? new state.Element("div") : popover() });
     await settle(); // the observer re-reports: now covered
     await state.click(save);
     assert.equal(state.requests.some((request) => request.action === "inline_approve"), false, `${type} blocks activation`);
     state.visibility.visible = true;
   }
-  state.doc.fire("toggle", { target: new state.Element("div") });
+  state.doc.fire("toggle", { target: popover() });
   await settle();
   await state.click(save);
   assert.equal(state.requests.some((request) => request.action === "inline_approve"), false, "the delay restarts");
@@ -1477,10 +1491,32 @@ test("sign-in prompt: a dialog closing (open attribute removed) does not restart
   assert.equal(closing.state.requests.filter((request) => request.action === "inline_approve").length, 1, "a closed dialog can't cover the card");
   const opening = await signInCard({ guard: true });
   opening.state.clock.now += 450;
-  opening.state.doc._root.attrs.open = "";
-  opening.state.doc._root.mutated("open");
+  const dialog = new opening.state.Element("dialog");
+  dialog.attrs.open = "";
+  dialog.modal = true; // showModal(): the top layer
+  opening.state.doc._root.mutated("open", dialog);
   await opening.state.click(opening.save);
-  assert.equal(opening.state.requests.some((request) => request.action === "inline_approve"), false, "an opened dialog restarts the delay");
+  assert.equal(opening.state.requests.some((request) => request.action === "inline_approve"), false, "an opened modal dialog restarts the delay");
+});
+
+test("activation: only what opens into the top layer restarts the delay; an accordion, a menu or a show() dialog doesn't", async () => {
+  // Pages toggle "open" on <details> accordions and their own widgets all the time; none of them
+  // can be drawn above our card, which is in the top layer.
+  const { state, save } = await signInCard({ guard: true });
+  state.clock.now += 450;
+  const details = new state.Element("details");
+  details.attrs.open = "";
+  state.doc._root.mutated("open", details);
+  state.doc.fire("toggle", { target: details, newState: "open" });
+  const widget = new state.Element("div");
+  widget.attrs.open = "";
+  state.doc._root.mutated("open", widget);
+  const plain = new state.Element("dialog");
+  plain.attrs.open = ""; // dialog.show(): not modal, not in the top layer
+  state.doc._root.mutated("open", plain);
+  state.doc.fire("toggle", { target: plain, newState: "open" });
+  await state.click(save);
+  assert.equal(state.requests.filter((request) => request.action === "inline_approve").length, 1, "the first click counts");
 });
 
 test("sign-in prompt: a page focus trap that pulls focus back is undone; the user's own click elsewhere is not", async () => {
@@ -1528,4 +1564,161 @@ test("same site: several accounts show each one's page; a card without the new f
   assert.match(textOf(rows[1]), /alice · example\.com/);
   assert.equal(state.find(card, (node) => node.attrs["data-decision"] === "save"), undefined);
   assert.equal(/Previous passwords/.test(textOf(card.closedRoot)), false, "an older app may not keep history");
+});
+
+test("activation: the first visibility report after the list opens doesn't restart the delay; one after being covered does", async () => {
+  const state = await page({ lateReports: true, reply: (message) => message.action === "inline_query" ? accounts
+    : message.action === "inline_fill" ? { status: "ok", username: "alice@example.com", password: "synthetic-secret" } : { status: "none" } });
+  await state.focus(state.password);
+  const [dropdown] = state.hosts();
+  const options = state.inside(dropdown).filter((node) => node.attrs.role === "option");
+  state.clock.now += 300;
+  await state.report(true); // the observer's first report arrives after its own delay
+  state.clock.now += 150;   // 450 ms after the list appeared
+  await state.click(options[0]);
+  assert.equal(state.requests.filter((request) => request.action === "inline_fill").length, 1, "the first click counts");
+
+  const covered = await page({ lateReports: true, reply: (message) => message.action === "inline_query" ? accounts : { status: "none" } });
+  await covered.focus(covered.password);
+  const [list] = covered.hosts();
+  const first = covered.inside(list).find((node) => node.attrs.role === "option");
+  await covered.report(true);
+  covered.clock.now += 300;
+  await covered.report(false); // something covered it
+  await covered.report(true);  // and went away
+  covered.clock.now += 150;
+  await covered.click(first);
+  assert.equal(covered.requests.some((request) => request.action === "inline_fill"), false, "uncovered just now: the delay starts again");
+});
+
+test("activation: a list that shifts a few pixels keeps its delay; one that moves further restarts it", async () => {
+  const reply = (message) => message.action === "inline_query" ? accounts
+    : message.action === "inline_fill" ? { status: "ok", username: "alice@example.com", password: "synthetic-secret" } : { status: "none" };
+  const nudged = await page({ reply });
+  await nudged.focus(nudged.password);
+  const [list] = nudged.hosts();
+  nudged.clock.now += 300;
+  nudged.password.rect = { ...nudged.password.rect, top: 142, bottom: 172 }; // the page's layout settles by 2 px
+  nudged.window.dispatchEvent({ type: "scroll" });
+  assert.match(list.getAttribute("style"), /top:176px/, "it follows the field");
+  nudged.clock.now += 150;
+  await nudged.click(nudged.inside(list).find((node) => node.attrs.role === "option"));
+  assert.equal(nudged.requests.filter((request) => request.action === "inline_fill").length, 1);
+
+  const moved = await page({ reply });
+  await moved.focus(moved.password);
+  const [other] = moved.hosts();
+  moved.clock.now += 300;
+  moved.password.rect = { ...moved.password.rect, top: 200, bottom: 230 };
+  moved.window.dispatchEvent({ type: "scroll" });
+  moved.clock.now += 150;
+  await moved.click(moved.inside(other).find((node) => node.attrs.role === "option"));
+  assert.equal(moved.requests.some((request) => request.action === "inline_fill"), false, "moved under the pointer: wait again");
+});
+
+test("address fill: the country goes first, and the fields a page draws again for it still get their values", async () => {
+  const profile = { name: "Test Person", address1: "1 Sample Road", city: "Springfield", postalCode: "12345", country: "United States" };
+  let name; let country; let city; let zip;
+  const state = await detailPage((Input) => [
+    name = new Input("text", { autocomplete: "name" }),
+    city = new Input("text", { autocomplete: "address-level2" }),
+    zip = new Input("text", { autocomplete: "postal-code" }),
+    country = new Input("text", { autocomplete: "country-name" }),
+  ], { reply: (message) => message.action === "inline_items" ? { status: "ok", items: [{ id: "p1", title: "Home", subtitle: "Test Person", preview: profile }] }
+    : message.action === "inline_fill_item" ? { status: "ok", profile: { ...profile } } : { status: "none" } });
+  const order = [];
+  for (const input of [name, city, zip, country]) input.addEventListener("input", () => order.push(input.attrs.autocomplete));
+  // The page draws its city and postcode fields again when the country changes (empty, new boxes).
+  let redrawn = null;
+  country.addEventListener("change", () => {
+    const fresh = [new state.Input("text", { autocomplete: "address-level2" }), new state.Input("text", { autocomplete: "postal-code" })];
+    fresh.forEach((input, index) => { input.form = state.form; input.rect = { ...city.rect, top: 140 + index * 40, bottom: 170 + index * 40 }; });
+    city.remove(); zip.remove();
+    state.form.append(...fresh);
+    redrawn = fresh;
+  });
+  await state.focus(name);
+  state.clock.now += 450;
+  await state.click(state.inside(state.hosts()[0]).find((node) => node.attrs.role === "option"));
+  assert.equal(order[0], "country-name", "the country is set before anything else");
+  assert.ok(redrawn, "the page redrew its fields");
+  assert.deepEqual(redrawn.map((input) => input.value), ["Springfield", "12345"], "the new fields are filled");
+  assert.equal(name.value, "Test Person");
+  assert.equal(state.doc.focused, name, "the user stays in the field they chose from");
+  assert.equal(state.form.submitted, 0);
+});
+
+test("address fill: a field that a slower redraw empties is filled once more; one the user typed into is left alone", async () => {
+  const profile = { name: "Test Person", city: "Springfield", postalCode: "12345" };
+  let name; let city; let zip;
+  const state = await detailPage((Input) => [
+    name = new Input("text", { autocomplete: "name" }),
+    city = new Input("text", { autocomplete: "address-level2" }),
+    zip = new Input("text", { autocomplete: "postal-code" }),
+  ], { reply: (message) => message.action === "inline_items" ? { status: "ok", items: [{ id: "p1", title: "Home", subtitle: "Test Person", preview: profile }] }
+    : message.action === "inline_fill_item" ? { status: "ok", profile: { ...profile } } : { status: "none" } });
+  await state.focus(name);
+  state.clock.now += 450;
+  await state.click(state.inside(state.hosts()[0]).find((node) => node.attrs.role === "option"));
+  assert.equal(city.value, "Springfield");
+  // A moment later the page resets the city (its own state catching up), and the user edits the postcode.
+  city._value = "";
+  zip._value = "54321";
+  await state.runTimers();
+  assert.equal(city.value, "Springfield", "filled again");
+  assert.equal(zip.value, "54321", "the user's own edit stays");
+});
+
+test("fill: a field that already holds the value gets no input or change event", async () => {
+  const state = await page({ reply: (message) => message.action === "inline_query" ? accounts
+    : message.action === "inline_fill" ? { status: "ok", username: "alice@example.com", password: "synthetic-secret" } : { status: "none" } });
+  state.username._value = "alice@example.com";
+  await state.focus(state.password);
+  state.clock.now += 450;
+  await state.click(state.inside(state.hosts()[0]).find((node) => node.attrs.role === "option"));
+  assert.equal(state.password.value, "synthetic-secret");
+  assert.equal(state.username.dispatched, undefined, "nothing tells the page the username changed");
+  assert.deepEqual(state.password.dispatched, ["input", "change"]);
+  assert.equal(state.form.submitted, 0);
+});
+
+test("fill: outside a form, a field in a dialog fills only that dialog, never the page behind it", async () => {
+  const profile = { name: "Test Person", city: "Springfield" };
+  let dialogName; let pageCity;
+  const state = await page({
+    build: (dom, { form }) => {
+      form.replaceChildren();
+      const dialog = new dom.Element("div");
+      dialog.attrs.role = "dialog";
+      dialogName = new dom.Input("text", { autocomplete: "name" });
+      const dialogCity = new dom.Input("text", { autocomplete: "address-level2" });
+      dialogCity.rect = { left: 100, top: 140, right: 400, bottom: 170, width: 300, height: 30 };
+      dialog.append(dialogName, dialogCity);
+      // The page's own search box behind the dialog, outside any form.
+      pageCity = new dom.Input("text", { name: "city" });
+      pageCity.rect = { left: 100, top: 400, right: 400, bottom: 430, width: 300, height: 30 };
+      dom.doc.body.append(dialog, pageCity);
+    },
+    reply: (message) => message.action === "inline_items" ? { status: "ok", items: [{ id: "p1", title: "Home", subtitle: "Test Person", preview: profile }] }
+      : message.action === "inline_fill_item" ? { status: "ok", profile: { ...profile } } : { status: "none" } });
+  await state.focus(dialogName);
+  state.clock.now += 450;
+  await state.click(state.inside(state.hosts()[0]).find((node) => node.attrs.role === "option"));
+  assert.equal(dialogName.value, "Test Person");
+  assert.equal(pageCity.value, "", "the page behind the dialog is never filled");
+  assert.equal(pageCity.dispatched, undefined);
+});
+
+test("address list: each value shows once for the focused field, however many saved addresses repeat it", async () => {
+  let email;
+  const items = [
+    { id: "p1", title: "Home", subtitle: "", preview: { name: "Test Person", email: "test@example.com" } },
+    { id: "p2", title: "Checkout copy", subtitle: "", preview: { name: "Test Person", email: "TEST@example.com", city: "Austin" } },
+    { id: "p3", title: "Work", subtitle: "", preview: { name: "Test Person", email: "work@example.com" } },
+  ];
+  const state = await detailPage((Input) => [new Input("text", { autocomplete: "name" }), email = new Input("email", { autocomplete: "email" })],
+    { reply: (message) => message.action === "inline_items" ? { status: "ok", items } : { status: "none" } });
+  await state.focus(email);
+  const titles = state.inside(state.hosts()[0]).filter((node) => node.className === "title" && node.parent?.className === "text").map(textOf);
+  assert.deepEqual(titles, ["TEST@example.com", "work@example.com"], "one row per email, from the fuller address");
 });

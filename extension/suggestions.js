@@ -79,6 +79,8 @@
   // the in-page list never offers them.
   const CROSS_SITE_LISTS = false;
   const ACTIVATION_DELAY_MS = 400;
+  // A surface that moves this little (in CSS pixels) keeps its activation delay running.
+  const MOVE_TOLERANCE_PX = 4;
   const BLUR_CLOSE_MS = 150;
   const LOADING_DELAY_MS = 250;
   const FEEDBACK_MS = 2500;
@@ -384,6 +386,10 @@
     let focusInside = false;
     // Activation needs a fresh IntersectionObserver v2 report that the host is fully visible.
     let unobscured = false;
+    // The last IntersectionObserver report since show() or invalidate(): null before the first.
+    let lastReport = null;
+    // Where the delay last started for a move, so a shift of a pixel or two doesn't restart it.
+    let anchor = null;
     let shown = false;
     const wanted = () => HOST_BASE + placement;
     const repair = () => {
@@ -401,7 +407,11 @@
       io = new IntersectionObserver((entries) => {
         if (!shown) return;
         const visible = entries[entries.length - 1].isVisible === true;
-        if (visible && !unobscured) shownAt = now();
+        // Becoming visible after a report that said covered restarts the delay. The first report
+        // after show() only confirms what show() started: restarting there added the report's own
+        // 100 ms or more to every list, and a quick first click was refused.
+        if (visible && lastReport === false) shownAt = now();
+        lastReport = visible;
         unobscured = visible;
       }, { trackVisibility: true, delay: 100, threshold: [1] });
     } catch { io = null; }
@@ -477,18 +487,26 @@
       host, frame, label,
       get shown() { return shown && host.isConnected; },
       setTheme(theme) { frame.setAttribute("data-theme", ["light", "dark"].includes(theme) ? theme : "system"); paint(); },
-      place(css) {
+      /**
+       * Moving under the pointer restarts the delay. `box` ({ top, left }) is where the surface now
+       * is: a move of MOVE_TOLERANCE_PX or less from where the delay last started (layout settling,
+       * a field nudged by a page's animation) doesn't restart it, so it can't keep refusing clicks.
+       */
+      place(css, box) {
         if (css === placement) return;
         placement = css;
         host.setAttribute("style", wanted());
-        shownAt = now(); // Moving under the pointer restarts the delay.
+        const near = box && anchor && Math.abs(box.top - anchor.top) <= MOVE_TOLERANCE_PX && Math.abs(box.left - anchor.left) <= MOVE_TOLERANCE_PX;
+        if (near) return;
+        anchor = box ? { top: box.top, left: box.left } : null;
+        shownAt = now();
       },
       resetActivation() { shownAt = now(); },
       /** Something else may now cover us (a popover, dialog or fullscreen change): wait for a fresh report. */
       invalidate() {
         if (!shown) return;
         shownAt = now();
-        if (!LIMITED_PAGE_UI) { unobscured = false; if (io) { io.unobserve(host); io.observe(host); } return; }
+        if (!LIMITED_PAGE_UI) { unobscured = false; lastReport = null; if (io) { io.unobserve(host); io.observe(host); } return; }
         // Something else may have entered the top layer above us: move back on top.
         try { host.hidePopover(); host.showPopover(); } catch { /* still z-index on top */ }
       },
@@ -513,6 +531,8 @@
           // No v2 report to wait for: the delay, the trusted event and the hit test still apply,
           // and any other overlay re-raises this surface (invalidate) and restarts the delay.
           unobscured = LIMITED_PAGE_UI;
+          lastReport = null;
+          anchor = null;
           io?.observe(host);
           guard.observe(host, { attributes: true });
           // The top layer keeps page stacking contexts, transforms and filters from covering us.
@@ -566,15 +586,34 @@
   let lastTabKey = -Infinity;
   listen(doc, "pointerdown", (event) => { if (event.isTrusted && !ours(event.composedPath?.()[0] ?? event.target)) lastOutsidePointer = now(); }, true);
   const invalidateAll = () => { for (const surface of SURFACES) surface.invalidate(); };
+  /**
+   * Whether an element that is opening can be drawn above our surfaces. Only the top layer can
+   * (a modal dialog, an open popover, fullscreen): our surfaces sit there themselves. A <details>
+   * that opens, a dialog opened with show(), or any other element with an "open" attribute stays
+   * in the page's own layers below us. Those used to restart the delay too, so on pages whose
+   * accordions, menus or widgets toggle "open" a click on our list was refused again and again.
+   * `opening` is a popover's or dialog's beforetoggle: it isn't in the top layer yet, so it counts.
+   */
+  function mayCover(node, opening) {
+    if (!(node instanceof Element)) return true;
+    const tag = tagOf(node);
+    if (tag === "DETAILS") return false;
+    if (tag === "DIALOG") return opening || signInApi.matches(node, ":modal") || signInApi.matches(node, ":popover-open");
+    // A popover: it opens into the top layer.
+    return DOM.getAttribute.call(node, "popover") !== null;
+  }
   // Only something that opens can cover us. A popover or dialog that closes (often the page's own
   // menu closing because the user pressed on our card) never restarts the delay: before, the first
   // click on Save after such a close was refused, and Save took two or three clicks.
   for (const type of ["beforetoggle", "toggle", "fullscreenchange"]) {
-    listen(doc, type, (event) => { if (!ours(event.target) && event.newState !== "closed") invalidateAll(); }, true);
+    listen(doc, type, (event) => {
+      if (ours(event.target) || event.newState === "closed") return;
+      if (type === "fullscreenchange" || mayCover(event.target, type === "beforetoggle")) invalidateAll();
+    }, true);
   }
   const opens = (record) => !(record.target instanceof Element) || record.attributeName !== "open" || DOM.getAttribute.call(record.target, "open") !== null;
   new MutationObserver((records) => {
-    if (records.some((record) => !ours(record.target) && opens(record))) invalidateAll();
+    if (records.some((record) => !ours(record.target) && opens(record) && mayCover(record.target, false))) invalidateAll();
   }).observe(docRoot(), { attributes: true, attributeFilter: ["open", "popover"], subtree: true });
 
   // ---------------------------------------------------------------------------
@@ -668,7 +707,7 @@
     const list = deepInputs();
     return list.includes(field) ? list : [...list, field];
   }
-  const CLASSIFY = { live: (input) => usable(input), groupOf: (input) => input.form || null };
+  const CLASSIFY = { live: (input) => usable(input), groupOf: (input) => input.form || null, labelOf };
 
   /** Label text for a field, for card, address and code detection. Never a value. */
   function labelOf(input) {
@@ -717,8 +756,17 @@
       const list = controlsIn(form);
       return list.includes(field) ? list : [...list, field];
     }
-    const list = controlsIn(rootOf(field)).filter((control) => !control.form);
+    // Outside a form, a field in a dialog ("Sign in", "Add an address") belongs with that dialog
+    // only: the page behind it (a booking search, a newsletter box) is never filled along with it.
+    const list = controlsIn(dialogOf(field) || rootOf(field)).filter((control) => !control.form);
     return list.includes(field) ? list : [...list, field];
+  }
+  const DIALOG_SELECTOR = "dialog, [role=dialog], [role=alertdialog], [aria-modal=true]";
+  function dialogOf(field) {
+    for (let node = DOM.parentElement.call(field); node; node = DOM.parentElement.call(node)) {
+      if (signInApi.matches(node, DIALOG_SELECTOR)) return node;
+    }
+    return null;
   }
 
   function fillTargets(field) {
@@ -738,15 +786,27 @@
 
   // Works with React/Vue-controlled inputs: use the native setter, then announce the change.
   let fillCount = 0;
+  /**
+   * Puts `value` in a field as typing would, with the input and change events a page listens for.
+   * A field that already holds the value gets no events: a page that sends its form or reloads on
+   * "change" (a drop-down that posts back, a search box) must not do so for a value it already has.
+   * Returns whether the value changed.
+   */
   function setValue(input, value) {
     fillCount++;
+    const text = String(value);
+    if (String(input.value ?? "") === text) return false;
     input.focus?.({ preventScroll: true });
     const setter = typeof HTMLSelectElement === "function" && input instanceof HTMLSelectElement ? selectSetter
       : typeof HTMLTextAreaElement === "function" && input instanceof HTMLTextAreaElement ? areaSetter : valueSetter;
-    if (setter) setter.call(input, value);
-    else input.value = value;
-    input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+    if (setter) setter.call(input, text);
+    else input.value = text;
+    const typed = typeof InputEvent === "function" && !isSelect(input)
+      ? new InputEvent("input", { bubbles: true, composed: true, inputType: "insertReplacementText", data: text })
+      : new Event("input", { bubbles: true, composed: true });
+    input.dispatchEvent(typed);
     input.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
+    return true;
   }
 
   function deepActive() {
@@ -906,7 +966,10 @@
     return { title: main, sub: [item.title, ...others.slice(0, 2)].filter(Boolean).join(" · ") };
   }
 
-  function renderItems(kind, items) {
+  function renderItems(kind, all) {
+    // Addresses: one row for each different value of the field's part (profiles.js), not one per
+    // saved address that happens to repeat it.
+    const items = kind === "profile" && typeof NuvoriProfiles !== "undefined" ? NuvoriProfiles.uniqueForPart(all, dropdown.role) : all;
     const list = el("ul", { class: "list", role: "listbox", "aria-label": `Saved ${KINDS[kind].label.toLowerCase()}` });
     dropdown.accounts = items;
     dropdown.options = items.map((item, index) => {
@@ -1088,7 +1151,7 @@
     if (!field.isConnected || !F.boxIsUsable(rect, view) || rect.bottom < 0 || rect.top > view.height) { closeDropdown(); return; }
     const height = dropdown.panel.getBoundingClientRect?.().height || 160;
     const place = F.placeDropdown(rect, { height }, view);
-    dropdown.surface.place(`top:${place.top}px !important;left:${place.left}px !important;width:${place.width}px !important;`);
+    dropdown.surface.place(`top:${place.top}px !important;left:${place.left}px !important;width:${place.width}px !important;`, place);
   }
 
   function track() {
@@ -1262,13 +1325,14 @@
   const fillableControl = (control) => control && fillable(control, { scroll: true }) ? control : null;
   const isSelect = (control) => typeof HTMLSelectElement === "function" && control instanceof HTMLSelectElement;
 
-  /** Choose a drop-down option by any of `choices`, or type the first choice into a text field. */
+  /** Choose a drop-down option by any of `choices`, or type the first choice into a text field. Returns whether it changed. */
   function setChoice(control, choices) {
-    if (!control) return;
+    if (!control) return false;
     if (isSelect(control)) {
       const value = F.optionValue(control, choices);
-      if (value !== null) setValue(control, value);
-    } else if (choices[0]) setValue(control, choices[0]);
+      return value !== null ? setValue(control, value) : false;
+    }
+    return choices[0] ? setValue(control, choices[0]) : false;
   }
 
   /** Fills number, name and expiry. Returns the security-code field when the card has a saved code. */
@@ -1311,18 +1375,60 @@
   }
 
   function fillProfile(field, profile) {
-    fillProfileInto(controlsFor(field), profile);
+    const form = field.form instanceof HTMLFormElement ? field.form : null;
+    // The form's fields as they are now: a page may have drawn them again since the fill began.
+    const again = () => field.isConnected ? controlsFor(field) : form?.isConnected ? controlsIn(form) : [];
+    fillProfileInto(controlsFor(field), profile, again);
+    // Leave the user in the field they chose from, not in the last field filled (which may open
+    // that field's own suggestions, or send the form when the user presses Enter next).
+    if (field.isConnected) field.focus?.({ preventScroll: true });
   }
 
-  function fillProfileInto(controls, profile) {
-    const { profile: parts } = F.detailFields(controls, DETAILS);
+  // The country and the region come first: many address forms draw their fields again for the
+  // chosen country (other names, another order), which cleared what had been filled before them.
+  const PROFILE_FIRST = ["country", "state"];
+  // After the fill, look again this long after (ms) for parts that a page's redraw emptied.
+  const PROFILE_RECHECK_MS = [150, 600];
+
+  function fillProfilePart(parts, role, values) {
+    const value = String(values[role] || "");
+    const target = value && fillableControl(parts[role]);
+    if (!target) return false;
+    return isSelect(target) ? setChoice(target, [value]) : setValue(target, value);
+  }
+
+  /**
+   * Fills an address into `controls`. With `again` (the form's controls as they are now), a
+   * country or region change that redraws the form is followed: the other parts go into the new
+   * fields, and a part that a redraw empties within a moment is filled once more. A part the user
+   * has typed into since is never touched.
+   */
+  function fillProfileInto(controls, profile, again) {
     const values = profileValues(profile);
-    for (const [role, control] of Object.entries(parts)) {
-      const value = String(values[role] || "");
-      const target = value && fillableControl(control);
-      if (!target) continue;
-      if (isSelect(target)) setChoice(target, [value]);
-      else setValue(target, value);
+    let parts = F.detailFields(controls, DETAILS).profile;
+    let redrawn = false;
+    for (const role of PROFILE_FIRST) redrawn = fillProfilePart(parts, role, values) || redrawn;
+    if (redrawn && again) parts = F.detailFields(again(), DETAILS).profile;
+    for (const role of Object.keys(parts)) if (!PROFILE_FIRST.includes(role)) fillProfilePart(parts, role, values);
+    if (redrawn && again) for (const role of PROFILE_FIRST) fillProfilePart(parts, role, values);
+    if (!again) return;
+    for (const delay of PROFILE_RECHECK_MS) {
+      setTimeout(() => {
+        const user = deepActive();
+        filling = true;
+        try {
+          const now = F.detailFields(again(), DETAILS).profile;
+          // Only a part left empty (a select back on its first, empty choice) is filled again.
+          for (const role of [...PROFILE_FIRST, ...Object.keys(now).filter((key) => !PROFILE_FIRST.includes(key))]) {
+            const control = now[role];
+            if (!control || String(control.value ?? "") !== "") continue;
+            fillProfilePart(now, role, values);
+          }
+          if (user?.isConnected && user !== deepActive()) user.focus?.({ preventScroll: true });
+        } finally {
+          filling = false;
+        }
+      }, delay);
     }
   }
 
