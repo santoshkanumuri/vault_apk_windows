@@ -32,6 +32,7 @@
   <link rel="preload" href="../../../assets/fonts/atkinson-hyperlegible-next.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="../../../site.css?v=20261203">
   <link rel="stylesheet" href="../../mock.css?v=20261203">
+  <link rel="stylesheet" href="../../tabs.css?v=20261216">
   <link rel="stylesheet" href="../windows.css?v=20261203">
   <script>
     document.documentElement.classList.add("js");
@@ -119,6 +120,27 @@
         <p class="fp-lead">Every setting of Nuvori for Windows, and how it works with the rest of your PC: auto-type in desktop apps, the windows it opens for your browser, the activity log, the tray and Help. Each example runs on sample data, right here in the page.</p>
         <p class="fp-where">Everyday use is on <a href="../">Nuvori for Windows, screen by screen</a>, and Cards with the vault-care pages on <a href="../cards-and-care/">Cards and vault care</a>.</p>
       </header>
+      <nav class="fp-nav" aria-label="Features">
+        <div class="fp-nav__row">
+          <span class="fp-nav__label" id="fp-nav-apps-label">App</span>
+          <ul class="fp-bar fp-nav__apps" aria-labelledby="fp-nav-apps-label">
+            <li><a href="../../">Overview</a></li>
+            <li><a href="../../android/">Android</a></li>
+            <li><a href="../../windows/" aria-current="true">Windows</a></li>
+            <li><a href="../../extension/">Browser extension</a></li>
+            <li><a href="../../setup-and-sync/">Setup and sync</a></li>
+            <li><a href="../../recovery-kit/">Recovery Kit</a></li>
+          </ul>
+        </div>
+        <div class="fp-nav__row">
+          <span class="fp-nav__label" id="fp-nav-pages-label">Page</span>
+          <ul class="fp-bar fp-bar--sub fp-nav__parts" aria-labelledby="fp-nav-pages-label">
+            <li><a href="../../windows/">Everyday screens</a></li>
+            <li><a href="../../windows/cards-and-care/">Cards and vault care</a></li>
+            <li><a href="./" aria-current="page">Settings and other apps</a></li>
+          </ul>
+        </div>
+      </nav>
 
       <nav class="fp-toc" aria-labelledby="toc-h">
         <h2 id="toc-h">On this page</h2>
@@ -497,5 +519,6 @@
   <script src="../../../site.js?v=20261123" defer></script>
   <script src="../../mock.js?v=20261203" defer></script>
   <script src="../windows.js?v=20261203" defer></script>
+  <script src="../../tabs.js?v=20261216" defer></script>
 </body>
 </html>

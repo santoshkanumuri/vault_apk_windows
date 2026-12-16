@@ -32,6 +32,7 @@
   <link rel="preload" href="../../assets/fonts/atkinson-hyperlegible-next.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="../../site.css?v=20261203">
   <link rel="stylesheet" href="../../features/mock.css?v=20261203">
+  <link rel="stylesheet" href="../../features/tabs.css?v=20261216">
   <link rel="stylesheet" href="android.css?v=20261203c">
   <script>
     document.documentElement.classList.add("js");
@@ -114,6 +115,27 @@
         <h1>Nuvori for Android, screen by screen</h1>
         <p class="fp-lead">Each part of the Android app, in the order you meet it, with a working example you can press. Everything in the examples is sample data and stays in this page.</p>
       </header>
+      <nav class="fp-nav" aria-label="Features">
+        <div class="fp-nav__row">
+          <span class="fp-nav__label" id="fp-nav-apps-label">App</span>
+          <ul class="fp-bar fp-nav__apps" aria-labelledby="fp-nav-apps-label">
+            <li><a href="../">Overview</a></li>
+            <li><a href="./" aria-current="page">Android</a></li>
+            <li><a href="../windows/">Windows</a></li>
+            <li><a href="../extension/">Browser extension</a></li>
+            <li><a href="../setup-and-sync/">Setup and sync</a></li>
+            <li><a href="../recovery-kit/">Recovery Kit</a></li>
+          </ul>
+        </div>
+        <div class="fp-nav__row">
+          <span class="fp-nav__label" id="fp-nav-pages-label">Page</span>
+          <ul class="fp-bar fp-bar--sub fp-nav__parts" aria-labelledby="fp-nav-pages-label">
+            <li><a href="./" aria-current="page">Everyday screens</a></li>
+            <li><a href="autofill/">Autofill and passkeys</a></li>
+            <li><a href="settings-and-watch/">Settings and watch</a></li>
+          </ul>
+        </div>
+      </nav>
 
       <nav class="fp-toc" aria-labelledby="toc-h">
         <h2 id="toc-h">On this page</h2>
@@ -2213,5 +2235,6 @@ Password: Moss-Lantern-Tide-73" data-copy-toast="Note copied"><span class="mi mi
   <script src="../../site.js?v=20261123" defer></script>
   <script src="../../features/mock.js?v=20261203" defer></script>
   <script src="android.js?v=20261203c" defer></script>
+  <script src="../../features/tabs.js?v=20261216" defer></script>
 </body>
 </html>

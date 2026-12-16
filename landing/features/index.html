@@ -32,6 +32,7 @@
   <link rel="preload" href="../assets/fonts/atkinson-hyperlegible-next.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="../site.css?v=20261203">
   <link rel="stylesheet" href="mock.css?v=20261203">
+  <link rel="stylesheet" href="tabs.css?v=20261216">
   <script>
     document.documentElement.classList.add("js");
     try { var t = localStorage.getItem("nuvori.site.theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {}
@@ -114,6 +115,19 @@
         <h1>How Nuvori works, screen by screen</h1>
         <p class="fp-lead">These pages walk through Nuvori for Android and Wear OS, Nuvori for Windows and the Nuvori Password Fill extension, from the first setup to everyday use and keeping your devices in step. Every screen on them is an example you can press, with sample data, and each part is explained beside it.</p>
       </header>
+      <nav class="fp-nav" aria-label="Features">
+        <div class="fp-nav__row">
+          <span class="fp-nav__label" id="fp-nav-apps-label">App</span>
+          <ul class="fp-bar fp-nav__apps" aria-labelledby="fp-nav-apps-label">
+            <li><a href="./" aria-current="page">Overview</a></li>
+            <li><a href="android/">Android</a></li>
+            <li><a href="windows/">Windows</a></li>
+            <li><a href="extension/">Browser extension</a></li>
+            <li><a href="setup-and-sync/">Setup and sync</a></li>
+            <li><a href="recovery-kit/">Recovery Kit</a></li>
+          </ul>
+        </div>
+      </nav>
 
       <section class="fp-section" id="same-login" aria-labelledby="h-same-login">
         <h2 id="h-same-login">One login on your phone, your PC and in your browser</h2>

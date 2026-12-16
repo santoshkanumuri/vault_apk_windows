@@ -32,6 +32,7 @@
   <link rel="preload" href="../../assets/fonts/atkinson-hyperlegible-next.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="../../site.css?v=20261203">
   <link rel="stylesheet" href="../mock.css?v=20261203">
+  <link rel="stylesheet" href="../tabs.css?v=20261216">
   <link rel="stylesheet" href="extension.css?v=20261203">
   <script>
     document.documentElement.classList.add("js");
@@ -114,6 +115,27 @@
         <h1>Nuvori Password Fill, screen by screen</h1>
         <p class="fp-lead">Nuvori Password Fill is the browser extension for Nuvori for Windows. It fills and saves logins on websites, and fills cards, addresses and two-step codes, from the vault in Nuvori for Windows on the same PC. This page goes from adding it to your browser to the toolbar button and unlocking. Every example on it uses sample data, and you can press everything in it.</p>
       </header>
+      <nav class="fp-nav" aria-label="Features">
+        <div class="fp-nav__row">
+          <span class="fp-nav__label" id="fp-nav-apps-label">App</span>
+          <ul class="fp-bar fp-nav__apps" aria-labelledby="fp-nav-apps-label">
+            <li><a href="../">Overview</a></li>
+            <li><a href="../android/">Android</a></li>
+            <li><a href="../windows/">Windows</a></li>
+            <li><a href="./" aria-current="page">Browser extension</a></li>
+            <li><a href="../setup-and-sync/">Setup and sync</a></li>
+            <li><a href="../recovery-kit/">Recovery Kit</a></li>
+          </ul>
+        </div>
+        <div class="fp-nav__row">
+          <span class="fp-nav__label" id="fp-nav-pages-label">Page</span>
+          <ul class="fp-bar fp-bar--sub fp-nav__parts" aria-labelledby="fp-nav-pages-label">
+            <li><a href="./" aria-current="page">Setup and overview</a></li>
+            <li><a href="in-page/">On websites</a></li>
+            <li><a href="popup/">The popup</a></li>
+          </ul>
+        </div>
+      </nav>
 
       <nav class="fp-toc" aria-labelledby="toc-h">
         <h2 id="toc-h">On this page</h2>
@@ -783,5 +805,6 @@
   <script src="../../site.js?v=20261123" defer></script>
   <script src="../mock.js?v=20261203" defer></script>
   <script src="extension.js?v=20261203" defer></script>
+  <script src="../tabs.js?v=20261216" defer></script>
 </body>
 </html>

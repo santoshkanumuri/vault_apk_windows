@@ -32,6 +32,7 @@
   <link rel="preload" href="../../assets/fonts/atkinson-hyperlegible-next.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="../../site.css?v=20261203">
   <link rel="stylesheet" href="../mock.css?v=20261203">
+  <link rel="stylesheet" href="../tabs.css?v=20261216">
   <link rel="stylesheet" href="setup-and-sync.css?v=20261203">
   <script>
     document.documentElement.classList.add("js");
@@ -80,6 +81,19 @@
         <h1>Setup and sync, step by step</h1>
         <p class="fp-lead">How to start Nuvori on a phone or a PC, pair your devices, keep them in step over Wi-Fi or your own Google Drive, keep backups you can restore, and what to do when a phone is lost, replaced or forgotten. The examples use sample data, and nothing you type leaves this page.</p>
       </header>
+      <nav class="fp-nav" aria-label="Features">
+        <div class="fp-nav__row">
+          <span class="fp-nav__label" id="fp-nav-apps-label">App</span>
+          <ul class="fp-bar fp-nav__apps" aria-labelledby="fp-nav-apps-label">
+            <li><a href="../">Overview</a></li>
+            <li><a href="../android/">Android</a></li>
+            <li><a href="../windows/">Windows</a></li>
+            <li><a href="../extension/">Browser extension</a></li>
+            <li><a href="./" aria-current="page">Setup and sync</a></li>
+            <li><a href="../recovery-kit/">Recovery Kit</a></li>
+          </ul>
+        </div>
+      </nav>
 
       <nav class="fp-toc" aria-labelledby="toc-h">
         <h2 id="toc-h">On this page</h2>
@@ -2678,5 +2692,6 @@
   <script src="../../site.js?v=20261123" defer></script>
   <script src="../mock.js?v=20261203" defer></script>
   <script src="setup-and-sync.js?v=20261203" defer></script>
+  <script src="../tabs.js?v=20261216" defer></script>
 </body>
 </html>
