@@ -10,6 +10,7 @@ import { ItemsListPage } from "../pages/items/ItemsList";
 import { CardsPage } from "../pages/cards/CardsPage";
 import { ItemDetailPage } from "../pages/items/ItemDetail";
 import { ItemEditorPage } from "../pages/items/ItemEditor";
+import { CardEditorPage } from "../pages/cards/CardEditorPage";
 import { CodesPage } from "../pages/codes/CodesPage";
 import { PasskeysPage } from "../pages/passkeys/PasskeysPage";
 import { SignInsPage } from "../pages/signins/SignInsPage";
@@ -315,7 +316,7 @@ function PageFor({ route }: { route: Route }): ReactNode {
     case "passkeys": return <PasskeysPage />;
     case "signins": return <SignInsPage />;
     case "item": return <ItemDetailPage id={route.id} />;
-    case "edit": return <ItemEditorPage id={route.id} category={route.category} />;
+    case "edit": return route.category === "cards" ? <CardEditorPage id={route.id} /> : <ItemEditorPage id={route.id} category={route.category} />;
     case "notes": return <NotesListPage />;
     case "note": return <NoteDetailPage id={route.id} />;
     case "note-edit": return <NoteEditorPage id={route.id} />;
