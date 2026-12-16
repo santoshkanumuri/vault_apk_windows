@@ -5,6 +5,7 @@ import type { VaultGroup } from "../../lib/api";
 import type { SortMode } from "../../lib/entries";
 import { strings } from "../../strings";
 import type { LoginSource } from "../../lib/appLogins";
+import { mostUsedText } from "../../text/most-used";
 import { appLoginsText } from "../../text/app-logins";
 
 // A list's filters, drawn as chips in the topbar beside its title (app/topbar.tsx). Searching moved
@@ -30,10 +31,12 @@ export function LoginSourcePicker({ value, onChange }: { value: LoginSource; onC
   );
 }
 
-export function SortPicker({ value, onChange, withFavorites = true }: { value: SortMode; onChange: (value: SortMode) => void; withFavorites?: boolean }) {
+/** `logins`: Suggested (the default) and Most used come first, as on Android. */
+export function SortPicker({ value, onChange, withFavorites = true, logins = false }: { value: SortMode; onChange: (value: SortMode) => void; withFavorites?: boolean; logins?: boolean }) {
+  const forLogins = logins ? [{ value: "suggested" as const, label: mostUsedText.suggested }, { value: "mostUsed" as const, label: mostUsedText.mostUsedFirst }] : [];
   return (
     <DropdownChip<SortMode> label={strings.sort} value={value} onChange={onChange}
-      options={[{ value: "recent", label: strings.recentFirst }, { value: "name", label: strings.nameAZ }, ...(withFavorites ? [{ value: "favorites" as const, label: strings.favoritesFirst }] : [])]} />
+      options={[...forLogins, { value: "recent", label: strings.recentFirst }, { value: "name", label: strings.nameAZ }, ...(withFavorites ? [{ value: "favorites" as const, label: strings.favoritesFirst }] : [])]} />
   );
 }
 

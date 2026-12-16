@@ -1,0 +1,80 @@
+{
+  "format": "nuvori-sync-item-usage-vectors",
+  "version": 1,
+  "feature": "item-usage-v1",
+  "entityType": "item_usage",
+  "halfLifeMs": 2592000000,
+  "minPublishMs": 900000,
+  "maxItems": 1000,
+  "parse": [
+    {
+      "name": "a record with a reset and two items",
+      "plaintext": "{\"itemUsage\":{\"reset\":{\"id\":\"9b2c-reset\",\"at\":1790000000000},\"items\":{\"login-a\":[2.5,3,1790000100000],\"passkey-b\":[1,1,1790000200000]}}}",
+      "valid": true,
+      "expected": { "reset": { "id": "9b2c-reset", "at": 1790000000000 }, "items": { "login-a": [2.5, 3, 1790000100000], "passkey-b": [1.0, 1, 1790000200000] } }
+    },
+    {
+      "name": "never reset, no items, extra keys ignored",
+      "plaintext": "{\"itemUsage\":{\"reset\":{\"id\":\"\",\"at\":0},\"items\":{},\"more\":true},\"extra\":1}",
+      "valid": true,
+      "expected": { "reset": { "id": "", "at": 0 }, "items": {} }
+    },
+    { "name": "missing body", "plaintext": "{\"usage\":{}}", "valid": false },
+    { "name": "missing reset", "plaintext": "{\"itemUsage\":{\"items\":{}}}", "valid": false },
+    { "name": "an empty reset id with a time", "plaintext": "{\"itemUsage\":{\"reset\":{\"id\":\"\",\"at\":5},\"items\":{}}}", "valid": false },
+    { "name": "a reset id with a space", "plaintext": "{\"itemUsage\":{\"reset\":{\"id\":\"a b\",\"at\":5},\"items\":{}}}", "valid": false },
+    { "name": "a reset without a time", "plaintext": "{\"itemUsage\":{\"reset\":{\"id\":\"abc\",\"at\":0},\"items\":{}}}", "valid": false },
+    { "name": "a negative score", "plaintext": "{\"itemUsage\":{\"reset\":{\"id\":\"\",\"at\":0},\"items\":{\"a\":[-1,1,5]}}}", "valid": false },
+    { "name": "a fractional count", "plaintext": "{\"itemUsage\":{\"reset\":{\"id\":\"\",\"at\":0},\"items\":{\"a\":[1,1.5,5]}}}", "valid": false },
+    { "name": "a time after 2100", "plaintext": "{\"itemUsage\":{\"reset\":{\"id\":\"\",\"at\":0},\"items\":{\"a\":[1,1,4102444800001]}}}", "valid": false },
+    { "name": "two numbers only", "plaintext": "{\"itemUsage\":{\"reset\":{\"id\":\"\",\"at\":0},\"items\":{\"a\":[1,1]}}}", "valid": false },
+    { "name": "a string count", "plaintext": "{\"itemUsage\":{\"reset\":{\"id\":\"\",\"at\":0},\"items\":{\"a\":[1,\"1\",5]}}}", "valid": false },
+    { "name": "a blank item id", "plaintext": "{\"itemUsage\":{\"reset\":{\"id\":\"\",\"at\":0},\"items\":{\" \":[1,1,5]}}}", "valid": false }
+  ],
+  "newer": [
+    { "name": "a later time wins", "a": { "id": "a", "at": 6 }, "b": { "id": "z", "at": 5 }, "expected": true },
+    { "name": "an earlier time loses", "a": { "id": "z", "at": 5 }, "b": { "id": "a", "at": 6 }, "expected": false },
+    { "name": "same time: the greater id wins", "a": { "id": "b", "at": 5 }, "b": { "id": "a", "at": 5 }, "expected": true },
+    { "name": "the same reset is not newer", "a": { "id": "a", "at": 5 }, "b": { "id": "a", "at": 5 }, "expected": false },
+    { "name": "any reset is newer than none", "a": { "id": "a", "at": 1 }, "b": { "id": "", "at": 0 }, "expected": true }
+  ],
+  "combine": [
+    {
+      "name": "counts add up and scores meet at the latest use",
+      "localDeviceId": "phone",
+      "active": ["phone", "pc"],
+      "local": { "reset": { "id": "", "at": 0 }, "items": { "usps": [2.0, 2, 1790000000000] } },
+      "peers": { "pc": { "reset": { "id": "", "at": 0 }, "items": { "usps": [1.0, 1, 1787408000000], "mail": [3.0, 3, 1790000000000] } } },
+      "expected": { "usps": [2.5, 3, 1790000000000], "mail": [3.0, 3, 1790000000000] }
+    },
+    {
+      "name": "a removed device and this device's own old record from a peer are not counted",
+      "localDeviceId": "phone",
+      "active": ["phone", "pc"],
+      "local": { "reset": { "id": "", "at": 0 }, "items": { "usps": [1.0, 1, 1790000000000] } },
+      "peers": {
+        "old-tablet": { "reset": { "id": "", "at": 0 }, "items": { "usps": [9.0, 9, 1790000000000] } },
+        "phone": { "reset": { "id": "", "at": 0 }, "items": { "usps": [5.0, 5, 1790000000000] } }
+      },
+      "expected": { "usps": [1.0, 1, 1790000000000] }
+    },
+    {
+      "name": "after a reset only the records with that reset count",
+      "localDeviceId": "phone",
+      "active": ["phone", "pc", "laptop"],
+      "local": { "reset": { "id": "", "at": 0 }, "items": { "usps": [7.0, 7, 1790000000000] } },
+      "peers": {
+        "pc": { "reset": { "id": "r1", "at": 1790000500000 }, "items": { "usps": [1.0, 1, 1790000600000] } },
+        "laptop": { "reset": { "id": "", "at": 0 }, "items": { "usps": [4.0, 4, 1790000000000] } }
+      },
+      "expected": { "usps": [1.0, 1, 1790000600000] }
+    }
+  ],
+  "publishDue": [
+    { "name": "nothing changed", "changedAt": 10, "publishedChange": 10, "resetId": "", "publishedReset": "", "publishedAt": 0, "now": 9999999, "expected": false },
+    { "name": "changed, but published a minute ago", "changedAt": 11, "publishedChange": 10, "resetId": "", "publishedReset": "", "publishedAt": 1000000, "now": 1060000, "expected": false },
+    { "name": "changed, and 15 minutes passed", "changedAt": 11, "publishedChange": 10, "resetId": "", "publishedReset": "", "publishedAt": 1000000, "now": 1900000, "expected": true },
+    { "name": "a reset goes out at once", "changedAt": 11, "publishedChange": 10, "resetId": "r2", "publishedReset": "r1", "publishedAt": 1000000, "now": 1000001, "expected": true },
+    { "name": "the clock went back", "changedAt": 11, "publishedChange": 10, "resetId": "", "publishedReset": "", "publishedAt": 5000000, "now": 1000000, "expected": true }
+  ]
+}

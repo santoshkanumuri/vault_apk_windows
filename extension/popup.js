@@ -49,6 +49,10 @@ const ICON = {
   info: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>',
   clock: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>',
   card: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect width="20" height="14" x="2" y="5" rx="2"/><path d="M2 10h20"/></svg>',
+  // Lucide "fingerprint": the passkey mark of the Windows app's Passwords list and Android's lists.
+  fingerprint: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"/><path d="M14 13.12c0 2.38 0 6.38-1 8.88"/><path d="M17.29 21.02c.12-.6.43-2.3.5-3.02"/><path d="M2 12a10 10 0 0 1 18-6"/><path d="M2 16h.01"/><path d="M21.8 16c.2-2 .131-5.354 0-6"/><path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2"/><path d="M8.65 22c.21-.66.45-1.32.57-2"/><path d="M9 6.8a6 6 0 0 1 9 5.2v2"/></svg>',
+  // Lucide "star", filled: a login the user starred, as in the Windows app's lists.
+  star: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"/></svg>',
   flame: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>',
 };
 
@@ -747,7 +751,7 @@ function accountRow(choice, fill = fillSelected) {
   username.textContent = choice.searched || choice.sameSite
     ? [choice.username || "No username", choice.site || "No website saved"].join(" · ")
     : choice.username || "No username";
-  text.append(choice.mostUsed === true ? mostUsedLine(title) : title, username);
+  text.append(titleLine(title, choice.passkey === true, choice.mostUsed === true, choice.favorite === true), username);
   const actions = document.createElement("span");
   actions.className = "row-actions";
   actions.append(...[
@@ -756,32 +760,36 @@ function accountRow(choice, fill = fillSelected) {
     choice.sameSite ? null : iconButton("copy", "Copy password", () => copyPassword(choice)),
     textButton("Fill", "btn primary small", () => fill(choice)),
   ].filter(Boolean));
-  item.append(iconNode("key", "avatar"), text);
-  if (choice.passkey === true) {
-    // "passkey_mark": a passkey for this account is saved too.
-    const passkey = document.createElement("span");
-    passkey.className = "passkey-tag";
-    passkey.textContent = "Passkey";
-    passkey.title = "A passkey for this account is saved in Nuvori. Sign in with it from the site's passkey option.";
-    item.append(passkey);
-  }
-  item.append(actions);
+  item.append(iconNode("key", "avatar"), text, actions);
   return item;
 }
 
 /**
- * "Most used": the title with a flame after it, as in the Windows app's Passwords list, for a login
- * the app marks as one this PC uses most. The flame is an image named "Most used".
+ * A login's title with its marks after it, in the Windows app's order:
+ * - a filled star named "Favorite", for a login the user starred.
+ * - "passkey_mark": a fingerprint named "Passkey saved", when a passkey for this account is saved too.
+ * - "Most used": a flame named "Most used", for one of the logins the user's devices use most.
+ * The title alone when none applies. The list comes ordered star, flame, passkey from the app.
  */
-function mostUsedLine(title) {
+function titleLine(title, passkey, mostUsed, favorite = false) {
+  if (!passkey && !mostUsed && !favorite) return title;
   const line = document.createElement("span");
   line.className = "title-line";
-  const mark = iconNode("flame", "most-used");
-  mark.setAttribute("role", "img");
-  mark.setAttribute("aria-label", "Most used");
-  mark.title = "One of the logins you use most on this PC";
-  line.append(title, mark);
+  line.append(title);
+  if (favorite) line.append(markNode("star", "favorite-mark", "Favorite", "You starred this login"));
+  if (passkey) line.append(markNode("fingerprint", "passkey-mark", "Passkey saved",
+    "A passkey for this account is saved in Nuvori. Sign in with it from the site's passkey option."));
+  if (mostUsed) line.append(markNode("flame", "most-used", "Most used", "One of the logins you use most"));
   return line;
+}
+
+/** An icon that stands for a word: an image with its own name and tooltip. */
+function markNode(icon, className, label, tooltip) {
+  const mark = iconNode(icon, className);
+  mark.setAttribute("role", "img");
+  mark.setAttribute("aria-label", label);
+  mark.title = tooltip;
+  return mark;
 }
 
 // ---------------------------------------------------------------------------
@@ -829,7 +837,7 @@ async function loadSearchListing() {
       .filter((choice) => typeof choice?.id === "string" && typeof choice.selectionToken === "string")
       .map((choice) => ({ id: choice.id, title: String(choice.title || ""), username: String(choice.username || ""),
         site: typeof choice.site === "string" ? choice.site : "", selectionToken: choice.selectionToken, searched: true,
-        mostUsed: choice.mostUsed === true }));
+        mostUsed: choice.mostUsed === true, favorite: choice.favorite === true, passkey: choice.passkey === true }));
     searchListingFor = forOrigin;
     return searchListing;
   })().finally(() => { searchLoading = null; });

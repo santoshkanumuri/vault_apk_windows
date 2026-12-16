@@ -685,7 +685,7 @@ mark { background: transparent; color: var(--primary); font-weight: 650; }
 .palette-icon svg { width: 16px; height: 16px; }
 .palette-text { flex: 1 1 auto; min-width: 0; display: grid; }
 .palette-title, .palette-subtitle { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.palette-title { font-weight: 600; }
+.palette-title { font-weight: 600; display: flex; align-items: center; gap: 6px; min-width: 0; }
 .palette-subtitle { color: var(--muted); font-size: 12.5px; }
 .palette-actions { display: flex; gap: 2px; opacity: 0; }
 .palette-item.is-active .palette-actions, .palette-item:hover .palette-actions, .palette-actions:focus-within { opacity: 1; }
@@ -1195,3 +1195,6 @@ details[open]::details-content { block-size: auto; }
 @media (max-width: 720px) { .rn-tool-text { display: none; } .rn-editor { max-height: none; } }
 /* Import authenticator codes (pages/AuthenticatorImport.tsx) */
 .authenticator-import-heading { margin: 0; font-weight: 600; }
+
+/* A login's use count on the Passwords list (src/app/mostUsed.ts), before the row's buttons. */
+.use-count { flex: none; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ExternalLink, Eye, EyeOff, ShieldCheck, TriangleAlert } from "lucide-react";
 import { Button } from "../components/Button";
 import { Avatar, EmptyState, SettingsGroup, SettingsRow } from "../components/Display";
+import { iconHints } from "../lib/siteIcons";
 import { ListRow } from "../components/ListRow";
 import { Spinner } from "../components/Spinner";
 import { StatusBanner } from "../components/Status";
@@ -206,7 +207,7 @@ function HealthRow({ login, entry, extra, subtitleExtraOnly, onOpen, actions }: 
   const subtitle = (subtitleExtraOnly ? [extra] : [entry?.primaryValue, login.site, extra]).filter(Boolean).join(" · ");
   return (
     <ListRow id={login.id} title={title} subtitle={subtitle || undefined} chevron={false} highlighted={highlight === login.id}
-      leading={<Avatar title={title} site={entry?.tertiaryValue || login.site || undefined} />}
+      leading={<Avatar title={title} site={(entry && iconHints(entry, []).site) || login.site || undefined} />}
       openLabel={text.openLogin(title)} onOpen={onOpen}
       trailing={<span className="health-actions">{actions}</span>} />
   );

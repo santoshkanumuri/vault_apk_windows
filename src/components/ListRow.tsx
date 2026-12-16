@@ -12,7 +12,7 @@ type ListRowProps = {
   favorite?: boolean;
   /** A passkey for the same account is saved too ("passkey_mark"). */
   passkey?: boolean;
-  /** One of the logins this PC uses most (src/app/mostUsed.ts). */
+  /** One of the logins your devices use most (src/app/mostUsed.ts). */
   mostUsed?: boolean;
   onOpen: () => void;
   /** Quick actions, shown on hover or keyboard focus. */

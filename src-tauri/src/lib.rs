@@ -37,6 +37,7 @@ pub mod incoming_store;
 pub mod install_marker;
 pub mod item_copy;
 mod item_usage;
+mod item_usage_sync;
 pub mod join_match;
 pub mod keepass_import;
 pub mod password_import;
@@ -186,7 +187,21 @@ impl BrowserCredentialProvider for VaultBrowserProvider {
     fn most_used_logins(&self) -> std::collections::BTreeSet<String> {
         let Ok(mut app) = self.state.lock() else { return Default::default() };
         let Some(vault) = app.unlocked.as_mut() else { return Default::default() };
-        item_usage::most_used(vault.connection(), activity::now_millis() as i64).unwrap_or_default()
+        let group = item_usage_sync::group(vault);
+        item_usage::most_used(vault.connection(), activity::now_millis() as i64, group.as_ref()).unwrap_or_default()
+    }
+
+    fn favorite_logins(&self) -> std::collections::BTreeSet<String> {
+        let Ok(app) = self.state.lock() else { return Default::default() };
+        let Some(vault) = app.unlocked.as_ref() else { return Default::default() };
+        vault.favorite_logins().unwrap_or_default()
+    }
+
+    fn login_use_scores(&self) -> std::collections::BTreeMap<String, f64> {
+        let Ok(mut app) = self.state.lock() else { return Default::default() };
+        let Some(vault) = app.unlocked.as_mut() else { return Default::default() };
+        let group = item_usage_sync::group(vault);
+        item_usage::scores(vault.connection(), activity::now_millis() as i64, group.as_ref()).unwrap_or_default()
     }
 
     fn linked_code_logins(&self, origin: &str) -> std::collections::BTreeMap<String, String> {
@@ -4093,6 +4108,8 @@ pub fn run() {
             set_site_icons,
             clear_site_icons,
             item_usage::most_used_logins,
+            item_usage::use_counts,
+            item_usage::reset_use_counts,
             item_usage::record_login_use,
             sign_ins,
             set_sign_ins,

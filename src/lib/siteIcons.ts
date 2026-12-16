@@ -97,21 +97,27 @@ export type IconHintItem = { id: string; type: string; title: string; tertiaryVa
 
 /**
  * The website to use for a code's icon. A code has no website of its own, so:
- * 1. the website of a login that links this code;
+ * 1. the icon site of a login that links this code (`loginIconSite`, so a login for an Android app counts too);
  * 2. the issuer, when it is a host ("github.com");
  * 3. the website of the logins with the same title, when they all share one host.
  * Else undefined: the issuer name then goes to the brand lookup (`iconHints`).
+ * Android uses the same rules (`codeIconSite` in CodeIconSites.kt).
  */
 export function codeSite(code: IconHintItem, items: readonly IconHintItem[]): string | undefined {
-  const logins = items.filter((item) => item.type === "PASSWORD" && hostOf(item.tertiaryValue));
+  const logins = items.filter((item) => item.type === "PASSWORD" && hostOf(loginIconSite(item)));
   const linked = logins.find((item) => item.linkedAuthenticatorId === code.id);
-  if (linked) return linked.tertiaryValue;
+  if (linked) return loginIconSite(linked);
   if (hostOf(code.title) && /\.[a-z]{2,}$/i.test(code.title.trim())) return code.title.trim();
   const title = code.title.trim().toLowerCase();
   if (!title) return undefined;
   const same = logins.filter((item) => item.title.trim().toLowerCase() === title);
-  const hosts = new Set(same.map((item) => hostOf(item.tertiaryValue)));
-  return hosts.size === 1 ? same[0].tertiaryValue : undefined;
+  const hosts = new Set(same.map((item) => hostOf(loginIconSite(item))));
+  return hosts.size === 1 ? loginIconSite(same[0]) : undefined;
+}
+
+/** A login's icon site: its website, or for a login saved for an Android app, the website it also fills on (else the site its package names). */
+export function loginIconSite(item: IconHintItem): string {
+  return appLoginIconSite(item) ?? item.tertiaryValue;
 }
 
 /**
@@ -119,7 +125,7 @@ export function codeSite(code: IconHintItem, items: readonly IconHintItem[]): st
  * website it also fills on, else the site its package names); a code's website or issuer name.
  */
 export function iconHints(item: IconHintItem, items: readonly IconHintItem[]): { site?: string; brand?: string } {
-  if (item.type === "PASSWORD") return { site: appLoginIconSite(item) ?? item.tertiaryValue };
+  if (item.type === "PASSWORD") return { site: loginIconSite(item) };
   if (item.type === "AUTHENTICATOR") return { site: codeSite(item, items), brand: item.title };
   return {};
 }

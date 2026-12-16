@@ -2336,6 +2336,33 @@ impl UnlockedVault {
             .collect())
     }
 
+    /// The logins a passkey for `rp_id` and `username` belongs with (`browser::passkey_matches_login`), as the
+    /// passkey mark reads them. A sign-in with the passkey counts as a use of each (Android `passkeyMatchesLogin`).
+    pub fn logins_for_passkey(&self, rp_id: &str, username: &str) -> Result<Vec<String>, VaultError> {
+        Ok(self
+            .list_entries()?
+            .into_iter()
+            .filter(|entry| entry["type"] == "PASSWORD")
+            .filter(|entry| {
+                let login = entry["primaryValue"].as_str().unwrap_or("");
+                std::iter::once(entry["tertiaryValue"].as_str().unwrap_or(""))
+                    .chain(entry["autofillOrigins"].as_str().unwrap_or("").lines())
+                    .any(|url| browser::passkey_matches_login(rp_id, username, url, login))
+            })
+            .filter_map(|entry| entry["id"].as_str().map(str::to_owned))
+            .collect())
+    }
+
+    /// The ids of the starred logins, for the browser's order (`browser_ipc::suggestion_order`).
+    pub fn favorite_logins(&self) -> Result<std::collections::BTreeSet<String>, VaultError> {
+        Ok(self
+            .list_entries()?
+            .into_iter()
+            .filter(|entry| entry["type"] == "PASSWORD" && entry["favorite"].as_bool() == Some(true))
+            .filter_map(|entry| entry["id"].as_str().map(str::to_owned))
+            .collect())
+    }
+
     /// "all_logins": every login as (id, title, username, the host of its saved website or ""),
     /// by title. For the browser's "Search all logins", where the user picks one for any site.
     pub fn all_logins(&self) -> Result<Vec<(String, String, String, String)>, VaultError> {
@@ -5646,6 +5673,9 @@ mod tests {
             assert!(!marked.contains(id));
         }
         assert_eq!(marked.len(), 4);
+        // A sign-in with the passkey counts for exactly the logins it marks.
+        let used: std::collections::HashSet<String> = vault.logins_for_passkey("github.com", "dev@example.com").unwrap().into_iter().collect();
+        assert_eq!(used, marked);
     }
 
     #[test]

@@ -270,6 +270,19 @@ pub struct LoginCandidate {
     pub preview: Option<ProfileDetails>,
 }
 
+/// The order of logins everywhere Nuvori suggests them (Android's `authorizedPasswordSuggestions`):
+/// starred first, then "Most used", then those with a passkey, then by use score. The sort is stable,
+/// so the provider's own order (by title) breaks the remaining ties.
+pub fn suggestion_order(candidates: &mut [LoginCandidate], favorites: &BTreeSet<String>, most_used: &BTreeSet<String>, scores: &BTreeMap<String, f64>) {
+    candidates.sort_by(|a, b| {
+        let rank = |candidate: &LoginCandidate| {
+            (!favorites.contains(&candidate.id), !most_used.contains(&candidate.id), !candidate.passkey)
+        };
+        let score = |candidate: &LoginCandidate| scores.get(&candidate.id).copied().unwrap_or(0.0);
+        rank(a).cmp(&rank(b)).then_with(|| score(b).total_cmp(&score(a)))
+    });
+}
+
 pub trait BrowserCredentialProvider: Send + Sync + 'static {
     fn query_credentials(&self, origin: &str) -> Result<Vec<LoginCandidate>, BrowserIpcError>;
 
@@ -331,6 +344,14 @@ pub trait BrowserCredentialProvider: Send + Sync + 'static {
     /// "Most used" (item_usage.rs): the ids of the logins that earn the badge. Empty when unknown.
     fn most_used_logins(&self) -> BTreeSet<String> {
         BTreeSet::new()
+    }
+    /// The ids of the logins the user starred. Empty when unknown.
+    fn favorite_logins(&self) -> BTreeSet<String> {
+        BTreeSet::new()
+    }
+    /// Every device's use score of each login (item_usage.rs), for the order. Empty when unknown.
+    fn login_use_scores(&self) -> BTreeMap<String, f64> {
+        BTreeMap::new()
     }
     /// Codes linked to a login saved for `origin`: code id to that login's account name. Empty when unknown.
     fn linked_code_logins(&self, _origin: &str) -> BTreeMap<String, String> {
@@ -1320,6 +1341,9 @@ fn handle_request_with(
             // A failed check only means no icon this time.
             let icon_wanted = provider.icon_wanted(&origin).unwrap_or(false);
             let most_used = provider.most_used_logins();
+            let favorites = provider.favorite_logins();
+            let mut candidates = candidates;
+            suggestion_order(&mut candidates, &favorites, &most_used, &provider.login_use_scores());
             let mut credentials = Vec::new();
             let mut token_store = grants.lock().expect("browser grant lock poisoned");
             let limit = if every { MAX_ALL_CANDIDATES } else { MAX_CANDIDATES };
@@ -1331,6 +1355,7 @@ fn handle_request_with(
                 let selection_token = token_store.issue_kind(candidate.id.clone(), &origin, kind)?;
                 credentials.push(CredentialChoice {
                     most_used: most_used.contains(&candidate.id),
+                    favorite: favorites.contains(&candidate.id),
                     id: candidate.id,
                     title: candidate.title,
                     username: candidate.username,
@@ -1491,7 +1516,7 @@ fn handle_request_with(
                 }
                 let selection_token = token_store.issue_kind(candidate.id.clone(), &origin, GrantKind::Item(kind))?;
                 let linked_login = linked.get(&candidate.id).cloned();
-                choices.push(CredentialChoice { id: candidate.id, title: candidate.title, username: candidate.username, selection_token, related: false, passkey: false, most_used: false, color: candidate.color, site: None,
+                choices.push(CredentialChoice { id: candidate.id, title: candidate.title, username: candidate.username, selection_token, related: false, passkey: false, most_used: false, favorite: false, color: candidate.color, site: None,
                     preview: if kind == ItemKind::Profile { candidate.preview } else { None }, linked_login });
             }
             Ok(ok_response(request.request_id, Some(choices), None))
@@ -1709,7 +1734,7 @@ fn handle_request_with(
                         else { grants.issue(candidate.id.clone(), &origin)? };
                     grants.grants.get_mut(&token).expect("issued update grant").password_hash = Some(hash);
                     let site = if related { candidate.site } else { None };
-                    choices.push(CredentialChoice { id: candidate.id, title: candidate.title, username: candidate.username, selection_token: token, related, passkey: false, most_used: false, color: None, site, preview: None, linked_login: None });
+                    choices.push(CredentialChoice { id: candidate.id, title: candidate.title, username: candidate.username, selection_token: token, related, passkey: false, most_used: false, favorite: false, color: None, site, preview: None, linked_login: None });
                 }
                 (!choices.is_empty()).then_some(choices)
             } else { None };
@@ -2708,6 +2733,20 @@ mod tests {
         fn review_login(&self, _: &str, _: &str, _: &str) -> Result<bool, BrowserIpcError> { Ok(true) }
         fn most_used_logins(&self) -> BTreeSet<String> { BTreeSet::from(["login-1".to_owned()]) }
         fn record_login_use(&self, id: &str) { self.used.lock().unwrap().push(id.to_owned()); }
+    }
+
+    #[test]
+    fn suggestions_go_star_then_flame_then_passkey_then_score() {
+        let login = |id: &str, passkey: bool| LoginCandidate { id: id.into(), title: id.into(), username: String::new(), related: false,
+            passkey, color: None, site: None, preview: None };
+        let mut candidates = vec![login("plain", false), login("scored", false), login("passkey", true), login("flame", false),
+            login("star", false), login("flame-passkey", true)];
+        let favorites = BTreeSet::from(["star".to_owned()]);
+        let most_used = BTreeSet::from(["flame".to_owned(), "flame-passkey".to_owned()]);
+        let scores = BTreeMap::from([("scored".to_owned(), 2.0), ("flame".to_owned(), 9.0)]);
+        suggestion_order(&mut candidates, &favorites, &most_used, &scores);
+        assert_eq!(candidates.iter().map(|c| c.id.as_str()).collect::<Vec<_>>(),
+            ["star", "flame-passkey", "flame", "passkey", "scored", "plain"]);
     }
 
     #[test]

@@ -167,6 +167,10 @@
     card: [["rect", { width: "20", height: "14", x: "2", y: "5", rx: "2" }], ["path", { d: "M2 10h20" }]],
     user: [["circle", { cx: "12", cy: "8", r: "4" }], ["path", { d: "M4 21a8 8 0 0 1 16 0" }]],
     list: [["path", { d: "M8 6h13" }], ["path", { d: "M8 12h13" }], ["path", { d: "M8 18h13" }], ["path", { d: "M3 6h.01" }], ["path", { d: "M3 12h.01" }], ["path", { d: "M3 18h.01" }]],
+    // Lucide "fingerprint": the passkey mark of the Windows app's Passwords list and Android's lists.
+    fingerprint: [["path", { d: "M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4" }], ["path", { d: "M14 13.12c0 2.38 0 6.38-1 8.88" }], ["path", { d: "M17.29 21.02c.12-.6.43-2.3.5-3.02" }], ["path", { d: "M2 12a10 10 0 0 1 18-6" }], ["path", { d: "M2 16h.01" }], ["path", { d: "M21.8 16c.2-2 .131-5.354 0-6" }], ["path", { d: "M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2" }], ["path", { d: "M8.65 22c.21-.66.45-1.32.57-2" }], ["path", { d: "M9 6.8a6 6 0 0 1 9 5.2v2" }]],
+    // Lucide "star", filled: a login the user starred, as in the Windows app's lists.
+    star: [["path", { d: "M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z" }]],
     flame: [["path", { d: "M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" }]],
     wand: [["path", { d: "m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72" }], ["path", { d: "m14 7 3 3" }], ["path", { d: "M5 6v4" }], ["path", { d: "M19 14v4" }], ["path", { d: "M10 2v2" }], ["path", { d: "M7 8H3" }], ["path", { d: "M21 16h-4" }], ["path", { d: "M11 3H9" }]],
   };
@@ -258,8 +262,9 @@
 .option:focus-visible{box-shadow:inset 0 0 0 2px var(--primary)}
 .text{display:grid;gap:2px;min-width:0}
 .tag{margin-inline-start:auto;flex:none}.tag+.tag{margin-inline-start:-6px}
-.kind.passkey{background:var(--pc);color:var(--opc)}
+.passkey-mark{display:inline-flex;flex:none;color:var(--primary)}.passkey-mark svg{width:13px;height:13px}
 .title-line{display:flex;align-items:center;gap:6px;min-width:0}.title-line .title{min-width:0}
+.favorite-mark{display:inline-flex;flex:none;color:var(--w-a)}.favorite-mark svg{width:13px;height:13px;fill:currentColor}
 .most-used{display:inline-flex;flex:none;color:#EA580C}.most-used svg{width:13px;height:13px;fill:currentColor}
 .title,.sub{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .title{font-size:13px;font-weight:600}.sub{font-size:12px;color:var(--muted)}
@@ -830,13 +835,12 @@
       const option = el("li", { class: "option", role: "option", tabindex: "-1", "aria-selected": "false", id: `nuvori-option-${index}` },
         el("span", { class: "avatar" }, icon("key")),
         el("span", { class: "text" },
-          titleLine(account.title || account.username || "Saved login", account.mostUsed === true),
+          titleLine(account.title || account.username || "Saved login", account.passkey === true, account.mostUsed === true, account.favorite === true),
           el("span", { class: "sub", text: account.username || "No username" })));
       // The account name used on the previous page of this sign-in.
       if (account.recent) option.append(el("span", { class: "kind tag", text: "Continue" }));
       // Saved for another page of this site, such as login.example.com on www.example.com.
       else if (account.related) option.append(el("span", { class: "kind tag", text: "Same site" }));
-      if (account.passkey) option.append(passkeyTag());
       on(option, "click", (event) => {
         if (!dropdown.surface.canActivate(event, option)) return;
         void choose(account);
@@ -850,19 +854,21 @@
   }
 
   /**
-   * A login's title, with the "Most used" flame after it when the app marks the login as one this PC
-   * uses most (as in the Windows app's Passwords list). The flame is an image named "Most used".
+   * A login's title with its marks after it, in the Windows app's order:
+   * - a filled star named "Favorite", for a login the user starred.
+   * - "passkey_mark": a fingerprint named "Passkey saved". Nuvori also has a passkey for this account,
+   *   and the browser's own passkey prompt uses it.
+   * - "Most used": a flame named "Most used", for one of the logins the user's devices use most.
+   * The title alone when none applies. The list comes ordered star, flame, passkey from the app.
    */
-  function titleLine(text, mostUsed) {
+  function titleLine(text, passkey, mostUsed, favorite = false) {
     const title = el("span", { class: "title", text });
-    if (!mostUsed) return title;
-    const mark = el("span", { class: "most-used", role: "img", "aria-label": "Most used", title: "One of the logins you use most on this PC" }, icon("flame"));
-    return el("span", { class: "title-line" }, title, mark);
-  }
-
-  /** "passkey_mark": Nuvori also has a passkey for this account. The browser's own passkey prompt uses it. */
-  function passkeyTag() {
-    return el("span", { class: "kind tag passkey", text: "Passkey", title: "A passkey for this account is saved in Nuvori. Sign in with it from the site's passkey option." });
+    if (!passkey && !mostUsed && !favorite) return title;
+    const star = favorite && el("span", { class: "favorite-mark", role: "img", "aria-label": "Favorite", title: "You starred this login" }, icon("star"));
+    const passkeyMark = passkey && el("span", { class: "passkey-mark", role: "img", "aria-label": "Passkey saved",
+      title: "A passkey for this account is saved in Nuvori. Sign in with it from the site's passkey option." }, icon("fingerprint"));
+    const flame = mostUsed && el("span", { class: "most-used", role: "img", "aria-label": "Most used", title: "One of the logins you use most" }, icon("flame"));
+    return el("span", { class: "title-line" }, title, star, passkeyMark, flame);
   }
 
   /** The card as it looks in Nuvori: its own color, a chip, and its last four digits from the label. */
@@ -1003,9 +1009,8 @@
         const option = el("li", { class: "option", role: "option", tabindex: "-1", "aria-selected": "false", id: `nuvori-option-${index}` },
           el("span", { class: "avatar" }, icon("key")),
           el("span", { class: "text" },
-            el("span", { class: "title", text: account.title || account.username || "Saved login" }),
+            titleLine(account.title || account.username || "Saved login", account.passkey === true, false),
             el("span", { class: "sub", text: [account.username, account.site].filter(Boolean).join(" · ") || "No username" })));
-        if (account.passkey) option.append(passkeyTag());
         on(option, "click", (event) => {
           if (!dropdown.surface.canActivate(event, option)) return;
           pickFromSearch(account, host);

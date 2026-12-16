@@ -158,3 +158,14 @@ test("recently opened keeps the newest first, skips what's gone and repeats, and
   assert.deepEqual(recentlyOpened(items, ["d", "c", "b", "a"], 2).map((item) => item.id), ["d", "c"]);
   assert.deepEqual(recentlyOpened(items, []), []);
 });
+
+test("equal matches: the flame, then a passkey, come before the more recently changed", () => {
+  const hits = [
+    { type: "passwords", score: 30, updatedAt: 9, id: "recent" },
+    { type: "passwords", score: 30, updatedAt: 1, marks: 1, id: "passkey" },
+    { type: "passwords", score: 30, updatedAt: 1, marks: 2, id: "flame" },
+    { type: "passwords", score: 30, updatedAt: 1, marks: 3, id: "both" },
+    { type: "passwords", score: 32, updatedAt: 0, id: "better match" },
+  ];
+  assert.deepEqual(arrange(hits).groups[0].items.map((hit) => hit.id), ["better match", "both", "flame", "passkey", "recent"]);
+});

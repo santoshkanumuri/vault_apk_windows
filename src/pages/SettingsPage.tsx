@@ -7,7 +7,9 @@ import { Button } from "../components/Button";
 import { Kbd, SettingsGroup, SettingsRow } from "../components/Display";
 import { Dialog } from "../components/Dialog";
 import { ExtensionDeveloperNote, GetExtensionLine, GetExtensionNote, GetExtensionRow, InstallExtensionStep } from "./GetExtension";
-import { CloudUpload, DatabaseBackup } from "lucide-react";
+import { CloudUpload, DatabaseBackup, Flame } from "lucide-react";
+import { resetUseCounts, setShowUseCounts, useShowUseCounts } from "../app/mostUsed";
+import { mostUsedText } from "../text/most-used";
 import { driveBackupText } from "../strings";
 import { CheckForUpdatesRow, UpdateSettingsCard } from "./UpdateReminders";
 import { PasswordField, Segmented, TextField, Toggle } from "../components/Field";
@@ -126,6 +128,7 @@ export function SettingsPage({ section }: { section?: string }) {
           )}
         </div>
         <SiteIconsRow />
+        <UseCountsRows />
         <StartAtSignInRow />
         <SettingsRow icon={Activity} title={strings.activityLog} description={strings.recentUnlocksSavesSyncsAndBrowser} onClick={() => void router.navigate({ page: "activity" })} />
       </SettingsGroup>
@@ -425,6 +428,27 @@ function MasterPasswordAgainRow() {
       control={<select className="input select select-compact" aria-label={strings.requireTheMasterPasswordAgain} value={current} disabled={busy} onChange={(event) => void change(Number(event.target.value))}>
         {choices.map((choice) => <option key={choice.value} value={choice.value}>{choice.label}</option>)}
       </select>} />
+  );
+}
+
+/** "Show use counts" (this PC only) and "Reset use counts" (every device, src/app/mostUsed.ts). */
+function UseCountsRows() {
+  const toast = useToast();
+  const confirm = useConfirm();
+  const show = useShowUseCounts();
+  const [busy, setBusy] = useState(false);
+  const reset = async () => {
+    if (!(await confirm({ title: mostUsedText.resetConfirmTitle, message: mostUsedText.resetConfirmMessage, confirmLabel: mostUsedText.reset, danger: true }))) return;
+    setBusy(true);
+    try { await resetUseCounts(); toast.success(mostUsedText.resetDone); } catch (failure) { toast.error(failure, mostUsedText.couldNotReset); } finally { setBusy(false); }
+  };
+  return (
+    <>
+      <SettingsRow icon={Flame} title={mostUsedText.showUseCounts} description={show ? mostUsedText.showUseCountsOn : mostUsedText.showUseCountsOff}
+        control={<Toggle label={mostUsedText.showUseCounts} checked={show} onChange={setShowUseCounts} />} />
+      <SettingsRow icon={RotateCcw} title={mostUsedText.resetUseCounts} description={mostUsedText.resetUseCountsRow}
+        control={<Button size="sm" disabled={busy} onClick={() => void reset()}>{mostUsedText.reset}</Button>} />
+    </>
   );
 }
 

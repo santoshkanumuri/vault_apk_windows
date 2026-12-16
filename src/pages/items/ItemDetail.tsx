@@ -21,7 +21,8 @@ import { formatDateTime, groupCardNumber, groupCode, hostFromUrl, maskCard, rela
 import { totpAt } from "../../lib/totp";
 import { useTotpCodes } from "../codes/useTotp";
 import { markUsed } from "../../app/recent";
-import { recordLoginUse } from "../../app/mostUsed";
+import { recordLoginUse, useShowUseCounts, useUseCounts } from "../../app/mostUsed";
+import { mostUsedText } from "../../text/most-used";
 import { LoginSignIns } from "../signins/SignInsPage";
 import { codeText, strings } from "../../strings";
 import { StatusBanner } from "../../components/Status";
@@ -156,9 +157,19 @@ export function ItemDetailPage({ id }: { id: string }) {
 
       <Photos entryId={entry.id} entryType={entry.type} />
 
+      {entry.type === "PASSWORD" && <UseCountLine id={entry.id} />}
       <p className="detail-meta">{codeText.updatedCreated(formatDateTime(entry.updatedAt), formatDateTime(entry.createdAt))}</p>
     </div>
   );
+}
+
+/** "Used 12 times · 4 on this PC, 8 on your other devices": every device's uses, then the split. */
+function UseCountLine({ id }: { id: string }) {
+  const show = useShowUseCounts();
+  const count = useUseCounts(show).get(id);
+  if (!show || !count?.total) return null;
+  const others = count.total - count.here;
+  return <p className="detail-meta">{others > 0 ? `${mostUsedText.usedTimes(count.total)} · ${mostUsedText.split(count.here, others)}` : mostUsedText.usedTimes(count.total)}</p>;
 }
 
 /**

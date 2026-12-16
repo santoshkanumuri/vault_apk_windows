@@ -180,7 +180,11 @@ export function helpPlaces(topics: readonly HelpLike[]): Place[] {
 // ---------- Grouping and order ----------
 
 /** What arrange() needs of a result. Results of equal score keep the order they came in. */
-export type Hit = { type: ResultType; score: number; updatedAt?: number };
+/**
+ * `marks`: a login's flame (2) plus its passkey (1), which break ties between equal matches as every
+ * list of logins orders them (a star already adds to `score`).
+ */
+export type Hit = { type: ResultType; score: number; updatedAt?: number; marks?: number };
 
 export type ResultGroup<H> = { type: ResultType; total: number; items: H[] };
 
@@ -218,7 +222,7 @@ export function arrange<H extends Hit>(hits: readonly H[], options: ArrangeOptio
   const inScope = scope ? hits.filter((hit) => scope.includes(hit.type)) : [...hits];
   const ranked = inScope
     .map((hit, index) => ({ hit, index }))
-    .sort((a, b) => b.hit.score - a.hit.score || (b.hit.updatedAt ?? 0) - (a.hit.updatedAt ?? 0) || a.index - b.index)
+    .sort((a, b) => b.hit.score - a.hit.score || (b.hit.marks ?? 0) - (a.hit.marks ?? 0) || (b.hit.updatedAt ?? 0) - (a.hit.updatedAt ?? 0) || a.index - b.index)
     .map(({ hit }) => hit);
   const byType = new Map<ResultType, H[]>();
   for (const hit of ranked) byType.set(hit.type, [...(byType.get(hit.type) ?? []), hit]);

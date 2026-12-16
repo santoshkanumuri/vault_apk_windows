@@ -35,6 +35,7 @@ var NuvoriSameSite = (() => {
         site: siteLabel(choice.site),
         passkey: choice.passkey === true,
         mostUsed: choice.mostUsed === true,
+        favorite: choice.favorite === true,
         selectionToken: choice.selectionToken,
         sameSite: true,
       }));

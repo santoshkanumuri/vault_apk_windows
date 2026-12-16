@@ -20,15 +20,20 @@ import { EntryQuickActions } from "./actions";
 import { AddButton, FolderPicker, LoginSourcePicker, SortPicker } from "./Toolbar";
 import { isAndroidAppLogin, matchesLoginSource, type LoginSource } from "../../lib/appLogins";
 import { codeText, strings } from "../../strings";
-import { useMostUsedLogins } from "../../app/mostUsed";
+import { useMostUsedLogins, useShowUseCounts, useUseCounts } from "../../app/mostUsed";
+import { mostUsedText } from "../../text/most-used";
 
 export function ItemsListPage({ category }: { category: Exclude<Category, "codes"> }) {
   const info = categories[category];
   const { entries, groups, passkeyIds, loaded } = useVault();
-  const mostUsed = useMostUsedLogins(category === "logins");
+  const loginsPage = category === "logins";
+  const mostUsed = useMostUsedLogins(loginsPage);
+  const useCounts = useUseCounts(loginsPage);
+  const showCounts = useShowUseCounts();
   const router = useRouter();
   const [folderId, setFolderId] = useRouteState("folder", "");
-  const [sort, setSort] = useRouteState<SortMode>("sort", "recent");
+  const [sort, setSort] = useRouteState<SortMode>("sort", loginsPage ? "suggested" : "recent");
+  const marks = useMemo(() => ({ mostUsed, passkey: passkeyIds, scores: new Map([...useCounts].map(([id, count]) => [id, count.score])) }), [mostUsed, passkeyIds, useCounts]);
   // Logins saved for websites, for Android apps ("android://…"), or both; offered only when there are app logins.
   const [source, setSource] = useRouteState<LoginSource>("source", "all");
 
@@ -45,8 +50,8 @@ export function ItemsListPage({ category }: { category: Exclude<Category, "codes
   const visible = useMemo(() => {
     const matched = docs.filter((doc) => doc.kind === "entry" && (!folderId || doc.entry.groupIds?.includes(folderId))
       && (!logins || matchesLoginSource(doc.entry, source)));
-    return sortItems(matched.map((doc) => doc.kind === "entry" ? doc.entry : null).filter((entry) => entry !== null), sort);
-  }, [docs, folderId, sort, logins, source]);
+    return sortItems(matched.map((doc) => doc.kind === "entry" ? doc.entry : null).filter((entry) => entry !== null), sort, marks);
+  }, [docs, folderId, sort, logins, source, marks]);
 
   const fresh = useNewIds(visible.map((entry) => entry.id));
   const add = () => void router.navigate({ page: "edit", category });
@@ -54,7 +59,7 @@ export function ItemsListPage({ category }: { category: Exclude<Category, "codes
   return (
     <div className="page">
       <TopbarTools count={loaded && ofType.length ? searchText.count(visible.length, ofType.length) : undefined}>
-        <SortPicker value={sort} onChange={setSort} />
+        <SortPicker value={sort} onChange={setSort} logins={loginsPage} />
         <FolderPicker folders={folders} value={folderId} onChange={setFolderId} allLabel={codeText.allFolders}
           onNew={() => setFolderDialog({ folder: null })}
           onEdit={() => setFolderDialog({ folder: folders.find((folder) => folder.id === folderId) ?? null })} />
@@ -86,6 +91,7 @@ export function ItemsListPage({ category }: { category: Exclude<Category, "codes
             <ul className="card list" aria-label={info.label}>
               {visible.map((entry) => {
                 const subtitle = subtitles.get(entry.id);
+                const uses = showCounts ? useCounts.get(entry.id)?.total : undefined;
                 return (
                   <ListRow key={entry.id} id={entry.id} title={entry.title || codeText.untitled} subtitle={subtitle} favorite={entry.favorite}
                     passkey={entry.type === "PASSWORD" && passkeyIds.has(entry.id)} mostUsed={entry.type === "PASSWORD" && mostUsed.has(entry.id)}
@@ -94,7 +100,8 @@ export function ItemsListPage({ category }: { category: Exclude<Category, "codes
                     entering={fresh.has(entry.id)}
                     openLabel={codeText.open2(entry.title)}
                     onOpen={() => void router.navigate({ page: "item", id: entry.id })}
-                    actions={<EntryQuickActions entry={entry} />} />
+                    actions={<EntryQuickActions entry={entry} />}
+                    trailing={uses ? <span className="use-count">{mostUsedText.uses(uses)}</span> : undefined} />
                 );
               })}
             </ul>

@@ -20,7 +20,8 @@ import { AddButton, FolderPicker, LoginSourcePicker, SortPicker } from "../items
 import { isAndroidAppLogin, matchesLoginSource, type LoginSource } from "../../lib/appLogins";
 import { PaneListbox, type ListApi } from "./PaneListbox";
 import type { PaneController, PaneRow } from "./rowActions";
-import { useMostUsedLogins } from "../../app/mostUsed";
+import { useMostUsedLogins, useShowUseCounts, useUseCounts } from "../../app/mostUsed";
+import { mostUsedText } from "../../text/most-used";
 
 type ColumnProps = { listKey: string; controller: PaneController; apiRef: MutableRefObject<ListApi | null> };
 
@@ -70,11 +71,15 @@ function PaneColumn({ listKey, title, count, toolbar, editing, children }: { lis
 export function EntriesColumn({ category, listKey, controller, apiRef }: ColumnProps & { category: "logins" | "questions" | "autofill" }) {
   const info = categories[category];
   const { entries, groups, passkeyIds, loaded } = useVault();
-  const mostUsed = useMostUsedLogins(category === "logins");
+  const loginsList = category === "logins";
+  const mostUsed = useMostUsedLogins(loginsList);
+  const useCounts = useUseCounts(loginsList);
+  const showCounts = useShowUseCounts();
   const { navigate } = useRouter();
   const [folderId, setFolderId] = useListState(listKey, "folder", "");
-  const [sort, setSort] = useListState<SortMode>(listKey, "sort", "recent");
+  const [sort, setSort] = useListState<SortMode>(listKey, "sort", loginsList ? "suggested" : "recent");
   const [source, setSource] = useListState<LoginSource>(listKey, "source", "all");
+  const marks = useMemo(() => ({ mostUsed, passkey: passkeyIds, scores: new Map([...useCounts].map(([id, count]) => [id, count.score])) }), [mostUsed, passkeyIds, useCounts]);
   const [folderDialog, setFolderDialog] = useState<{ folder: VaultGroup | null } | null>(null);
 
   const folders = foldersFor(groups, info.type);
@@ -87,18 +92,22 @@ export function EntriesColumn({ category, listKey, controller, apiRef }: ColumnP
     const matched = docs.filter((doc) => doc.kind === "entry" && (!folderId || doc.entry.groupIds?.includes(folderId))
       && matchesLoginSource(doc.entry, bySource));
     const subtitles = new Map(matched.map((doc) => [doc.id, doc.subtitle]));
-    return sortItems(matched.map((doc) => doc.kind === "entry" ? doc.entry : null).filter((entry) => entry !== null), sort).map((entry) => ({
-      id: entry.id, title: entry.title || codeText.untitled, subtitle: subtitles.get(entry.id) ?? "", favorite: entry.favorite,
-      passkey: entry.type === "PASSWORD" && passkeyIds.has(entry.id), mostUsed: entry.type === "PASSWORD" && mostUsed.has(entry.id), entry,
-      avatar: <Avatar title={entry.title || info.label} {...iconHints(entry, entries)} />
-    }));
-  }, [docs, folderId, sort, passkeyIds, mostUsed, entries, info.label, bySource]);
+    return sortItems(matched.map((doc) => doc.kind === "entry" ? doc.entry : null).filter((entry) => entry !== null), sort, marks).map((entry) => {
+      const uses = showCounts ? useCounts.get(entry.id)?.total : undefined;
+      return {
+        id: entry.id, title: entry.title || codeText.untitled, subtitle: subtitles.get(entry.id) ?? "", favorite: entry.favorite,
+        passkey: entry.type === "PASSWORD" && passkeyIds.has(entry.id), mostUsed: entry.type === "PASSWORD" && mostUsed.has(entry.id), entry,
+        avatar: <Avatar title={entry.title || info.label} {...iconHints(entry, entries)} />,
+        trailing: uses ? <span className="use-count">{mostUsedText.uses(uses)}</span> : undefined,
+      };
+    });
+  }, [docs, folderId, sort, passkeyIds, mostUsed, entries, info.label, bySource, marks, showCounts, useCounts]);
 
   // A new item replaces what the pane shows (asking first about unsaved changes there).
   const add = () => void navigate({ page: "edit", category }, { above: listKey });
 
   const toolbar = <>
-    <SortPicker value={sort} onChange={setSort} />
+    <SortPicker value={sort} onChange={setSort} logins={loginsList} />
     <FolderPicker folders={folders} value={folderId} onChange={setFolderId} allLabel={codeText.allFolders}
       onNew={() => setFolderDialog({ folder: null })}
       onEdit={() => setFolderDialog({ folder: folders.find((folder) => folder.id === folderId) ?? null })} />

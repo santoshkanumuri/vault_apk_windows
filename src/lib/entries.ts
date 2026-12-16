@@ -66,14 +66,6 @@ export function foldersFor(groups: VaultGroup[], type: EntryType | "NOTE"): Vaul
   return groups.filter((group) => !group.folderType || group.folderType === type);
 }
 
-export type SortMode = "recent" | "name" | "favorites";
-
-export function sortItems<T extends { title: string; updatedAt: number; favorite?: boolean }>(items: T[], mode: SortMode): T[] {
-  const byName = (a: T, b: T) => a.title.localeCompare(b.title, undefined, { sensitivity: "base", numeric: true });
-  const copy = [...items];
-  if (mode === "name") return copy.sort(byName);
-  if (mode === "favorites") return copy.sort((a, b) => Number(Boolean(b.favorite)) - Number(Boolean(a.favorite)) || byName(a, b));
-  return copy.sort((a, b) => b.updatedAt - a.updatedAt || byName(a, b));
-}
+export { sortItems, type SortMode, type UseMarks } from "./listOrder.ts";
 
 export { cardLast4 };

@@ -2040,8 +2040,10 @@ async function handlePageMessage(page, message) {
           ...(choice.related === true ? { related: true } : {}),
           // A passkey for the same account is saved too (hosts with "passkey_mark").
           ...(choice.passkey === true ? { passkey: true } : {}),
-          // One of the logins this PC uses most (apps with "Most used"; older apps never send it).
+          // One of the logins the user's devices use most (apps with "Most used"; older apps never send it).
           ...(choice.mostUsed === true ? { mostUsed: true } : {}),
+          // Starred in Nuvori (apps that order star, flame, passkey; older apps never send it).
+          ...(choice.favorite === true ? { favorite: true } : {}),
         })),
         ...(signIns.length ? { signIns } : {}),
       };

@@ -5,11 +5,12 @@
 //! or a password copied in the app (`record_login_use`); copying a username alone doesn't count.
 //! Each use adds one to a score that halves every 30 days, and one to a plain count. The record
 //! holds ids, scores, counts and times only (no titles, accounts, sites or values) in the encrypted
-//! vault database. It stays on this PC: it never syncs and is never part of a backup, like
-//! Android's `ItemUsageStore`.
+//! vault database. It is never part of a backup. It syncs with the group (`item_usage_sync.rs`,
+//! protocol `item-usage-v1`, like Android's `ItemUsageStore`): the badge, the order and the use
+//! counts add up the uses of every device.
 //!
 //! The rule is Android's `MostUsedRule` (security/MostUsedRule.kt there): a login earns the badge
-//! when this PC used it at least [MIN_USES] times, its score is at least [MIN_SCORE], it is ahead
+//! when the devices together used it at least [MIN_USES] times, its score is at least [MIN_SCORE], it is ahead
 //! of every other login for the same site, and it is one of the [MAX_BADGES] highest scores. A login
 //! that is the only one for its site earns it too. The Passwords list and the extension's lists
 //! (the page's own list and the toolbar popup) all show the same set.
@@ -42,7 +43,7 @@ pub fn install(notify: impl Fn() + Send + Sync + 'static) {
     let _ = NOTIFY.set(Box::new(notify));
 }
 
-fn notify_changed() {
+pub(crate) fn notify_changed() {
     if let Some(notify) = NOTIFY.get() {
         notify();
     }
@@ -86,7 +87,26 @@ pub fn record(connection: &Connection, id: &str, now: i64) -> rusqlite::Result<(
          ON CONFLICT (id) DO UPDATE SET score = ?2, use_count = ?3, last_used_at = ?4",
         params![id, score, count, last],
     )?;
-    trim(connection, now)
+    trim(connection, now)?;
+    crate::item_usage_sync::touch(connection, now)
+}
+
+/// Forgets every use on this PC (a reset, `item_usage_sync.rs`).
+pub fn forget_all(connection: &Connection) -> rusqlite::Result<()> {
+    initialize(connection)?;
+    connection.execute("DELETE FROM local_item_usage", [])?;
+    Ok(())
+}
+
+/// This PC's uses, by id.
+pub fn local_uses(connection: &Connection) -> rusqlite::Result<BTreeMap<String, crate::item_usage_sync::Use>> {
+    initialize(connection)?;
+    connection
+        .prepare("SELECT id, score, use_count, last_used_at FROM local_item_usage")?
+        .query_map([], |row| {
+            Ok((row.get::<_, String>(0)?, crate::item_usage_sync::Use { score: row.get(1)?, count: row.get(2)?, last_used_at: row.get(3)? }))
+        })?
+        .collect()
 }
 
 /// Over [MAX_ITEMS]: the lowest scores now go. Housekeeping on this PC only.
@@ -150,26 +170,49 @@ pub fn site_key(title: &str, website: &str) -> String {
         .unwrap_or_else(|| format!("name:{}", title.trim().to_lowercase()))
 }
 
-/// The ids of the saved logins that earn "Most used" at `now`.
-pub fn most_used(connection: &Connection, now: i64) -> rusqlite::Result<BTreeSet<String>> {
+/// The ids of the saved logins that earn "Most used" at `now`, from every device's uses in `group`
+/// (`item_usage_sync::group`), or this PC's own outside a group.
+pub fn most_used(connection: &Connection, now: i64, group: Option<&(String, BTreeSet<String>)>) -> rusqlite::Result<BTreeSet<String>> {
     initialize(connection)?;
+    let totals = crate::item_usage_sync::totals(connection, group)?;
+    if totals.is_empty() {
+        return Ok(BTreeSet::new());
+    }
     let candidates = connection
-        .prepare(
-            "SELECT u.id, u.score, u.use_count, u.last_used_at, e.data_json
-             FROM local_item_usage u JOIN local_entries e ON e.id = u.id
-             WHERE e.type = 'PASSWORD'",
-        )?
-        .query_map([], |row| {
-            Ok((row.get::<_, String>(0)?, row.get::<_, f64>(1)?, row.get::<_, i64>(2)?, row.get::<_, i64>(3)?, row.get::<_, String>(4)?))
-        })?
+        .prepare("SELECT id, data_json FROM local_entries WHERE type = 'PASSWORD'")?
+        .query_map([], |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)))?
         .filter_map(|row| {
-            let (id, score, count, last, data) = row.ok()?;
+            let (id, data) = row.ok()?;
+            let used = totals.get(&id)?;
             let entry: serde_json::Value = serde_json::from_str(&data).ok()?;
             let text = |key: &str| entry[key].as_str().unwrap_or_default().to_owned();
-            Some(Candidate { site: site_key(&text("title"), &text("tertiaryValue")), id, score: decayed(score, now - last), count })
+            Some(Candidate {
+                site: site_key(&text("title"), &text("tertiaryValue")),
+                id,
+                score: decayed(used.score, now - used.last_used_at),
+                count: used.count,
+            })
         })
         .collect();
     Ok(pick(candidates))
+}
+
+/// Every device's use score of each item at `now`, for ordering suggestions.
+pub fn scores(connection: &Connection, now: i64, group: Option<&(String, BTreeSet<String>)>) -> rusqlite::Result<BTreeMap<String, f64>> {
+    Ok(crate::item_usage_sync::totals(connection, group)?
+        .into_iter()
+        .map(|(id, used)| (id, decayed(used.score, now - used.last_used_at)))
+        .collect())
+}
+
+/// How often a login was used: on every device together, and on this PC; `score` is every device's
+/// use score now, for the "Most used" sort.
+#[derive(serde::Serialize, Clone, Copy, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct UseCount {
+    pub total: i64,
+    pub here: i64,
+    pub score: f64,
 }
 
 /// One use of a saved login, if `id` is one. Best effort: a failure only loses this use.
@@ -193,7 +236,41 @@ pub fn most_used_logins(state: State<'_, crate::ManagedState>) -> Result<Vec<Str
     let mut app = state.lock().map_err(|_| "Vault state is unavailable")?;
     let Some(vault) = app.unlocked.as_mut() else { return Ok(Vec::new()) };
     let now = crate::activity::now_millis() as i64;
-    most_used(vault.connection(), now).map(|ids| ids.into_iter().collect()).map_err(|_| "Could not read Most used".to_owned())
+    let group = crate::item_usage_sync::group(vault);
+    most_used(vault.connection(), now, group.as_ref()).map(|ids| ids.into_iter().collect()).map_err(|_| "Could not read Most used".to_owned())
+}
+
+/// The Passwords list's use counts, by id: every device together, and this PC. Only used items.
+/// Empty while the vault is locked.
+#[tauri::command]
+pub fn use_counts(state: State<'_, crate::ManagedState>) -> Result<BTreeMap<String, UseCount>, String> {
+    let mut app = state.lock().map_err(|_| "Vault state is unavailable")?;
+    let Some(vault) = app.unlocked.as_mut() else { return Ok(BTreeMap::new()) };
+    let group = crate::item_usage_sync::group(vault);
+    let now = crate::activity::now_millis() as i64;
+    let read = |connection: &Connection| -> rusqlite::Result<BTreeMap<String, UseCount>> {
+        let here = crate::item_usage_sync::local_counted(connection, group.as_ref())?;
+        Ok(crate::item_usage_sync::totals(connection, group.as_ref())?
+            .into_iter()
+            .filter(|(_, used)| used.count > 0)
+            .map(|(id, used)| {
+                let mine = here.get(&id).map_or(0, |own| own.count);
+                (id, UseCount { total: used.count, here: mine, score: decayed(used.score, now - used.last_used_at) })
+            })
+            .collect())
+    };
+    read(vault.connection()).map_err(|_| "Could not read the use counts".to_owned())
+}
+
+/// "Reset use counts": this PC starts again at 0, and the other devices do when they receive the reset.
+#[tauri::command]
+pub fn reset_use_counts(state: State<'_, crate::ManagedState>) -> Result<(), String> {
+    let mut app = state.lock().map_err(|_| "Vault state is unavailable")?;
+    let Some(vault) = app.unlocked.as_mut() else { return Err("Unlock Nuvori to reset the use counts".to_owned()) };
+    crate::item_usage_sync::reset_all(vault.connection(), crate::activity::now_millis() as i64)
+        .map_err(|_| "Could not reset the use counts".to_owned())?;
+    notify_changed();
+    Ok(())
 }
 
 /// The app copied a login's password (src/app/mostUsed.ts: items/actions.tsx and ItemDetail.tsx).
@@ -295,7 +372,7 @@ mod tests {
         }
         assert!(!record_login(&connection, "code", START), "a code is not a login");
         assert!(!record_login(&connection, "gone", START), "only saved logins are counted");
-        assert_eq!(most_used(&connection, START).unwrap(), set(&["mail"]));
+        assert_eq!(most_used(&connection, START, None).unwrap(), set(&["mail"]));
         let (score, count): (f64, i64) = connection
             .query_row("SELECT score, use_count FROM local_item_usage WHERE id = 'mail'", [], |row| Ok((row.get(0)?, row.get(1)?)))
             .unwrap();
@@ -303,7 +380,7 @@ mod tests {
         assert!((score - 3.469).abs() < 0.01, "{score}");
         // A deleted login drops out with its row in local_entries.
         connection.execute("DELETE FROM local_entries WHERE id = 'mail'", []).unwrap();
-        assert_eq!(most_used(&connection, START).unwrap(), set(&[]));
+        assert_eq!(most_used(&connection, START, None).unwrap(), set(&[]));
     }
 
     #[test]

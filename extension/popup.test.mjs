@@ -388,10 +388,32 @@ test("Most used: the login the app marks shows a flame named Most used after its
   const [mark] = marksOf(work);
   assert.equal(mark.attributes["aria-label"], "Most used");
   assert.equal(mark.className, "most-used");
-  assert.equal(mark.title, "One of the logins you use most on this PC");
+  assert.equal(mark.title, "One of the logins you use most");
   assert.match(work.allText(), /Work/);
   assert.equal(marksOf(home).length, 0);
   assert.equal(marksOf(old).length, 0);
+});
+
+test("passkey_mark: a login with a passkey shows a fingerprint named Passkey saved after the star and before the flame, not the word Passkey", async () => {
+  const state = await popup([], (request) => request.action === "query_credentials"
+    ? { status: "ok", credentials: [
+      { id: "a", title: "Work", username: "alice", selectionToken: "token-1", passkey: true, mostUsed: true, favorite: true },
+      { id: "b", title: "Home", username: "bob", selectionToken: "token-2", passkey: true },
+      { id: "c", title: "Old app", username: "carol", selectionToken: "token-3", passkey: "yes", favorite: "yes" }] }
+    : { status: "ok" });
+  const marksOf = (row) => {
+    const found = [];
+    const walk = (node) => { for (const child of node.children || []) { if (child.attributes?.role === "img") found.push(child); walk(child); } };
+    walk(row);
+    return found;
+  };
+  const [work, home, old] = state.elements["#choices"].children;
+  // The Windows app's order: title, star, passkey, flame.
+  assert.deepEqual(marksOf(work).map((mark) => [mark.className, mark.attributes["aria-label"]]),
+    [["favorite-mark", "Favorite"], ["passkey-mark", "Passkey saved"], ["most-used", "Most used"]]);
+  assert.deepEqual(marksOf(home).map((mark) => mark.className), ["passkey-mark"]);
+  assert.equal(marksOf(old).length, 0, "only a true value counts");
+  for (const row of [work, home, old]) assert.doesNotMatch(row.allText(), /Passkey/);
 });
 
 test("Most used: search results keep the mark from the app's listing", async () => {

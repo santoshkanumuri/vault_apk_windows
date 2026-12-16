@@ -188,6 +188,7 @@ impl PreparedEnrollment {
         adopt_appearance(&self.metadata);
         adopt_site_icons(connection, &self.metadata);
         adopt_sign_in_methods(connection, &self.metadata);
+        adopt_item_usage(connection, &self.metadata);
         Ok(summary)
     }
 }
@@ -205,6 +206,7 @@ pub fn commit_empty(
     adopt_appearance(&metadata);
     adopt_site_icons(connection, &metadata);
     adopt_sign_in_methods(connection, &metadata);
+    adopt_item_usage(connection, &metadata);
     Ok(())
 }
 
@@ -279,6 +281,25 @@ fn adopt_sign_in_methods(connection: &Connection, metadata: &VerifiedSnapshotMet
     }
 }
 
+/// Each device's newest use counts (`item_usage_sync::snapshot_choices`).
+fn item_usage_choices(metadata: &VerifiedSnapshotMetadata) -> Vec<(&ChangeRecord, crate::item_usage_sync::Record)> {
+    let operations: Vec<&ChangeRecord> = metadata
+        .operations
+        .iter()
+        .filter(|operation| operation.entity_type == crate::item_usage_sync::ENTITY_TYPE)
+        .collect();
+    crate::item_usage_sync::snapshot_choices(&operations, &*metadata.content_key)
+}
+
+/// After the commit: a joining device counts the group's uses, and adopts its latest reset. Best
+/// effort: the next record of each device reaches this device through sync anyway.
+fn adopt_item_usage(connection: &Connection, metadata: &VerifiedSnapshotMetadata) {
+    match crate::item_usage_sync::adopt_from_snapshot(connection, &item_usage_choices(metadata)) {
+        Ok(()) => crate::item_usage::notify_changed(),
+        Err(error) => crate::activity::diagnostic(crate::activity::Category::Pairing, "Could not save the group's use counts", error),
+    }
+}
+
 type CurrentRecord<'a> = (&'a SnapshotRecordState, &'a ChangeRecord);
 type PresentRecords<'a> = HashSet<(&'a str, &'a str)>;
 
@@ -329,6 +350,7 @@ fn validate_snapshot<'a>(
     let mut current_records = Vec::new();
     let icon_choices = site_icon_choices(metadata);
     let sign_in_choices = sign_in_choices(metadata);
+    let usage_choices = item_usage_choices(metadata);
     for record in &metadata.records {
         let key = (record.entity_type.as_str(), record.entity_id.as_str());
         if key == (crate::appearance::ENTITY_TYPE, crate::appearance::ENTITY_ID) {
@@ -343,6 +365,14 @@ fn validate_snapshot<'a>(
             // Keep the group's version with the change that holds the icon; the icon itself is
             // stored after the commit (`adopt_site_icons`).
             if let Some((operation, ..)) = icon_choices.iter().find(|(operation, ..)| operation.entity_id == key.1) {
+                current_records.push((record, *operation));
+            }
+            continue;
+        }
+        if key.0 == crate::item_usage_sync::ENTITY_TYPE {
+            // Keep the group's version with the device's newest record; the counts themselves are
+            // stored after the commit (`adopt_item_usage`).
+            if let Some((operation, _)) = usage_choices.iter().find(|(operation, _)| operation.entity_id == key.1) {
                 current_records.push((record, *operation));
             }
             continue;

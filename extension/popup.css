@@ -127,9 +127,13 @@ h3 { font-size: 14px; font-weight: 600; }
 /* "Most used": a flame after the title, as in the Windows app. Orange #ea580c keeps 3:1 contrast on both themes. */
 .title-line { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .title-line .title { min-width: 0; }
+.favorite-mark { display: inline-flex; flex: none; color: var(--w-a); }
+.favorite-mark svg { width: 13px; height: 13px; fill: currentColor; }
 .most-used { display: inline-flex; flex: none; color: #ea580c; }
 .most-used svg { width: 13px; height: 13px; fill: currentColor; }
-.passkey-tag { flex: none; padding: 1px 8px; border-radius: 999px; background: var(--pc); color: var(--opc); font-size: 11px; font-weight: 600; }
+/* "passkey_mark": a fingerprint after the title, in the primary color, as in the Windows app. */
+.passkey-mark { display: inline-flex; flex: none; color: var(--primary); }
+.passkey-mark svg { width: 13px; height: 13px; }
 .row-actions { display: flex; align-items: center; gap: 4px; flex: none; }
 .row-actions .icon-btn { width: 28px; height: 28px; border-color: transparent; }
 .row-actions .icon-btn svg { width: 15px; height: 15px; }

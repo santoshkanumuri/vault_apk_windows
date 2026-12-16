@@ -79,6 +79,8 @@ impl IncomingApply {
             crate::site_icon_sync::ENTITY_TYPE => true,
             crate::sign_in_sync::ENTITY_TYPE => true,
             // A delete is readable but invalid: `validate_payload` sets it aside.
+            crate::item_usage_sync::ENTITY_TYPE => true,
+            // A delete is readable but invalid: `validate_payload` sets it aside.
             crate::master_password::ENTITY_TYPE => true,
             _ => false,
         };
@@ -150,6 +152,17 @@ impl IncomingApply {
             transaction.commit()?;
             if stored {
                 crate::site_icons::notify_saved();
+            }
+            return Ok(outcome);
+        }
+
+        if operation.entity_type == crate::item_usage_sync::ENTITY_TYPE {
+            let record = crate::item_usage_sync::parse_payload(&payload).ok_or(ApplyError::InvalidPayload)?;
+            let (outcome, changed) = apply_item_usage(&transaction, operation, &record)?;
+            mark_applied(&transaction, operation, outcome)?;
+            transaction.commit()?;
+            if changed {
+                crate::item_usage::notify_changed();
             }
             return Ok(outcome);
         }
@@ -379,6 +392,57 @@ fn apply_site_icon(
         )?;
     }
     Ok((if value_wins { ApplyOutcome::Applied } else { ApplyOutcome::Obsolete }, value_wins && crate::site_icons::enabled()))
+}
+
+/// Protocol `item-usage-v1` (`item_usage_sync.rs`), never a conflict: each device writes only its own
+/// record. A later version applies; a concurrent one goes to the later writer. Every case that is not
+/// older stores the merged version. Returns whether this PC's totals changed, to announce after the commit.
+fn apply_item_usage(
+    transaction: &Transaction<'_>,
+    operation: &ChangeRecord,
+    record: &crate::item_usage_sync::Record,
+) -> Result<(ApplyOutcome, bool), ApplyError> {
+    let current: Option<(String, i64)> = transaction
+        .query_row(
+            "SELECT record_version_json, revision FROM vault_records WHERE entity_type = ?1 AND entity_id = ?2",
+            params![operation.entity_type, operation.entity_id],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .optional()?;
+    let current = current
+        .map(|(json, revision)| serde_json::from_str::<RecordVersion>(&json).map(|version| (version, revision)))
+        .transpose()?;
+    let relation = current.as_ref().map(|(version, _)| operation.record_version.relation_to(version));
+    if matches!(relation, Some(VersionRelation::Before | VersionRelation::Equal)) {
+        return Ok((ApplyOutcome::Obsolete, false));
+    }
+    let merged = current
+        .as_ref()
+        .map_or_else(|| operation.record_version.clone(), |(version, _)| version.merged(&operation.record_version));
+    let merged_json = serde_json::to_string(&merged)?;
+    let applied = crate::item_usage_sync::store_received(transaction, operation, record, relation)?;
+    if applied {
+        let revision = current.as_ref().map_or(0, |(_, revision)| *revision).max(to_i64(operation.base_revision)?);
+        transaction.execute(
+            "INSERT INTO vault_records (entity_type, entity_id, payload_ciphertext, revision, record_version_json)
+             VALUES (?1, ?2, ?3, ?4, ?5)
+             ON CONFLICT(entity_type, entity_id) DO UPDATE SET payload_ciphertext = excluded.payload_ciphertext,
+                 revision = excluded.revision, record_version_json = excluded.record_version_json",
+            params![
+                operation.entity_type,
+                operation.entity_id,
+                operation.payload_ciphertext,
+                revision.checked_add(1).ok_or(ApplyError::IntegerOverflow)?,
+                merged_json
+            ],
+        )?;
+    } else {
+        transaction.execute(
+            "UPDATE vault_records SET record_version_json = ?3 WHERE entity_type = ?1 AND entity_id = ?2",
+            params![operation.entity_type, operation.entity_id, merged_json],
+        )?;
+    }
+    Ok((if applied { ApplyOutcome::Applied } else { ApplyOutcome::Obsolete }, applied))
 }
 
 /// Protocol `sign-in-methods-v1` (`sign_in_sync.rs`), never a conflict. The version vectors decide first,
@@ -839,6 +903,13 @@ fn validate_payload(operation: &ChangeRecord, payload: &Value) -> Result<(), App
         let valid = operation.kind == ChangeKind::Upsert
             && payload.pointer("/siteIcon/site").and_then(Value::as_str).is_some()
             && payload.pointer("/siteIcon/png").and_then(Value::as_str).is_some();
+        return if valid { Ok(()) } else { Err(ApplyError::InvalidPayload) };
+    }
+    if operation.entity_type == crate::item_usage_sync::ENTITY_TYPE {
+        // `item-usage-v1`: a device writes only its own record, always an upsert.
+        let valid = operation.kind == ChangeKind::Upsert
+            && operation.entity_id == operation.device_id
+            && crate::item_usage_sync::parse_payload(payload).is_some();
         return if valid { Ok(()) } else { Err(ApplyError::InvalidPayload) };
     }
     if operation.entity_type == appearance::ENTITY_TYPE {
@@ -2288,6 +2359,60 @@ mod tests {
             ChangeKind::Delete, &id, "github.com", &blue);
         assert!(matches!(apply(&mut connection, &delete), Err(super::ApplyError::InvalidPayload)));
         assert_eq!(stored_icon(&connection, "github.com"), Some(red));
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn usage_change(device: &str, sequence: u64, previous: &str, version: RecordVersion, at: &str, entity_id: &str, kind: ChangeKind,
+        record: &crate::item_usage_sync::Record) -> ChangeRecord {
+        let signer = SigningKey::from_bytes(&[45; 32]);
+        let mutation = format!("usage-{device}-{sequence}");
+        let body = serde_json::to_vec(&crate::item_usage_sync::payload_json(record)).unwrap();
+        let encrypted = payload::encrypt(&CONTENT_KEY, "item_usage", "vault-a", &mutation, entity_id, &body).unwrap();
+        ChangeRecord::create_signed_with("vault-a", device, sequence, previous, mutation, "item_usage", entity_id,
+            kind, 0, version, at, encrypted.ciphertext, encrypted.nonce,
+            |bytes| Ok::<_, ()>(signer.sign(bytes).to_bytes()))
+            .unwrap()
+    }
+
+    #[test]
+    fn use_counts_keep_each_devices_latest_record_and_adopt_a_newer_reset() {
+        use crate::item_usage_sync::{Record, Reset, Use};
+        let mut connection = connection();
+        let apply = |connection: &mut Connection, change: &ChangeRecord| {
+            insert_persisted(connection, change);
+            IncomingApply::apply(connection, change, &CONTENT_KEY)
+        };
+        let uses = |count: i64| std::collections::BTreeMap::from([("mail".to_owned(), Use { score: count as f64, count, last_used_at: 1_000 })]);
+        let peer_count = |connection: &Connection| crate::item_usage_sync::peers(connection).unwrap().get("laptop").map(|(record, _)| record.items["mail"].count);
+        crate::item_usage::record(&connection, "mail", 500).unwrap();
+
+        let first = usage_change("laptop", 1, GENESIS_HASH, RecordVersion::from_entries([("laptop", 1)]), "2026-12-10T10:00:00Z",
+            "laptop", ChangeKind::Upsert, &Record { reset: Reset::default(), items: uses(3) });
+        assert_eq!(apply(&mut connection, &first).unwrap(), ApplyOutcome::Applied);
+        assert_eq!(peer_count(&connection), Some(3));
+        assert_eq!(crate::item_usage::local_uses(&connection).unwrap()["mail"].count, 1, "no reset: this PC keeps its uses");
+
+        let second = usage_change("laptop", 2, &first.hash, RecordVersion::from_entries([("laptop", 2)]), "2026-12-10T09:00:00Z",
+            "laptop", ChangeKind::Upsert, &Record { reset: Reset { id: "r1".into(), at: 2_000 }, items: uses(1) });
+        assert_eq!(apply(&mut connection, &second).unwrap(), ApplyOutcome::Applied, "a later version applies even with an older time");
+        assert_eq!(peer_count(&connection), Some(1));
+        assert!(crate::item_usage::local_uses(&connection).unwrap().is_empty(), "a newer reset clears this PC");
+        assert_eq!(crate::item_usage_sync::local_state(&connection).unwrap().reset.id, "r1");
+
+        // A stale copy from a restored laptop: concurrent and earlier, so the record stays.
+        let stale = usage_change("laptop", 3, &second.hash, RecordVersion::from_entries([("other", 1)]), "2026-12-09T10:00:00Z",
+            "laptop", ChangeKind::Upsert, &Record { reset: Reset::default(), items: uses(9) });
+        assert_eq!(apply(&mut connection, &stale).unwrap(), ApplyOutcome::Obsolete);
+        assert_eq!(peer_count(&connection), Some(1));
+        assert_eq!(conflict_count(&connection), 0);
+
+        let forged = usage_change("phone", 1, GENESIS_HASH, RecordVersion::from_entries([("phone", 1)]), "2026-12-10T11:00:00Z",
+            "laptop", ChangeKind::Upsert, &Record { reset: Reset::default(), items: uses(50) });
+        assert!(matches!(apply(&mut connection, &forged), Err(super::ApplyError::InvalidPayload)), "a device writes only its own record");
+        let delete = usage_change("laptop", 4, &stale.hash, RecordVersion::from_entries([("laptop", 4)]), "2026-12-10T11:00:00Z",
+            "laptop", ChangeKind::Delete, &Record::default());
+        assert!(matches!(apply(&mut connection, &delete), Err(super::ApplyError::InvalidPayload)));
+        assert_eq!(peer_count(&connection), Some(1));
     }
 
     #[allow(clippy::too_many_arguments)]

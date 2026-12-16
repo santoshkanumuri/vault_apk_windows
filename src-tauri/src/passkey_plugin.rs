@@ -814,6 +814,15 @@ impl Provider {
         unsafe { (api.encode_get_assertion)(&response, &mut length, &mut buffer) }.ok().map_err(|error| error.code())?;
         // The site name is not a secret; the account name is never logged.
         activity::log(Level::Success, Category::Security, format!("Signed in to {rp_id} with a passkey"));
+        // The sign-in counts as a use of the login it belongs with, for "Most used" (item_usage.rs). Best effort.
+        if let Ok(mut app) = self.state.lock()
+            && let Some(vault) = app.unlocked.as_mut()
+        {
+            let now = activity::now_millis() as i64;
+            for id in vault.logins_for_passkey(&rp_id, &passkey.username).unwrap_or_default() {
+                crate::item_usage::record_login(vault.connection(), &id, now);
+            }
+        }
         Ok((length, buffer))
     }
 }

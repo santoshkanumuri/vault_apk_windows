@@ -941,6 +941,7 @@ fn exchange_gated(
         crate::appearance::flush_installed(vault, &signer);
         crate::site_icon_sync::flush_installed(vault, &signer);
         crate::sign_in_sync::flush_installed(vault, &signer);
+        crate::item_usage_sync::flush_installed(vault, &signer);
         // This PC's Google account for Drive sync, when it changed (`drive_account.rs`).
         crate::drive_account::publish_quietly(vault);
         let blobs = vault.photo_blobs();
@@ -1174,6 +1175,7 @@ fn exchange_gated(
         crate::appearance::flush_installed(vault, &signer);
         crate::site_icon_sync::flush_installed(vault, &signer);
         crate::sign_in_sync::flush_installed(vault, &signer);
+        crate::item_usage_sync::flush_installed(vault, &signer);
         crate::drive_account::publish_quietly(vault);
         Ok(())
     });

@@ -67,6 +67,9 @@ test("codeSite prefers the linked login, then a host issuer, then one same-title
   const other = { ...sameTitle, id: "l3", tertiaryValue: "https://gitlab.com" };
   assert.equal(codeSite(code, [sameTitle, other]), undefined);
   assert.equal(codeSite({ ...code, title: "My bank" }, [sameTitle]), undefined);
+  // A code linked to a login saved for an Android app takes the website that login also fills on.
+  const appLogin = { id: "l4", type: "PASSWORD", title: "Letterboxd", tertiaryValue: "android://abc@com.letterboxd.letterboxd", autofillOrigins: "https://letterboxd.com", linkedAuthenticatorId: "c2" };
+  assert.equal(codeSite({ ...code, id: "c2", title: "Films" }, [appLogin]), "https://letterboxd.com");
 });
 
 test("iconHints gives logins their website and codes a site and a brand", () => {

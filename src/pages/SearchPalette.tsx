@@ -22,13 +22,15 @@ import { buildIndex, fold, highlight, scoreDoc, tokenize, type SearchDoc } from 
 import { arrange, entryResultType, helpPlaces, pageScope, passkeyPlaces, recentlyOpened, scoreFields, settingsPlaces, signInPlaces, type PageScope, type Place, type ResultType } from "../lib/searchEverything";
 import { useEntryActions, type QuickAction } from "./items/actions";
 import { codeText, driveBackupText, strings } from "../strings";
-import { CloudUpload } from "lucide-react";
+import { CloudUpload, Star } from "lucide-react";
+import { useMostUsedLogins } from "../app/mostUsed";
+import { MostUsedMark } from "../components/MostUsedMark";
 import { passwordHealthCommand } from "./PasswordHealth";
 import "./SearchPalette.css";
 
 type Command = { id: string; title: string; hint: string; icon: LucideIcon; keywords: string; run: () => void };
 type Result =
-  | { kind: "doc"; key: string; type: ResultType; score: number; updatedAt: number; doc: SearchDoc }
+  | { kind: "doc"; key: string; type: ResultType; score: number; updatedAt: number; marks?: number; doc: SearchDoc }
   | { kind: "place"; key: string; type: ResultType; score: number; place: Place }
   | { kind: "command"; key: string; type: ResultType; score: number; command: Command };
 type Group = { key: string; title: string; icon: LucideIcon; total?: number; items: Result[] };
@@ -60,7 +62,7 @@ export function SearchPalette({ open, onClose, hideAfterCopy = false }: { open: 
   const ref = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
-  const { entries, notes, groups: folders } = useVault();
+  const { entries, notes, groups: folders, passkeyIds } = useVault();
   const router = useRouter();
   const askedScope = useSearchScope();
   const lock = useLock();
@@ -120,6 +122,10 @@ export function SearchPalette({ open, onClose, hideAfterCopy = false }: { open: 
   ], [router, lock]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const docs = useMemo(() => open ? buildIndex(entries, notes, folders) : [], [open, entries, notes, folders]);
+  // Logins rank and show as in every list: a star, then the flame, then a passkey.
+  const mostUsed = useMostUsedLogins(open);
+  const isLogin = (doc: SearchDoc) => doc.kind === "entry" && doc.entry.type === "PASSWORD";
+  const marksOf = (doc: SearchDoc) => isLogin(doc) ? (mostUsed.has(doc.id) ? 2 : 0) + (passkeyIds.has(doc.id) ? 1 : 0) : 0;
   const places = useMemo(() => open ? [...passkeyPlaces(passkeys), ...signInPlaces(signIns, providerName), ...settingsPlaces(), ...helpPlaces(helpTopics)] : [], [open, passkeys, signIns]);
   const tokens = useMemo(() => tokenize(query), [query]);
   const scope = scoped && page ? page.types : null;
@@ -141,7 +147,7 @@ export function SearchPalette({ open, onClose, hideAfterCopy = false }: { open: 
     for (const doc of docs) {
       const type = docType(doc);
       const score = type ? scoreDoc(doc, tokens) : 0;
-      if (type && score > 0) hits.push({ kind: "doc", key: `${doc.kind}:${doc.id}`, type, score, updatedAt: doc.updatedAt, doc });
+      if (type && score > 0) hits.push({ kind: "doc", key: `${doc.kind}:${doc.id}`, type, score, updatedAt: doc.updatedAt, marks: marksOf(doc), doc });
     }
     for (const place of places) {
       const score = scoreFields(place.fields, tokens, place.title);
@@ -155,7 +161,7 @@ export function SearchPalette({ open, onClose, hideAfterCopy = false }: { open: 
       shownGroups: arranged.groups.map((group): Group => ({ key: group.type, title: groupTitle(group.type), icon: groupIcon(group.type), total: group.total, items: group.type === "goto" ? group.items.slice(0, 5) : group.items })),
       chips: arranged.chips, total: arranged.total, chipOn: arranged.show,
     };
-  }, [docs, places, tokens, commands, page, scope, show]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [docs, places, tokens, commands, page, scope, show, mostUsed, passkeyIds]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const flat = useMemo(() => shownGroups.flatMap((group) => group.items), [shownGroups]);
   // Only the rows on screen get their copy buttons.
@@ -314,7 +320,11 @@ export function SearchPalette({ open, onClose, hideAfterCopy = false }: { open: 
                     <div key={result.key} {...rowProps}>
                       <Avatar title={doc.title || "?"} size="sm" icon={doc.kind === "note" ? FileText : undefined} {...(doc.kind === "entry" ? iconHints(doc.entry, entries) : {})} />
                       <span className="palette-text">
-                        <span className="palette-title"><Highlighted segments={highlight(doc.title || "Untitled", tokens)} /></span>
+                        <span className="palette-title"><span className="truncate"><Highlighted segments={highlight(doc.title || "Untitled", tokens)} /></span>
+                          {doc.favorite && <Star className="fav-star" aria-label={strings.favorite} />}
+                          {isLogin(doc) && passkeyIds.has(doc.id) && <span className="passkey-mark" title={strings.aPasskeyForThisAccountIs}><Fingerprint aria-label={strings.passkeySaved} /></span>}
+                          {isLogin(doc) && mostUsed.has(doc.id) && <MostUsedMark />}
+                        </span>
                         <span className="palette-subtitle">{doc.kind === "entry" && !tokens.length ? `${typeLabel(doc.entry.type)} · ` : ""}<Highlighted segments={highlight(doc.subtitle, tokens)} /></span>
                       </span>
                       <span className="palette-actions">

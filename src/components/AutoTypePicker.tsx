@@ -4,6 +4,7 @@ import { Button } from "./Button";
 import { Dialog } from "./Dialog";
 import { TextField } from "./Field";
 import { Avatar } from "./Display";
+import { iconHints } from "../lib/siteIcons";
 import { useToast } from "../app/toast";
 import { useVault } from "../app/vault";
 import { api, onAutoType, type AutoTypeTarget } from "../lib/api";
@@ -66,7 +67,7 @@ export function AutoTypePicker() {
         <ul className="card list autotype-list">
           {ranked.slice(0, 50).map(({ entry, score }) => (
             <li key={entry.id} className="autotype-row">
-              <Avatar title={entry.title} site={entry.tertiaryValue} />
+              <Avatar title={entry.title} {...iconHints(entry, [])} />
               <span className="trash-text">
                 <span className="trash-title">{entry.title}{score > 0 && <span className="autotype-match">{strings.fits}</span>}</span>
                 <span className="trash-meta">{[entry.primaryValue, hostFromUrl(entry.tertiaryValue ?? "")].filter(Boolean).join(" · ")}</span>

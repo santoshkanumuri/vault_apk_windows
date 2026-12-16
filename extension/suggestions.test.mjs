@@ -443,23 +443,41 @@ test("locked, offline and empty states are shown with their own message", async 
 
 test("Most used: the login the app marks gets a flame named Most used after its title, and only that one", async () => {
   const state = await page({ reply: (message) => message.action === "inline_query"
-    ? { status: "ok", accounts: [{ id: "a", title: "Work", username: "alice", mostUsed: true, passkey: true }, { id: "b", title: "Home", username: "bob" }] }
+    ? { status: "ok", accounts: [{ id: "a", title: "Work", username: "alice", mostUsed: true, passkey: true, favorite: true }, { id: "b", title: "Home", username: "bob" }] }
     : { status: "none" } });
   await state.focus(state.password);
   const [dropdown] = state.hosts();
   const options = state.inside(dropdown).filter((node) => node.attrs.role === "option");
   const marks = state.inside(dropdown).filter((node) => node.attrs.role === "img");
-  assert.equal(marks.length, 1);
-  assert.equal(marks[0].attrs["aria-label"], "Most used");
-  assert.ok(options[0].contains(marks[0]) && !options[1].contains(marks[0]));
+  // The star, the passkey fingerprint, then the flame, as in the Windows app's Passwords list.
+  assert.deepEqual(marks.map((mark) => mark.attrs["aria-label"]), ["Favorite", "Passkey saved", "Most used"]);
+  assert.ok(marks.every((mark) => options[0].contains(mark) && !options[1].contains(mark)));
   // Inline SVG, hidden from screen readers itself: the mark's own label names it.
-  const [svg] = [...marks[0].descendants()];
-  assert.equal(svg.tagName, "SVG");
-  assert.equal(svg.attrs["aria-hidden"], "true");
-  // The title still reads as before, beside the passkey tag.
+  for (const mark of marks) {
+    const [svg] = [...mark.descendants()];
+    assert.equal(svg.tagName, "SVG");
+    assert.equal(svg.attrs["aria-hidden"], "true");
+  }
+  // The title still reads as before. The passkey is an icon now, not the word "Passkey".
   assert.match(textOf(options[0]), /Work/);
-  assert.match(textOf(options[0]), /Passkey/);
+  assert.doesNotMatch(textOf(options[0]), /Passkey/);
   assert.equal(options[0].children[1].children[0].className, "title-line");
+  assert.equal(options[1].children[1].children[0].className, "title");
+});
+
+test("passkey_mark: a login with a passkey gets a fingerprint named Passkey saved after its title, not a text tag", async () => {
+  const state = await page({ reply: (message) => message.action === "inline_query"
+    ? { status: "ok", accounts: [{ id: "a", title: "Work", username: "alice", passkey: true }, { id: "b", title: "Home", username: "bob", passkey: "yes" }] }
+    : { status: "none" } });
+  await state.focus(state.password);
+  const [dropdown] = state.hosts();
+  const options = state.inside(dropdown).filter((node) => node.attrs.role === "option");
+  const marks = state.inside(dropdown).filter((node) => node.attrs.role === "img");
+  assert.deepEqual(marks.map((mark) => mark.attrs["aria-label"]), ["Passkey saved"]);
+  assert.equal(marks[0].className, "passkey-mark");
+  assert.ok(options[0].contains(marks[0]), "only a true value counts");
+  assert.equal(options[0].children[1].children[0].className, "title-line");
+  assert.equal(options[0].children.length, 2, "no tag after the text");
   assert.equal(options[1].children[1].children[0].className, "title");
 });
 
@@ -489,14 +507,14 @@ test("the account used on the previous page is marked, and an identifier-first s
   const [relatedList] = related.hosts();
   assert.match(textOf(relatedList.closedRoot), /Same site/);
   assert.doesNotMatch(textOf(relatedList.closedRoot), /Passkey/);
-  // "passkey_mark": the row says a passkey for that account is saved too, next to any other tag.
+  // "passkey_mark": the row shows the passkey fingerprint after the title, and keeps any other tag.
   const withPasskey = await page({ reply: (message) => message.action === "inline_query"
     ? { status: "ok", accounts: [{ id: "d", title: "Login", username: "dana", related: true, passkey: true }] } : { status: "none" } });
   await withPasskey.focus(withPasskey.password);
   const [passkeyList] = withPasskey.hosts();
   const [passkeyRow] = withPasskey.inside(passkeyList).filter((node) => node.attrs.role === "option");
   assert.match(textOf(passkeyRow), /Same site/);
-  assert.match(textOf(passkeyRow), /Passkey/);
+  assert.ok(withPasskey.inside(passkeyList).some((node) => node.attrs["aria-label"] === "Passkey saved" && passkeyRow.contains(node)));
 
   // An identifier-first page: only the account field is there.
   const first = await page({ before: (dom, { password }) => password.remove() });

@@ -16,6 +16,7 @@ import { useToast } from "../app/toast";
 import { useVault } from "../app/vault";
 import { api, type VaultEntry } from "../lib/api";
 import { categories, categoryOrder, entrySubtitle, type Category } from "../lib/entries";
+import { iconHints } from "../lib/siteIcons";
 import { cx, greeting, groupCode, plural, relativeTime } from "../lib/format";
 import { browserIndicator, isSyncing, syncIndicator } from "../lib/syncState";
 import { overviewText, syncFacts, syncNowOutcome, syncOverview, waitingToApplyHere } from "../lib/syncOverview";
@@ -175,7 +176,7 @@ function QuickAccess() {
           {items.map(({ entry }) => (
             <li key={entry.id} className={cx("qa-card", router.highlight === entry.id && "is-highlighted")} data-row-id={entry.id}>
               <button type="button" className="qa-open" onClick={() => void router.navigate({ page: "item", id: entry.id })} aria-label={codeText.open2(entry.title)}>
-                <Avatar title={entry.title || "?"} cardColor={entry.type === "CARD" ? entry.color : undefined} site={entry.type === "PASSWORD" ? entry.tertiaryValue : undefined} />
+                <Avatar title={entry.title || "?"} cardColor={entry.type === "CARD" ? entry.color : undefined} {...iconHints(entry, entries)} />
                 <span className="qa-text">
                   <span className="qa-title"><span className="truncate">{entry.title || codeText.untitled}</span>{entry.favorite && <Star className="fav-star" aria-label={strings.favorite} />}</span>
                   <span className="qa-subtitle truncate">{entrySubtitle(entry)}</span>

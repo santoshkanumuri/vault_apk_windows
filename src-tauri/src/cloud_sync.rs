@@ -435,6 +435,7 @@ fn load(state: &ManagedState) -> Result<Context> {
     crate::appearance::flush_installed(vault, &identity_store);
     crate::site_icon_sync::flush_installed(vault, &identity_store);
     crate::sign_in_sync::flush_installed(vault, &identity_store);
+    crate::item_usage_sync::flush_installed(vault, &identity_store);
     // This PC's Google account for Drive sync, when it changed, goes out in this pass too.
     crate::drive_account::publish_quietly(vault);
     let revision = u64::from(vault.local_change_count().map_err(storage_error)?);
