@@ -496,16 +496,28 @@ var NuvoriFields = (() => {
     return `${String(m).padStart(2, "0")}/${year}`;
   }
 
-  /** The text to type into a combined expiry field, shaped by its placeholder and length. */
+  /**
+   * The text to type into a combined expiry field, shaped by its type, placeholder and length:
+   * "MM/YY" by default, "MM / YY", "MMYY", "MM/YYYY" or "MMYYYY" as the hint or the maxlength asks,
+   * "YYYY-MM" for type=month. "" when no shape fits the field's maxlength.
+   */
   function expiryText(input, expiry) {
     const [month, year] = String(expiry).split("/");
     if (!month || !year) return "";
+    if (typeOf(input) === "month") return `20${year}-${month}`;
     const hint = `${attr(input, "placeholder")} ${attr(input, "aria-label")}`.toLowerCase();
     const max = maxLength(input);
-    const full = /yyyy|aaaa|jjjj/.test(hint) || max >= 7 && !/yy/.test(hint) ? `20${year}` : year;
-    if (max === 4 || (max && max < 5)) return `${month}${year}`;
-    const spaced = /\s\/\s/.test(attr(input, "placeholder"));
-    return spaced ? `${month} / ${full}` : `${month}/${full}`;
+    const shape = /(?:^|[^a-z])(?:mm|mo)(\s*[/-]\s*|\s+|)(yyyy|aaaa|jjjj|yy|aa|jj)(?![a-z])/.exec(hint);
+    const make = (separator, digits) => `${month}${separator}${digits === 4 ? `20${year}` : year}`;
+    const shaped = shape ? make(/[/-]/.test(shape[1]) ? shape[1] : shape[1] ? " " : "", shape[2].length) : "";
+    if (shaped && (!max || shaped.length <= max)) return shaped;
+    // No hint (or one that doesn't fit): go by the maxlength alone.
+    if (!max) return make("/", /yyyy|aaaa|jjjj/.test(hint) ? 4 : 2);
+    if (max === 4) return make("", 2);
+    if (max === 5) return make("/", 2);
+    if (max === 6) return make("", 4);
+    if (max >= 7) return make("/", /(^|[^y])yy([^y]|$)/.test(hint) && !/yyyy/.test(hint) ? 2 : 4);
+    return "";
   }
 
   /** The option value of `select` (its `options` list) that matches one of `wanted`, or null. */
@@ -590,10 +602,142 @@ var NuvoriFields = (() => {
     return rect.right > 0 && rect.left < viewport.width;
   }
 
+  // ---------------------------------------------------------------------------
+  // Fitting values to the field that takes them (fill). Pure: each reads only the field's own
+  // attributes, its options and the label text the caller passes.
+
+  const optionText = (option) => String(option?.text ?? option?.textContent ?? "").trim().toLowerCase();
+  const chosenOptions = (select) => [...(select?.options || [])].filter((option) => String(option.value ?? "").trim() !== "");
+
+  /**
+   * The month option of `select` for month `mm` ("07"), read as a person reads the list: by the
+   * month's name ("July", "Jul", "07 (Jul)"), then by the number the text starts with, then by
+   * value; a list whose values run 0-11 (January is 0) gets the value one less. null when none.
+   */
+  function monthOption(select, mm) {
+    const number = Number(mm);
+    if (!(number >= 1 && number <= 12)) return null;
+    const options = chosenOptions(select);
+    const name = MONTHS[number - 1];
+    const words = new RegExp(`(^|[^a-z])(${name}|${name.slice(0, 3)}${number === 9 ? "|sept" : ""})([^a-z]|$)`);
+    const named = options.filter((option) => words.test(optionText(option)));
+    if (named.length === 1) return named[0].value;
+    const numbered = options.filter((option) => Number((/^0?(\d{1,2})(?!\d)/.exec(optionText(option)) || [])[1]) === number);
+    if (numbered.length === 1) return numbered[0].value;
+    const values = options.map((option) => String(option.value).trim());
+    if (values.includes("0") && !values.includes("12") && values.every((value) => /^\d{1,2}$/.test(value))) {
+      const index = values.indexOf(String(number - 1));
+      return index >= 0 ? options[index].value : null;
+    }
+    return optionValue(select, monthChoices(mm));
+  }
+
+  /** The year to type into an expiry-year text field: "28" for a 2-character or "YY" field, else "2028"; "" if neither fits. */
+  function yearText(input, yy, labelOf) {
+    const label = typeof labelOf === "function" ? String(labelOf(input) || "") : "";
+    const hint = `${attr(input, "placeholder")} ${attr(input, "aria-label")} ${label}`.toLowerCase();
+    const max = maxLength(input);
+    const short = /(^|[^y])yy([^y]|$)|(^|[^a])aa([^a]|$)|(^|[^j])jj([^j]|$)/.test(hint) && !/yyyy|aaaa|jjjj/.test(hint);
+    if (max === 2 || (short && max !== 4)) return max === 1 ? "" : yy;
+    return max && max < 4 ? "" : `20${yy}`;
+  }
+
+  /**
+   * The option of `select` for an address part: exactly by value or text, else (state and country
+   * only) the one option that reads the same through `keyOf` ("United States" → "US" or "USA",
+   * "TX" → "Texas" or value "43"). null when none or more than one option matches.
+   */
+  function matchOption(select, role, value, keyOf) {
+    const exact = optionValue(select, [value]);
+    if (exact !== null) return exact;
+    if (typeof keyOf !== "function" || !["state", "country"].includes(role)) return null;
+    const want = keyOf(role, value);
+    if (!want) return null;
+    const options = chosenOptions(select);
+    for (const read of [(option) => option.value, (option) => optionText(option)]) {
+      const hits = options.filter((option) => keyOf(role, read(option)) === want);
+      if (hits.length === 1) return hits[0].value;
+      if (hits.length > 1) return null;
+    }
+    return null;
+  }
+
+  /**
+   * `text` shaped for the field, or null when it can't hold it: a phone as digits (without a
+   * leading US "1") for type=number or a short maxlength, a ZIP+4 as 5 digits for a 5-character
+   * box, a postcode without spaces when that fits. Never a value longer than maxlength, never a
+   * non-number in type=number.
+   */
+  function fitValue(input, role, text) {
+    const type = typeOf(input);
+    const max = maxLength(input);
+    let value = String(text ?? "");
+    const zip = /^(\d{5})-?(\d{4})$/.exec(value.replace(/\s+/g, ""));
+    if (role === "phone" && (type === "number" || (max && value.length > max))) value = nationalDigits(value);
+    if (role === "postalCode" && (type === "number" || (max && value.length > max))) {
+      if (zip) value = type !== "number" && max >= 9 ? zip[1] + zip[2] : zip[1];
+      else if (!max || value.replace(/[\s-]/g, "").length <= max) value = value.replace(/[\s-]/g, "");
+    }
+    if (type === "number" && !/^-?\d+(\.\d+)?$/.test(value)) return null;
+    if (max && value.length > max) return null;
+    return value;
+  }
+
+  /** A phone's digits, without the leading "1" of an 11-digit US number. */
+  function nationalDigits(value) {
+    const digits = String(value ?? "").replace(/\D/g, "");
+    return digits.length === 11 && digits.startsWith("1") ? digits.slice(1) : digits;
+  }
+
+  /**
+   * Boxes that together take one value ("512" "555" "0100", ZIP "100" "0001"): `start` and the
+   * text boxes right after it in `fields`, each with a maxlength, whose maxlengths add up to
+   * `total` exactly. A box that reads as another address part ends the run. [] when there's none.
+   */
+  function splitBoxes(start, fields, total, role, labelOf) {
+    const run = [];
+    let sum = 0;
+    for (let index = fields.indexOf(start); index >= 0 && index < fields.length && run.length < 4 && sum < total; index++) {
+      const box = fields[index];
+      const other = box !== start && profileRoleOf(box, labelOf);
+      if (!["", "text", "tel", "number"].includes(typeOf(box)) || !maxLength(box) || (other && other !== role)) break;
+      run.push(box);
+      sum += maxLength(box);
+    }
+    return run.length > 1 && sum === total ? run : [];
+  }
+
+  /** `text`'s digits cut into pieces of `lengths`, or null when they don't add up. */
+  function splitDigits(text, lengths) {
+    const digits = String(text ?? "").replace(/\D/g, "");
+    if (!lengths.length || lengths.reduce((sum, length) => sum + length, 0) !== digits.length) return null;
+    let at = 0;
+    return lengths.map((length) => digits.slice(at, at += length));
+  }
+
+  /** The autocomplete section of a field ("shipping", "billing", "section-a"), or "". */
+  function sectionToken(input) {
+    const source = attr(input, "autocomplete") || String(input?.autocomplete || "");
+    return source.toLowerCase().split(/\s+/).filter((token) => token === "shipping" || token === "billing" || token.startsWith("section-")).join(" ");
+  }
+
+  /** "given" or "family" for a cardholder box marked cc-given-name or cc-family-name, else "". */
+  function cardNamePart(input) {
+    const tokens = purposes(input);
+    return tokens.includes("ccgivenname") ? "given" : tokens.includes("ccfamilyname") ? "family" : "";
+  }
+
+  /** A box that asks for a value again ("Confirm card number", "Re-enter email"). */
+  function isConfirmField(input, labelOf) {
+    const text = fieldText(input, labelOf);
+    return CONFIRM_WORDS.some((word) => text.includes(word)) || text.includes("reenter");
+  }
+
   return {
     roleOf, isUsernameField, isPasswordField, isNewPassword, splitPasswords, classifyForm,
     suggestionKind, newPasswordFields, pairFields, pickCaptureFields, pickUsernameStep, buttonIntent, placeDropdown, boxIsUsable,
     cardRoleOf, profileRoleOf, isCodeField, codeBoxes, detailFields, detailKind,
     luhn, normalizeExpiry, expiryText, optionValue, monthChoices, yearChoices, pickCardCapture, pickProfileCapture,
+    monthOption, yearText, matchOption, fitValue, nationalDigits, splitBoxes, splitDigits, sectionToken, cardNamePart, isConfirmField,
   };
 })();
