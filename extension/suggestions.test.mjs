@@ -1740,3 +1740,380 @@ test("address list: each value shows once for the focused field, however many sa
   const titles = state.inside(state.hosts()[0]).filter((node) => node.className === "title" && node.parent?.className === "text").map(textOf);
   assert.deepEqual(titles, ["TEST@example.com", "work@example.com"], "one row per email, from the fuller address");
 });
+
+// ---------------------------------------------------------------------------
+// Fill: what goes where (autofill v2)
+
+const pickFirstRow = async (state, field) => {
+  await state.focus(field);
+  state.clock.now += 450;
+  await state.click(state.inside(state.hosts()[0]).find((node) => node.attrs.role === "option"));
+  await settle();
+};
+const itemReply = (kind, data) => (message) => message.action === "inline_items" ? { status: "ok", items: [{ id: "i1", title: "Home", subtitle: "Test Person" }] }
+  : message.action === "inline_fill_item" ? { status: "ok", [kind]: { ...data } } : { status: "none" };
+const PROFILE = { name: "Test Person", email: "test@example.com", phone: "+1 (512) 555-0100", address1: "1 Sample Road", city: "Springfield", postalCode: "78701-1234" };
+
+test("fill: an address fills only empty fields, and replaces only the field the user chose it from", async () => {
+  let name; let email; let city;
+  const state = await detailPage((Input) => [
+    name = new Input("text", { autocomplete: "name" }),
+    email = new Input("email", { autocomplete: "email" }),
+    city = new Input("text", { autocomplete: "address-level2" }),
+  ], { reply: itemReply("profile", PROFILE) });
+  name._value = "Te";
+  email._value = "work@corp.example";
+  await pickFirstRow(state, name);
+  assert.equal(name.value, "Test Person", "the field the user chose from is replaced");
+  assert.equal(email.value, "work@corp.example", "what the user typed elsewhere stays");
+  assert.equal(email.dispatched, undefined);
+  assert.equal(city.value, "Springfield");
+});
+
+test("fill: a recheck never refills a field the user cleared or is in, and never moves focus", async () => {
+  let name; let street; let city; let zip;
+  const state = await detailPage((Input) => [
+    name = new Input("text", { autocomplete: "name" }),
+    street = new Input("text", { autocomplete: "address-line1" }),
+    city = new Input("text", { autocomplete: "address-level2" }),
+    zip = new Input("text", { autocomplete: "postal-code" }),
+  ], { reply: itemReply("profile", PROFILE) });
+  await pickFirstRow(state, name);
+  assert.equal(city.value, "Springfield");
+  assert.equal(state.hosts().length, 0);
+  // The page's own redraw empties the street; the user clears the city (a trusted input), then
+  // moves into the postcode and clears it too.
+  street._value = "";
+  city._value = "";
+  state.doc.fire("input", { target: city });
+  state.doc.focused = zip;
+  state.doc._active = zip;
+  zip._value = "";
+  const focusMoves = [];
+  for (const node of [name, street, city]) node.addEventListener("focusin", () => focusMoves.push(node));
+  await state.runTimers();
+  assert.equal(street.value, "1 Sample Road", "emptied by the page: filled again");
+  assert.equal(city.value, "", "cleared by the user: left empty");
+  assert.equal(zip.value, "", "the user is in it: left alone");
+  assert.equal(state.doc.focused, zip);
+  assert.deepEqual(focusMoves, [], "the recheck moves focus nowhere");
+});
+
+test("fill: a card fill puts the user back in the field, fills a confirm-number box and leaves other boxes alone", async () => {
+  let number; let confirm; let expiry; let loyalty;
+  const state = await detailPage((Input) => [
+    number = new Input("tel", { autocomplete: "cc-number" }),
+    confirm = new Input("tel", { name: "card_number_confirm", "aria-label": "Confirm card number" }),
+    expiry = new Input("text", { autocomplete: "cc-exp", placeholder: "MM/YY" }),
+    loyalty = new Input("tel", { name: "cardnumber2" }),
+  ], { reply: itemReply("card", { number: "4111111111111111", name: "", expiry: "07/29", hasCode: false }) });
+  await pickFirstRow(state, number);
+  assert.equal(number.value, "4111111111111111");
+  assert.equal(confirm.value, "4111111111111111", "the confirm box gets the whole number");
+  assert.equal(loyalty.value, "", "another full-size number box is left alone");
+  assert.equal(expiry.value, "07/29");
+  assert.equal(state.doc.focused, number, "focus is back where the user chose the card");
+});
+
+test("fill: a split card number goes into every box or none; a faded box stops it", async () => {
+  const boxes = [];
+  const build = (Input) => {
+    boxes.length = 0;
+    for (let index = 1; index <= 4; index++) {
+      const box = new Input("tel", { name: `cardnumber${index}`, maxlength: "4" });
+      box.maxLength = 4;
+      boxes.push(box);
+    }
+    return [...boxes];
+  };
+  const reply = itemReply("card", { number: "4111111111111111", name: "", expiry: "", hasCode: false });
+  const state = await detailPage(build, { reply });
+  await pickFirstRow(state, boxes[0]);
+  assert.deepEqual(boxes.map((box) => box.value), ["4111", "1111", "1111", "1111"]);
+
+  const faded = await detailPage(build, { reply });
+  boxes[2].computed.opacity = "0.4"; // Seen at 40 %: a card or address never goes there.
+  await pickFirstRow(faded, boxes[0]);
+  assert.deepEqual(boxes.map((box) => box.value), ["", "", "", ""], "no digit shifts into the wrong box");
+});
+
+test("fill: phone and postcode fit the field; a value it can't hold is never written", async () => {
+  let name; let phone; let zip; let city;
+  const state = await detailPage((Input) => [
+    name = new Input("text", { autocomplete: "name" }),
+    phone = new Input("tel", { autocomplete: "tel", maxlength: "10" }),
+    zip = new Input("text", { autocomplete: "postal-code", maxlength: "5" }),
+    city = new Input("text", { autocomplete: "address-level2", maxlength: "4" }),
+  ], { reply: itemReply("profile", PROFILE) });
+  phone.maxLength = 10;
+  zip.maxLength = 5;
+  city.maxLength = 4;
+  await pickFirstRow(state, name);
+  assert.equal(phone.value, "5125550100");
+  assert.equal(zip.value, "78701");
+  assert.equal(city.value, "", "Springfield doesn't fit 4 characters: never cut, left empty");
+  assert.equal(city.dispatched, undefined);
+
+  // A phone box of type=number gets digits only.
+  let number;
+  const numeric = await detailPage((Input) => [name = new Input("text", { autocomplete: "name" }), number = new Input("number", { autocomplete: "tel" })],
+    { reply: itemReply("profile", PROFILE) });
+  await pickFirstRow(numeric, name);
+  assert.equal(number.value, "5125550100");
+
+  // Split phone boxes 3-3-4 get the area code, the prefix and the line.
+  const parts = [];
+  const split = await detailPage((Input) => [
+    name = new Input("text", { autocomplete: "name" }),
+    ...[3, 3, 4].map((size, index) => { const box = new Input("tel", { name: `phone${index + 1}`, maxlength: String(size) }); box.maxLength = size; parts.push(box); return box; }),
+  ], { reply: itemReply("profile", PROFILE) });
+  await pickFirstRow(split, name);
+  assert.deepEqual(parts.map((box) => box.value), ["512", "555", "0100"]);
+});
+
+test("fill: outside a form, header search, footer newsletter and a second address block are left alone", async () => {
+  let name; let street; let city; let headerCity; let footerEmail; let finderZip; let zip;
+  const state = await page({
+    build: (dom, { form }) => {
+      form.replaceChildren();
+      const at = (input, top) => { input.rect = { left: 100, top, right: 400, bottom: top + 30, width: 300, height: 30 }; return input; };
+      const header = new dom.Element("header");
+      header.append(headerCity = at(new dom.Input("text", { name: "city", placeholder: "City" }), 20));
+      const finder = new dom.Element("div");
+      finder.append(at(new dom.Input("text", { name: "store_city" }), 60), finderZip = at(new dom.Input("text", { autocomplete: "postal-code" }), 100));
+      const checkout = new dom.Element("div");
+      const row = new dom.Element("div");
+      row.append(name = at(new dom.Input("text", { autocomplete: "name" }), 200));
+      checkout.append(row, street = at(new dom.Input("text", { autocomplete: "address-line1" }), 240),
+        city = at(new dom.Input("text", { autocomplete: "address-level2" }), 280), zip = at(new dom.Input("text", { autocomplete: "postal-code" }), 320));
+      const footer = new dom.Element("footer");
+      footer.append(footerEmail = at(new dom.Input("email", { name: "email", placeholder: "Get 10% off" }), 600));
+      dom.doc.body.append(header, finder, checkout, footer);
+    },
+    reply: itemReply("profile", PROFILE),
+  });
+  await pickFirstRow(state, name);
+  assert.deepEqual([name.value, street.value, city.value, zip.value], ["Test Person", "1 Sample Road", "Springfield", "78701-1234"]);
+  assert.equal(headerCity.value, "");
+  assert.equal(footerEmail.value, "");
+  assert.equal(finderZip.value, "", "a store finder's postcode elsewhere on the page");
+});
+
+test("fill: a password never goes into a form that posts to http:, nor into a box that shows text; the username does", async () => {
+  const login = (build) => page({
+    build,
+    reply: (message) => message.action === "inline_query" ? accounts
+      : message.action === "inline_fill" ? { status: "ok", username: "alice@example.com", password: "synthetic-secret" } : { status: "none" },
+  });
+  const clear = await login((_dom, { form }) => { form.attrs.action = "http://example.com/login"; });
+  await pickFirstRow(clear, clear.username);
+  assert.equal(clear.requests.find((request) => request.action === "inline_fill").want, "username", "the password is never asked for");
+  assert.equal(clear.username.value, "alice@example.com");
+  assert.equal(clear.password.value, "");
+  assert.ok(clear.hosts().some((host) => /without encryption, so Nuvori filled only the username/.test(textOf(host.closedRoot))));
+
+  const shown = await login((_dom, { password }) => { password.type = "text"; password.attrs.autocomplete = "current-password"; });
+  await pickFirstRow(shown, shown.username);
+  assert.equal(shown.username.value, "alice@example.com");
+  assert.equal(shown.password.value, "");
+
+  const https = await login((_dom, { form }) => { form.attrs.action = "https://example.com/login"; });
+  await pickFirstRow(https, https.username);
+  assert.equal(https.password.value, "synthetic-secret");
+});
+
+test("sign-up: when the confirm box can't be filled, neither box is", async () => {
+  const state = await page({ reply: generated(), build: signUp() });
+  // The confirm box sits under a sticky footer: off screen, and still off screen after scrolling.
+  confirmOf(state).rect = { left: 100, top: 900, right: 400, bottom: 930, width: 300, height: 30 };
+  await state.focus(state.password);
+  state.clock.now += 450;
+  await state.click(state.inside(state.hosts()[0]).find((node) => node.attrs.role === "option"));
+  await settle();
+  assert.equal(state.requests.some((request) => request.action === "generate_password"), false, "no password is made for half a form");
+  assert.equal(state.password.value, "");
+  assert.equal(confirmOf(state).value, "");
+});
+
+// ---------------------------------------------------------------------------
+// Fill in a real DOM (jsdom): selects, fieldsets, sections, the popup's login fill. These tests
+// run only where jsdom can be loaded (NUVORI_JSDOM=<path to jsdom>, or jsdom installed beside
+// the repo); elsewhere they are skipped.
+
+const jsdom = await (async () => {
+  try {
+    const { createRequire } = await import("node:module");
+    const require = createRequire(import.meta.url);
+    return require(process.env.NUVORI_JSDOM || "jsdom");
+  } catch {
+    return null;
+  }
+})();
+const openWindows = [];
+const domTest = (name, body) => test(name, { skip: jsdom ? false : "jsdom is not available" }, async () => {
+  try { await body(); } finally {
+    // Let the page's own pending work (its replies from the extension) finish first.
+    for (let turn = 0; turn < 5; turn++) await settle();
+    for (const window of openWindows.splice(0)) window.close();
+  }
+});
+const scriptSources = ["guard.js", "fields.js", "profiles.js", "appearance-palette.js", "signins.js", "suggestions.js"]
+  .map((name) => readFileSync(new URL(`./${name}`, import.meta.url), "utf8"));
+
+/**
+ * A page in jsdom with the content scripts loaded. Layout is faked: each element gets a 200x20 box
+ * (data-w and data-h change it), stacked; the hit test finds the control at that height, except a
+ * control marked data-covered. `send(message)` delivers a message from the extension.
+ */
+function domPage(html, { url = "https://shop.example/checkout", setup } = {}) {
+  const dom = new jsdom.JSDOM(`<!doctype html><html><body>${html}</body></html>`, { url, runScripts: "outside-only", pretendToBeVisual: true });
+  const window = dom.window;
+  openWindows.push(window);
+  const doc = window.document;
+  setup?.(window, doc);
+  const order = new WeakMap();
+  let next = 0;
+  const boxOf = (node) => {
+    if (!order.has(node)) order.set(node, next++);
+    const top = 10 + order.get(node) * 30;
+    const width = Number(node.getAttribute?.("data-w") || 200);
+    const height = Number(node.getAttribute?.("data-h") || 20);
+    return { left: 10, top, right: 10 + width, bottom: top + height, width, height, x: 10, y: top };
+  };
+  window.Element.prototype.getBoundingClientRect = function () { return boxOf(this); };
+  window.Element.prototype.getClientRects = function () { return [boxOf(this)]; };
+  window.Element.prototype.scrollIntoView = function () {};
+  window.innerWidth = 1200;
+  window.innerHeight = 5000;
+  const controls = () => {
+    const found = [];
+    const walk = (root) => { for (const node of root.querySelectorAll("*")) { if (node.matches("input, select, textarea")) found.push(node); if (node.shadowRoot) walk(node.shadowRoot); } };
+    walk(doc);
+    return found;
+  };
+  const cover = doc.createElement("div");
+  const hit = (_x, y) => controls().find((node) => { const box = boxOf(node); return y >= box.top && y <= box.bottom; }) || doc.body;
+  window.Document.prototype.elementFromPoint = function (x, y) { const node = hit(x, y); return node.hasAttribute?.("data-covered") ? cover : node; };
+  window.ShadowRoot.prototype.elementFromPoint = window.Document.prototype.elementFromPoint;
+  const listeners = [];
+  const sent = [];
+  window.chrome = {
+    runtime: { id: "nuvori", sendMessage: async (message) => { sent.push(message); return { status: "none" }; }, onMessage: { addListener: (listener) => listeners.push(listener) } },
+    storage: { local: { get: async () => ({}) }, onChanged: { addListener() {} } },
+  };
+  for (const source of scriptSources) window.eval(source);
+  const send = (message) => {
+    let reply;
+    for (const listener of listeners) listener({ target: "nuvori-top", ...message }, { id: "nuvori" }, (answer) => { reply = answer; });
+    return reply;
+  };
+  const byId = (id) => doc.getElementById(id);
+  const values = () => Object.fromEntries(controls().map((node) => [node.id || node.name, node.value]));
+  const events = [];
+  for (const type of ["input", "change"]) doc.addEventListener(type, (event) => events.push(`${type}:${event.composedPath()[0]?.id}`), true);
+  return { window, doc, send, sent, byId, values, events, fill: (kind, data) => send({ action: "popup_fill", kind, [kind]: data, id: "i1" }) };
+}
+const CARD = () => ({ number: "4111111111111111", name: "Test Person", expiry: "07/28", hasCode: false });
+const ADDRESS = () => ({ name: "Test Person", email: "test@example.com", phone: "+1 (512) 555-0100", address1: "1 Sample Road", address2: "Floor 3", unit: "Apt 4",
+  city: "Springfield", state: "TX", postalCode: "78701-1234", country: "United States" });
+
+domTest("dom fill: in a form with shipping and billing parts, the part the user is in is filled and listed", () => {
+  const runs = domPage(`<form><h3>Shipping</h3><label for=s1>Street address</label><input id=s1><label for=sc>City</label><input id=sc>
+    <h3>Billing</h3><label for=b1>Street address</label><input id=b1><label for=bc>City</label><input id=bc></form>`);
+  runs.byId("b1").focus();
+  assert.equal(runs.sent.find((message) => message.action === "inline_items")?.kind, "profile", "the billing street offers addresses");
+  assert.equal(runs.fill("profile", ADDRESS()).filled, 2);
+  assert.deepEqual(runs.values(), { s1: "", sc: "", b1: "1 Sample Road", bc: "Springfield" });
+
+  const tokens = domPage(`<form><input id=s1 autocomplete="shipping address-line1"><input id=sc autocomplete="shipping address-level2">
+    <input id=em autocomplete=email><input id=b1 autocomplete="billing address-line1"><input id=bc autocomplete="billing address-level2"></form>`);
+  tokens.byId("s1").focus();
+  tokens.fill("profile", ADDRESS());
+  assert.deepEqual(tokens.values(), { s1: "1 Sample Road", sc: "Springfield", em: "test@example.com", b1: "", bc: "" });
+});
+
+domTest("dom fill: a drop-down gets a matching option or keeps its choice; country and state match by name or code", () => {
+  const card = domPage(`<form><label for=n>Card number</label><input id=n autocomplete=cc-number>
+    <label for=exp>Expiration date</label><select id=exp><option value="">MM/YY</option><option value="07/2028">07/2028</option><option value="08/2029">08/2029</option></select></form>`);
+  card.byId("exp").value = "08/2029";
+  card.byId("n").focus();
+  card.events.length = 0;
+  card.fill("card", CARD());
+  assert.equal(card.byId("exp").value, "08/2029", "the user's own choice stays");
+  assert.deepEqual(card.events, ["input:n", "change:n"]);
+  const empty = domPage(card.doc.body.innerHTML);
+  empty.byId("n").focus();
+  empty.fill("card", CARD());
+  assert.equal(empty.byId("exp").value, "07/2028");
+
+  const address = domPage(`<form><label for=a1>Street address</label><input id=a1>
+    <label for=co>Country</label><select id=co><option value="">Choose</option><option value="CA">Canada</option><option value="US">United States of America</option></select>
+    <label for=st>State</label><select id=st><option value="">Choose</option><option value="43">Texas</option><option value="44">Utah</option></select>
+    <label for=pr>Province</label><select id=pr><option value="">Choose</option><option value="ON">Ontario</option></select></form>`);
+  address.byId("a1").focus();
+  address.fill("profile", ADDRESS());
+  assert.deepEqual([address.byId("co").value, address.byId("st").value], ["US", "43"]);
+  assert.equal(address.byId("pr").value, "", "no option fits: left as it is");
+});
+
+domTest("dom fill: fields a disabled fieldset turns off, tiny, faded or clipped fields are never filled", () => {
+  const state = domPage(`<form><label for=fn>First name</label><input id=fn>
+    <fieldset disabled><label for=em>Email</label><input id=em type=email></fieldset>
+    <input id=tel type=tel data-w=5 data-h=5>
+    <div style="opacity:0.6"><div style="opacity:0.6"><label for=a1>Street address</label><input id=a1></div></div>
+    <div style="position:absolute; clip: rect(0px, 0px, 0px, 0px)"><label for=ci>City</label><input id=ci></div>
+    <label for=z>ZIP code</label><input id=z></form>`);
+  state.byId("fn").focus();
+  state.fill("profile", ADDRESS());
+  assert.deepEqual(state.values(), { fn: "Test", em: "", tel: "", a1: "", ci: "", z: "78701-1234" });
+});
+
+domTest("dom fill: month lists from 0, YY year boxes, cardholder given and family names", () => {
+  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"].map((name, index) => `<option value="${index}">${name}</option>`).join("");
+  const state = domPage(`<form><input id=n autocomplete=cc-number><input id=g autocomplete=cc-given-name><input id=f autocomplete=cc-family-name>
+    <select id=m autocomplete=cc-exp-month><option value="">Month</option>${months}</select><input id=y autocomplete=cc-exp-year placeholder=YY></form>`);
+  state.byId("n").focus();
+  state.fill("card", CARD());
+  assert.deepEqual(state.values(), { n: "4111111111111111", g: "Test", f: "Person", m: "6", y: "28" });
+});
+
+domTest("dom fill: a lone address text area gets every address line; a form that already holds everything reports none changed", () => {
+  const state = domPage(`<form><label for=nm>Full name</label><input id=nm><label for=ad>Address</label><textarea id=ad></textarea></form>`);
+  state.byId("nm").focus();
+  assert.equal(state.fill("profile", ADDRESS()).filled, 2);
+  assert.equal(state.byId("ad").value, "1 Sample Road\nFloor 3\nApt 4");
+  state.events.length = 0;
+  const again = state.fill("profile", ADDRESS());
+  assert.deepEqual([again.filled, again.found], [0, true], "the form is there, nothing changed");
+  assert.deepEqual(state.events, []);
+});
+
+domTest("dom fill: a search form's city box is never filled with an address", () => {
+  const state = domPage(`<form role=search action="/search"><label for=ci>City</label><input id=ci><label for=st>State</label><input id=st></form>`);
+  state.byId("ci").focus();
+  assert.equal(state.fill("profile", ADDRESS()).status, "none");
+  assert.deepEqual(state.values(), { ci: "", st: "" });
+});
+
+domTest("dom fill: the popup's login fill picks the sign-in form's fields, never a header search box", () => {
+  const login = { action: "popup_login", origin: "https://login.example", username: "test@example.com", password: "Dummy-pass-1" };
+  const formless = domPage(`<header><input id=search type=text placeholder="Search products"></header>
+    <main><div class=login><input id=user type=text name=username><input id=pw type=password></div></main>`, { url: "https://login.example/" });
+  assert.deepEqual({ ...formless.send({ ...login }) }, { status: "ok", filled: 2 });
+  assert.deepEqual(formless.values(), { search: "", user: "test@example.com", pw: "Dummy-pass-1" });
+  assert.equal(formless.send({ ...login, origin: "https://other.example" }).wrongOrigin, true);
+
+  const clear = domPage(`<form action="http://login.example/session"><input id=user name=username><input id=pw type=password></form>`, { url: "https://login.example/" });
+  const reply = clear.send({ ...login });
+  assert.deepEqual([reply.status, reply.withheld], ["ok", "http"]);
+  assert.deepEqual(clear.values(), { user: "test@example.com", pw: "" });
+
+  // A web component: its own listener on the host still hears the fill (composed events).
+  const shadow = domPage(`<login-box id=box></login-box>`, { url: "https://login.example/", setup: (_window, doc) => {
+    doc.getElementById("box").attachShadow({ mode: "open" }).innerHTML = `<form><input id=user name=username autocomplete=username><input id=pw type=password autocomplete=current-password></form>`;
+  } });
+  const heard = [];
+  shadow.byId("box").addEventListener("input", (event) => heard.push(event.composedPath()[0].id));
+  assert.equal(shadow.send({ ...login }).filled, 2);
+  assert.deepEqual(heard, ["user", "pw"]);
+});

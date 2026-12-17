@@ -652,4 +652,108 @@ test("the commonest fields in Spanish, French, German, Portuguese and Italian", 
   // Accented words that only look alike stay apart.
   assert.equal(roleBy("Estado civil"), null, "marital status is no region");
   assert.equal(roleBy("Best time to call evenings"), null);
+// Fitting values to fields (fill)
+
+const profilesContext = vm.createContext({ URL, Intl });
+vm.runInContext(readFileSync(new URL("./profiles.js", import.meta.url), "utf8"), profilesContext);
+const keyOf = profilesContext.NuvoriProfiles.keyOf;
+const selectOf = (options, attrs = {}) => {
+  const node = input("select-one", attrs);
+  node.options = options.map(([value, text]) => ({ value, text }));
+  return node;
+};
+
+test("expiry text takes the shape the field asks for: MM/YY, MMYY, MM/YYYY, MMYYYY, MM / YY and type=month", () => {
+  const cases = [
+    [{}, "07/28"],
+    [{ placeholder: "MM/YY" }, "07/28"],
+    [{ placeholder: "MM / YY", maxlength: "7" }, "07 / 28"],
+    [{ placeholder: "MMYY" }, "0728"],
+    [{ maxlength: "4" }, "0728"],
+    [{ maxlength: "5" }, "07/28"],
+    [{ maxlength: "6" }, "072028"],
+    [{ maxlength: "6", placeholder: "MMYYYY" }, "072028"],
+    [{ maxlength: "7" }, "07/2028"],
+    [{ placeholder: "MM/YYYY" }, "07/2028"],
+    [{ placeholder: "MM/YYYY", maxlength: "5" }, "07/28"],
+    [{ maxlength: "3" }, ""],
+  ];
+  for (const [attrs, expected] of cases) assert.equal(F.expiryText(input("text", attrs), "07/28"), expected, JSON.stringify(attrs));
+  assert.equal(F.expiryText(input("month"), "07/28"), "2028-07");
+});
+
+test("month options are read by name, by the number the text starts with, then by value; a 0-11 list gets one less", () => {
+  const names = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const zeroBased = selectOf([["", "Month"], ...names.map((name, index) => [String(index), name])]);
+  assert.equal(F.monthOption(zeroBased, "07"), "6");
+  const numberedText = selectOf([["", "Month"], ["m7", "07 (Jul)"], ["m8", "08 (Aug)"]]);
+  assert.equal(F.monthOption(numberedText, "07"), "m7");
+  const plain = selectOf([["", "MM"], ...Array.from({ length: 12 }, (_, index) => { const mm = String(index + 1).padStart(2, "0"); return [mm, mm]; })]);
+  assert.equal(F.monthOption(plain, "07"), "07");
+  const zeroBasedNumbers = selectOf([["", "Month"], ...names.map((_, index) => [String(index), String(index + 1)])]);
+  assert.equal(F.monthOption(zeroBasedNumbers, "07"), "6", "the text 7 is July even when its value is 6");
+  assert.equal(F.monthOption(selectOf([["9", "Sept"]]), "09"), "9");
+  assert.equal(F.monthOption(selectOf([["", "Month"]]), "07"), null);
+});
+
+test("an expiry year text field gets YY when it is 2 long or asks for YY, else YYYY", () => {
+  assert.equal(F.yearText(input("text", { maxlength: "2" }), "28"), "28");
+  assert.equal(F.yearText(input("text", { placeholder: "YY" }), "28"), "28");
+  assert.equal(F.yearText(input("text", {}), "28", () => "Year (YY)"), "28");
+  assert.equal(F.yearText(input("text", { placeholder: "YYYY" }), "28"), "2028");
+  assert.equal(F.yearText(input("text", {}), "28"), "2028");
+  assert.equal(F.yearText(input("text", { maxlength: "3" }), "28"), "");
+});
+
+test("country and state options match by name or code through the address keys, only when one option fits", () => {
+  const countries = selectOf([["", "Choose"], ["CA", "Canada"], ["US", "United States of America"]]);
+  assert.equal(F.matchOption(countries, "country", "United States", keyOf), "US");
+  assert.equal(F.matchOption(selectOf([["", "Choose"], ["USA", "USA"]]), "country", "US", keyOf), "USA");
+  assert.equal(F.matchOption(selectOf([["", "Choose"], ["43", "Texas"], ["44", "Utah"]]), "state", "TX", keyOf), "43");
+  assert.equal(F.matchOption(selectOf([["", "Choose"], ["TX", "Texas"]]), "state", "Texas", keyOf), "TX");
+  assert.equal(F.matchOption(selectOf([["1", "Texas"], ["2", "TEXAS"]]), "state", "TX", keyOf), null, "two options fit: none is chosen");
+  assert.equal(F.matchOption(countries, "city", "Canada", keyOf), "CA", "an exact match works for any part");
+  assert.equal(F.matchOption(selectOf([["x", "Austin"]]), "city", "austin tx", keyOf), null);
+});
+
+test("phone and postcode values are fitted to the field, and a value that can't fit is refused", () => {
+  assert.equal(F.fitValue(input("tel", { maxlength: "10" }), "phone", "+1 (512) 555-0100"), "5125550100");
+  assert.equal(F.fitValue(input("number"), "phone", "+1 (512) 555-0100"), "5125550100");
+  assert.equal(F.fitValue(input("tel"), "phone", "+1 (512) 555-0100"), "+1 (512) 555-0100", "a field that holds it keeps the format");
+  assert.equal(F.fitValue(input("tel", { maxlength: "8" }), "phone", "+1 (512) 555-0100"), null);
+  assert.equal(F.fitValue(input("text", { maxlength: "5" }), "postalCode", "78701-1234"), "78701");
+  assert.equal(F.fitValue(input("text", { maxlength: "9" }), "postalCode", "78701-1234"), "787011234");
+  assert.equal(F.fitValue(input("number"), "postalCode", "78701-1234"), "78701");
+  assert.equal(F.fitValue(input("text", { maxlength: "7" }), "postalCode", "SW1A 1AA"), "SW1A1AA");
+  assert.equal(F.fitValue(input("text", { maxlength: "5" }), "postalCode", "SW1A 1AA"), null);
+  assert.equal(F.fitValue(input("number"), "city", "Austin"), null, "never a word in type=number");
+  assert.equal(F.fitValue(input("text", { maxlength: "4" }), "city", "Austin"), null, "never longer than maxlength");
+  assert.equal(F.fitValue(input("text"), "city", "Austin"), "Austin");
+});
+
+test("split boxes take a value when their lengths add up, and stop at a box for another part", () => {
+  const first = input("tel", { maxlength: "3", name: "phone1" });
+  const second = input("tel", { maxlength: "3", name: "phone2" });
+  const third = input("tel", { maxlength: "4", name: "phone3" });
+  const zip = input("text", { maxlength: "5", name: "zip" });
+  assert.deepEqual([...F.splitBoxes(first, [first, second, third, zip], 10, "phone")].map((box) => box.getAttribute("name")), ["phone1", "phone2", "phone3"]);
+  assert.deepEqual([...F.splitDigits("5125550100", [3, 3, 4])], ["512", "555", "0100"]);
+  assert.equal(F.splitDigits("512555010", [3, 3, 4]), null);
+  const zip5 = input("text", { maxlength: "5", autocomplete: "postal-code" });
+  const tel4 = input("tel", { maxlength: "4" });
+  assert.equal(F.splitBoxes(zip5, [zip5, tel4], 9, "postalCode").length, 0, "a phone box is not the ZIP's +4");
+  const plus4 = input("text", { maxlength: "4" });
+  assert.equal(F.splitBoxes(zip5, [zip5, plus4], 9, "postalCode").length, 2);
+});
+
+test("autocomplete sections, cardholder name parts and confirm boxes are told apart", () => {
+  assert.equal(F.sectionToken(input("text", { autocomplete: "billing address-line1" })), "billing");
+  assert.equal(F.sectionToken(input("text", { autocomplete: "section-a shipping postal-code" })), "section-a shipping");
+  assert.equal(F.sectionToken(input("text", { autocomplete: "postal-code" })), "");
+  assert.equal(F.cardNamePart(input("text", { autocomplete: "cc-given-name" })), "given");
+  assert.equal(F.cardNamePart(input("text", { autocomplete: "cc-family-name" })), "family");
+  assert.equal(F.cardNamePart(input("text", { autocomplete: "cc-name" })), "");
+  assert.equal(F.isConfirmField(input("text", { name: "card_number_confirm" })), true);
+  assert.equal(F.isConfirmField(input("text", {}), () => "Re-enter card number"), true);
+  assert.equal(F.isConfirmField(input("text", { name: "cardnumber" })), false);
 });
