@@ -1,0 +1,10 @@
+{
+ "source": "en.wikipedia.org Special:UserLogin (MediaWiki core markup)",
+ "provenance": "reconstructed",
+ "url": "https://en.wikipedia.org/w/index.php?title=Special:UserLogin",
+ "note": "",
+ "fields": {
+  "#wpName1": "USERNAME",
+  "#wpPassword1": "PASSWORD"
+ }
+}

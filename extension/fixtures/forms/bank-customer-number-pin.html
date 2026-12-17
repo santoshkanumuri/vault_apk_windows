@@ -1,0 +1,9 @@
+<!doctype html>
+<!-- bank-customer-number-pin: synthetic. Bank sign-in with a customer number and a 6-digit numeric PIN (UK bank style), plus a "Remember me" box.  -->
+<html><body>
+<form id="logon" method="post">
+<label for="custno">Customer number</label><input id="custno" name="customerNumber" type="text" inputmode="numeric" maxlength="12" autocomplete="username">
+<input type="checkbox" id="remember" name="remember"><label for="remember">Remember my customer number</label>
+<label for="pin">Passcode</label><input id="pin" name="passcode" type="password" inputmode="numeric" maxlength="6" autocomplete="current-password">
+<button type="submit">Log on</button></form>
+</body></html>

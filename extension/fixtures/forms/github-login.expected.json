@@ -1,0 +1,11 @@
+{
+ "source": "github.com/login: rendered labels and layout read in a browser 2026-12-17; attributes from GitHub\u2019s public markup",
+ "provenance": "rendered+reconstructed",
+ "url": "https://github.com/login",
+ "note": "",
+ "fields": {
+  "#login_field": "USERNAME",
+  "#password": "PASSWORD",
+  "input[name=required_field_ab12]": null
+ }
+}

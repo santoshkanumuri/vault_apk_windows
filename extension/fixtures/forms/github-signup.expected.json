@@ -1,0 +1,12 @@
+{
+ "source": "github.com/signup: public markup of the one-page sign-up (email, password, username, country, email preferences)",
+ "provenance": "reconstructed",
+ "url": "https://github.com/signup",
+ "note": "The username is a new one to choose: nothing should be filled there.",
+ "fields": {
+  "#email": "email",
+  "#password": "NEW_PASSWORD",
+  "#login": null,
+  "#country": "country"
+ }
+}

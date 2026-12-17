@@ -1,0 +1,17 @@
+<!doctype html>
+<!-- amazon-us-address: reconstructed. amazon.com "Add an address" form (address-ui-widgets-* ids, autocomplete set on most fields). The delivery-instructions "Security code (gate code)" box must not get a one-time code or a card code. -->
+<html><body>
+<form id="address-ui-address-form" method="post" action="/a/addresses/add">
+<label for="address-ui-widgets-countryCode-dropdown-nativeId">Country/Region</label><select name="address-ui-widgets-countryCode" autocomplete="country" id="address-ui-widgets-countryCode-dropdown-nativeId"><option value="US" selected>United States</option><option value="CA">Canada</option></select>
+<label for="address-ui-widgets-enterAddressFullName">Full name (First and Last name)</label><input type="text" maxlength="50" id="address-ui-widgets-enterAddressFullName" autocomplete="name" name="address-ui-widgets-enterAddressFullName" class="a-input-text">
+<label for="address-ui-widgets-enterAddressPhoneNumber">Phone number</label><input type="text" maxlength="20" id="address-ui-widgets-enterAddressPhoneNumber" autocomplete="tel" name="address-ui-widgets-enterAddressPhoneNumber" class="a-input-text"><span>May be used to assist delivery</span>
+<label for="address-ui-widgets-enterAddressLine1">Address</label><input type="text" maxlength="60" id="address-ui-widgets-enterAddressLine1" placeholder="Street address or P.O. Box" autocomplete="address-line1" name="address-ui-widgets-enterAddressLine1" class="a-input-text">
+<input type="text" maxlength="60" id="address-ui-widgets-enterAddressLine2" placeholder="Apt, suite, unit, building, floor, etc." autocomplete="address-line2" name="address-ui-widgets-enterAddressLine2" class="a-input-text">
+<label for="address-ui-widgets-enterAddressCity">City</label><input type="text" maxlength="50" id="address-ui-widgets-enterAddressCity" autocomplete="address-level2" name="address-ui-widgets-enterAddressCity" class="a-input-text">
+<label for="address-ui-widgets-enterAddressStateOrRegion-dropdown-nativeId">State</label><select name="address-ui-widgets-enterAddressStateOrRegion" autocomplete="address-level1" id="address-ui-widgets-enterAddressStateOrRegion-dropdown-nativeId"><option value="">Select</option><option value="CA">California</option><option value="NY">New York</option><option value="TX">Texas</option></select>
+<label for="address-ui-widgets-enterAddressPostalCode">ZIP Code</label><input type="text" maxlength="20" id="address-ui-widgets-enterAddressPostalCode" autocomplete="postal-code" name="address-ui-widgets-enterAddressPostalCode" class="a-input-text">
+<input type="checkbox" name="address-ui-widgets-use-as-my-default" id="address-ui-widgets-use-as-my-default"><label for="address-ui-widgets-use-as-my-default">Make this my default address</label>
+<label for="address-ui-widgets-addr-details-gate-code">Security code (gate code)</label><input type="text" maxlength="20" id="address-ui-widgets-addr-details-gate-code" name="address-ui-widgets-addr-details-gate-code" class="a-input-text">
+<span class="a-button-inner"><input class="a-button-input" type="submit" aria-labelledby="address-ui-widgets-form-submit-button-announce"></span>
+</form>
+</body></html>

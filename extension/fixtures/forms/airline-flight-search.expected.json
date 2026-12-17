@@ -1,0 +1,14 @@
+{
+ "source": "Typical airline/OTA flight search (Expedia/United style): From, To, Depart, Return, travellers, promo code",
+ "provenance": "synthetic",
+ "url": "https://air.example.com/",
+ "note": "",
+ "fields": {
+  "#originInput": null,
+  "#destinationInput": null,
+  "#departDate": null,
+  "#returnDate": null,
+  "#passengers": null,
+  "#promo": null
+ }
+}

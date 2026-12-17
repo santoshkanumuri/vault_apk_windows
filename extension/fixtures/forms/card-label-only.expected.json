@@ -1,0 +1,12 @@
+{
+ "source": "Card form with no autocomplete and no telling names (field1..4): only labels and placeholders say what each box is",
+ "provenance": "synthetic",
+ "url": "https://pay.example.com/checkout",
+ "note": "",
+ "fields": {
+  "#f1": "card.number",
+  "#f2": "card.name",
+  "#f3": "card.exp",
+  "#f4": "card.cvv"
+ }
+}

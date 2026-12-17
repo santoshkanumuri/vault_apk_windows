@@ -1,0 +1,9 @@
+{
+ "source": "amazon.com account-verification email code (cvf): public markup",
+ "provenance": "reconstructed",
+ "url": "https://www.amazon.com/ap/cvf/verify",
+ "note": "",
+ "fields": {
+  "#cvf-input-code": "code"
+ }
+}

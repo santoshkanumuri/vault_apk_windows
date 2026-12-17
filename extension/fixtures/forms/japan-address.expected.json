@@ -1,0 +1,22 @@
+{
+ "source": "Typical Japanese shop form: split \u90f5\u4fbf\u756a\u53f7 (3+4), \u90fd\u9053\u5e9c\u770c select, \u5e02\u533a\u753a\u6751, \u756a\u5730, \u5efa\u7269\u540d, \u59d3/\u540d and furigana \u30bb\u30a4/\u30e1\u30a4, phone split in three",
+ "provenance": "synthetic",
+ "url": "https://shop.example.jp/order/address",
+ "note": "EC-CUBE-like naming. Split postcode and phone: each box should get its part of the value (expected role repeated); furigana boxes must not get a Latin name.",
+ "fields": {
+  "input[name=name1]": "family",
+  "input[name=name2]": "given",
+  "input[name=kana1]": null,
+  "input[name=kana2]": null,
+  "input[name=zip1]": "postalCode",
+  "input[name=zip2]": "postalCode",
+  "select[name=pref]": "state",
+  "input[name=addr01]": "city",
+  "input[name=addr02]": "address1",
+  "input[name=addr03]": "address2",
+  "input[name=tel1]": "phone",
+  "input[name=tel2]": "phone",
+  "input[name=tel3]": "phone",
+  "input[name=email]": "email"
+ }
+}

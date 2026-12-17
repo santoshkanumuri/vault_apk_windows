@@ -1,0 +1,13 @@
+{
+ "source": "Address form whose street box is a Google Places autocomplete (autocomplete=\"off\", placeholder \"Enter a location\")",
+ "provenance": "synthetic",
+ "url": "https://shop.example/address",
+ "note": "",
+ "fields": {
+  "#autocomplete": "address1",
+  "#apt": "unit",
+  "#locality": "city",
+  "#administrative_area_level_1": "state",
+  "#postal_code": "postalCode"
+ }
+}

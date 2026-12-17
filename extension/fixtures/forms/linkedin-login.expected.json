@@ -1,0 +1,10 @@
+{
+ "source": "linkedin.com/login (blocked in this browser): public markup session_key/session_password",
+ "provenance": "reconstructed",
+ "url": "https://www.linkedin.com/login",
+ "note": "",
+ "fields": {
+  "#username": "USERNAME",
+  "#password": "PASSWORD"
+ }
+}

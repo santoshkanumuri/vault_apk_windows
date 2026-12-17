@@ -1,0 +1,10 @@
+{
+ "source": "Store locator: one \"City, state or ZIP\" box and a radius select, in a form of its own",
+ "provenance": "synthetic",
+ "url": "https://shop.example/stores",
+ "note": "",
+ "fields": {
+  "#locatorInput": null,
+  "#radius": null
+ }
+}

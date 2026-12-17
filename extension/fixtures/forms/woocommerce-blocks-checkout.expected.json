@@ -1,0 +1,19 @@
+{
+ "source": "WooCommerce Cart & Checkout blocks (open-source React markup: wc-block-components-text-input, country/state as combobox inputs)",
+ "provenance": "reconstructed",
+ "url": "https://shop.example/checkout/",
+ "note": "Country and state are typeahead comboboxes: typing a value without picking a suggestion leaves the store state unchanged, so they are expected to be skipped (or need a picker-aware fill).",
+ "fields": {
+  "#email": "email",
+  "#components-form-token-input-0": null,
+  "#shipping-first_name": "given",
+  "#shipping-last_name": "family",
+  "#shipping-address_1": "address1",
+  "#shipping-city": "city",
+  "#components-form-token-input-1": null,
+  "#shipping-postcode": "postalCode",
+  "#shipping-phone": "phone",
+  "#wc-block-components-totals-coupon__input-coupon": null,
+  "#order-notes": null
+ }
+}

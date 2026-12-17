@@ -1,0 +1,14 @@
+<!doctype html>
+<!-- signup-dob-then-card-plain: synthetic. As signup-dob-then-card, but the card expiry selects are named only month/year and titled by a fieldset legend (a common plain markup). A date of birth must never get the card expiry. -->
+<html><body>
+<form id="signup" method="post">
+<label for="email">Email</label><input type="email" id="email" name="email" autocomplete="email">
+<fieldset><legend>Date of birth</legend><select name="birth_month" aria-label="Month"><option value="">Month</option><option value="01">January</option><option value="07">July</option></select>
+<select name="birth_year" aria-label="Year"><option value="">Year</option><option value="1990">1990</option><option value="2029">2029</option></select></fieldset>
+<h2>Payment</h2>
+<label for="ccnum">Card number</label><input type="text" id="ccnum" name="cardnumber" autocomplete="cc-number">
+<fieldset><legend>Expiration date</legend><select name="month" aria-label="Month"><option value="">MM</option><option value="01">01</option><option value="07">07</option></select>
+<select name="year" aria-label="Year"><option value="">YYYY</option><option value="2027">2027</option><option value="2029">2029</option></select></fieldset>
+<label for="cvc">CVC</label><input type="text" id="cvc" name="cvc" maxlength="4" autocomplete="cc-csc">
+<button type="submit">Start membership</button></form>
+</body></html>

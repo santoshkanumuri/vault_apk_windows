@@ -1,0 +1,11 @@
+{
+ "source": "Shopify Dawn theme page: header predictive search + footer newsletter (contact[email], autocomplete=email) + a product quantity box",
+ "provenance": "reconstructed",
+ "url": "https://shop.example/products/x",
+ "note": "",
+ "fields": {
+  "#Search-In-Modal": null,
+  "#Quantity-x": null,
+  "#NewsletterForm--footer": null
+ }
+}

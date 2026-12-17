@@ -1,0 +1,12 @@
+{
+ "source": "Phone number with a calling-code select before it (name phone_country), plus name and email",
+ "provenance": "synthetic",
+ "url": "https://app.example.com/profile",
+ "note": "The calling-code select is not the phone number.",
+ "fields": {
+  "#fullName": "name",
+  "#emailAddr": "email",
+  "#phoneCountry": null,
+  "#phoneNumber": "phone"
+ }
+}

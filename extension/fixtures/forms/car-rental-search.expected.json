@@ -1,0 +1,14 @@
+{
+ "source": "Car-rental search (Hertz/Enterprise style): Pick-up location, Return to a different location, dates, driver age, country of residence",
+ "provenance": "synthetic",
+ "url": "https://cars.example.com/",
+ "note": "",
+ "fields": {
+  "#pickupLocationTextBox": null,
+  "#dropoffLocationTextBox": null,
+  "#pickupDate": null,
+  "#age": null,
+  "#residence": null,
+  "#cdp": null
+ }
+}

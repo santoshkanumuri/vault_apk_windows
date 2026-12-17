@@ -1,0 +1,11 @@
+{
+ "source": "Workspace sign-in (Slack/Atlassian style): workspace URL, then email and password on the same form",
+ "provenance": "synthetic",
+ "url": "https://app.example.com/signin",
+ "note": "",
+ "fields": {
+  "#domain": null,
+  "#email": "USERNAME",
+  "#password": "PASSWORD"
+ }
+}

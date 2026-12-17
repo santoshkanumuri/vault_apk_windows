@@ -1,0 +1,10 @@
+{
+ "source": "reddit.com/login: faceplate-text-input web components, the inputs live in open shadow roots (form-associated)",
+ "provenance": "reconstructed",
+ "url": "https://www.reddit.com/login/",
+ "note": "",
+ "fields": {
+  "input[name=username]": "USERNAME",
+  "input[name=password]": "PASSWORD"
+ }
+}

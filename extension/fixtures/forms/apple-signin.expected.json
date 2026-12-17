@@ -1,0 +1,10 @@
+{
+ "source": "idmsa.apple.com sign-in widget (blocked here; public markup): account box visible, password row hidden until Continue",
+ "provenance": "reconstructed",
+ "url": "https://idmsa.apple.com/appleauth/auth/authorize/signin",
+ "note": "Formless, no autocomplete hints; account box labelled only by an aria-hidden span after it.",
+ "fields": {
+  "#account_name_text_field": "USERNAME",
+  "#password_text_field": null
+ }
+}

@@ -1,0 +1,9 @@
+<!doctype html>
+<!-- order-tracking: synthetic. Guest order lookup: order number + billing email + billing ZIP (must not be treated as a sign-in or an address to fill blindly). Filling the saved email and ZIP is fine; the order number must stay empty. -->
+<html><body>
+<form id="track" method="post"><h2>Track your order</h2>
+<label for="orderNo">Order number</label><input id="orderNo" name="orderNumber" type="text">
+<label for="trackEmail">Billing email</label><input id="trackEmail" name="email" type="email">
+<label for="trackZip">Billing ZIP code</label><input id="trackZip" name="billingZip" type="text">
+<button type="submit">Find order</button></form>
+</body></html>

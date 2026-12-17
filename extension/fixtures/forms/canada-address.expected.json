@@ -1,0 +1,15 @@
+{
+ "source": "Typical Canadian checkout: Province select, \"Postal code\" (A1A 1A1), \"Apartment/Unit\", French-safe ids",
+ "provenance": "synthetic",
+ "url": "https://shop.example.ca/checkout",
+ "note": "Every name holds the word \"shipping\".",
+ "fields": {
+  "#ship-fullname": "name",
+  "#ship-street": "address1",
+  "#ship-unit": "unit",
+  "#ship-city": "city",
+  "#ship-prov": "state",
+  "#ship-postal": "postalCode",
+  "#ship-phone": "phone"
+ }
+}

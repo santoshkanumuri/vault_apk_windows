@@ -1,0 +1,15 @@
+{
+ "source": "As signup-dob-then-card, but the card expiry selects are named only month/year and titled by a fieldset legend (a common plain markup)",
+ "provenance": "synthetic",
+ "url": "https://stream.example.com/signup",
+ "note": "A date of birth must never get the card expiry.",
+ "fields": {
+  "#email": "email",
+  "select[name=birth_month]": null,
+  "select[name=birth_year]": null,
+  "#ccnum": "card.number",
+  "select[name=month]": "card.expMonth",
+  "select[name=year]": "card.expYear",
+  "#cvc": "card.cvv"
+ }
+}

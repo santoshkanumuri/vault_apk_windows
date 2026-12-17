@@ -1,0 +1,10 @@
+{
+ "source": "facebook.com/login: public markup (email/pass, no autocomplete on email)",
+ "provenance": "reconstructed",
+ "url": "https://www.facebook.com/login/",
+ "note": "",
+ "fields": {
+  "#email": "USERNAME",
+  "#pass": "PASSWORD"
+ }
+}

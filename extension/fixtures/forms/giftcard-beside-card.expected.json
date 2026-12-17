@@ -1,0 +1,13 @@
+{
+ "source": "Checkout payment step with a gift-card number + PIN beside the card form",
+ "provenance": "synthetic",
+ "url": "https://shop.example/checkout/payment",
+ "note": "",
+ "fields": {
+  "#gc": null,
+  "#gcpin": null,
+  "#cn": "card.number",
+  "#ce": "card.exp",
+  "#cv": "card.cvv"
+ }
+}

@@ -1,0 +1,12 @@
+<!doctype html>
+<!-- github-signup: reconstructed. github.com/signup: public markup of the one-page sign-up (email, password, username, country, email preferences). The username is a new one to choose: nothing should be filled there. -->
+<html><body>
+<form action="/signup" method="post">
+<label for="email">Email<span>*</span></label><input type="email" id="email" name="user[email]" autocomplete="off" required class="form-control">
+<label for="password">Password<span>*</span></label><input type="password" id="password" name="user[password]" autocomplete="new-password" required class="form-control" passwordrules="minlength: 15; allowed: unicode;">
+<p>Password should be at least 15 characters OR at least 8 characters including a number and a lowercase letter.</p>
+<label for="login">Username<span>*</span></label><input type="text" id="login" name="user[login]" autocomplete="off" required autocapitalize="off" class="form-control">
+<label for="country">Your Country/Region</label><select id="country" name="user_signup[country]"><option value="US">United States of America</option><option value="GB">United Kingdom</option><option value="IN">India</option></select>
+<input type="checkbox" id="opt_in" name="opt_in"><label for="opt_in">Receive occasional product updates and announcements</label>
+<button type="submit">Create account</button></form>
+</body></html>

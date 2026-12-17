@@ -1,0 +1,10 @@
+<!doctype html>
+<!-- shadow-login-split-roots: synthetic. Web-component login: the username and the password each in their own open shadow root, the submit button in a third; no <form>.  -->
+<html><body>
+<x-login-page><template shadowrootmode="open">
+<h1>Sign in</h1>
+<x-text-field><template shadowrootmode="open"><label for="f">Username</label><input id="f" name="username" type="text" autocomplete="username"></template></x-text-field>
+<x-password-field><template shadowrootmode="open"><label for="f">Password</label><input id="f" name="password" type="password" autocomplete="current-password"></template></x-password-field>
+<x-button><template shadowrootmode="open"><button type="button">Sign in</button></template></x-button>
+</template></x-login-page>
+</body></html>

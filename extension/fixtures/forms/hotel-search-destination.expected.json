@@ -1,0 +1,13 @@
+{
+ "source": "Hotel search (Hotels.com/Marriott style): \"Where to?\" destination, dates, rooms, and a \"City\" field in the advanced search",
+ "provenance": "synthetic",
+ "url": "https://hotels.example.com/",
+ "note": "An advanced hotel search with City and State boxes: an address fill here runs the page\u2019s search.",
+ "fields": {
+  "#destination": null,
+  "#city": null,
+  "#state": null,
+  "#checkin": null,
+  "#rooms": null
+ }
+}

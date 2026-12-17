@@ -1,0 +1,14 @@
+<!doctype html>
+<!-- reddit-login-shadow: reconstructed. reddit.com/login: faceplate-text-input web components, the inputs live in open shadow roots (form-associated).  -->
+<html><body>
+<form id="login" action="/svc/shreddit/account/login" method="post">
+<faceplate-text-input id="login-username" name="username" autocomplete="username" label="Email or username" required>
+ <template shadowrootmode="open"><label><span class="input-label" id="fp-input-label">Email or username</span>
+ <input name="username" type="text" autocomplete="username" required aria-labelledby="fp-input-label" spellcheck="false"></label></template>
+</faceplate-text-input>
+<faceplate-text-input id="login-password" name="password" type="password" autocomplete="current-password" label="Password" required>
+ <template shadowrootmode="open"><label><span class="input-label" id="fp-input-label">Password</span>
+ <input name="password" type="password" autocomplete="current-password" required aria-labelledby="fp-input-label"></label></template>
+</faceplate-text-input>
+<button type="submit">Log In</button></form>
+</body></html>

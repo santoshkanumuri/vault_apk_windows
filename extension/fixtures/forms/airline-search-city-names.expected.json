@@ -1,0 +1,11 @@
+{
+ "source": "Flight search whose boxes are named after cities and states (originCity, destinationCity, a \"From city or airport\" label) as many regional carriers do",
+ "provenance": "synthetic",
+ "url": "https://air.example.com/",
+ "note": "",
+ "fields": {
+  "#from": null,
+  "#to": null,
+  "#adults": null
+ }
+}

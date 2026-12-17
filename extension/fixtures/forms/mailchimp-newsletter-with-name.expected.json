@@ -1,0 +1,11 @@
+{
+ "source": "Mailchimp embedded form with EMAIL, FNAME, LNAME (common variant)",
+ "provenance": "reconstructed",
+ "url": "https://blog.example/",
+ "note": "",
+ "fields": {
+  "#mce-EMAIL": "email",
+  "#mce-FNAME": "given",
+  "#mce-LNAME": "family"
+ }
+}

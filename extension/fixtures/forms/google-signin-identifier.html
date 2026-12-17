@@ -1,0 +1,17 @@
+<!doctype html>
+<!-- Google sign-in, identifier step. Read raw from accounts.google.com/v3/signin/identifier (2026-12-17); classes, jsaction and scripts dropped. No <form>. The decoy password and the captcha box are hidden by the page's own CSS (.Hvu6D{display:none}, .lbFS4d.bG0xG{display:none}), kept here as inline styles. -->
+<html><body>
+<h1 id="headingText"><span>Sign in</span></h1><div id="headingSubtext"><span>Use your Google Account</span></div>
+<section><div><div><div><div>
+  <input type="text" autocomplete="username webauthn" spellcheck="false" tabindex="0" aria-label="Email or phone" aria-describedby="i8" name="identifier" value="" aria-disabled="false" autocapitalize="none" id="identifierId" dir="ltr"/>
+  <div aria-hidden="true">Email or phone</div>
+</div></div><div id="i8" aria-live="polite"></div></div>
+<div><button type="button">Forgot email?</button></div>
+<input type="password" name="hiddenPassword" tabindex="-1" aria-hidden="true" spellcheck="false" style="display:none">
+<div style="display:none"><img alt="CAPTCHA image of text used to distinguish humans from robots">
+  <button type="button" aria-label="Listen and type the numbers you hear"></button>
+  <input type="text" autocomplete="off" spellcheck="false" tabindex="0" aria-label="Type the text you hear or see" aria-describedby="i9" name="ca" aria-disabled="false" id="ca" dir="ltr"/>
+</div>
+</div></section>
+<button type="button">Create account</button><button type="button">Next</button>
+</body></html>

@@ -1,0 +1,11 @@
+<!doctype html>
+<!-- hotel-search-destination: synthetic. Hotel search (Hotels.com/Marriott style): "Where to?" destination, dates, rooms, and a "City" field in the advanced search. An advanced hotel search with City and State boxes: an address fill here runs the page’s search. -->
+<html><body>
+<form role="search" action="/search" method="get" id="hotelSearch">
+<label for="destination">Where to?</label><input id="destination" name="destination" type="text" placeholder="Going to" autocomplete="off">
+<label for="city">City</label><input id="city" name="city" type="text" placeholder="City">
+<label for="state">State</label><select id="state" name="state"><option value="">Any</option><option value="CA">California</option></select>
+<label for="checkin">Check-in</label><input id="checkin" name="checkin" type="date">
+<label for="rooms">Rooms</label><select id="rooms" name="rooms"><option>1</option><option>2</option></select>
+<button type="submit">Search</button></form>
+</body></html>

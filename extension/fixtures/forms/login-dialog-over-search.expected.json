@@ -1,0 +1,12 @@
+{
+ "source": "Formless sign-in in role=dialog over a page with a formless header search and a formless newsletter box",
+ "provenance": "synthetic",
+ "url": "https://news.example.com/",
+ "note": "",
+ "fields": {
+  "header input": null,
+  ".newsletter input": null,
+  "#dlgEmail": "USERNAME",
+  "#dlgPass": "PASSWORD"
+ }
+}

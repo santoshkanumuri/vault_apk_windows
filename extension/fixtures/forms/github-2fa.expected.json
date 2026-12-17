@@ -1,0 +1,9 @@
+{
+ "source": "github.com/sessions/two-factor/app: public markup",
+ "provenance": "reconstructed",
+ "url": "https://github.com/sessions/two-factor/app",
+ "note": "",
+ "fields": {
+  "#app_totp": "code"
+ }
+}

@@ -1,0 +1,10 @@
+{
+ "source": "bankofamerica.com home sign-in box: public markup (Online ID / Passcode, no autocomplete)",
+ "provenance": "reconstructed",
+ "url": "https://www.bankofamerica.com/",
+ "note": "",
+ "fields": {
+  "#onlineId1": "USERNAME",
+  "#passcode1": "PASSWORD"
+ }
+}

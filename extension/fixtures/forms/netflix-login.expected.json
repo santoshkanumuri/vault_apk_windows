@@ -1,0 +1,10 @@
+{
+ "source": "netflix.com/login: public markup of the React form (userLoginId, autocomplete=\"email\" and the non-standard \"password\")",
+ "provenance": "reconstructed",
+ "url": "https://www.netflix.com/login",
+ "note": "",
+ "fields": {
+  "input[name=userLoginId]": "USERNAME",
+  "input[name=password]": "PASSWORD"
+ }
+}

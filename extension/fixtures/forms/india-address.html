@@ -1,0 +1,16 @@
+<!doctype html>
+<!-- india-address: synthetic. Typical Indian marketplace address form (Flipkart/Amazon.in style): Pincode, Locality, "Flat, House no., Building", "Area, Street, Sector, Village", Landmark, Alternate phone. Labels are placeholders only; address line 1 is a textarea. Locality as address2 is lenient. -->
+<html><body>
+<form id="addAddress" method="post">
+<input type="text" name="name" autocomplete="name" placeholder="Name" maxlength="50" required>
+<input type="text" name="phone" autocomplete="tel" placeholder="10-digit mobile number" maxlength="10" inputmode="numeric" required>
+<input type="text" name="pincode" autocomplete="postal-code" placeholder="Pincode" maxlength="6" inputmode="numeric" required>
+<input type="text" name="addressLine2" placeholder="Locality" maxlength="200">
+<textarea name="addressLine1" placeholder="Address (Area and Street)" rows="3" required></textarea>
+<input type="text" name="city" autocomplete="address-level2" placeholder="City/District/Town" required>
+<select name="state" autocomplete="address-level1" required><option value="">--Select State--</option><option value="KA">Karnataka</option><option value="MH">Maharashtra</option><option value="TN">Tamil Nadu</option></select>
+<input type="text" name="landmark" placeholder="Landmark (Optional)">
+<input type="text" name="alternatePhone" placeholder="Alternate Phone (Optional)" maxlength="10" inputmode="numeric">
+<input type="radio" name="locationTypeTag" value="HOME" id="HOME"><label for="HOME">Home</label><input type="radio" name="locationTypeTag" value="WORK" id="WORK"><label for="WORK">Work</label>
+<button type="submit">Save and deliver here</button></form>
+</body></html>

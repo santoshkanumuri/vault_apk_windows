@@ -1,0 +1,13 @@
+<!doctype html>
+<!-- braintree-hosted-fields: reconstructed. Braintree Hosted Fields (each field an iframe from assets.braintreegateway.com; inner input ids credit-card-number / expiration / cvv / postal-code).  -->
+<html><body>
+<form id="hosted-fields-form">
+<label for="card-number" class="hosted-fields--label">Card Number</label><div id="card-number" class="hosted-field"><iframe title="Secure Credit Card Frame - Credit Card Number" data-frame="number"></iframe></div>
+<label for="expiration-date">Expiration Date</label><div id="expiration-date" class="hosted-field"><iframe title="Secure Credit Card Frame - Expiration Date" data-frame="exp"></iframe></div>
+<label for="cvv">CVV</label><div id="cvv" class="hosted-field"><iframe title="Secure Credit Card Frame - CVV" data-frame="cvv"></iframe></div>
+<label for="cc-name">Cardholder Name</label><input type="text" id="cc-name" name="cardholder_name" class="form-control">
+<button type="submit">Pay</button></form>
+<template data-frame="number" data-origin="https://assets.braintreegateway.com"><form action="/" method="post" onsubmit="return false;"><label for="credit-card-number" style="display:none">Credit Card Number</label><input type="tel" autocomplete="cc-number" autocorrect="off" autocapitalize="none" spellcheck="false" id="credit-card-number" name="credit-card-number" class="number" data-braintree-name="number" placeholder="4111 1111 1111 1111" aria-invalid="false" maxlength="22"></form></template>
+<template data-frame="exp" data-origin="https://assets.braintreegateway.com"><form action="/" method="post" onsubmit="return false;"><label for="expiration" style="display:none">Expiration Date</label><input type="tel" autocomplete="cc-exp" autocorrect="off" autocapitalize="none" spellcheck="false" id="expiration" name="expiration" class="expirationDate" data-braintree-name="expirationDate" placeholder="MM/YY" aria-invalid="false" maxlength="9"></form></template>
+<template data-frame="cvv" data-origin="https://assets.braintreegateway.com"><form action="/" method="post" onsubmit="return false;"><label for="cvv" style="display:none">CVV</label><input type="tel" autocomplete="cc-csc" autocorrect="off" autocapitalize="none" spellcheck="false" id="cvv" name="cvv" class="cvv" data-braintree-name="cvv" placeholder="123" aria-invalid="false" maxlength="4"></form></template>
+</body></html>

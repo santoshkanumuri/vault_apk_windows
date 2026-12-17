@@ -1,0 +1,13 @@
+{
+ "source": "en.wikipedia.org Special:CreateAccount (MediaWiki core markup, captcha)",
+ "provenance": "reconstructed",
+ "url": "https://en.wikipedia.org/w/index.php?title=Special:CreateAccount",
+ "note": "A new account: the chosen username is not a saved login.",
+ "fields": {
+  "#wpName2": null,
+  "#wpPassword2": "NEW_PASSWORD",
+  "#wpRetype": "NEW_PASSWORD",
+  "#wpEmail": "email",
+  "#mw-input-captchaWord": null
+ }
+}

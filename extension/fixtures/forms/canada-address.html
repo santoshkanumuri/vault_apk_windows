@@ -1,0 +1,13 @@
+<!doctype html>
+<!-- canada-address: synthetic. Typical Canadian checkout: Province select, "Postal code" (A1A 1A1), "Apartment/Unit", French-safe ids. Every name holds the word "shipping". -->
+<html><body>
+<form id="shipping" method="post">
+<label for="ship-fullname">Full name</label><input id="ship-fullname" name="shipping[full_name]" type="text">
+<label for="ship-street">Street address</label><input id="ship-street" name="shipping[street]" type="text">
+<label for="ship-unit">Apartment/Unit (optional)</label><input id="ship-unit" name="shipping[unit]" type="text">
+<label for="ship-city">City</label><input id="ship-city" name="shipping[city]" type="text">
+<label for="ship-prov">Province</label><select id="ship-prov" name="shipping[province]"><option value="">Select a province</option><option value="ON">Ontario</option><option value="QC">Quebec</option><option value="BC">British Columbia</option></select>
+<label for="ship-postal">Postal code</label><input id="ship-postal" name="shipping[postal_code]" type="text" maxlength="7" placeholder="A1A 1A1">
+<label for="ship-phone">Phone number</label><input id="ship-phone" name="shipping[phone]" type="tel">
+<button type="submit">Continue to payment</button></form>
+</body></html>

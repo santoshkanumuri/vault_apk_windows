@@ -1,0 +1,10 @@
+{
+ "source": "WordPress wp-login.php (core markup)",
+ "provenance": "reconstructed",
+ "url": "https://blog.example/wp-login.php",
+ "note": "",
+ "fields": {
+  "#user_login": "USERNAME",
+  "#user_pass": "PASSWORD"
+ }
+}

@@ -1,0 +1,9 @@
+<!doctype html>
+<!-- github-2fa: reconstructed. github.com/sessions/two-factor/app: public markup.  -->
+<html><body>
+<form action="/sessions/two-factor" method="post"><input type="hidden" name="authenticity_token" value="x">
+<h1>Two-factor authentication</h1>
+<label for="app_totp">Authentication code</label>
+<input type="text" name="app_otp" id="app_totp" class="form-control input-block" autocomplete="one-time-code" inputmode="numeric" pattern="([0-9]{6})|([0-9a-fA-F]{5}-?[0-9a-fA-F]{5})" placeholder="XXXXXX" aria-describedby="totp-field-help-text" autofocus="autofocus">
+<button type="submit" class="btn btn-primary btn-block">Verify</button></form>
+</body></html>

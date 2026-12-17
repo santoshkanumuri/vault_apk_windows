@@ -1,0 +1,13 @@
+{
+ "source": "Contact page (Contact Form 7 style): your-name, your-email, your-phone, your-subject, your-message",
+ "provenance": "synthetic",
+ "url": "https://company.example/contact/",
+ "note": "",
+ "fields": {
+  "input[name=your-name]": "name",
+  "input[name=your-email]": "email",
+  "input[name=your-phone]": "phone",
+  "input[name=your-subject]": null,
+  "textarea[name=your-message]": null
+ }
+}

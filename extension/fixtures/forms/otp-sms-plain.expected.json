@@ -1,0 +1,9 @@
+{
+ "source": "SMS code page with a plain text box: name=\"code\", label \"Enter the code we texted you\", maxlength 6",
+ "provenance": "synthetic",
+ "url": "https://app.example.com/verify",
+ "note": "",
+ "fields": {
+  "#code": "code"
+ }
+}

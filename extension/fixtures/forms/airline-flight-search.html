@@ -1,0 +1,13 @@
+<!doctype html>
+<!-- airline-flight-search: synthetic. Typical airline/OTA flight search (Expedia/United style): From, To, Depart, Return, travellers, promo code.  -->
+<html><body>
+<form id="flightSearch" role="search" action="/flights/search" method="get">
+<fieldset><legend>Trip type</legend><input type="radio" name="tripType" id="rt" value="RT" checked><label for="rt">Roundtrip</label></fieldset>
+<label for="originInput">From</label><input type="text" id="originInput" name="origin" placeholder="Leaving from" aria-label="Leaving from" autocomplete="off" role="combobox">
+<label for="destinationInput">To</label><input type="text" id="destinationInput" name="destination" placeholder="Going to" aria-label="Going to" autocomplete="off" role="combobox">
+<label for="departDate">Depart</label><input type="text" id="departDate" name="departDate" placeholder="MM/DD/YYYY" readonly>
+<label for="returnDate">Return</label><input type="text" id="returnDate" name="returnDate" placeholder="MM/DD/YYYY" readonly>
+<label for="passengers">Travelers</label><select id="passengers" name="passengers"><option>1 adult</option><option>2 adults</option></select>
+<label for="promo">Promo code (optional)</label><input type="text" id="promo" name="promoCode">
+<button type="submit">Find flights</button></form>
+</body></html>

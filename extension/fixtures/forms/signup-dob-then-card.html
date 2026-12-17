@@ -1,0 +1,14 @@
+<!doctype html>
+<!-- signup-dob-then-card: synthetic. Subscription sign-up: date of birth (month/year selects) before the payment section (card number, expiry month/year selects). A date of birth must never get the card expiry. -->
+<html><body>
+<form id="signup" method="post">
+<label for="email">Email</label><input type="email" id="email" name="email" autocomplete="email">
+<fieldset><legend>Date of birth</legend><select name="dob_month" aria-label="Month"><option value="">Month</option><option value="01">January</option><option value="07">July</option></select>
+<select name="dob_year" aria-label="Year"><option value="">Year</option><option value="1990">1990</option><option value="2000">2000</option></select></fieldset>
+<h2>Payment</h2>
+<label for="ccnum">Card number</label><input type="text" id="ccnum" name="cardNumber" inputmode="numeric">
+<label for="ccmonth">Month</label><select id="ccmonth" name="expiryMonth"><option value="">MM</option><option value="01">01</option><option value="07">07</option></select>
+<label for="ccyear">Year</label><select id="ccyear" name="expiryYear"><option value="">YYYY</option><option value="2027">2027</option><option value="2029">2029</option></select>
+<label for="cvc">CVC</label><input type="text" id="cvc" name="cvc" maxlength="4">
+<button type="submit">Start membership</button></form>
+</body></html>

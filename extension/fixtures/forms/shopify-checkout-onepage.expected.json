@@ -1,0 +1,24 @@
+{
+ "source": "Shopify one-page checkout (2024+ markup: TextField/Select ids, \"shipping ...\" autocomplete sections, discount box); card fields are in PCI iframes",
+ "provenance": "reconstructed",
+ "url": "https://shop.example/checkouts/cn/x",
+ "note": "Each card part is in its own cross-origin iframe; the content script in each frame sees one field.",
+ "fields": {
+  "#email": "email",
+  "#Select0": "country",
+  "#TextField0": "given",
+  "#TextField1": "family",
+  "#TextField2": null,
+  "#shipping-address1": "address1",
+  "#TextField3": "address2",
+  "#TextField4": "city",
+  "#Select1": "state",
+  "#TextField5": "postalCode",
+  "#TextField6": "phone",
+  "#ReductionsInput0": null,
+  "frame:number #number": "card.number",
+  "frame:expiry #expiry": "card.exp",
+  "frame:cvv #verification_value": "card.cvv",
+  "frame:name #name": "card.name"
+ }
+}
