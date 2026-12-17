@@ -77,15 +77,32 @@ pub fn republish_version(current: Option<&RecordVersion>, kept_by: &str) -> Opti
 
 /// True when a photo signed again with `entry_version` arrives while its entry is deleted here at
 /// `local_entry`: the author kept the entry with a change this device hasn't applied yet, so the
-/// photo waits for it. Once that change applied the entry either exists or was deleted later.
-pub fn awaits_entry(entry_version: Option<&RecordVersion>, local_entry: Option<&RecordVersion>) -> bool {
+/// photo waits for it. `kept_change_stored` is whether an entry change with exactly `entry_version`
+/// is already stored here (applied, or recorded as a conflict with a second delete made here). Then
+/// there is nothing left to wait for: the photo is recorded as for any deleted entry, and comes back
+/// signed again if that conflict keeps the entry. Waiting would hold back every later change of its
+/// author for good.
+pub fn awaits_entry(entry_version: Option<&RecordVersion>, local_entry: Option<&RecordVersion>, kept_change_stored: bool) -> bool {
     match (entry_version, local_entry) {
-        (Some(entry_version), Some(local_entry)) => matches!(
+        (Some(entry_version), Some(local_entry)) if !kept_change_stored => matches!(
             entry_version.relation_to(local_entry),
             VersionRelation::After | VersionRelation::Concurrent
         ),
         _ => false,
     }
+}
+
+/// The device whose change kept the entry at `version`, which every device signing its photos again
+/// counts once more: among the stored entry `upserts` (device id, version) with exactly that version,
+/// the smallest device id (ids are ASCII, so every platform orders them the same way). `fallback`
+/// (this device) when none is stored. Shared with Android (`PhotoHoldRules.keptBy`).
+pub fn kept_by<'a>(upserts: impl IntoIterator<Item = (&'a str, &'a RecordVersion)>, version: &RecordVersion, fallback: &'a str) -> &'a str {
+    upserts
+        .into_iter()
+        .filter(|(_, upsert)| *upsert == version)
+        .map(|(device, _)| device)
+        .min()
+        .unwrap_or(fallback)
 }
 
 /// A photo whose current version was already signed again for this entry version or a later one is
@@ -172,11 +189,22 @@ mod tests {
     #[test]
     fn a_photo_signed_again_waits_only_for_an_entry_change_not_applied_yet() {
         let (delete, kept) = (v([("A", 2)]), v([("A", 2), ("B", 2)]));
-        assert!(awaits_entry(Some(&kept), Some(&delete)));
-        assert!(!awaits_entry(Some(&kept), Some(&kept)));
-        assert!(!awaits_entry(Some(&kept), Some(&v([("A", 3), ("B", 2)]))));
-        assert!(!awaits_entry(None, Some(&delete)));
-        assert!(!awaits_entry(Some(&kept), None));
+        assert!(awaits_entry(Some(&kept), Some(&delete), false));
+        assert!(!awaits_entry(Some(&kept), Some(&kept), true));
+        assert!(!awaits_entry(Some(&kept), Some(&v([("A", 3), ("B", 2)])), true));
+        assert!(!awaits_entry(None, Some(&delete), false));
+        assert!(!awaits_entry(Some(&kept), None, false));
+        // Deleted here a second time, concurrently: the kept change is stored as a conflict. Nothing to wait for.
+        let second_delete = v([("A", 1), ("C", 1)]);
+        assert!(awaits_entry(Some(&kept), Some(&second_delete), false));
+        assert!(!awaits_entry(Some(&kept), Some(&second_delete), true));
+    }
+
+    #[test]
+    fn the_keeping_device_is_the_smallest_id_among_upserts_with_exactly_the_kept_version() {
+        let (kept, other) = (v([("A", 2), ("B", 2)]), v([("A", 1)]));
+        assert_eq!(kept_by([("C", &other), ("D", &kept), ("B", &kept)], &kept, "Z"), "B");
+        assert_eq!(kept_by([("A", &v([("A", 2)]))], &kept, "Z"), "Z");
     }
 
     #[test]

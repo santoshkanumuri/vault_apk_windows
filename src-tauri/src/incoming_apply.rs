@@ -619,8 +619,13 @@ pub(crate) fn materialize_checked(
         if entry_deleted(transaction, entry_id)? {
             // photo-hold-v1: a photo signed again when its entry was kept waits for that entry change
             // while the entry is still deleted here, instead of being recorded without its image.
+            // Not once that entry change is applied here, even as a conflict with a delete made here.
             let kept_with = crate::photo_hold::parse_version(details.get(crate::photo_hold::ENTRY_VERSION));
-            if crate::photo_hold::awaits_entry(kept_with.as_ref(), entry_version(transaction, entry_id)?.as_ref()) {
+            let kept_change_stored = match &kept_with {
+                Some(version) => entry_change_applied(transaction, entry_id, version)?,
+                None => false,
+            };
+            if crate::photo_hold::awaits_entry(kept_with.as_ref(), entry_version(transaction, entry_id)?.as_ref(), kept_change_stored) {
                 return Err(ApplyError::MissingPhotoDependency);
             }
             record_only = true;
@@ -677,6 +682,27 @@ fn entry_version(connection: &Connection, id: &str) -> Result<Option<RecordVersi
         )
         .optional()?;
     Ok(json.map(|json| serde_json::from_str(&json)).transpose()?)
+}
+
+/// photo-hold-v1: whether a received change of the entry with exactly `version` has been applied
+/// here (as the record, a conflict or obsolete). This PC's own changes never set a version a later
+/// delete here doesn't dominate, so they need no look.
+fn entry_change_applied(connection: &Connection, id: &str, version: &RecordVersion) -> Result<bool, ApplyError> {
+    connection.execute_batch(APPLIED_SCHEMA)?;
+    let versions: Vec<String> = connection
+        .prepare(
+            "SELECT o.record_version_json FROM sync_operations o
+             JOIN sync_applied_operations a ON a.mutation_id = o.mutation_id
+             WHERE o.entity_type = 'entry' AND o.entity_id = ?1",
+        )?
+        .query_map([id], |row| row.get(0))?
+        .collect::<Result<_, _>>()?;
+    for json in versions {
+        if serde_json::from_str::<RecordVersion>(&json)? == *version {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 /// photo-hold-v1 (`photo_hold.rs`): a photo delete that goes with its entry's delete, while the entry
@@ -2412,6 +2438,54 @@ mod tests {
             ApplyOutcome::Applied
         );
         assert_eq!(photo_count(&connection, "entry-gone"), 0);
+        let _ = std::fs::remove_dir_all(directory);
+    }
+
+    /// photo-hold-v1: where this PC deleted the entry a second time, concurrently, the entry change that
+    /// kept it is applied as a conflict and the entry stays deleted. The photo signed again for it is
+    /// then recorded only, instead of waiting for good and holding back its author's later changes.
+    #[test]
+    fn a_photo_kept_with_its_entry_does_not_wait_once_that_entry_change_is_a_conflict_here() {
+        let mut connection = connection();
+        let signer = SigningKey::from_bytes(&[25; 32]);
+        connection
+            .execute(
+                "INSERT INTO sync_tombstones (tombstone_id, entity_type, entity_id, deleted_by_device_id,
+                     delete_sequence, record_version_json, deleted_at_utc, change_hash)
+                 VALUES ('t-entry-a', 'entry', 'entry-a', 'device-c', 1,
+                     '{\"counters\":{\"device-a\":1,\"device-c\":1}}', '2026-09-26T11:00:00Z', ?1)",
+                ["c".repeat(64)],
+            )
+            .unwrap();
+        let directory = std::env::temp_dir().join(format!("nuvori-apply-{}", uuid::Uuid::new_v4()));
+        let blobs = crate::photo_blobs::PhotoBlobs::new(&directory);
+        let kept_version = json!({"device-a": 2, "device-b": 2});
+        let photo = typed_operation(&signer, 1, GENESIS_HASH, "m-kept-photo", "photo", "photo-x", ChangeKind::Upsert,
+            json!({"photo": {"id": "photo-x", "entryId": "entry-a", "isCover": false, "addedAt": 30,
+                "blobHash": "a".repeat(64), "blobSize": 100, "entryVersion": kept_version}}));
+        insert_persisted(&connection, &photo);
+        // The entry change that kept it hasn't been applied here yet: the photo waits.
+        assert!(matches!(
+            IncomingApply::apply_with_blobs(&mut connection, &photo, &CONTENT_KEY, Some(&blobs)),
+            Err(super::ApplyError::MissingPhotoDependency)
+        ));
+        // Now it is, as a conflict with this PC's own delete.
+        let kept = operation(&signer, "device-d", 1, GENESIS_HASH, "m-kept-entry",
+            RecordVersion::from_entries([("device-a", 2), ("device-b", 2)]), ChangeKind::Upsert,
+            json!({"entry": entry("entry-a", "Kept"), "groupIds": []}), 1);
+        insert_persisted(&connection, &kept);
+        connection
+            .execute(
+                "INSERT INTO sync_applied_operations (mutation_id, change_hash, outcome, applied_at_utc)
+                 VALUES ('m-kept-entry', ?1, 'conflict', 'now')",
+                [&kept.hash],
+            )
+            .unwrap();
+        assert_eq!(
+            IncomingApply::apply_with_blobs(&mut connection, &photo, &CONTENT_KEY, Some(&blobs)).unwrap(),
+            ApplyOutcome::Applied
+        );
+        assert_eq!(photo_count(&connection, "entry-a"), 0);
         let _ = std::fs::remove_dir_all(directory);
     }
 

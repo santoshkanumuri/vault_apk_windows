@@ -1901,11 +1901,17 @@ impl UnlockedVault {
                 let entry_version: RecordVersion = serde_json::from_str(&entry_version)?;
                 // The device whose change kept the entry: every device that signs the photos again
                 // counts it once more, so they all write the same version.
-                let kept_by = crate::conflicts::operations_for(&self.connection, "entry", &entry_id)
-                    .map_err(|_| VaultError::InvalidPhoto)?
-                    .into_iter()
-                    .find(|operation| operation.kind == ChangeKind::Upsert && operation.record_version == entry_version)
-                    .map_or_else(|| device.device_id.clone(), |operation| operation.device_id);
+                let operations = crate::conflicts::operations_for(&self.connection, "entry", &entry_id)
+                    .map_err(|_| VaultError::InvalidPhoto)?;
+                let kept_by = crate::photo_hold::kept_by(
+                    operations
+                        .iter()
+                        .filter(|operation| operation.kind == ChangeKind::Upsert)
+                        .map(|operation| (operation.device_id.as_str(), &operation.record_version)),
+                    &entry_version,
+                    &device.device_id,
+                )
+                .to_owned();
                 signed += self.republish_photos_of(&entry_id, &entry_version, &kept_by, &*key)?;
             }
             self.connection.execute("DELETE FROM sync_photo_republish WHERE entry_id = ?1", [&entry_id])?;
