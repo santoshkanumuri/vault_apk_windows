@@ -526,6 +526,7 @@ test("confirm and current passwords by more names and by their labels (F9)", () 
   assert.equal(F.classifyForm([a], { labelOf: () => "Confirmar contraseña" }).kind, "login", "a lone box asking again is a sign-in");
   assert.equal(F.classifyForm([a], { labelOf: () => "Create a password" }).kind, "register");
   assert.equal(F.classifyForm([a], { labelOf: () => "Enter your password again to continue" }).kind, "login", "a re-sign-in page");
+  assert.equal(F.classifyForm([input("email"), input("password", { name: "checkout_password" })]).kind, "login", "\"check\" only beside a password word");
 });
 
 test("a card security code is never a one-time code; gate and door codes are none either (F13, FX-08)", () => {

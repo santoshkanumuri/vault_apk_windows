@@ -30,7 +30,7 @@ var NuvoriFields = (() => {
   const CONFIRM_WORDS = ["confirm", "repeat", "retype", "verify", "again"];
   const CURRENT_WORDS = ["current", "old", "existing"];
   // More names for a confirmation box: "cpassword", "repassword", "re_pwd", "password_check", "pass_conf".
-  const CONFIRM_NAMES = /^re(pass|pwd)|^c(pass|pwd)|check|conf/;
+  const CONFIRM_NAMES = /^re(pass|pwd)|^c(pass|pwd)|(pass|pwd|pw|password)(check|conf)|(check|conf)(pass|pwd)/;
   // The words of a password box's label, placeholder or title (English, Spanish, French, German,
   // Portuguese, Italian), read only when its name and id say nothing.
   const CONFIRM_LABEL = /confirm|conferm|repeat|repet|ripet|retype|reenter|verify|again|wiederhol|bestatig|otravez|denouveau|novamente|dinuovo/;
