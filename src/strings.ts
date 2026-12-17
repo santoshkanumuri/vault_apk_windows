@@ -518,6 +518,8 @@ export const strings = {
   findsPairedPhonesAndPcsOn: "Finds paired phones and PCs on your local network while unlocked. Sends new changes sooner and retries after a dropped connection.",
   syncWhenNuvoriOpens: "Sync when Nuvori opens",
   eachTimeYouOpenNuvoriIt: "Each time you open Nuvori, it checks paired devices on this Wi-Fi and Google Drive once, also when automatic sync is off.",
+  keepSyncingWhileLocked: "Keep syncing while Nuvori is locked",
+  keepSyncingWhileLockedDescription: "Your phones can sync with this PC over Wi-Fi while Nuvori is locked. Their changes show here after you unlock. Nuvori keeps its sync keys on this PC, protected by your Windows account, so anyone signed in to your Windows account could sync as this PC. They still can't open your entries.",
   checkDevicesEvery: "Check devices every",
   howOftenThisPcLooksFor: "How often this PC looks for other PCs and phones with Auto sync. Phones from Google Play check in at the times below.",
   // Welcome back and start fresh (Unlock.tsx, lib/startFresh.ts)
@@ -1402,6 +1404,8 @@ export const codeText = {
   nuvoriSyncsEachTimeYouOpen: "Nuvori syncs each time you open it",
   openingNuvoriNoLongerStartsA: "Opening Nuvori no longer starts a sync",
   couldnTChangeThisSetting: "Couldn't change this setting.",
+  syncsWhileLocked: "This PC keeps syncing while Nuvori is locked",
+  stopsSyncingWhileLocked: "This PC syncs only while Nuvori is unlocked",
   autoSyncOn: "Auto-sync on",
   autoSyncOff: "Auto-sync off",
   couldnTChangeAutoSync: "Couldn't change auto-sync.",

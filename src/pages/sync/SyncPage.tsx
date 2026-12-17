@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { History, Image, Laptop, Pencil, RefreshCw, Smartphone, Timer, Wifi, Zap } from "lucide-react";
+import { History, Image, Laptop, LockKeyhole, Pencil, RefreshCw, Smartphone, Timer, Wifi, Zap } from "lucide-react";
 import { Button, IconButton } from "../../components/Button";
 import { Card, SettingsGroup, SettingsRow } from "../../components/Display";
 import { DangerZone } from "../SettingsPage";
@@ -276,6 +276,19 @@ function PhoneConnection({ status, reload, devices }: { status: SyncStatus; relo
     }
   };
 
+  const toggleLocked = async (enabled: boolean) => {
+    setBusy(true);
+    try {
+      await api.setKeepSyncingLocked(enabled);
+      toast.success(enabled ? codeText.syncsWhileLocked : codeText.stopsSyncingWhileLocked);
+      await reload();
+    } catch (failure) {
+      toast.error(failure, codeText.couldnTChangeThisSetting);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const toggleAuto = async (automatic: boolean) => {
     setBusy(true);
     try {
@@ -309,6 +322,10 @@ function PhoneConnection({ status, reload, devices }: { status: SyncStatus; relo
       {status.syncOnOpen !== undefined && (
         <SettingsRow icon={Zap} title={strings.syncWhenNuvoriOpens} description={strings.eachTimeYouOpenNuvoriIt}
           control={<Toggle label={strings.syncWhenNuvoriOpens} checked={status.syncOnOpen} disabled={busy || running} onChange={(value) => void toggleOnOpen(value)} />} />
+      )}
+      {status.keepSyncingLocked !== undefined && (
+        <SettingsRow icon={LockKeyhole} title={strings.keepSyncingWhileLocked} description={strings.keepSyncingWhileLockedDescription}
+          control={<Toggle label={strings.keepSyncingWhileLocked} checked={status.keepSyncingLocked} disabled={busy} onChange={(value) => void toggleLocked(value)} />} />
       )}
       {status.automatic && status.wifiCheckSeconds !== undefined && (
         <SettingsRow icon={Timer} title={strings.checkDevicesEvery} description={strings.howOftenThisPcLooksFor}

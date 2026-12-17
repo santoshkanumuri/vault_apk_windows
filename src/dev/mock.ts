@@ -59,7 +59,7 @@ const state = {
   siteIcons: true,
   capturedIcons: {} as Record<string, string>,
   photos: new Map<string, EntryPhoto[]>(),
-  sync: { lastSync: new Date(minutes(3)).toISOString(), waitingToApply: 0, conflicts: 0, phoneAddress: "192.168.1.24", automatic: true, running: false, message: "Sent 2 changes and received 1.", phase: "idle", progressDone: 0, progressTotal: 0, lastError: "", lastAttempt: new Date(minutes(1)).toISOString(), consecutiveFailures: 0, nextRetrySeconds: 0, wifiCheckSeconds: 60, driveCheckSeconds: 15, syncOnOpen: true } as SyncStatus,
+  sync: { lastSync: new Date(minutes(3)).toISOString(), waitingToApply: 0, conflicts: 0, phoneAddress: "192.168.1.24", automatic: true, running: false, message: "Sent 2 changes and received 1.", phase: "idle", progressDone: 0, progressTotal: 0, lastError: "", lastAttempt: new Date(minutes(1)).toISOString(), consecutiveFailures: 0, nextRetrySeconds: 0, wifiCheckSeconds: 60, driveCheckSeconds: 15, syncOnOpen: true, keepSyncingLocked: false } as SyncStatus,
   pairing: { stage: "", confirmation: "", message: "", invitation: "" } as PairingStatus,
   activity: [] as ActivityEvent[],
   passkeyRequests: [
@@ -551,6 +551,7 @@ export async function mockInvoke(command: string, args: Record<string, unknown> 
       if (args.driveSeconds != null) { state.sync.driveCheckSeconds = Number(args.driveSeconds); state.cloud.checkSeconds = Number(args.driveSeconds); }
       return null;
     case "set_sync_on_open": state.sync.syncOnOpen = Boolean(args.enabled); return null;
+    case "set_keep_syncing_locked": requireUnlocked(); state.sync.keepSyncingLocked = Boolean(args.enabled); return null;
     case "vault_sync_schedule": requireUnlocked(); return vaultSyncSchedule();
     case "sync_window_status": {
       requireUnlocked();
