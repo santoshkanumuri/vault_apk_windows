@@ -270,10 +270,8 @@ fn kit_unlock(state: &ManagedState, text: &str) -> Result<Opened, String> {
         activity::diagnostic(Category::Security, "Could not clear the wrong-password count", failure);
     }
     app.unlocked = Some(vault);
-    // Received changes that wait apply now, before the vault is shown (H5).
-    if let Some(vault) = app.unlocked.as_mut() {
-        let _ = crate::lan_sync::apply_received(vault);
-    }
+    // What arrived while locked, and received changes that wait, apply now, as after an unlock (H5).
+    crate::apply_after_unlock(&mut app);
     OPENED_PAIRED.store(true, Ordering::SeqCst);
     Ok(Opened::Vault(app.snapshot()?))
 }
@@ -307,10 +305,8 @@ fn finish_kit_unlock(app: &mut crate::AppState, vault: UnlockedVault) -> Result<
         activity::diagnostic(Category::Security, "Could not clear the wrong-password count", failure);
     }
     app.unlocked = Some(vault);
-    // Received changes that wait apply now, before the vault is shown (H5), as after an unlock.
-    if let Some(vault) = app.unlocked.as_mut() {
-        let _ = crate::lan_sync::apply_received(vault);
-    }
+    // What arrived while locked, and received changes that wait, apply now, as after an unlock (H5).
+    crate::apply_after_unlock(app);
     app.snapshot()
 }
 

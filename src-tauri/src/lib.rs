@@ -52,6 +52,7 @@ pub mod merge_join;
 mod discovery;
 mod google_drive;
 mod lan_sync;
+mod locked_sync;
 mod preauth;
 pub mod membership;
 pub mod membership_exit;
@@ -398,6 +399,9 @@ impl BrowserCredentialProvider for VaultBrowserProvider {
 struct AppState {
     store: VaultStore,
     unlocked: Option<UnlockedVault>,
+    /// While the vault is locked with "Keep syncing while Nuvori is locked" on: the transport copy
+    /// Wi-Fi sync uses (`locked_sync.rs`). Never set while `unlocked` is.
+    locked: Option<locked_sync::LockedSync>,
 }
 
 #[derive(Default)]
@@ -817,6 +821,24 @@ fn set_sync_on_open(enabled: bool, state: State<'_, ManagedState>) -> Result<(),
     lan_sync::set_sync_on_open(app.unlocked.as_mut().ok_or("Unlock the vault first")?.connection(), enabled)?;
     activity::log(Level::Info, Category::Sync,
         if enabled { "Sync when Nuvori opens is on" } else { "Sync when Nuvori opens is off" });
+    Ok(())
+}
+
+/// Turns "Keep syncing while Nuvori is locked" on or off on this PC (Sync page). It takes effect
+/// at the next lock; turning it off also deletes any transport copy (`locked_sync.rs`).
+#[tauri::command]
+fn set_keep_syncing_locked(enabled: bool, state: State<'_, ManagedState>) -> Result<(), String> {
+    let mut app = state.lock().map_err(|_| "Vault state unavailable")?;
+    let vault = app.unlocked.as_mut().ok_or("Unlock the vault first")?;
+    locked_sync::set_enabled(vault.connection(), enabled).map_err(|error| {
+        activity::diagnostic(Category::Sync, "Could not save the locked sync setting", error);
+        "Couldn't save this setting. Try again.".to_owned()
+    })?;
+    if !enabled && let Err(error) = locked_sync::clear(app.store.directory()) {
+        activity::diagnostic(Category::Sync, "Could not delete the sync copy", error);
+    }
+    activity::log(Level::Info, Category::Sync,
+        if enabled { "Sync while Nuvori is locked is on" } else { "Sync while Nuvori is locked is off" });
     Ok(())
 }
 
@@ -1353,7 +1375,8 @@ fn each_way_keeps_its_own_interval_and_retry_delay() {
     assert_eq!(retry_label(Duration::from_secs(240)), "4 min");
 }
 
-/// Advertise and accept only while this vault is unlocked and automatic sync is enabled.
+/// Advertise and accept only while automatic sync is enabled and this vault is unlocked, or locked
+/// with "Keep syncing while Nuvori is locked" on (`locked_sync.rs`).
 fn start_lan_listener(state: ManagedState, pairing: Arc<PairingController>, sync: Arc<SyncController>) {
     // Security review L-20: an address whose connections keep failing the proof is turned away.
     let limiter = Arc::new(std::sync::Mutex::new(preauth::PreAuthLimiter::default()));
@@ -1365,6 +1388,16 @@ fn start_lan_listener(state: ManagedState, pairing: Arc<PairingController>, sync
         let vault_id = (|| {
             let mut app = state.lock().ok()?;
             let local = if recheck { app.store.identity_store().get_or_create().ok().map(|identity| identity.device_id) } else { None };
+            if app.unlocked.is_none() {
+                let copy = app.locked.as_ref()?;
+                if !copy.configuration().1 { return None; }
+                if recheck {
+                    let events = lan_sync::locked_membership(copy);
+                    legacy = Some((Instant::now(), local.is_none_or(|local| events.is_none_or(|events|
+                        lan_sync::legacy_port_needed_in(copy.db(), &events, &local)))));
+                }
+                return Some(copy.vault_id().to_owned());
+            }
             let vault = app.unlocked.as_mut()?;
             if !vault.is_enrolled().ok()? || !lan_sync::configuration(vault).ok()?.1 { return None; }
             // Not offered on Wi-Fi while it waits for the phone's new master password.
@@ -1450,6 +1483,16 @@ fn millis(duration: Duration) -> i64 {
     i64::try_from(duration.as_millis()).unwrap_or(i64::MAX)
 }
 
+/// While the vault is locked with "Keep syncing while Nuvori is locked" on and automatic Wi-Fi
+/// sync is on: the group's vault id and the saved device address, for the sync window passes.
+fn locked_window_group(state: &ManagedState) -> Option<(String, String)> {
+    let app = state.lock().ok()?;
+    if app.unlocked.is_some() { return None; }
+    let copy = app.locked.as_ref()?;
+    let (address, automatic) = copy.configuration();
+    automatic.then(|| (copy.vault_id().to_owned(), address))
+}
+
 /// Sync windows: whether a Wi-Fi pass is due now for the open window of `vault_id`. The device
 /// list is read only when a pass would be due: once every active paired device finished a session
 /// with this PC since the window opened (either way), the window's retries are skipped.
@@ -1459,6 +1502,9 @@ fn window_pass_due(state: &ManagedState, sync: &SyncController, vault_id: &str, 
     let peers = (|| {
         let mut app = state.lock().ok()?;
         let local = app.store.identity_store().get_or_create().ok()?.device_id;
+        if app.unlocked.is_none() {
+            return lan_sync::active_peers_in(&lan_sync::locked_membership(app.locked.as_ref()?)?, &local);
+        }
         lan_sync::active_peers(app.unlocked.as_mut()?, &local)
     })();
     let reached = peers.is_some_and(|peers| sync.tracker.reached_all_since(&peers, start, now_ms));
@@ -1506,9 +1552,22 @@ fn start_background_sync(state: ManagedState, pairing: Arc<PairingController>, s
             let Some(plan) = plan else {
                 if wifi.retry_at.is_some() { sync.tracker.schedule_retry(None); }
                 (wifi, drive) = (WayClock::default(), WayClock::default());
-                // Locked (or not paired): the first pass after unlocking runs at once anyway.
-                window = sync_windows::WindowProgress::default();
                 resumed = false;
+                // Locked with "Keep syncing while Nuvori is locked" on: this PC still dials at the
+                // group's sync windows, for phones that listen only then. Nothing else runs.
+                match locked_window_group(&state) {
+                    Some((vault_id, address)) => {
+                        let now_ms = sync_windows::wall_now_ms();
+                        let free = sync.gate.try_lock().is_ok();
+                        if free && let Some(start) = window_pass_due(&state, &sync, &vault_id, now_ms, &window) {
+                            window.record(start, now_ms);
+                            let _ = sync.exchange(&state, &pairing.helper_path, &address, false,
+                                Ways { wifi: true, drive: false }, false, true);
+                        }
+                    }
+                    // Locked (or not paired): the first pass after unlocking runs at once anyway.
+                    None => window = sync_windows::WindowProgress::default(),
+                }
                 continue;
             };
             // Wi-Fi sync switched off, or Google Drive disconnected: that way starts fresh later.
@@ -2070,6 +2129,8 @@ impl AppState {
             activity::log(Level::Warning, Category::Security, "Start fresh blocked: the vault is unlocked");
             return Err(START_FRESH_UNLOCKED.to_owned());
         }
+        // The locked sync copy closes, so its files can go with the vault's.
+        self.locked = None;
         let earlier_install = self.welcome_back();
         self.store.start_fresh().map_err(|error| match error {
             VaultError::InUse => {
@@ -2234,6 +2295,7 @@ async fn create_vault(
         let result = app.store.create(&password);
         password.zeroize();
         app.unlocked = Some(result.map_err(public_vault_error)?);
+        apply_after_unlock(&mut app);
         let snapshot = app.snapshot()?;
         drop(app);
         browser.set_provider(Some(Arc::new(VaultBrowserProvider { state })));
@@ -2296,8 +2358,7 @@ async fn unlock_vault(
         }
         recovery_kit_commands::after_unlock(&app.store, &vault);
         app.unlocked = Some(vault);
-        // Received changes that wait apply now, before the vault is shown (H5).
-        if let Some(vault) = app.unlocked.as_mut() { let _ = lan_sync::apply_received(vault); }
+        apply_after_unlock(&mut app);
         let snapshot = app.snapshot()?;
         drop(app);
         browser.set_provider(Some(Arc::new(VaultBrowserProvider { state })));
@@ -2402,8 +2463,7 @@ async fn unlock_hello(
         })?;
         recovery_kit_commands::after_unlock(&app.store, &vault);
         app.unlocked = Some(vault);
-        // Received changes that wait apply now, before the vault is shown (H5).
-        if let Some(vault) = app.unlocked.as_mut() { let _ = lan_sync::apply_received(vault); }
+        apply_after_unlock(&mut app);
         let snapshot = app.snapshot()?;
         drop(app);
         browser.set_provider(Some(Arc::new(VaultBrowserProvider { state: state.clone() })));
@@ -2500,10 +2560,41 @@ fn lock_vault(
     Ok(snapshot)
 }
 
+/// After an unlock: what this PC received while locked goes into the vault (`locked_sync.rs`),
+/// the transport copy is deleted, and received changes that wait apply now, before the vault is
+/// shown (H5).
+fn apply_after_unlock(app: &mut AppState) {
+    if let (Some(copy), Some(vault)) = (app.locked.take(), app.unlocked.as_mut()) {
+        let identity = app.store.identity_store();
+        let local = identity.get_or_create().map(|identity| identity.device_id);
+        let private = identity.x25519_private().ok();
+        match local.map_err(|error| error.to_string())
+            .and_then(|local| lan_sync::merge_locked(vault, &copy, &local, private.as_deref())) {
+            Ok(0) => {}
+            Ok(count) => activity::log(Level::Info, Category::Sync,
+                format!("{count} {} received while Nuvori was locked", if count == 1 { "change was" } else { "changes were" })),
+            Err(error) => activity::diagnostic(Category::Sync, "Could not keep the changes received while locked", error),
+        }
+    }
+    if let Err(error) = locked_sync::clear(app.store.directory()) {
+        activity::diagnostic(Category::Sync, "Could not delete the sync copy", error);
+    }
+    if let Some(vault) = app.unlocked.as_mut() { let _ = lan_sync::apply_received(vault); }
+}
+
 fn lock(state: &ManagedState, browser: &BrowserIpcServer, pairing: &PairingController) -> Result<AppSnapshot, String> {
     pairing.cancel()?;
     let mut app = state.lock().map_err(|_| "Vault state is unavailable")?;
-    let was_unlocked = app.unlocked.take().is_some();
+    let vault = app.unlocked.take();
+    let was_unlocked = vault.is_some();
+    // "Keep syncing while Nuvori is locked": the transport copy is made from the vault before its
+    // key goes, and Wi-Fi sync uses it until the next unlock.
+    if let Some(mut vault) = vault {
+        app.locked = None;
+        let directory = app.store.directory().to_path_buf();
+        app.locked = lan_sync::locked_copy(&directory, &mut vault);
+        drop(vault);
+    }
     // A backup opened to restore goes with the vault, and so do a kit screen and a kit being made.
     backup_restore::forget();
     recovery_kit_commands::forget();
@@ -2805,6 +2896,7 @@ async fn reset_vault(
             public_vault_error(error)
         })?;
         app.unlocked = None;
+        app.locked = None;
         backup_restore::forget();
         browser.set_provider(None);
         app.store.reset_files().map_err(public_vault_error)?;
@@ -4150,10 +4242,18 @@ pub fn run() {
                 approval: Condvar::new(),
                 helper_path,
             }));
-            app.manage(Arc::new(Mutex::new(AppState {
-                store: VaultStore::new(directory.clone()),
-                unlocked: None,
-            })));
+            // A copy the vault left when it locked keeps syncing, also after Windows restarted.
+            let store = VaultStore::new(directory.clone());
+            let locked = if store.is_initialized() {
+                locked_sync::open(&directory).unwrap_or_else(|error| {
+                    activity::diagnostic(Category::Sync, "Could not keep syncing while locked", error);
+                    None
+                })
+            } else {
+                let _ = locked_sync::clear(&directory);
+                None
+            };
+            app.manage(Arc::new(Mutex::new(AppState { store, unlocked: None, locked })));
             app.manage(Arc::new(BrowserIpcServer::start()?));
             let auto_lock = auto_lock::AutoLock::new(directory.clone());
             app.manage(auto_lock.clone());
@@ -4289,6 +4389,7 @@ pub fn run() {
             set_vault_sync_schedule,
             sync_window_status,
             set_sync_on_open,
+            set_keep_syncing_locked,
             pairing_status,
             start_pairing,
             start_reverse_pairing,
@@ -4484,7 +4585,7 @@ mod start_fresh_tests {
         std::fs::write(directory.join("hello-unlock-v1.bin"), b"sealed").unwrap();
         std::fs::write(directory.join("vault-recovery-v1.bin"), b"NVRK\x01 a Recovery Kit record").unwrap();
         InstallMarker::new(&directory, Install { id: "exe:earlier".into(), installed_at: 1 }).record().unwrap();
-        (directory, AppState { store, unlocked: None }, old)
+        (directory, AppState { store, unlocked: None, locked: None }, old)
     }
 
     #[test]
