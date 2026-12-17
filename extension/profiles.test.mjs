@@ -3,13 +3,52 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import vm from "node:vm";
 
-const context = vm.createContext({ Intl });
+const context = vm.createContext({});
 vm.runInContext(readFileSync(new URL("./profiles.js", import.meta.url), "utf8"), context);
 const P = context.NuvoriProfiles;
 const plain = (value) => JSON.parse(JSON.stringify(value));
+// The rule shared with Nuvori for Windows (profile_merge.rs) and Android: one file, identical copies.
+const vectors = JSON.parse(readFileSync(new URL("../shared/profile-merge-vectors.json", import.meta.url), "utf8"));
+
+test("shared vectors: the tables and parts are the spec's", () => {
+  assert.equal(vectors.version, 1);
+  assert.deepEqual(plain(P.STORED), vectors.parts);
+  assert.deepEqual(plain(P.TABLES), vectors.tables);
+});
+
+test("shared vectors: two values of a part are the same", () => {
+  for (const entry of vectors.same) {
+    const left = { [entry.part]: entry.a, country: entry.aCountry ?? "" };
+    const right = { [entry.part]: entry.b, country: entry.bCountry ?? "" };
+    if (entry.part === "country") { left.country = entry.a; right.country = entry.b; }
+    assert.equal(P.samePart(entry.part, left, right), entry.same, entry.note);
+    assert.equal(P.samePart(entry.part, right, left), entry.same, `${entry.note} (swapped)`);
+  }
+});
+
+test("shared vectors: classifying a capture and merging it", () => {
+  const blank = (values) => Object.fromEntries(Object.entries(values).filter(([, value]) => typeof value === "string" && value.trim()));
+  for (const entry of vectors.classify) {
+    const { merged, ...expected } = entry.expected;
+    const got = plain(P.classify(entry.capture, entry.saved));
+    assert.deepEqual(got, expected, entry.note);
+    if (merged) {
+      const target = entry.saved.find((saved) => saved.id === got.target);
+      assert.deepEqual(blank(plain(P.merge(target.values, entry.capture, got.add, got.replace))), merged, entry.note);
+    }
+  }
+});
+
+test("shared vectors: the fill menu lists each value once", () => {
+  for (const entry of vectors.menu) {
+    const items = entry.profiles.map((profile) => ({ id: profile.id, title: profile.id, subtitle: "", preview: profile.values }));
+    assert.deepEqual(plain(P.uniqueForPart(items, entry.part).map((item) => item.id)), entry.expected, entry.note);
+  }
+});
 
 test("values compare as a person reads them", () => {
-  assert.equal(P.keyOf("phone", "+1 (512) 555-0100"), P.keyOf("phone", "512.555.0100"));
+  assert.equal(P.keyOf("phone", "+1 (512) 555-0100"), P.keyOf("phone", "512.555.0100", "US"));
+  assert.notEqual(P.keyOf("phone", "+1 212 555 0100"), P.keyOf("phone", "+91 212 555 0100"));
   assert.notEqual(P.keyOf("phone", "512 555 0100"), P.keyOf("phone", "512 555 0199"));
   assert.equal(P.keyOf("email", "Test.Person@Example.com "), P.keyOf("email", "test.person@example.com"));
   assert.equal(P.keyOf("postalCode", "78701-1234"), P.keyOf("postalCode", "78701"));
@@ -55,5 +94,5 @@ test("a captured address counts as saved only when every value is saved somewher
   assert.equal(P.alreadySaved({ name: "Test Person", email: "new@example.com" }, previews), false);
   assert.deepEqual(plain(P.newParts({ name: "Test Person", email: "new@example.com", city: "Dallas" }, previews)), ["email", "city"]);
   assert.equal(P.alreadySaved({ name: "Test Person" }, []), false, "nothing saved: offer it");
-  assert.equal(P.alreadySaved({}, previews), false, "an empty capture is never 'saved'");
+  assert.equal(P.alreadySaved({}, previews), false, "an empty capture is never 'saved' (it is never captured either)");
 });

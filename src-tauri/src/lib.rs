@@ -66,6 +66,7 @@ pub mod photo_blobs;
 mod plain_export;
 mod plain_export_save;
 pub mod portable_backup;
+pub mod profile_merge;
 pub mod progress;
 pub mod protocol;
 pub mod pvault;
