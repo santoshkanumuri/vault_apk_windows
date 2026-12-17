@@ -1862,6 +1862,19 @@
   }
 
   /**
+   * A "Confirm email" box gets the email too, but only when the email box now holds the very same
+   * address (filled now, or already there), so the two never disagree.
+   */
+  function fillEmailConfirm(controls, parts, values) {
+    const email = String(values.email || "");
+    if (!email || !parts.email || String(parts.email.value ?? "") !== email) return;
+    for (const box of F.detailFields(controls, DETAILS).emailConfirm) {
+      const target = emptyControl(box);
+      if (target) { const fitted = F.fitValue(target, "email", email); if (fitted) setValue(target, fitted); }
+    }
+  }
+
+  /**
    * Fills an address into `controls`. With `again` (the form's controls as they are now), a
    * country or region change that redraws the form is followed: the other parts go into the new
    * fields, and a part that a redraw empties within a moment is filled once more. A part the user
@@ -1877,6 +1890,7 @@
     if (redrawn && again) { scope = again(); parts = F.detailFields(scope, DETAILS).profile; }
     for (const role of Object.keys(parts)) if (!PROFILE_FIRST.includes(role)) fillProfilePart(parts, role, values, scope);
     if (redrawn && again) for (const role of PROFILE_FIRST) fillProfilePart(parts, role, values, scope);
+    fillEmailConfirm(scope, parts, values);
     if (!again) return;
     for (const delay of PROFILE_RECHECK_MS) {
       setTimeout(() => {
@@ -1900,7 +1914,7 @@
   }
 
   function fillCode(field, code) {
-    const boxes = F.codeBoxes(field, controlsFor(field), (control) => usable(control)).map(codeControl);
+    const boxes = F.codeBoxes(field, controlsFor(field), (control) => usable(control), labelOf).map(codeControl);
     if (boxes.length && boxes.every(Boolean) && boxes.length === code.value.length) {
       boxes.forEach((box, index) => setValue(box, code.value[index]));
     } else {
@@ -2630,7 +2644,7 @@
   async function capture(inputs, controls) {
     if (capturing) return;
     notePasswords(inputs[0]);
-    const login = F.pickCaptureFields(inputs, seenField, { allowPasswordOnly: true, secret });
+    const login = F.pickCaptureFields(inputs, seenField, { allowPasswordOnly: true, secret, labelOf });
     if (!login) {
       if (controls) await captureDetails(controls);
       return;
@@ -2687,7 +2701,7 @@
    * still be saved under the right name. Needs a real user gesture, like a capture.
    */
   function rememberStep(inputs) {
-    const name = F.pickUsernameStep(inputs, seenField, { secret });
+    const name = F.pickUsernameStep(inputs, seenField, { secret, labelOf });
     if (!name || name === lastStep || navigator.userActivation?.isActive !== true) return;
     lastStep = name;
     void send({ action: "remember_username", username: name });
@@ -2754,8 +2768,10 @@
       if (login) {
         frameField = target;
         const pair = F.pairFields(target, inputs, CLASSIFY);
+        // A password this frame would hold back (http: form, a text box) is never asked for.
+        const want = pair.password && !fillTargets(target).withheld ? "both" : "username";
         void send({ action: "frame_field", detail: "login", quiet: login === "username-step" && !force, force,
-          want: pair.password ? "both" : "username", rect: box, nonce });
+          want, rect: box, nonce });
         return true;
       }
       const detail = F.detailKind(target, controlsFor(target), DETAILS);

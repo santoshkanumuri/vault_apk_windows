@@ -764,3 +764,21 @@ test("autocomplete sections, cardholder name parts and confirm boxes are told ap
   assert.equal(F.isConfirmField(input("text", {}), () => "Re-enter card number"), true);
   assert.equal(F.isConfirmField(input("text", { name: "cardnumber" })), false);
 });
+
+test("a month picker is the card's expiry by cc-exp or its words, never a birth month", () => {
+  assert.equal(F.cardRoleOf(input("month", { autocomplete: "cc-exp" })), "exp");
+  assert.equal(F.cardRoleOf(input("month", { name: "card_expiry" })), "exp");
+  assert.equal(F.cardRoleOf(input("month", { name: "birth_month" })), null);
+  assert.equal(F.cardRoleOf(input("month", { autocomplete: "bday" })), null);
+  const number = input("text", { autocomplete: "cc-number" }, "4111111111111111");
+  const exp = input("month", { autocomplete: "cc-exp" }, "2029-07");
+  assert.equal(F.pickCardCapture([number, exp]).expiry, "07/29");
+});
+
+test("an address form's Confirm email box is listed after the email, a second plain email is not", () => {
+  const email = input("email", { name: "email" });
+  const again = input("email", { name: "email_confirmation" });
+  const other = input("email", { name: "work_email" });
+  assert.deepEqual([...F.detailFields([input("text", { autocomplete: "name" }), email, again, other]).emailConfirm], [again]);
+  assert.deepEqual([...F.detailFields([again, email]).emailConfirm], [], "only after the email box");
+});

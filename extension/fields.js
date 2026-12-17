@@ -413,6 +413,11 @@ var NuvoriFields = (() => {
   function cardRoleOf(input, labelOf) {
     // A masked box is at most the security code (many checkouts mask it), never another card part.
     if (typeOf(input) === "password") return purposes(input).includes("cccsc") || CVV_WORDS.test(fieldText(input, labelOf)) ? "cvv" : null;
+    // A month picker is at most the whole expiry: by its cc-exp purpose or its expiry words, never a birth month.
+    if (typeOf(input) === "month") {
+      if (purposes(input).includes("ccexp")) return "exp";
+      return !explicitPurposes(input).length && EXPIRY_WORDS.test(fieldText(input, labelOf)) ? "exp" : null;
+    }
     if (!TEXT_TYPES.has(typeOf(input)) || typeOf(input) === "email") return null;
     for (const token of purposes(input)) if (CARD_PURPOSES[token]) return CARD_PURPOSES[token];
     if (explicitPurposes(input).length) return null;
@@ -420,7 +425,7 @@ var NuvoriFields = (() => {
     if (!text || NOT_DETAILS.test(text)) return null;
     if (CVV_WORDS.test(text)) return "cvv";
     if (/nameoncard|cardholder|holdername|ccname|ccuname|cardname|cardusername|nameoncc|titulardelatarjeta|nombreenlatarjeta|titulaire|nomsurlacarte|karteninhaber|nomenocartao|intestatario/.test(text)) return "name";
-    if (/expir|expdate|validthru|validtill|validuntil|ccexp|cardexp|mmyy|mmaa|vencimiento|caducidad|ablauf|gultigbis|validade|vencimento|scadenza/.test(text)) {
+    if (EXPIRY_WORDS.test(text)) {
       if (/month|(^|[^m])mm($|[^y])/.test(text) && !/mmyy|year/.test(text)) return "expMonth";
       if (/year|yyyy|(^|[^m])yy$/.test(text) && !/mmyy|month/.test(text)) return "expYear";
       return "exp";
@@ -430,6 +435,7 @@ var NuvoriFields = (() => {
     return null;
   }
 
+  const EXPIRY_WORDS = /expir|expdate|validthru|validtill|validuntil|ccexp|cardexp|mmyy|mmaa|vencimiento|caducidad|ablauf|gultigbis|validade|vencimento|scadenza/;
   const CARD_NUMBER_WORDS = /cardnumber|cardno|ccnumber|ccnum|creditcard|debitcard|cardnum|numerodetarjeta|numerotarjeta|numerodecarte|numerodelacarte|kartennummer|numerodocartao|numerocartao|numerodellacarta|numerocarta|^pan$/;
   const OTHER_CARD_WORDS = /name|holder|type|brand|loyalty|reward|member|library|store|club|pancard|aadhaar|aadhar|insurance|idcard|identity|ration|voter|medicare|health/;
   const CARD_CONFIRM_WORDS = /confirm|reenter|retype|repeat|verify|again/;
@@ -589,7 +595,10 @@ var NuvoriFields = (() => {
       const role = profileRoleOf(input, labelOf);
       if (role && !profile[role]) profile[role] = input;
     }
-    return { card, profile, cardInputs };
+    // "Confirm email" boxes after the email: an address fill types the same email into them.
+    const emailConfirm = profile.email ? seen.slice(seen.indexOf(profile.email) + 1)
+      .filter((input) => !cardInputs.has(input) && profileRoleOf(input, labelOf) === "email" && isConfirmField(input, labelOf)) : [];
+    return { card, profile, cardInputs, emailConfirm };
   }
 
   /**
@@ -696,7 +705,9 @@ var NuvoriFields = (() => {
     if (!card.number.length) return null;
     const digits = card.number.map((input) => String(input.value ?? "")).join("").replace(/[\s-]/g, "");
     if (!luhn(digits)) return null;
-    let expiry = card.exp ? normalizeExpiry(card.exp.value) : "";
+    // A month picker holds "YYYY-MM".
+    const picked = card.exp && typeOf(card.exp) === "month" ? /^(\d{4})-(\d{2})$/.exec(String(card.exp.value ?? "")) : null;
+    let expiry = picked ? normalizeExpiry(`${picked[2]}/${picked[1]}`) : card.exp ? normalizeExpiry(card.exp.value) : "";
     if (!expiry && card.expMonth && card.expYear) {
       const month = String(card.expMonth.value ?? "").trim();
       const year = String(card.expYear.value ?? "").trim();

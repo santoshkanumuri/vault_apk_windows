@@ -2499,3 +2499,86 @@ test("site autocomplete: a field naming a listbox in aria-controls waits for tha
   await settle();
   assert.equal(state.hosts().length, 1, "with the site's list closed, Down opens Nuvori's");
 });
+
+// --- Autofill v2 integration: cross-owner follow-ups ------------------------------------------
+
+test("capture and the account step read field labels: a plain text box labelled Email is the account", async () => {
+  const labelled = (dom, { username }) => { username.type = "text"; username.attrs = { name: "j_id0" }; username.labels = [{ textContent: "Email" }]; };
+  const state = await page({ build: labelled });
+  state.username._value = "jane@example.com";
+  state.password._value = "synthetic-password";
+  await state.submit(true);
+  const capture = state.requests.find((request) => request.action === "capture_submitted_login");
+  assert.equal(capture?.username, "jane@example.com");
+  // An identifier-first page with only that box: the name is remembered for the next page.
+  const step = await page({ build: labelled, before: (dom, { password }) => password.remove() });
+  step.username._value = "jane@example.com";
+  await step.submit(true);
+  assert.deepEqual(step.requests.filter((request) => request.action === "remember_username").map((request) => request.username), ["jane@example.com"]);
+});
+
+test("a code split over boxes known only by their labels (Digit 1-6) gets one digit per box", async () => {
+  const boxes = [];
+  const state = await detailPage((Input) => {
+    for (let index = 1; index <= 6; index++) {
+      const box = new Input("text", { inputmode: "numeric", name: `c${index}` });
+      box.labels = [{ textContent: `Digit ${index}` }];
+      boxes.push(box);
+    }
+    return [...boxes];
+  }, { reply: itemReply("code", { value: "123456", secondsLeft: 20 }) });
+  await pickFirstRow(state, boxes[0]);
+  assert.deepEqual(boxes.map((box) => box.value), ["1", "2", "3", "4", "5", "6"]);
+});
+
+test("frames: a sign-in frame whose form posts over http asks for the username only", async () => {
+  const inFrame = await page({ before: (dom, { context, form }) => {
+    form.attrs.action = "http://example.com/login";
+    context.window.top = {};
+    context.window.parent = { postMessage() {} };
+    context.chrome.runtime.id = "nuvori";
+    context.chrome.runtime.onMessage = { addListener() {} };
+  } });
+  await inFrame.focus(inFrame.username);
+  const report = inFrame.requests.find((message) => message.action === "frame_field");
+  assert.deepEqual([report.detail, report.want], ["login", "username"], "the background never releases a password the frame won't fill");
+});
+
+domTest("dom fill: a field in a role=search block, or a form that posts to a search page, stands alone", () => {
+  const block = domPage(`<div role=search><label for=sc>City</label><input id=sc><label for=sz>ZIP code</label><input id=sz></div>`);
+  block.byId("sc").focus();
+  assert.equal(block.sent.some((message) => message.action === "inline_items"), false, "no address list on a search box");
+  assert.equal(block.fill("profile", ADDRESS()).status, "none");
+  assert.deepEqual(block.values(), { sc: "", sz: "" });
+  // A site that marks its search city box: that box alone, never the rest of the search block.
+  const marked = domPage(`<div role=search><input id=sc autocomplete=address-level2><input id=sz autocomplete=postal-code></div>`);
+  marked.byId("sc").focus();
+  marked.fill("profile", ADDRESS());
+  assert.equal(marked.byId("sz").value, "");
+  const posted = domPage(`<form action="/Search/results"><label for=ci>City</label><input id=ci><label for=z>ZIP code</label><input id=z></form>`);
+  posted.byId("ci").focus();
+  assert.equal(posted.fill("profile", ADDRESS()).status, "none");
+  assert.deepEqual(posted.values(), { ci: "", z: "" });
+});
+
+domTest("dom fill: a month picker marked cc-exp gets the card's expiry", () => {
+  const state = domPage(`<form><label for=n>Card number</label><input id=n autocomplete=cc-number><label for=e>Expires</label><input id=e type=month autocomplete=cc-exp>
+    <label for=b>Birth month</label><input id=b type=month></form>`);
+  state.byId("n").focus();
+  state.fill("card", CARD());
+  assert.deepEqual(state.values(), { n: "4111111111111111", e: "2028-07", b: "" });
+});
+
+domTest("dom fill: a Confirm email box gets the same email, only when the email box holds it", () => {
+  const html = `<form><label for=nm>Full name</label><input id=nm><label for=em>Email</label><input id=em type=email>
+    <label for=em2>Confirm email</label><input id=em2 type=email><label for=z>ZIP code</label><input id=z></form>`;
+  const state = domPage(html);
+  state.byId("nm").focus();
+  state.fill("profile", ADDRESS());
+  assert.deepEqual(state.values(), { nm: "Test Person", em: "test@example.com", em2: "test@example.com", z: "78701-1234" });
+  const typed = domPage(html);
+  typed.byId("em").value = "work@corp.example";
+  typed.byId("nm").focus();
+  typed.fill("profile", ADDRESS());
+  assert.deepEqual([typed.byId("em").value, typed.byId("em2").value], ["work@corp.example", ""], "a different email typed by the user: the confirm box stays empty");
+});
