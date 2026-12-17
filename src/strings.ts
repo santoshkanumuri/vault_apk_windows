@@ -862,7 +862,9 @@ export const vaultSyncScheduleText = {
 
 /** Sync windows on the Sync page, worded as Nuvori for Android words them (`SyncWindowStatusText.kt`). */
 export const syncWindowText = {
-  nextCheck: (time: string) => `Phones check in next at ${time}. Keep Nuvori unlocked here to sync with them.`,
+  /** With "Keep syncing while Nuvori is locked" on, this PC syncs locked too, so no unlock sentence. */
+  nextCheck: (time: string, syncsWhileLocked = false) =>
+    syncsWhileLocked ? `Phones check in next at ${time}.` : `Phones check in next at ${time}. Keep Nuvori unlocked here to sync with them.`,
   /** One name, two joined with "and", or the first and how many others. */
   joinNames: (names: string[]) => names.length <= 1 ? names[0] ?? "" : names.length === 2 ? `${names[0]} and ${names[1]}` : `${names[0]} and ${names.length - 1} other devices`,
   lastCheck: (time: string, phones: string[]) => `Last background check ${time}, ${phones.length === 0 ? "no phone answered" : `reached ${syncWindowText.joinNames(phones)}`}.`,
