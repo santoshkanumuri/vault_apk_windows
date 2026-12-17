@@ -89,6 +89,8 @@ impl IncomingApply {
             crate::item_usage_sync::ENTITY_TYPE => true,
             // A delete is readable but invalid: `validate_payload` sets it aside.
             crate::master_password::ENTITY_TYPE => true,
+            // An unreadable change (a delete too) is stored and ignored, never set aside.
+            crate::password_history_sync::ENTITY_TYPE => true,
             _ => false,
         };
         if !supported {
@@ -109,7 +111,13 @@ impl IncomingApply {
         let payload =
             serde_json::from_slice::<Value>(&plaintext).map_err(|_| ApplyError::InvalidPayload);
         plaintext.zeroize();
-        let payload = with_fallback_title(operation, payload?);
+        // `password-history-v1`: a change that isn't even JSON is stored and ignored like any other
+        // unreadable one (below), so it never holds back its author's later changes.
+        let payload = match payload {
+            Err(_) if operation.entity_type == crate::password_history_sync::ENTITY_TYPE => Value::Null,
+            payload => payload?,
+        };
+        let payload = with_fallback_title(operation, payload);
         validate_payload(operation, &payload)?;
 
         connection.execute_batch(APPLIED_SCHEMA)?;
@@ -196,6 +204,22 @@ impl IncomingApply {
             if changed {
                 crate::sign_ins::notify_changed();
             }
+            return Ok(outcome);
+        }
+
+        if operation.entity_type == crate::password_history_sync::ENTITY_TYPE {
+            // The entity id is an HMAC of the login's id: checked here, with the key. An unreadable change
+            // (a delete, another login's id, a payload the rules refuse) is applied without effect: set
+            // aside, it would hold back every later change of its author.
+            let read = (operation.kind == ChangeKind::Upsert)
+                .then(|| crate::password_history_sync::parse_payload(&payload, &operation.entity_id, content_key))
+                .flatten();
+            let outcome = match read {
+                Some((entry_id, history)) => apply_password_history(&transaction, operation, &entry_id, &history)?,
+                None => ApplyOutcome::Applied,
+            };
+            mark_applied(&transaction, operation, outcome)?;
+            transaction.commit()?;
             return Ok(outcome);
         }
 
@@ -599,6 +623,46 @@ fn apply_sign_in_method(
     Ok((ApplyOutcome::Applied, changed))
 }
 
+/// `password-history-v1`: the incoming list merges into this PC's (`password_history_sync::merge`), whatever
+/// the order of the changes, so there is never a conflict. The record keeps the merge of both versions;
+/// the list does not wait to be written: it came from the group. A login this PC doesn't have keeps no
+/// list (`password_history_sync::store_received`).
+fn apply_password_history(
+    transaction: &Transaction<'_>,
+    operation: &ChangeRecord,
+    entry_id: &str,
+    history: &crate::password_history_sync::History,
+) -> Result<ApplyOutcome, ApplyError> {
+    let record: Option<(RecordVersion, i64)> = transaction
+        .query_row(
+            "SELECT record_version_json, revision FROM vault_records WHERE entity_type = ?1 AND entity_id = ?2",
+            params![operation.entity_type, operation.entity_id],
+            |row| Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?)),
+        )
+        .optional()?
+        .map(|(json, revision)| serde_json::from_str::<RecordVersion>(&json).map(|version| (version, revision)))
+        .transpose()?;
+    let relation = record.as_ref().map(|(version, _)| operation.record_version.relation_to(version));
+    if matches!(relation, Some(VersionRelation::Before | VersionRelation::Equal)) {
+        return Ok(ApplyOutcome::Obsolete);
+    }
+    let dominates = relation.is_none_or(|relation| relation == VersionRelation::After);
+    let merged = record.as_ref().map_or_else(|| operation.record_version.clone(), |(version, _)| version.merged(&operation.record_version));
+    let revision = record.as_ref().map_or(0, |(_, revision)| *revision).max(to_i64(operation.base_revision)?);
+    let next_revision = revision.checked_add(1).ok_or(ApplyError::IntegerOverflow)?;
+    transaction.execute(
+        "INSERT INTO vault_records (entity_type, entity_id, payload_ciphertext, revision, record_version_json)
+         VALUES (?1, ?2, ?3, ?4, ?5)
+         ON CONFLICT(entity_type, entity_id) DO UPDATE SET payload_ciphertext =
+             CASE WHEN ?6 THEN excluded.payload_ciphertext ELSE vault_records.payload_ciphertext END,
+             revision = excluded.revision, record_version_json = excluded.record_version_json",
+        params![operation.entity_type, operation.entity_id, operation.payload_ciphertext, next_revision,
+            serde_json::to_string(&merged)?, dominates],
+    )?;
+    crate::password_history_sync::store_received(transaction, entry_id, history, local_now())?;
+    Ok(ApplyOutcome::Applied)
+}
+
 /// Materializes an operation that wins, then closes every open conflict for the record whose
 /// two versions it includes (Android resolves conflicts the same way).
 pub(crate) fn materialize_checked(
@@ -607,6 +671,19 @@ pub(crate) fn materialize_checked(
     payload: &Value,
     content_key: &[u8],
     blobs: Option<&PhotoBlobs>,
+) -> Result<(), ApplyError> {
+    materialize_checked_by(transaction, operation, payload, content_key, blobs, false)
+}
+
+/// [materialize_checked]. `written_here`: this PC signed the operation a moment ago (a conflict it
+/// resolved, `conflicts.rs`), so a password it replaces is kept as any edit here keeps it, and syncs.
+pub(crate) fn materialize_checked_by(
+    transaction: &Transaction<'_>,
+    operation: &ChangeRecord,
+    payload: &Value,
+    content_key: &[u8],
+    blobs: Option<&PhotoBlobs>,
+    written_here: bool,
 ) -> Result<(), ApplyError> {
     let payload = &with_fallback_title(operation, payload.clone());
     validate_payload(operation, payload)?;
@@ -666,7 +743,7 @@ pub(crate) fn materialize_checked(
             Some(_) => {}
         }
     }
-    materialize(transaction, operation, payload, photo.as_deref().map(Vec::as_slice), record_only)?;
+    materialize(transaction, operation, payload, photo.as_deref().map(Vec::as_slice), record_only, written_here)?;
     resolve_dominated_conflicts(transaction, operation)
 }
 
@@ -1018,6 +1095,11 @@ pub(crate) fn clear_authenticator_links(connection: &Connection, id: &str) -> ru
 }
 
 fn validate_payload(operation: &ChangeRecord, payload: &Value) -> Result<(), ApplyError> {
+    if operation.entity_type == crate::password_history_sync::ENTITY_TYPE {
+        // `password-history-v1`: always an upsert, checked in full, with the id, in
+        // `IncomingApply::apply_with_appearance`. An unreadable one is stored and ignored.
+        return Ok(());
+    }
     if operation.entity_type == crate::master_password::ENTITY_TYPE {
         // `master-password-v1`: a check under the vault ID or a switch under the author's own device
         // ID, always an upsert. Whether a check's author was the managing device is decided on read.
@@ -1242,6 +1324,7 @@ fn materialize(
     payload: &Value,
     photo_bytes: Option<&[u8]>,
     record_only: bool,
+    written_here: bool,
 ) -> Result<(), ApplyError> {
     let version_json = serde_json::to_string(&operation.record_version)?;
     match operation.kind {
@@ -1372,8 +1455,15 @@ fn materialize(
                         params![operation.entity_id, serde_json::to_string(entry)?],
                     )?;
                 } else {
-                    // This PC keeps the password that a paired device replaced (local_recovery.rs).
-                    crate::local_recovery::note_entry_write(transaction, &operation.entity_id, entry, local_now())?;
+                    // This PC keeps the password that a paired device replaced (local_recovery.rs), at
+                    // the time of that change: a clear made after it on any device then removes it.
+                    // This PC's own change (a conflict it resolved) keeps it as any edit here does.
+                    if written_here {
+                        crate::local_recovery::note_local_entry_write(transaction, &operation.entity_id, entry, local_now())?;
+                    } else {
+                        let replaced_at = crate::password_history_sync::millis(&operation.occurred_at_utc).unwrap_or_else(local_now);
+                        crate::local_recovery::note_entry_write(transaction, &operation.entity_id, entry, replaced_at)?;
+                    }
                     transaction.execute(
                     "INSERT INTO local_entries (id, type, data_json, updated_at)
                      VALUES (?1, ?2, ?3, ?4)
@@ -2996,5 +3086,49 @@ mod tests {
         note["type"] = "PASSWORD".into();
         assert_eq!(apply(&mut connection, "code-2", ChangeKind::Upsert, json!({"entry": note, "groupIds": []})), ApplyOutcome::Applied);
         assert_eq!((linked(&connection, "login-2"), linked(&connection, "login-3")), (String::new(), String::new()));
+    }
+
+    /// `password-history-v1`: a change the rules can't read is applied without effect, so it never holds
+    /// back its author's later changes; a list of a login this PC doesn't have keeps nothing.
+    #[test]
+    fn an_unreadable_previous_passwords_change_is_stored_and_ignored() {
+        use crate::password_history_sync::{self as history, History};
+        let mut connection = connection();
+        let signer = SigningKey::from_bytes(&[21; 32]);
+        let mut previous = GENESIS_HASH.to_owned();
+        let mut sequence = 0;
+        let mut apply = |connection: &mut Connection, entity_id: &str, kind: ChangeKind, plaintext: &[u8]| {
+            sequence += 1;
+            let mutation = format!("history-{sequence}");
+            let encrypted = payload::encrypt(&CONTENT_KEY, history::ENTITY_TYPE, "vault-a", &mutation, entity_id, plaintext).unwrap();
+            let operation = ChangeRecord::create_signed_with(
+                "vault-a", "device-b", sequence, &previous, &mutation, history::ENTITY_TYPE, entity_id, kind, 0,
+                RecordVersion::from_entries([("device-b", sequence)]), "2026-09-26T12:00:00Z",
+                encrypted.ciphertext, encrypted.nonce, |bytes| Ok::<_, ()>(signer.sign(bytes).to_bytes()),
+            )
+            .unwrap();
+            previous = operation.hash.clone();
+            insert_persisted(connection, &operation);
+            IncomingApply::apply(connection, &operation, &CONTENT_KEY).unwrap()
+        };
+        let list = History { cleared_at: 0, passwords: vec![crate::local_recovery::PreviousPassword { password: "old".into(), replaced_at: 5 }] };
+        let body = serde_json::to_vec(&history::payload_json("login-a", &list)).unwrap();
+        let id = history::entity_id(&CONTENT_KEY, "login-a");
+        assert_eq!(apply(&mut connection, &id, ChangeKind::Delete, &body), ApplyOutcome::Applied, "a delete");
+        assert_eq!(apply(&mut connection, &id, ChangeKind::Upsert, b"not json"), ApplyOutcome::Applied, "not JSON");
+        assert_eq!(apply(&mut connection, &history::entity_id(&CONTENT_KEY, "login-b"), ChangeKind::Upsert, &body),
+            ApplyOutcome::Applied, "another login's id");
+        assert_eq!(apply(&mut connection, &id, ChangeKind::Upsert, br#"{"passwordHistory":{"entryId":"login-a","clearedAt":-1,"passwords":[]}}"#),
+            ApplyOutcome::Applied, "a value the rules refuse");
+        assert_eq!(apply(&mut connection, &id, ChangeKind::Upsert, &body), ApplyOutcome::Applied, "readable");
+        assert!(crate::local_recovery::previous_passwords(&connection, "login-a").unwrap().is_empty(), "login-a is not on this PC");
+        connection
+            .execute("INSERT INTO local_entries (id, type, data_json, updated_at) VALUES ('login-a', 'PASSWORD', '{}', 0)", [])
+            .unwrap();
+        let later = History { cleared_at: 0, passwords: vec![crate::local_recovery::PreviousPassword { password: "older".into(), replaced_at: 6 }] };
+        let body = serde_json::to_vec(&history::payload_json("login-a", &later)).unwrap();
+        assert_eq!(apply(&mut connection, &id, ChangeKind::Upsert, &body), ApplyOutcome::Applied);
+        let kept = crate::local_recovery::previous_passwords(&connection, "login-a").unwrap();
+        assert_eq!(kept.iter().map(|old| old.password.as_str()).collect::<Vec<_>>(), ["older"]);
     }
 }

@@ -2949,7 +2949,7 @@ impl UnlockedVault {
         let payload = serde_json::json!({"entry": entry, "groupIds": group_ids});
         let history_entry = entry.clone();
         self.write_change("entry", &id, ChangeKind::Upsert, payload, |transaction| {
-            crate::local_recovery::note_entry_write(transaction, &id, &history_entry, now)?;
+            crate::local_recovery::note_local_entry_write(transaction, &id, &history_entry, now)?;
             transaction.execute(
                 "INSERT INTO local_entries (id, type, data_json, updated_at) VALUES (?1, ?2, ?3, ?4)
                  ON CONFLICT(id) DO UPDATE SET type = excluded.type, data_json = excluded.data_json, updated_at = excluded.updated_at",
@@ -3092,7 +3092,8 @@ impl UnlockedVault {
         crate::password_import::save(self, rows, export, choices)
     }
 
-    // Previous passwords and Recently deleted: this PC only (local_recovery.rs).
+    // Previous passwords (synced, password_history_sync.rs) and Recently deleted (this PC only):
+    // local_recovery.rs.
 
     pub fn previous_passwords(&self, entry_id: &str) -> Result<Vec<crate::local_recovery::PreviousPassword>, VaultError> {
         Ok(crate::local_recovery::previous_passwords(&self.connection, entry_id)?)

@@ -193,9 +193,10 @@ pub fn keep_set(changes: &[HeldChange], records: &[RecordRef], tombstones: &[Tom
             if let Some(winner) = last_writer(&group) {
                 kept.insert(winner.hash.clone());
             }
-        } else if entity_type == crate::sign_in_sync::ENTITY_TYPE {
+        } else if entity_type == crate::sign_in_sync::ENTITY_TYPE || entity_type == crate::password_history_sync::ENTITY_TYPE {
             // Merged, never a conflict: every change no other change of the entity includes, upserts
-            // and deletes, so a joiner can merge them again (`sign_in_sync::snapshot_choices`).
+            // and deletes, so a joiner can merge them again (`sign_in_sync::snapshot_choices`,
+            // `password_history_sync::snapshot_choices`).
             kept.extend(
                 group
                     .iter()

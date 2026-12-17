@@ -174,7 +174,7 @@ function UseCountLine({ id }: { id: string }) {
 
 /**
  * Earlier passwords of a login, newest first (up to 10). This PC keeps them when the password
- * changes here or on a paired device. They are not synced.
+ * changes here or on a paired device, and they sync with the group (`password_history_sync.rs`).
  */
 function PreviousPasswords({ entryId, updatedAt }: { entryId: string; updatedAt: number }) {
   const confirm = useConfirm();
@@ -190,7 +190,10 @@ function PreviousPasswords({ entryId, updatedAt }: { entryId: string; updatedAt:
   if (list.length === 0) return null;
 
   const clear = async () => {
-    if (!(await confirm({ title: codeText.clearPreviousPasswords, message: codeText.thisPcForgetsTheEarlierPasswords, confirmLabel: strings.clear, danger: true }))) return;
+    if (!(await confirm({ title: codeText.clearPreviousPasswords, message: <>
+      <span style={{ display: "block" }}>{codeText.forgetPreviousPasswordsMessage}</span>
+      <span className="field-hint" style={{ display: "block", marginTop: "var(--s2)" }}>{codeText.previousPasswordsCopiesNote}</span>
+    </>, confirmLabel: strings.clear, danger: true }))) return;
     try {
       await api.clearPreviousPasswords(entryId);
       setList([]);
@@ -212,7 +215,7 @@ function PreviousPasswords({ entryId, updatedAt }: { entryId: string; updatedAt:
           <DetailField key={`${item.replacedAt}-${index}`} label={codeText.replaced(relativeTime(item.replacedAt, now))} value={item.password} secret mono />
         ))}
         <div className="previous-passwords-footer">
-          <span className="detail-meta">{strings.keptOnThisPcOnlyUp}</span>
+          <span className="detail-meta">{strings.previousPasswordsNote}</span>
           <Button variant="ghost" size="sm" icon={Trash2} onClick={() => void clear()}>{strings.clear}</Button>
         </div>
       </>}
