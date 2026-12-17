@@ -278,6 +278,7 @@
 [data-tone="warning"]{--c:var(--w-c);--t:var(--w-t);--a:var(--w-a)}
 [data-tone="error"]{--c:var(--e-c);--t:var(--e-t);--a:var(--e-a)}
 [data-tone="neutral"]{--c:var(--surface2);--t:var(--text);--a:var(--muted)}
+.sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;border:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
 .spin{animation:nv-spin 900ms linear infinite}@keyframes nv-spin{to{transform:rotate(360deg)}}
 .foot{display:flex;align-items:center;border-top:1px solid var(--hairline);padding:4px}
 .link,.btn{all:unset;box-sizing:border-box;font:inherit;cursor:pointer}
@@ -383,8 +384,13 @@
     const root = host.attachShadow({ mode: "closed" });
     const style = DOM.createElement.call(doc, "style");
     style.textContent = STYLE;
-    const frame = el("div", { class: "nv", "data-theme": "system", role: "presentation" });
-    root.append(style, frame);
+    // English UI: left to right even on a right-to-left page (the host's all:initial keeps `direction`).
+    const frame = el("div", { class: "nv", "data-theme": "system", role: "presentation", dir: "ltr" });
+    // One polite live region per surface, there from the start: a region added together with its
+    // text is often not read out. say() fills it a moment after the surface changes.
+    const live = el("div", { class: "sr", role: "status", "aria-live": "polite" });
+    let sayTimer = 0;
+    root.append(style, frame, live);
     let placement = "";
     let shownAt = Infinity;
     let focusEnteredAt = Infinity;
@@ -507,6 +513,12 @@
         shownAt = now();
       },
       resetActivation() { shownAt = now(); },
+      /** Tells screen readers what the surface now shows ("2 saved logins for example.com…"). */
+      say(text) {
+        clearTimeout(sayTimer);
+        live.textContent = "";
+        sayTimer = setTimeout(() => { if (shown) live.textContent = String(text || ""); }, 150);
+      },
       /** Something else may now cover us (a popover, dialog or fullscreen change): wait for a fresh report. */
       invalidate() {
         if (!shown) return;
@@ -546,6 +558,8 @@
       },
       hide() {
         if (!shown) return;
+        clearTimeout(sayTimer);
+        live.textContent = "";
         painters.delete(paint);
         shown = false;
         shownAt = Infinity;
@@ -875,15 +889,26 @@
     dropdown.surface = surface;
   }
 
+  /**
+   * Puts new content in the open list. New rows or buttons under the pointer need their own
+   * 400 ms, as a newly shown list does: "Checking Nuvori…" turning into accounts, or a frame
+   * asking for its list again, must not make a click aimed at the old content choose a login.
+   */
+  function setBody(...nodes) {
+    dropdown.body.replaceChildren(...nodes);
+    if (dropdown.surface?.shown) dropdown.surface.resetActivation();
+  }
+
   function renderState(tone, text, action) {
     const box = el("div", { class: "state", "data-tone": tone, role: "status" }, icon(tone === "warning" ? "lock" : TONE_ICON[tone], tone === "progress" ? "spin" : ""));
     const copy = el("div", {}, el("div", { text }));
     if (action) copy.append(action);
     box.append(copy);
+    dropdown.stateText = { text, action: Boolean(action) };
     dropdown.options = [];
     dropdown.accounts = [];
     dropdown.active = -1;
-    dropdown.body.replaceChildren(box);
+    setBody(box);
   }
 
   function renderAccounts(accounts) {
@@ -910,7 +935,7 @@
       return option;
     });
     dropdown.active = -1;
-    dropdown.body.replaceChildren(list);
+    setBody(list);
   }
 
   /**
@@ -994,7 +1019,7 @@
       return option;
     });
     dropdown.active = -1;
-    dropdown.body.replaceChildren(list);
+    setBody(list);
   }
 
   function renderResponse(response) {
@@ -1084,12 +1109,13 @@
       dropdown.active = -1;
       if (found.length) list.replaceChildren(...dropdown.options);
       else list.replaceChildren(el("li", { class: "empty", text: "No login matches." }));
+      if (dropdown.surface?.shown) dropdown.surface.resetActivation();
     };
     on(input, "input", draw);
     draw();
     dropdown.every = true;
     dropdown.search = input;
-    dropdown.body.replaceChildren(box, list);
+    setBody(box, list);
     position();
     input.focus({ preventScroll: true });
   }
@@ -1115,7 +1141,7 @@
     dropdown.accounts = [];
     dropdown.active = -1;
     dropdown.search = null;
-    dropdown.body.replaceChildren(box);
+    setBody(box);
     position();
     fill.focus({ preventScroll: true });
   }
@@ -1134,6 +1160,33 @@
     return button;
   }
 
+  /**
+   * The list's keyboard stops, in order: the rows as one stop (the highlighted row, else the
+   * first), then every visible button (Unlock Nuvori, Setup help, Don't suggest on this site).
+   */
+  function panelStops() {
+    const stops = [];
+    const walk = (node) => {
+      for (const child of [...(node.children || [])]) {
+        if (child.getAttribute("hidden") !== null) continue;
+        if (child.getAttribute("role") === "listbox") {
+          const row = dropdown.options[Math.max(dropdown.active, 0)];
+          if (row) stops.push(row);
+        } else if (["BUTTON", "INPUT"].includes(child.tagName)) stops.push(child);
+        else walk(child);
+      }
+    };
+    if (dropdown.panel) walk(dropdown.panel);
+    return stops;
+  }
+
+  function focusStop(stop) {
+    const row = dropdown.options.indexOf(stop);
+    if (row >= 0) { highlight(row, true); return; }
+    highlight(-1, false);
+    stop.focus({ preventScroll: true });
+  }
+
   function highlight(index, focus) {
     dropdown.options.forEach((option, position) => option.setAttribute("aria-selected", String(position === index)));
     dropdown.active = index;
@@ -1148,15 +1201,65 @@
     return { left, top, width: target.rect.width, height: target.rect.height, right: left + target.rect.width, bottom: top + target.rect.height };
   }
 
+  const LIST_GAP = 4;
+  const LIST_MARGIN = 8;
+  const LIST_MIN_HEIGHT = 120;
+  /**
+   * Where the list goes (F.placeDropdown), never over its own field: when neither side has room
+   * for the whole list, it takes the roomier side with a `maxHeight` that fits there (the rows
+   * scroll). On a right-to-left field it lines up with the field's right edge.
+   */
+  function placeList(rect, height, view, rtl = false) {
+    const place = F.placeDropdown(rect, { height }, view, { gap: LIST_GAP, margin: LIST_MARGIN });
+    const left = rtl ? Math.round(Math.min(Math.max(rect.right - place.width, LIST_MARGIN), Math.max(LIST_MARGIN, view.width - place.width - LIST_MARGIN))) : place.left;
+    const covers = place.top < rect.bottom && place.top + height > rect.top;
+    if (!covers) return { ...place, left, maxHeight: 0 };
+    const below = view.height - rect.bottom - LIST_GAP - LIST_MARGIN;
+    const above = rect.top - LIST_GAP - LIST_MARGIN;
+    const placement = below >= above ? "below" : "above";
+    const maxHeight = Math.max(LIST_MIN_HEIGHT, Math.floor(placement === "below" ? below : above));
+    const shown = Math.min(height, maxHeight);
+    let top = placement === "below" ? rect.bottom + LIST_GAP : rect.top - LIST_GAP - shown;
+    top = Math.min(Math.max(top, LIST_MARGIN), Math.max(LIST_MARGIN, view.height - shown - LIST_MARGIN));
+    return { ...place, left, top: Math.round(top), placement, maxHeight };
+  }
+
   function position() {
     const field = dropdown.field;
     if (!dropdown.open || !field) return;
     const view = viewport();
     const rect = dropdown.frameTarget ? frameFieldRect(dropdown.frameTarget) : field.getBoundingClientRect();
     if (!field.isConnected || !F.boxIsUsable(rect, view) || rect.bottom < 0 || rect.top > view.height) { closeDropdown(); return; }
-    const height = dropdown.panel.getBoundingClientRect?.().height || 160;
-    const place = F.placeDropdown(rect, { height }, view);
+    // The list's whole height, also while a max-height cuts it (scrollHeight), plus its border.
+    const panel = dropdown.panel;
+    const height = (panel.scrollHeight ? panel.scrollHeight + 2 : panel.getBoundingClientRect?.().height) || 160;
+    const rtl = !dropdown.frameTarget && getComputedStyle(field).direction === "rtl";
+    const place = placeList(rect, height, view, rtl);
+    panel.style.maxHeight = place.maxHeight ? `${place.maxHeight}px` : "";
     dropdown.surface.place(`top:${place.top}px !important;left:${place.left}px !important;width:${place.width}px !important;`, place);
+  }
+
+  /** The element's parent, or the host of the shadow root it is the top of. */
+  const parentOrHost = (node) => DOM.parentElement.call(node) || (rootOf(node) instanceof ShadowRoot ? rootOf(node).host : null);
+  /**
+   * A field scrolled out of a scrolling box (a dialog's body, a side panel) can still be inside
+   * the window, but hidden: its list would point at nothing, over other content. Checked on scroll.
+   */
+  function closeIfScrolledAway() {
+    if (!dropdown.open || !dropdown.field?.isConnected) return;
+    const node = dropdown.frameTarget ? dropdown.frameTarget.element : dropdown.field;
+    const rect = dropdown.frameTarget ? frameFieldRect(dropdown.frameTarget) : node.getBoundingClientRect();
+    const x = rect.left + rect.width / 2;
+    const y = rect.top + rect.height / 2;
+    for (let child = node, parent = parentOrHost(node), depth = 0; parent && depth < 32; child = parent, parent = parentOrHost(parent), depth++) {
+      // A fixed box (a sign-in dialog) is not clipped by the boxes it sits in.
+      if (getComputedStyle(child).position === "fixed") return;
+      if (parent === docRoot() || parent === DOM.body.call(doc)) continue;
+      const overflow = String(getComputedStyle(parent).overflow || "visible");
+      if (overflow.split(/\s+/).every((value) => value === "visible")) continue;
+      const box = parent.getBoundingClientRect();
+      if (x < box.left || x > box.right || y < box.top || y > box.bottom) { closeDropdown(); return; }
+    }
   }
 
   function track() {
@@ -1175,12 +1278,32 @@
     else dropdown.showAll.setAttribute("hidden", "");
     if (dropdown.kind === "login" && CROSS_SITE_LISTS) dropdown.searchAll.removeAttribute("hidden");
     else dropdown.searchAll.setAttribute("hidden", "");
+    dropdown.panel.setAttribute("aria-label", `Nuvori ${(dropdown.kind === "login" ? "saved logins" : KINDS[dropdown.kind].label).toLowerCase()}`);
     render();
     dropdown.surface.show();
+    dropdown.surface.say(listSummary());
     if (!dropdown.open) {
       dropdown.open = true;
+      if (!dropdown.frameTarget) watchSiteList(field);
       track();
     } else position();
+  }
+
+  const ROW_NAMES = { login: ["saved login", "saved logins"], card: ["saved card", "saved cards"], profile: ["saved address", "saved addresses"],
+    code: ["authenticator code", "authenticator codes"], generate: ["strong password offer", "strong password offers"] };
+  /** What a screen reader says when the list opens or changes. */
+  function listSummary() {
+    const host = dropdown.frameTarget?.host || location.host;
+    const count = dropdown.options.length;
+    if (dropdown.kind === "generate" && count) return "Nuvori: use a strong password? Press Down arrow to choose.";
+    if (count) {
+      const [one, many] = ROW_NAMES[dropdown.kind] || ROW_NAMES.login;
+      return `Nuvori: ${count} ${count === 1 ? one : many} for ${host}. Press Down arrow to choose.`;
+    }
+    const state = dropdown.stateText || { text: "", action: false };
+    const text = String(state.text || "").trim();
+    const sentence = !text ? "Nuvori." : /[.?!…]$/.test(text) ? `Nuvori: ${text}` : `Nuvori: ${text}.`;
+    return state.action || panelStops().length > 1 ? `${sentence} Press Down arrow to reach its buttons.` : sentence;
   }
 
   function closeDropdown({ refocus = false } = {}) {
@@ -1190,12 +1313,92 @@
     if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(dropdown.frame);
     const wasOpen = dropdown.open;
     dropdown.open = false;
+    siteWatch?.disconnect();
+    siteWatch = null;
     dropdown.options = [];
     dropdown.active = -1;
     dropdown.search = null;
     dropdown.every = false;
     dropdown.surface?.hide();
     if (refocus && wasOpen && dropdown.field?.isConnected) dropdown.field.focus({ preventScroll: true });
+  }
+
+  // ---------------------------------------------------------------------------
+  // The site's own suggestions come first. An address autocomplete (Google Places, Loqate), a
+  // search box's list or a <datalist> belongs to the site: Nuvori's list never opens over it by
+  // itself, and never takes the arrow keys while the site's list is open.
+
+  const attrOf = (node, name) => String(DOM.getAttribute.call(node, name) ?? "").trim().toLowerCase();
+  const POPUP_ROLES = ["listbox", "menu", "grid", "tree", "option", "menuitem"];
+  /** The field, and an ARIA 1.1 combobox wrapper around it (two levels up at most). */
+  function comboNodes(field) {
+    const nodes = [field];
+    for (let node = DOM.parentElement.call(field), depth = 0; node && depth < 2; node = DOM.parentElement.call(node), depth++) {
+      if (attrOf(node, "role") === "combobox") nodes.push(node);
+    }
+    return nodes;
+  }
+  /** The site's list elements that `node` names in aria-controls or aria-owns. */
+  function popupsOf(node) {
+    const root = rootOf(node);
+    const ids = `${attrOf(node, "aria-controls")} ${attrOf(node, "aria-owns")}`.split(/\s+/).filter(Boolean).slice(0, 4);
+    const found = [];
+    for (const id of ids) {
+      let target = null;
+      try {
+        target = root === doc ? Document.prototype.getElementById.call(doc, id)
+          : DocumentFragment.prototype.getElementById?.call(root, id) ?? null;
+      } catch { target = null; }
+      if (target instanceof Element && POPUP_ROLES.includes(attrOf(target, "role"))) found.push(target);
+    }
+    return found;
+  }
+  /** Whether the site offers its own suggestions on this field. */
+  function siteHasPopup(field) {
+    if (DOM.getAttribute.call(field, "list") !== null) return true;
+    return comboNodes(field).some((node) => attrOf(node, "role") === "combobox" ||
+      ["list", "both"].includes(attrOf(node, "aria-autocomplete")) ||
+      ["listbox", "true", "menu", "grid", "tree"].includes(attrOf(node, "aria-haspopup")) ||
+      popupsOf(node).length > 0);
+  }
+  /**
+   * Whether the site's own list is open for this field: it says so (aria-expanded), a list it
+   * controls is showing, or a list sits right under the field. A <datalist> is drawn by the
+   * browser, out of sight of the page, so it always counts as open.
+   */
+  function siteListOpen(field) {
+    if (DOM.getAttribute.call(field, "list") !== null) return true;
+    const nodes = comboNodes(field);
+    if (nodes.some((node) => attrOf(node, "aria-expanded") === "true")) return true;
+    if (nodes.some((node) => popupsOf(node).some((list) => (list.getBoundingClientRect().height || 0) >= 4))) return true;
+    const rect = field.getBoundingClientRect();
+    if (!(rect.width > 0)) return false;
+    const hit = elementAt(rootOf(field), rect.left + Math.min(rect.width / 2, 40), rect.bottom + 6);
+    if (!(hit instanceof Element) || ours(hit) || hit === field) return false;
+    // Up to the first element that also holds the field: a sign-in form inside a site's menu is not a list.
+    for (let node = hit, depth = 0; node && depth < 8; node = DOM.parentElement.call(node), depth++) {
+      if (Node.prototype.contains.call(node, field)) break;
+      if (POPUP_ROLES.includes(attrOf(node, "role"))) return true;
+    }
+    return false;
+  }
+  /**
+   * The list opens by itself when a field gains focus only while the field is empty and the site
+   * has no suggestions of its own there. A filled field (typed, filled by Nuvori, or tabbed
+   * through after a fill) opens it on a click while it has focus, or on the Down key.
+   */
+  const opensOnFocus = (field) => String(field.value ?? "") === "" && !siteHasPopup(field) && !siteListOpen(field);
+  /** A page field (not a frame) whose site list is open now: Nuvori's list stays closed. */
+  const siteFirst = (field) => !dropdown.frameTarget && isInput(field) && siteListOpen(field);
+
+  // While Nuvori's list is open, the site opening its own list for the field closes Nuvori's.
+  let siteWatch = null;
+  function watchSiteList(field) {
+    siteWatch?.disconnect();
+    siteWatch = null;
+    if (!isInput(field) || typeof MutationObserver !== "function") return;
+    siteWatch = new MutationObserver(() => { if (dropdown.open && dropdown.field === field && siteListOpen(field)) closeDropdown(); });
+    for (const node of comboNodes(field)) siteWatch.observe(node, { attributes: true, attributeFilter: ["aria-expanded"] });
   }
 
   async function openFor(field, { force = false } = {}) {
@@ -1218,7 +1421,7 @@
     const request = ++dropdown.requestId;
     clearTimeout(dropdown.loadingTimer);
     dropdown.loadingTimer = setTimeout(() => {
-      if (!quiet && request === dropdown.requestId && focusedField === field) showDropdown(field, () => renderState("progress", "Checking Nuvori…"));
+      if (!quiet && request === dropdown.requestId && focusedField === field && !siteFirst(field)) showDropdown(field, () => renderState("progress", "Checking Nuvori…"));
     }, LOADING_DELAY_MS);
     const response = await send({ action: "inline_query" });
     clearTimeout(dropdown.loadingTimer);
@@ -1226,6 +1429,7 @@
     if (!force && focusedField !== field) return;
     if (["light", "dark", "system"].includes(response?.theme)) theme = response.theme;
     if (response?.status === "disabled") { suggestionsOff = true; closeDropdown(); return; }
+    if (siteFirst(field)) { closeDropdown(); return; }
     // Nothing to offer is not worth a popup. An identifier-first page stays quiet in every state;
     // a sign-in form stays quiet when no login is saved, until the user asks (click or the Down key).
     const hasAccounts = response?.status === "ok" && response.accounts?.length > 0;
@@ -1283,6 +1487,7 @@
     if (!force && focusedField !== field) return;
     if (["light", "dark", "system"].includes(response?.theme)) theme = response.theme;
     if (response?.status === "disabled" || response?.status === "unsupported") { closeDropdown(); return; }
+    if (siteFirst(field)) { closeDropdown(); return; }
     const hasItems = response?.status === "ok" && response.items?.length > 0;
     if (!hasItems && (quiet || (kind === "card" && response?.status === "ok"))) { closeDropdown(); return; }
     dropdown.kind = kind;
@@ -1538,7 +1743,7 @@
     if (!force && focusedField !== field) return;
     if (["light", "dark", "system"].includes(response?.theme)) theme = response.theme;
     if (response?.status === "disabled") { suggestionsOff = true; closeDropdown(); return; }
-    if (response?.status !== "ok") { closeDropdown(); return; }
+    if (response?.status !== "ok" || siteFirst(field)) { closeDropdown(); return; }
     dropdown.kind = "generate";
     showDropdown(field, renderGenerate);
   }
@@ -1559,7 +1764,7 @@
     dropdown.accounts = [];
     dropdown.options = [option];
     dropdown.active = -1;
-    dropdown.body.replaceChildren(el("ul", { class: "list", role: "listbox", "aria-label": KINDS.generate.label }, option));
+    setBody(el("ul", { class: "list", role: "listbox", "aria-label": KINDS.generate.label }, option));
   }
 
   async function useGenerated() {
@@ -1601,7 +1806,8 @@
 
   function onListKey(event) {
     if (!event.isTrusted) return;
-    if (DOM.matches.call(eventTarget(event), ".reminder") && ["Enter", " "].includes(event.key)) return;
+    // Enter or Space on a button presses it (a click with detail 0, checked by canActivate).
+    if (["BUTTON", "INPUT"].includes(tagOf(eventTarget(event))) && ["Enter", " "].includes(event.key) && eventTarget(event) !== dropdown.search) return;
     const count = dropdown.options.length;
     const field = dropdown.field;
     // Typing in the search box: only the list keys leave it.
@@ -1630,8 +1836,22 @@
           else void chooseItem(dropdown.accounts[dropdown.active]);
         }
         break;
+      case "Tab": {
+        // Tab and Shift+Tab move between the rows and the buttons. Shift+Tab from the first
+        // goes back to the field; Tab past the last closes the list and lets the browser move
+        // on from the field, as Tab from the field itself does.
+        const stops = panelStops();
+        const target = eventTarget(event);
+        const index = stops.findIndex((stop) => stop === target || Node.prototype.contains.call(stop, target));
+        const next = index + (event.shiftKey ? -1 : 1);
+        if (index >= 0 && next >= 0 && next < stops.length) { focusStop(stops[next]); break; }
+        if (index >= 0 && event.shiftKey) { highlight(-1, false); field?.focus({ preventScroll: true }); break; }
+        dismissedField = field;
+        closeDropdown({ refocus: true });
+        if (index >= 0) return; // The browser's Tab goes on from the field.
+        break;
+      }
       case "Escape":
-      case "Tab":
         dismissedField = field;
         closeDropdown({ refocus: true });
         break;
@@ -1933,6 +2153,7 @@
     renderCard();
     card.surface.show();
     card.surface.resetActivation();
+    card.surface.say(`Nuvori: ${String(card.body.querySelectorAll?.("h2")?.[0]?.textContent || card.body.textContent || "").trim()}`);
   }
 
   function hideCard() {
@@ -1953,6 +2174,7 @@
     card.surface.setTheme(theme);
     card.body.replaceChildren(stateBox(tone, text));
     card.surface.show();
+    card.surface.say(`Nuvori: ${text}`);
     clearTimeout(card.hideTimer);
     if (!sticky) card.hideTimer = setTimeout(hideCard, FEEDBACK_MS);
   }
@@ -2229,9 +2451,13 @@
       return true;
     };
     listen(doc, "focusin", (event) => {
+      // Page script can dispatch a focusin of its own; only real focus changes (trusted) count.
+      if (!event.isTrusted) return;
       const target = eventTarget(event);
       if (filling) return;
-      if (isInput(target) && usable(target) && report(target)) return;
+      // As on the top page: a filled field, or one with the site's own suggestions, doesn't open
+      // the list by itself (a click on it while focused, or the Down key, still does).
+      if (isInput(target) && usable(target) && opensOnFocus(target) && report(target)) return;
       // Focus moved on to something we offer nothing for: the top page closes this frame's list.
       if (frameField) { frameField = null; void send({ action: "frame_blur" }); }
     }, true);
@@ -2241,22 +2467,42 @@
       if (frameField || target !== deepActive() || !usable(target)) return false;
       return report(target, { force });
     };
+    // Whether the last trusted press landed on the field that already had focus (see the top page).
+    let pressedFocused = null;
+    listen(doc, "pointerdown", (event) => {
+      if (!event.isTrusted) return;
+      const target = eventTarget(event);
+      pressedFocused = isInput(target) && target === deepActive() ? target : null;
+    }, true);
     // Clicking the focused field again, or the Down key, asks for the list again (also with no saved login).
     listen(doc, "click", (event) => {
       const target = eventTarget(event);
-      if (!event.isTrusted || filling || !isInput(target)) return;
+      const pressed = pressedFocused;
+      pressedFocused = null;
+      if (!event.isTrusted || filling || !isInput(target) || siteHasPopup(target)) return;
       if (target === frameField && usable(target)) report(target, { force: true });
-      else adopt(target);
+      else if (pressed === target) adopt(target);
     }, true);
     listen(doc, "keydown", (event) => {
       const target = eventTarget(event);
       if (!event.isTrusted || !isInput(target)) return;
+      if (event.key === "ArrowDown" && !event.altKey && siteListOpen(target)) {
+        // The key moves through the site's own list: Nuvori's list for this frame closes.
+        if (target === frameField) void send({ action: "frame_blur" });
+        return;
+      }
       if (target !== frameField) {
         if (event.key === "ArrowDown" && !event.altKey) adopt(target, true);
         return;
       }
       if (event.key === "ArrowDown" && !event.altKey && usable(target)) report(target, { force: true });
       else if (event.key === "Escape" || event.key === "Tab") void send({ action: "frame_blur" });
+    }, true);
+    // Typing in the field closes its list on the top page; the Down key asks for it again.
+    listen(doc, "input", (event) => {
+      if (!event.isTrusted || filling || !frameField || eventTarget(event) !== frameField) return;
+      frameField = null;
+      void send({ action: "frame_blur" });
     }, true);
     // Only the extension's background sends this; a page cannot message a content script.
     chrome.runtime.onMessage?.addListener((message, sender, sendResponse) => {
@@ -2399,12 +2645,34 @@
     return null;
   }
 
+  /**
+   * The field's box as the frame reported it, in the frame element's content box: kept inside
+   * that box, so a frame can't place Nuvori's list somewhere else on this page (over the page's own
+   * sign-in form). Null when the field's middle is outside the frame (or the box is not a box).
+   */
+  function frameRect(element, reported, offset) {
+    const numbers = reported && ["left", "top", "width", "height"].every((key) => Number.isFinite(reported[key]));
+    if (!numbers || reported.width < 0 || reported.height < 0) return null;
+    const left = reported.left + offset.dx;
+    const top = reported.top + offset.dy;
+    const box = element.getBoundingClientRect();
+    const width = element.clientWidth || box.width || 0;
+    const height = element.clientHeight || box.height || 0;
+    const x = left + reported.width / 2;
+    const y = top + reported.height / 2;
+    if (!(x >= 0 && x <= width && y >= 0 && y <= height)) return null;
+    const clampedLeft = Math.max(0, left);
+    const clampedTop = Math.max(0, top);
+    return { left: clampedLeft, top: clampedTop, width: Math.min(left + reported.width, width) - clampedLeft, height: Math.min(top + reported.height, height) - clampedTop };
+  }
+
   async function showForFrame(message) {
     const found = await announcedFrame(message.nonce);
     const element = found?.element;
     if (!element?.isConnected) return { status: "not_found" };
     if (!usable(element) || suggestionsOff) return { status: "none" };
-    const rect = message.rect && { left: message.rect.left + found.dx, top: message.rect.top + found.dy, width: message.rect.width, height: message.rect.height };
+    const rect = frameRect(element, message.rect, found);
+    if (!rect) return { status: "none" };
     const target = { frameId: message.frameId, element, rect, host: typeof message.host === "string" ? message.host.slice(0, 253) : "" };
     if (message.detail === "login") {
       // Already showing this frame's list: keep it (and a search the user started).
@@ -2422,6 +2690,9 @@
   // Page listeners
 
   listen(doc, "focusin", (event) => {
+    // Page script can dispatch a focusin of its own to choose where the list opens and when it
+    // redraws; only real focus changes (trusted, also from a script's focus()) count.
+    if (!event.isTrusted) return;
     const target = eventTarget(event);
     if (dropdown.surface?.contains(target) || card.surface?.contains(target)) return;
     focusedField = isInput(target) ? target : null;
@@ -2431,6 +2702,7 @@
     if (dismissedField === focusedField) return;
     dismissedField = null;
     if (dropdown.open) closeDropdown();
+    if (!opensOnFocus(focusedField)) return;
     void openFor(focusedField);
   }, true);
 
@@ -2447,9 +2719,13 @@
     }, BLUR_CLOSE_MS);
   }, true);
 
+  // The field the last trusted press landed on, if it already had focus then: the click that
+  // gives a filled field focus doesn't open the list, a click on the focused field does.
+  let pressedFocused = null;
   listen(doc, "pointerdown", (event) => {
-    if (!dropdown.open) return;
     const path = event.composedPath();
+    if (event.isTrusted) pressedFocused = isInput(path[0]) && path[0] === focusedField ? path[0] : null;
+    if (!dropdown.open) return;
     if (path.includes(dropdown.surface.host) || path[0] === dropdown.field) return;
     closeDropdown();
   }, true);
@@ -2457,8 +2733,12 @@
   listen(doc, "click", (event) => {
     if (!event.isTrusted) return;
     const target = eventTarget(event);
-    // Clicking a focused login field reopens the list after Esc or a fill.
-    if (isInput(target) && target === focusedField && !dropdown.open && dismissedField === target) {
+    const pressed = pressedFocused;
+    pressedFocused = null;
+    // Clicking a focused field reopens the list after Esc or a fill, and opens it on a field that
+    // already had a value. A field with the site's own suggestions opens it only with the Down key.
+    if (isInput(target) && target === focusedField && !dropdown.open && !siteHasPopup(target) &&
+      (dismissedField === target || (pressed === target && String(target.value ?? "") !== ""))) {
       dismissedField = null;
       void openFor(target, { force: true });
       return;
@@ -2483,19 +2763,34 @@
     if (!event.isTrusted) return;
     const target = eventTarget(event);
     if (dropdown.open && target === dropdown.field) {
-      if (event.key === "ArrowDown" && dropdown.options.length) {
-        event.preventDefault(); event.stopPropagation();
-        highlight(0, true);
+      if ((event.key === "ArrowDown" || event.key === "ArrowUp") && siteFirst(target)) {
+        // The site's own list is open under the field: the arrow keys are for it.
+        closeDropdown();
+        return;
+      }
+      if (event.key === "ArrowDown") {
+        // Into the rows, or with no rows (locked, offline) onto the first button.
+        const first = dropdown.options.length ? null : panelStops()[0];
+        if (dropdown.options.length || first) {
+          event.preventDefault(); event.stopPropagation();
+          if (first) first.focus({ preventScroll: true });
+          else highlight(0, true);
+        }
       } else if (event.key === "Escape") {
         event.preventDefault(); event.stopPropagation();
         dismissedField = target;
         closeDropdown();
       } else if (event.key === "Tab") {
         closeDropdown();
+      } else if (event.key === "Enter") {
+        // The user is sending the form: close the list and let the page have Enter, so a
+        // formless sign-in is still captured below.
+        closeDropdown();
       }
-      return;
+      if (event.key !== "Enter") return;
     }
     if (event.key === "ArrowDown" && isInput(target) && target === focusedField && !dropdown.open && !event.altKey) {
+      if (siteListOpen(target)) return; // The key moves through the site's own list.
       dismissedField = null;
       void openFor(target, { force: true });
       return;
@@ -2507,6 +2802,13 @@
     }
   }, true);
 
+  // Typing in the field closes the list (and drops an answer still on its way): its rows would
+  // cover the next field while the user types another account. The Down key opens it again.
+  listen(doc, "input", (event) => {
+    if (!event.isTrusted || filling) return;
+    if (eventTarget(event) === dropdown.field && !dropdown.frameTarget) closeDropdown();
+  }, true);
+
   listen(doc, "submit", (event) => {
     if (!event.isTrusted || !(event.target instanceof HTMLFormElement)) return;
     rememberStep(inputsIn(event.target));
@@ -2514,11 +2816,11 @@
   }, true);
 
   window.addEventListener?.("resize", () => position(), { passive: true });
-  window.addEventListener?.("scroll", () => position(), { passive: true, capture: true });
+  window.addEventListener?.("scroll", () => { position(); closeIfScrolledAway(); }, { passive: true, capture: true });
 
   // A page that opens with a login field already focused still gets suggestions.
   const initial = deepActive();
-  if (isInput(initial)) { focusedField = initial; void openFor(initial); }
+  if (isInput(initial)) { focusedField = initial; if (opensOnFocus(initial)) void openFor(initial); }
 
   // Pages usually navigate after a sign-in; the background keeps the prompt for this tab and site.
   setTimeout(() => void offerReminder().catch(() => {}), 1200);
