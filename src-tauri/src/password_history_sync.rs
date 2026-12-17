@@ -897,6 +897,9 @@ mod tests {
         assert_eq!(a.operation.hash, three.hash, "the latest writer of the maximal changes");
 
         let db = database();
+        // Adoption keeps the history of logins this PC has only.
+        db.execute_batch("INSERT INTO local_entries (id, type, data_json, updated_at) VALUES
+            ('a', 'PASSWORD', '{}', 0), ('b', 'PASSWORD', '{}', 0), ('c', 'PASSWORD', '{}', 0);").unwrap();
         store_local(&db, "a", &History { cleared_at: 0, passwords: vec![item("mine", 4000), item("p1", 1000)] }, Some(false)).unwrap();
         store_local(&db, "b", &History { cleared_at: 0, passwords: vec![item("q", 5)] }, Some(false)).unwrap();
         store_local(&db, "c", &History { cleared_at: 0, passwords: vec![item("only here", 6)] }, Some(false)).unwrap();
