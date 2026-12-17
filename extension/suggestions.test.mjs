@@ -308,6 +308,8 @@ test("capture rejects scripted submits and mismatched confirmation passwords", a
 });
 
 const savePrompt = { id: "item-1", kind: "save", host: "example.com", username: "synthetic-user", locked: false };
+// The page after a sign-in went through: no sign-in form on it (an Update card waits for that).
+const signedIn = (_dom, { form }) => form.remove();
 
 test("a submitted login shows a save card that stays after the form disappears", async () => {
   const state = await page({ reply: (message) => message.action === "capture_submitted_login" ? { status: "review", prompt: savePrompt, theme: "dark" } : { status: "none" } });
@@ -362,7 +364,7 @@ test("restyling the card from the page restarts the activation delay", async () 
 
 test("an update prompt offers Update and switches to a fresh review when approval expires", async () => {
   let approvals = 0;
-  const state = await page({ reply: (message) => message.action === "inline_pending" ? { status: "ok", prompt: { ...savePrompt, kind: "update" } }
+  const state = await page({ build: signedIn, reply: (message) => message.action === "inline_pending" ? { status: "ok", prompt: { ...savePrompt, kind: "update" } }
     : message.action === "inline_approve" ? (++approvals === 1 ? { status: "review", message: "Approval expired.", prompt: { ...savePrompt, kind: "update" } } : { status: "updated" })
     : { status: "none" } });
   const [card] = state.hosts();
@@ -746,7 +748,7 @@ test("a numeric PIN with no account field is never captured", async () => {
 
 test("several saved accounts: Update waits until one is picked with a trusted click", async () => {
   const choices = [{ id: "a", title: "Personal", username: "u" }, { id: "b", title: "Work", username: "u" }];
-  const state = await page({ reply: (message) => message.action === "inline_pending" ? { status: "ok", prompt: { ...savePrompt, kind: "update", choices } }
+  const state = await page({ build: signedIn, reply: (message) => message.action === "inline_pending" ? { status: "ok", prompt: { ...savePrompt, kind: "update", choices } }
     : message.action === "inline_approve" ? { status: "updated" } : { status: "none" } });
   const [card] = state.hosts();
   assert.match(textOf(card.closedRoot), /Choose which saved account to update/);
@@ -1558,7 +1560,7 @@ test("sign-in prompt: a page focus trap that pulls focus back is undone; the use
 test("same site: the update card names the page the account is saved for, keeps history, and offers Save as new", async () => {
   const choice = { id: "www", title: "Example", username: "alice", related: true, site: "example.com" };
   const prompt = { ...savePrompt, kind: "update", host: "accounts.example.com", username: "alice", choices: [choice], canSaveNew: true, keepsHistory: true };
-  const state = await page({ reply: (message) => message.action === "inline_pending" ? { status: "ok", prompt }
+  const state = await page({ build: signedIn, reply: (message) => message.action === "inline_pending" ? { status: "ok", prompt }
     : message.action === "inline_approve" ? { status: "saved" } : { status: "none" } });
   const [card] = state.hosts();
   assert.match(textOf(card.closedRoot), /Update password for alice\?/);
@@ -1575,7 +1577,7 @@ test("same site: the update card names the page the account is saved for, keeps 
 
 test("same site: several accounts show each one's page; a card without the new fields is unchanged", async () => {
   const choices = [{ id: "own", title: "Accounts", username: "alice" }, { id: "www", title: "Example", username: "alice", related: true, site: "example.com" }];
-  const state = await page({ reply: (message) => message.action === "inline_pending" ? { status: "ok", prompt: { ...savePrompt, kind: "update", choices } } : { status: "none" } });
+  const state = await page({ build: signedIn, reply: (message) => message.action === "inline_pending" ? { status: "ok", prompt: { ...savePrompt, kind: "update", choices } } : { status: "none" } });
   const [card] = state.hosts();
   const rows = state.inside(card).filter((node) => node.attrs.role === "radio");
   assert.equal(textOf(rows[0]).includes("·"), false);
@@ -2116,4 +2118,379 @@ domTest("dom fill: the popup's login fill picks the sign-in form's fields, never
   shadow.byId("box").addEventListener("input", (event) => heard.push(event.composedPath()[0].id));
   assert.equal(shadow.send({ ...login }).filled, 2);
   assert.deepEqual(heard, ["user", "pw"]);
+// --- Autofill v2: the in-page list's opening rules, keyboard, placement, frames and the save card --
+
+const oneLogin = { status: "ok", theme: "system", accounts: [{ id: "a", title: "Work", username: "jane@example.com" }] };
+const fillReply = (message) => message.action === "inline_query" ? oneLogin
+  : message.action === "inline_fill" ? { status: "ok", username: "jane@example.com", password: "synthetic-secret" } : { status: "none" };
+const rowsOf = (state, host) => state.inside(host).filter((node) => node.attrs.role === "option");
+const formless = (dom, { form, username, password }) => { username.form = null; password.form = null; form.remove(); dom.doc.body.append(username, password); };
+
+test("activation: rows that replace 'Checking Nuvori…' under the pointer wait their own 400 ms (S-01)", async () => {
+  let release;
+  const state = await page({ reply: (message) => message.action === "inline_query" ? new Promise((resolve) => { release = () => resolve(oneLogin); })
+    : message.action === "inline_fill" ? { status: "ok", username: "jane@example.com", password: "synthetic-secret" } : { status: "none" } });
+  state.password.focus();
+  await settle();
+  await state.runTimers();
+  const [list] = state.hosts();
+  assert.match(textOf(list.closedRoot), /Checking Nuvori/);
+  state.clock.now += 395;
+  release();
+  await settle();
+  state.clock.now += 10;
+  await state.click(rowsOf(state, list)[0]);
+  assert.equal(state.requests.some((request) => request.action === "inline_fill"), false, "a click 10 ms after the rows appeared is refused");
+  state.clock.now += 400;
+  await state.click(rowsOf(state, list)[0]);
+  assert.equal(state.requests.some((request) => request.action === "inline_fill"), true);
+});
+
+test("focus: a focusin dispatched by page script opens nothing (S-05)", async () => {
+  const state = await page({ reply: fillReply });
+  state.doc.fire("focusin", { target: state.password, isTrusted: false });
+  await settle();
+  assert.equal(state.requests.some((request) => request.action === "inline_query"), false);
+  assert.equal(state.hosts().length, 0);
+});
+
+test("focus: a filled field doesn't open the list by itself; a click on it while focused, or Down, does (U-02)", async () => {
+  const state = await page({ reply: fillReply });
+  await state.focus(state.username);
+  const [list] = state.hosts();
+  state.clock.now += 450;
+  await state.click(rowsOf(state, list)[0]);
+  assert.equal(state.username.value, "jane@example.com");
+  const queries = () => state.requests.filter((request) => request.action === "inline_query").length;
+  const before = queries();
+  await state.focus(state.username); // Shift+Tab back to the filled field
+  assert.equal(list.isConnected, false, "no list over a field that is already filled");
+  assert.equal(queries(), before);
+  // The click that gives the field focus doesn't count; a click on the focused field does.
+  await state.focus(state.password);
+  state.doc.fire("pointerdown", { target: state.username });
+  await state.focus(state.username);
+  await state.click(state.username);
+  assert.equal(list.isConnected, false, "the focusing click opens nothing");
+  state.doc.fire("pointerdown", { target: state.username });
+  await state.click(state.username);
+  assert.equal(list.isConnected, true, "a click on the focused, filled field opens the list");
+  state.doc.fire("keydown", { key: "Escape", target: state.username });
+  await settle();
+  state.doc.fire("keydown", { key: "ArrowDown", target: state.username });
+  await settle();
+  assert.equal(list.isConnected, true, "Down opens it too");
+});
+
+test("keys: Enter in the field closes an open list and still captures a formless sign-in (U-03)", async () => {
+  const state = await page({ build: formless, reply: fillReply });
+  await state.focus(state.password);
+  const [list] = state.hosts();
+  assert.equal(list.isConnected, true);
+  state.username._value = "jane@example.com";
+  state.password._value = "typed-new-secret";
+  state.doc.fire("keydown", { key: "Enter", target: state.password });
+  await settle();
+  assert.equal(list.isConnected, false, "the list closes");
+  const capture = state.requests.find((request) => request.action === "capture_submitted_login");
+  assert.equal(capture?.password, "typed-new-secret", "the sign-in is captured");
+});
+
+test("typing: a typed character closes the list and drops an answer still on its way (U-04)", async () => {
+  const state = await page({ reply: fillReply });
+  await state.focus(state.username);
+  const [list] = state.hosts();
+  state.username._value = "s";
+  state.doc.fire("input", { target: state.username });
+  await settle();
+  assert.equal(list.isConnected, false);
+  state.doc.fire("input", { target: state.username, isTrusted: false });
+  await settle();
+  // The page's own (untrusted) input events and Nuvori's own fill don't count as typing.
+  state.username._value = "";
+  state.doc.fire("keydown", { key: "ArrowDown", target: state.username });
+  await settle();
+  assert.equal(list.isConnected, true, "Down opens it again");
+  state.doc.fire("input", { target: state.username, isTrusted: false });
+  await settle();
+  assert.equal(list.isConnected, true);
+});
+
+test("keyboard: Down reaches the Unlock button of a locked list, Tab its other buttons, and Enter presses it (U-05)", async () => {
+  const state = await page({ reply: (message) => message.action === "inline_query" ? { status: "locked" } : message.action === "inline_unlock" ? { status: "locked" } : { status: "none" } });
+  await state.focus(state.password);
+  const [list] = state.hosts();
+  assert.match(textOf(list.closedRoot), /Nuvori is locked/);
+  state.doc.fire("keydown", { key: "ArrowDown", target: state.password });
+  await settle();
+  const button = (text) => state.find(list, (node) => node.tagName === "BUTTON" && textOf(node) === text);
+  const unlock = button("Unlock Nuvori");
+  const dontSuggest = button("Don't suggest on this site");
+  assert.equal(state.doc.focused, unlock, "Down moves to the first button");
+  await state.key(unlock, "Tab");
+  assert.equal(state.doc.focused, dontSuggest, "Tab reaches Don't suggest on this site");
+  await state.key(dontSuggest, "Tab", { shiftKey: true });
+  assert.equal(state.doc.focused, unlock, "Shift+Tab goes back");
+  let prevented = false;
+  await state.key(unlock, "Enter", { preventDefault() { prevented = true; } });
+  assert.equal(prevented, false, "Enter is left to the button, which the browser then clicks");
+  state.clock.now += 450;
+  await state.click(unlock, { detail: 0 });
+  assert.equal(state.requests.some((request) => request.action === "inline_unlock"), true, "the keyboard press unlocks");
+  // Tab past the last button closes the list; the browser's Tab goes on from the field.
+  await state.focus(state.password);
+  state.doc.fire("keydown", { key: "Escape", target: state.password });
+  state.doc.fire("keydown", { key: "ArrowDown", target: state.password });
+  await settle();
+  state.doc.fire("keydown", { key: "ArrowDown", target: state.password });
+  await settle();
+  const again = state.hosts()[0];
+  const last = state.find(again, (node) => node.tagName === "BUTTON" && textOf(node) === "Don't suggest on this site");
+  last.focus();
+  prevented = false;
+  await state.key(last, "Tab", { preventDefault() { prevented = true; } });
+  assert.equal(again.isConnected, false, "Tab past the last button closes the list");
+  assert.equal(state.doc.focused, state.password);
+  assert.equal(prevented, false);
+});
+
+test("keyboard: Tab from a row goes to the list's buttons; Shift+Tab from the rows goes back to the field (U-05)", async () => {
+  const state = await page({ reply: fillReply });
+  await state.focus(state.password);
+  const [list] = state.hosts();
+  state.doc.fire("keydown", { key: "ArrowDown", target: state.password });
+  await settle();
+  const [row] = rowsOf(state, list);
+  assert.equal(state.doc.focused, row);
+  await state.key(row, "Tab");
+  assert.equal(textOf(state.doc.focused), "Don't suggest on this site");
+  await state.key(state.doc.focused, "Tab", { shiftKey: true });
+  assert.equal(state.doc.focused, row);
+  await state.key(row, "Tab", { shiftKey: true });
+  assert.equal(state.doc.focused, state.password);
+  assert.equal(list.isConnected, true, "Shift+Tab back to the field keeps the list open");
+});
+
+test("screen readers: a polite live region says what the list holds and its state; the panel is named by kind (U-06)", async () => {
+  let locked = false;
+  const state = await page({ reply: (message) => message.action === "inline_query" ? (locked ? { status: "locked" } : oneLogin) : { status: "none" } });
+  await state.focus(state.password);
+  const [list] = state.hosts();
+  const live = state.find(list, (node) => node.attrs["aria-live"] === "polite");
+  assert.equal(live.attrs.role, "status");
+  assert.equal(textOf(live), "", "filled a moment later, so it is read out");
+  await state.runTimers();
+  assert.equal(textOf(live), "Nuvori: 1 saved login for example.com. Press Down arrow to choose.");
+  assert.equal(state.find(list, (node) => node.className === "panel").attrs["aria-label"], "Nuvori saved logins");
+  assert.equal(state.find(list, (node) => node.className === "nv").attrs.dir, "ltr", "English text stays left to right on RTL pages (U-13)");
+  state.doc.fire("keydown", { key: "Escape", target: state.password });
+  locked = true;
+  state.doc.fire("keydown", { key: "ArrowDown", target: state.password });
+  await settle();
+  await state.runTimers();
+  assert.match(textOf(live), /^Nuvori: Nuvori is locked\. .*Press Down arrow to reach its buttons\.$/);
+});
+
+test("site autocomplete: a combobox field gets no list on focus, Down opens it only while the site's list is closed (U-01)", async () => {
+  const items = { status: "ok", items: [{ id: "p1", title: "Home", subtitle: "Jane Doe", preview: { name: "Jane Doe", address1: "1 Main St", city: "Springfield" } }] };
+  let street;
+  const state = await detailPage((Input) => [
+    street = new Input("text", { autocomplete: "address-line1", role: "combobox", "aria-autocomplete": "list", "aria-expanded": "false" }),
+    new Input("text", { autocomplete: "address-level2" }),
+    new Input("text", { autocomplete: "postal-code" }),
+  ], { reply: (message) => message.action === "inline_items" ? items : { status: "none" } });
+  const asked = () => state.requests.filter((request) => request.action === "inline_items").length;
+  await state.focus(street);
+  assert.equal(state.hosts().length, 0, "no list over the site's own address suggestions");
+  assert.equal(asked(), 0);
+  state.doc.fire("pointerdown", { target: street });
+  await state.click(street);
+  assert.equal(asked(), 0, "a click doesn't open it either");
+  state.doc.fire("keydown", { key: "ArrowDown", target: street });
+  await settle();
+  const [list] = state.hosts();
+  assert.equal(list?.isConnected, true, "Down opens Nuvori's list while the site's list is closed");
+  street.setAttribute("aria-expanded", "true"); // the site opens its own suggestions
+  await settle();
+  assert.equal(list.isConnected, false, "Nuvori's list makes way for the site's");
+  const down = state.doc.fire("keydown", { key: "ArrowDown", target: street });
+  await settle();
+  assert.equal(asked(), 1, "Down while the site's list is open is the site's");
+  assert.equal(down.defaultPrevented, false);
+  assert.equal(state.doc.focused, street);
+});
+
+test("site autocomplete: a plain field with a site list open under it keeps the arrow keys (U-01)", async () => {
+  const state = await page({ reply: fillReply });
+  await state.focus(state.password);
+  const [list] = state.hosts();
+  assert.equal(list.isConnected, true);
+  // The site draws a listbox right under the field.
+  const box = new state.Element("ul");
+  box.attrs.role = "listbox";
+  const option = new state.Element("li");
+  option.attrs.role = "option";
+  box.append(option);
+  state.doc.body.append(box);
+  state.doc.cover = option;
+  const down = state.doc.fire("keydown", { key: "ArrowDown", target: state.password });
+  await settle();
+  assert.equal(list.isConnected, false);
+  assert.equal(down.defaultPrevented, false);
+  assert.equal(state.doc.focused, state.password);
+});
+
+test("placement: with room on neither side the list keeps off its field and scrolls inside (U-07)", async () => {
+  const state = await page({ reply: fillReply, build: (_dom, { username, password }) => {
+    username.rect = { left: 100, top: 110, right: 400, bottom: 140, width: 300, height: 30 };
+    password.rect = { left: 100, top: 150, right: 400, bottom: 180, width: 300, height: 30 };
+  } });
+  state.window.innerHeight = 400;
+  await state.focus(state.password);
+  const [list] = state.hosts();
+  const panel = state.find(list, (node) => node.className === "panel");
+  panel.scrollHeight = 300; // taller than either side
+  state.window.dispatchEvent({ type: "resize" });
+  assert.match(list.getAttribute("style"), /top:184px !important/, "below the field, not over it");
+  assert.equal(panel.style.maxHeight, "208px");
+  panel.scrollHeight = 100;
+  state.window.dispatchEvent({ type: "resize" });
+  assert.equal(panel.style.maxHeight, "", "no cut when it fits");
+});
+
+test("scrolling: a field scrolled out of a scrolling box closes its list (U-08)", async () => {
+  let scroller;
+  const state = await page({ reply: fillReply, build: (dom, { form }) => {
+    scroller = new dom.Element("div");
+    scroller.computed.overflow = "hidden auto";
+    scroller.rect = { left: 0, top: 0, right: 600, bottom: 300, width: 600, height: 300 };
+    dom.doc.body.append(scroller);
+    scroller.append(form);
+  } });
+  await state.focus(state.password);
+  const [list] = state.hosts();
+  state.window.dispatchEvent({ type: "scroll" });
+  assert.equal(list.isConnected, true, "still inside the box");
+  state.password.rect = { left: 100, top: 320, right: 400, bottom: 350, width: 300, height: 30 };
+  state.window.dispatchEvent({ type: "scroll" });
+  assert.equal(list.isConnected, false, "scrolled out of the box: the list would point at nothing");
+});
+
+test("frames: a field box a frame reports outside the frame element opens nothing (S-07)", async () => {
+  const listeners = [];
+  let frameElement;
+  const state = await page({ reply: fillReply, before: (dom, { context }) => {
+    frameElement = new dom.Element("iframe");
+    frameElement.rect = { left: 50, top: 300, right: 350, bottom: 450, width: 300, height: 150 };
+    frameElement.getClientRects = () => [frameElement.rect];
+    frameElement.contentWindow = { frame: 3 };
+    dom.doc.body.append(frameElement);
+    context.chrome.runtime.id = "nuvori";
+    context.chrome.runtime.onMessage = { addListener: (callback) => listeners.push(callback) };
+  } });
+  const show = async (nonce, rect) => {
+    for (const listener of state.window.listeners.message) listener({ data: { nuvoriFrame: nonce, dx: 0, dy: 0 }, source: frameElement.contentWindow });
+    return new Promise((resolve) => listeners[0]({ target: "nuvori-top", action: "frame_field", frameId: 3, nonce, detail: "login", rect }, { id: "nuvori" }, resolve));
+  };
+  const far = await show("a".repeat(32), { left: 10, top: 5000, width: 200, height: 30 });
+  assert.equal(far.status, "none", "a frame can't float the list over the top page's own form");
+  await settle();
+  assert.equal(state.hosts().length, 0);
+  const near = await show("b".repeat(32), { left: 10, top: 20, width: 200, height: 30 });
+  assert.equal(near.status, "ok");
+  await settle();
+  const [list] = state.hosts();
+  assert.match(list.getAttribute("style"), /top:354px !important;left:60px !important/);
+});
+
+test("capture: a formless click on an icon button without words is not a sign-in; a Sign in button is (P-02)", async () => {
+  const state = await page({ build: formless, reply: () => ({ status: "none" }) });
+  state.username._value = "jane@example.com";
+  state.password._value = "half-typed";
+  const press = async (button) => {
+    state.doc.body.append(button);
+    state.doc.fire("pointerdown", { target: button });
+    state.doc.fire("click", { target: button, composedPath: () => [button, state.doc.body] });
+    await settle();
+  };
+  const help = new state.Element("button");
+  help.type = "button";
+  await press(help);
+  const icon = new state.Element("button");
+  icon.type = "submit"; // a <button> with no type attribute: outside a form it sends nothing
+  await press(icon);
+  assert.equal(state.requests.some((request) => request.action === "capture_submitted_login"), false);
+  const signIn = new state.Element("button");
+  signIn.type = "button";
+  signIn.textContent = "Sign in";
+  await press(signIn);
+  assert.equal(state.requests.some((request) => request.action === "capture_submitted_login"), true);
+});
+
+test("save card: Esc is Not now, so the prompt doesn't come back on the next page, and focus goes back (P-03)", async () => {
+  const state = await page({ reply: (message) => message.action === "inline_pending" ? { status: "ok", prompt: savePrompt } : { status: "dismissed" } });
+  await state.focus(state.username);
+  const [card] = state.hosts().filter((host) => /Save login/.test(textOf(host.closedRoot)));
+  const save = state.find(card, (node) => node.attrs["data-decision"] === "save");
+  save.focus();
+  await state.key(save, "Escape");
+  const approve = state.requests.find((request) => request.action === "inline_approve");
+  assert.deepEqual([approve?.id, approve?.decision], ["item-1", "dismiss"]);
+  assert.equal(card.isConnected, false);
+  assert.equal(state.doc.focused, state.username, "focus returns to the page field");
+});
+
+test("save card: an Update prompt waits for the sign-in form to go away, and never shows while it stays (P-01)", async () => {
+  const update = { ...savePrompt, kind: "update" };
+  const reply = (message) => message.action === "capture_submitted_login" ? { status: "review", prompt: update } : { status: "none" };
+  // A wrong password: the form stays, with the site's error.
+  const failed = await page({ reply });
+  failed.username._value = "synthetic-user";
+  failed.password._value = "typo-password";
+  await failed.submit(true);
+  for (let round = 0; round < 25; round++) await failed.runTimers();
+  assert.equal(failed.hosts().some((host) => /Update password/.test(textOf(host.closedRoot))), false, "no offer to save the typo over the good password");
+  // The sign-in went through: the form goes away and the card shows.
+  const passed = await page({ reply });
+  passed.username._value = "synthetic-user";
+  passed.password._value = "changed-password";
+  await passed.submit(true);
+  assert.equal(passed.hosts().length, 0, "not at once");
+  passed.form.remove();
+  await passed.runTimers();
+  assert.match(textOf(passed.hosts()[0].closedRoot), /Update password for synthetic-user\?/);
+  // A Save card for a new account shows at once, as before.
+  const saved = await page({ reply: (message) => message.action === "capture_submitted_login" ? { status: "review", prompt: savePrompt } : { status: "none" } });
+  saved.username._value = "synthetic-user";
+  saved.password._value = "synthetic-password";
+  await saved.submit(true);
+  assert.match(textOf(saved.hosts()[0].closedRoot), /Save login/);
+});
+
+test("save card: an Update prompt from the previous page doesn't show over a sign-in form shown again (P-01)", async () => {
+  const state = await page({ reply: (message) => message.action === "inline_pending" ? { status: "ok", prompt: { ...savePrompt, kind: "update" } } : { status: "none" } });
+  assert.equal(state.hosts().length, 0);
+  const after = await page({ build: signedIn, reply: (message) => message.action === "inline_pending" ? { status: "ok", prompt: { ...savePrompt, kind: "update" } } : { status: "none" } });
+  assert.match(textOf(after.hosts()[0].closedRoot), /Update password/);
+});
+
+test("site autocomplete: a field naming a listbox in aria-controls waits for that list to close before Down opens Nuvori's (U-01)", async () => {
+  let places;
+  const state = await page({ reply: fillReply, before: (dom, { username }) => {
+    dom.Document.prototype.getElementById = function (id) { return [...this._root.descendants()].find((node) => node.attrs?.id === id) || null; };
+    places = new dom.Element("ul");
+    Object.assign(places.attrs, { id: "PlacesList", role: "listbox" });
+    dom.doc.body.append(places);
+    username.attrs["aria-controls"] = "PlacesList";
+  } });
+  await state.focus(state.username);
+  assert.equal(state.hosts().length, 0, "no list on focus");
+  places.rect = { left: 100, top: 134, right: 400, bottom: 234, width: 300, height: 100 }; // the site's suggestions show
+  state.doc.fire("keydown", { key: "ArrowDown", target: state.username });
+  await settle();
+  assert.equal(state.hosts().length, 0, "Down belongs to the site's open list");
+  places.rect = undefined;
+  state.doc.fire("keydown", { key: "ArrowDown", target: state.username });
+  await settle();
+  assert.equal(state.hosts().length, 1, "with the site's list closed, Down opens Nuvori's");
 });
