@@ -246,6 +246,8 @@ export type SyncConflict = {
   remoteUpdatedAt: number;
   remoteDevice: string;
   summary: string;
+  /** When one side deleted an item that has photos: they stay with it if it is kept. */
+  photoNote?: string | null;
 };
 
 export type MemberDevice = {

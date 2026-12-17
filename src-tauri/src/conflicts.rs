@@ -37,6 +37,9 @@ pub struct SyncConflict {
     pub remote_device: String,
     /// Which fields differ (labels only, never values), or which side deleted.
     pub summary: String,
+    /// When one side deleted an item that has photos here: they stay with it if it is kept
+    /// (photo-hold-v1, `photo_hold::review_note`).
+    pub photo_note: Option<String>,
 }
 
 #[derive(Debug, Error)]
@@ -81,7 +84,7 @@ struct OpenConflict {
 
 const OPERATION_COLUMNS: &str = "format_version, vault_id, device_id, sequence, previous_hash, mutation_id, entity_type, entity_id, kind, base_revision, record_version_json, occurred_at_utc, payload_ciphertext, payload_nonce, device_signature, hash";
 
-fn operations_for(db: &Connection, entity_type: &str, entity_id: &str) -> Result<Vec<ChangeRecord>, ConflictError> {
+pub(crate) fn operations_for(db: &Connection, entity_type: &str, entity_id: &str) -> Result<Vec<ChangeRecord>, ConflictError> {
     let mut statement = db.prepare(&format!(
         "SELECT {OPERATION_COLUMNS} FROM sync_operations WHERE entity_type = ?1 AND entity_id = ?2 ORDER BY device_id, sequence"
     ))?;
@@ -284,6 +287,16 @@ fn title_of(entity_type: &str, value: &Value) -> String {
     .to_owned()
 }
 
+/// The note for an item whose delete is in conflict, counting the photos this PC holds for it.
+fn photo_note(db: &Connection, entity_type: &str, entity_id: &str, deleted: bool) -> Result<Option<String>, ConflictError> {
+    if entity_type != "entry" || !deleted {
+        return Ok(None);
+    }
+    let count: i64 =
+        db.query_row("SELECT COUNT(*) FROM local_entry_photos WHERE entry_id = ?1", [entity_id], |row| row.get(0))?;
+    Ok(crate::photo_hold::review_note(usize::try_from(count).unwrap_or_default()))
+}
+
 pub fn list(db: &Connection, content_key: &[u8]) -> Result<Vec<SyncConflict>, ConflictError> {
     let mut result = Vec::new();
     for conflict in open_conflicts(db, None)? {
@@ -307,6 +320,7 @@ pub fn list(db: &Connection, content_key: &[u8]) -> Result<Vec<SyncConflict>, Co
             remote_updated_at: millis(&sides.remote.occurred_at_utc),
             remote_device: device_label(db, &sides.remote.device_id),
             summary: summary(&conflict.entity_type, local.as_ref(), remote.as_ref()),
+            photo_note: photo_note(db, &conflict.entity_type, &conflict.entity_id, local.is_none() || remote.is_none())?,
         });
     }
     Ok(result)
@@ -536,13 +550,19 @@ mod tests {
     }
 
     fn receive(db: &mut Connection, operation: &ChangeRecord) -> ApplyOutcome {
+        persist(db, operation);
+        IncomingApply::apply(db, operation, &KEY).unwrap()
+    }
+
+    fn persist(db: &Connection, operation: &ChangeRecord) {
         db.execute(
             "INSERT INTO sync_operations (mutation_id, format_version, vault_id, device_id, sequence, previous_hash,
                  entity_type, entity_id, kind, base_revision, record_version_json, occurred_at_utc,
                  payload_ciphertext, payload_nonce, device_signature, hash)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)",
             params![operation.mutation_id, i64::from(operation.format_version), operation.vault_id, operation.device_id,
-                operation.sequence as i64, operation.previous_hash, operation.entity_type, operation.entity_id, "upsert",
+                operation.sequence as i64, operation.previous_hash, operation.entity_type, operation.entity_id,
+                if operation.kind == ChangeKind::Upsert { "upsert" } else { "delete" },
                 operation.base_revision as i64, serde_json::to_string(&operation.record_version).unwrap(),
                 operation.occurred_at_utc, operation.payload_ciphertext, operation.payload_nonce,
                 operation.device_signature, operation.hash],
@@ -554,7 +574,37 @@ mod tests {
             params![operation.vault_id, operation.device_id, operation.sequence as i64, operation.hash],
         )
         .unwrap();
-        IncomingApply::apply(db, operation, &KEY).unwrap()
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn record_change(seed: u8, device: &str, sequence: u64, previous: &str, entity_type: &str, entity_id: &str,
+        kind: ChangeKind, version: RecordVersion, body: Value) -> ChangeRecord {
+        let mutation = format!("{device}-{sequence}");
+        let encrypted = payload::encrypt(&KEY, entity_type, "vault-a", &mutation, entity_id, &serde_json::to_vec(&body).unwrap()).unwrap();
+        let signer = SigningKey::from_bytes(&[seed; 32]);
+        ChangeRecord::create_signed_with("vault-a", device, sequence, previous, mutation, entity_type, entity_id,
+            kind, 1, version, "2026-10-01T13:00:00Z", encrypted.ciphertext, encrypted.nonce,
+            |bytes| Ok::<_, ()>(signer.sign(bytes).to_bytes()))
+        .unwrap()
+    }
+
+    /// A photo of entry-a that arrived from the phone earlier, at `version`.
+    fn photo_here(db: &Connection, id: &str, version: &RecordVersion) {
+        db.execute(
+            "INSERT INTO local_entry_photos (id, entry_id, mime_type, data, is_cover, added_at) VALUES (?1, 'entry-a', 'image/png', x'00', 0, 1)",
+            [id],
+        )
+        .unwrap();
+        db.execute(
+            "INSERT INTO vault_records (entity_type, entity_id, payload_ciphertext, revision, record_version_json)
+             VALUES ('photo', ?1, 'sealed', 1, ?2)",
+            params![id, serde_json::to_string(version).unwrap()],
+        )
+        .unwrap();
+    }
+
+    fn photos(db: &Connection) -> i64 {
+        db.query_row("SELECT count(*) FROM local_entry_photos WHERE entry_id = 'entry-a'", [], |row| row.get(0)).unwrap()
     }
 
     fn title(db: &Connection) -> String {
@@ -671,6 +721,115 @@ mod tests {
         assert_eq!(merge_by(&mut pc, "windows", 41), 0);
         assert_eq!((title(&pc), open_count(&pc)), ("Windows name".to_owned(), 1));
         assert_eq!(last_change_by(&pc, "windows").sequence, 1);
+    }
+
+    /// photo-hold-v1: the phone deleted the login with its two photos while Windows edited it. The
+    /// photo deletes are held, so keeping the edited version keeps the photos, and the PC then signs
+    /// them again for the phone. Both a newer phone (which marks its photo deletes) and one on the
+    /// current release (recognised by the entry delete that follows) are held.
+    #[test]
+    fn an_item_deleted_on_the_phone_while_edited_here_keeps_its_photos() {
+        for marked in [true, false] {
+            let base = change(42, "phone", 1, GENESIS_HASH, RecordVersion::from_entries([("phone", 1)]), 0, entry("Base", "one"), "2026-10-01T10:00:00Z");
+            let windows = change(41, "windows", 1, GENESIS_HASH, RecordVersion::from_entries([("phone", 1), ("windows", 1)]), 1, entry("Windows name", "one"), "2026-10-01T11:00:00Z");
+            let mut pc = database();
+            receive(&mut pc, &base);
+            photo_here(&pc, "photo-1", &RecordVersion::from_entries([("phone", 1)]));
+            photo_here(&pc, "photo-2", &RecordVersion::from_entries([("phone", 1)]));
+            receive(&mut pc, &windows);
+
+            let body = if marked { json!({"deleted": true, "withEntry": true}) } else { json!({"deleted": true}) };
+            let deleted = RecordVersion::from_entries([("phone", 2)]);
+            let first = record_change(42, "phone", 2, &base.hash, "photo", "photo-1", ChangeKind::Delete, deleted.clone(), body.clone());
+            let second = record_change(42, "phone", 3, &first.hash, "photo", "photo-2", ChangeKind::Delete, deleted.clone(), body);
+            let gone = record_change(42, "phone", 4, &second.hash, "entry", "entry-a", ChangeKind::Delete, deleted, json!({"deleted": true}));
+            for operation in [&first, &second, &gone] {
+                persist(&pc, operation);
+            }
+            assert_eq!(IncomingApply::apply(&mut pc, &first, &KEY).unwrap(), ApplyOutcome::Applied);
+            assert_eq!(IncomingApply::apply(&mut pc, &second, &KEY).unwrap(), ApplyOutcome::Applied);
+            assert_eq!(photos(&pc), 2, "held until the item's own delete decides");
+            assert_eq!(IncomingApply::apply(&mut pc, &gone, &KEY).unwrap(), ApplyOutcome::Conflict);
+            assert_eq!(photos(&pc), 2);
+            let tombstones: i64 = pc
+                .query_row("SELECT count(*) FROM sync_tombstones WHERE entity_type = 'photo'", [], |row| row.get(0))
+                .unwrap();
+            assert_eq!(tombstones, 2, "the deletes are part of the history");
+
+            let listed = list(&pc, &KEY).unwrap();
+            assert_eq!(listed.len(), 1);
+            assert_eq!(listed[0].photo_note.as_deref(), Some("This item's 2 photos stay with it if you keep the edited version."));
+            assert!(incoming_apply::photo_republish_targets(&pc).unwrap().is_empty(), "nothing is signed again while it waits for review");
+
+            let signer = SigningKey::from_bytes(&[41; 32]);
+            let kept = resolve(&mut pc, &listed[0].id, false, &KEY, "windows", None, |bytes| Ok::<_, ()>(signer.sign(bytes).to_bytes())).unwrap();
+            assert_eq!((title(&pc), open_count(&pc), photos(&pc)), ("Windows name".to_owned(), 0, 2));
+            assert_eq!(incoming_apply::photo_republish_targets(&pc).unwrap(), ["entry-a"]);
+
+            // The phone gets the choice: the login is back there, and it is told to expect its photos.
+            let mut phone = database();
+            for operation in [&base, &first, &second, &gone, &windows, &kept] {
+                receive(&mut phone, operation);
+            }
+            assert_eq!((title(&phone), open_count(&phone)), ("Windows name".to_owned(), 0));
+        }
+    }
+
+    /// The other way round: choosing the delete removes the held photos with the item.
+    #[test]
+    fn choosing_the_delete_removes_the_held_photos_too() {
+        let base = change(42, "phone", 1, GENESIS_HASH, RecordVersion::from_entries([("phone", 1)]), 0, entry("Base", "one"), "2026-10-01T10:00:00Z");
+        let windows = change(41, "windows", 1, GENESIS_HASH, RecordVersion::from_entries([("phone", 1), ("windows", 1)]), 1, entry("Windows name", "one"), "2026-10-01T11:00:00Z");
+        let mut pc = database();
+        receive(&mut pc, &base);
+        photo_here(&pc, "photo-1", &RecordVersion::from_entries([("phone", 1)]));
+        receive(&mut pc, &windows);
+        let deleted = RecordVersion::from_entries([("phone", 2)]);
+        let photo = record_change(42, "phone", 2, &base.hash, "photo", "photo-1", ChangeKind::Delete, deleted.clone(), json!({"deleted": true, "withEntry": true}));
+        let gone = record_change(42, "phone", 3, &photo.hash, "entry", "entry-a", ChangeKind::Delete, deleted, json!({"deleted": true}));
+        receive(&mut pc, &photo);
+        assert_eq!(receive(&mut pc, &gone), ApplyOutcome::Conflict);
+        assert_eq!(list(&pc, &KEY).unwrap()[0].photo_note.as_deref(), Some("This item's photo stays with it if you keep the edited version."));
+        let id = list(&pc, &KEY).unwrap()[0].id.clone();
+        let signer = SigningKey::from_bytes(&[41; 32]);
+        resolve(&mut pc, &id, true, &KEY, "windows", None, |bytes| Ok::<_, ()>(signer.sign(bytes).to_bytes())).unwrap();
+        assert_eq!((photos(&pc), open_count(&pc)), (0, 0));
+        assert!(incoming_apply::photo_republish_targets(&pc).unwrap().is_empty());
+    }
+
+    /// A photo deleted on its own, or an item deleted with no edit here, applies at once as before.
+    #[test]
+    fn a_photo_delete_on_its_own_or_an_undisputed_item_delete_applies_at_once() {
+        let base = change(42, "phone", 1, GENESIS_HASH, RecordVersion::from_entries([("phone", 1)]), 0, entry("Base", "one"), "2026-10-01T10:00:00Z");
+        let mut pc = database();
+        receive(&mut pc, &base);
+        photo_here(&pc, "photo-1", &RecordVersion::from_entries([("phone", 1)]));
+        photo_here(&pc, "photo-2", &RecordVersion::from_entries([("phone", 1)]));
+        let deleted = RecordVersion::from_entries([("phone", 2)]);
+        // From the current release: no mark, and no entry delete after it.
+        let alone = record_change(42, "phone", 2, &base.hash, "photo", "photo-1", ChangeKind::Delete, deleted.clone(), json!({"deleted": true}));
+        assert_eq!(receive(&mut pc, &alone), ApplyOutcome::Applied);
+        assert_eq!(photos(&pc), 1);
+        // Marked as deleted on its own by a newer phone, even with an entry delete after it.
+        let marked = record_change(42, "phone", 3, &alone.hash, "photo", "photo-2", ChangeKind::Delete, deleted.clone(), json!({"deleted": true, "withEntry": false}));
+        let gone = record_change(42, "phone", 4, &marked.hash, "entry", "entry-a", ChangeKind::Delete, deleted.clone(), json!({"deleted": true}));
+        persist(&pc, &marked);
+        persist(&pc, &gone);
+        assert_eq!(IncomingApply::apply(&mut pc, &marked, &KEY).unwrap(), ApplyOutcome::Applied);
+        assert_eq!(photos(&pc), 0);
+        assert_eq!(IncomingApply::apply(&mut pc, &gone, &KEY).unwrap(), ApplyOutcome::Applied);
+
+        // An item deleted with its photos and no edit here: held for a moment, then gone with the item.
+        let mut other = database();
+        receive(&mut other, &base);
+        photo_here(&other, "photo-1", &RecordVersion::from_entries([("phone", 1)]));
+        let photo = record_change(42, "phone", 2, &base.hash, "photo", "photo-1", ChangeKind::Delete, deleted.clone(), json!({"deleted": true, "withEntry": true}));
+        let gone = record_change(42, "phone", 3, &photo.hash, "entry", "entry-a", ChangeKind::Delete, deleted, json!({"deleted": true}));
+        assert_eq!(receive(&mut other, &photo), ApplyOutcome::Applied);
+        assert_eq!(photos(&other), 1);
+        assert_eq!(receive(&mut other, &gone), ApplyOutcome::Applied);
+        assert_eq!(photos(&other), 0);
+        assert!(incoming_apply::photo_republish_targets(&other).unwrap().is_empty());
     }
 
     #[test]

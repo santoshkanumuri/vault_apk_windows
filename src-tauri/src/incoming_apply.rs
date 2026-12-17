@@ -30,6 +30,13 @@ const APPLIED_SCHEMA: &str = "
         applied_at_utc TEXT NOT NULL
     );";
 
+/// photo-hold-v1: entries kept against a delete whose photos this PC signs again
+/// (`UnlockedVault::republish_kept_photos`). Local only; never sent.
+pub(crate) const PHOTO_REPUBLISH_SCHEMA: &str = "
+    CREATE TABLE IF NOT EXISTS sync_photo_republish (
+        entry_id TEXT NOT NULL PRIMARY KEY
+    );";
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ApplyOutcome {
     Applied,
@@ -610,6 +617,17 @@ pub(crate) fn materialize_checked(
         let details = &payload["photo"];
         let entry_id = details["entryId"].as_str().unwrap_or_default();
         if entry_deleted(transaction, entry_id)? {
+            // photo-hold-v1: a photo signed again when its entry was kept waits for that entry change
+            // while the entry is still deleted here, instead of being recorded without its image.
+            // Not once that entry change is applied here, even as a conflict with a delete made here.
+            let kept_with = crate::photo_hold::parse_version(details.get(crate::photo_hold::ENTRY_VERSION));
+            let kept_change_stored = match &kept_with {
+                Some(version) => entry_change_applied(transaction, entry_id, version)?,
+                None => false,
+            };
+            if crate::photo_hold::awaits_entry(kept_with.as_ref(), entry_version(transaction, entry_id)?.as_ref(), kept_change_stored) {
+                return Err(ApplyError::MissingPhotoDependency);
+            }
             record_only = true;
         } else {
             let (hash, size) = (
@@ -652,6 +670,109 @@ pub(crate) fn materialize_checked(
     resolve_dominated_conflicts(transaction, operation)
 }
 
+/// The version this device holds for entry `id`, live or deleted.
+fn entry_version(connection: &Connection, id: &str) -> Result<Option<RecordVersion>, ApplyError> {
+    let json: Option<String> = connection
+        .query_row(
+            "SELECT record_version_json FROM vault_records WHERE entity_type = 'entry' AND entity_id = ?1
+             UNION ALL SELECT record_version_json FROM sync_tombstones WHERE entity_type = 'entry' AND entity_id = ?1
+             LIMIT 1",
+            [id],
+            |row| row.get(0),
+        )
+        .optional()?;
+    Ok(json.map(|json| serde_json::from_str(&json)).transpose()?)
+}
+
+/// photo-hold-v1: whether a received change of the entry with exactly `version` has been applied
+/// here (as the record, a conflict or obsolete). This PC's own changes never set a version a later
+/// delete here doesn't dominate, so they need no look.
+fn entry_change_applied(connection: &Connection, id: &str, version: &RecordVersion) -> Result<bool, ApplyError> {
+    connection.execute_batch(APPLIED_SCHEMA)?;
+    let versions: Vec<String> = connection
+        .prepare(
+            "SELECT o.record_version_json FROM sync_operations o
+             JOIN sync_applied_operations a ON a.mutation_id = o.mutation_id
+             WHERE o.entity_type = 'entry' AND o.entity_id = ?1",
+        )?
+        .query_map([id], |row| row.get(0))?
+        .collect::<Result<_, _>>()?;
+    for json in versions {
+        if serde_json::from_str::<RecordVersion>(&json)? == *version {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+/// photo-hold-v1 (`photo_hold.rs`): a photo delete that goes with its entry's delete, while the entry
+/// is still here, keeps the photo until the entry's own delete decides. A newer device says so in the
+/// payload; for an older one, the author's next changes tell.
+fn held_with_entry(transaction: &Transaction<'_>, operation: &ChangeRecord, payload: &Value) -> Result<bool, ApplyError> {
+    let owner: Option<String> = transaction
+        .query_row("SELECT entry_id FROM local_entry_photos WHERE id = ?1", [&operation.entity_id], |row| row.get(0))
+        .optional()?;
+    let Some(owner) = owner else { return Ok(false) };
+    if !entry_exists(transaction, &owner)? {
+        return Ok(false);
+    }
+    let flag = payload.get(crate::photo_hold::WITH_ENTRY).and_then(Value::as_bool);
+    let following = if flag.is_some() {
+        Vec::new()
+    } else {
+        transaction
+            .prepare(
+                "SELECT sequence, entity_type, entity_id, kind FROM sync_operations
+                 WHERE vault_id = ?1 AND device_id = ?2 AND sequence > ?3 ORDER BY sequence LIMIT 256",
+            )?
+            .query_map(params![operation.vault_id, operation.device_id, to_i64(operation.sequence)?], |row| {
+                Ok(crate::photo_hold::Step {
+                    sequence: u64::try_from(row.get::<_, i64>(0)?).unwrap_or_default(),
+                    entity_type: row.get(1)?,
+                    entity_id: row.get(2)?,
+                    kind: row.get(3)?,
+                })
+            })?
+            .collect::<Result<_, _>>()?
+    };
+    Ok(crate::photo_hold::deleted_with_entry(flag, &owner, operation.sequence, &following))
+}
+
+/// photo-hold-v1: the entries whose photos this PC should sign again: those marked when they were
+/// kept against a delete, and those with a held photo (a tombstone and no record, but still here)
+/// whose entry's delete has since been decided and the entry is still here, with no open conflict.
+pub(crate) fn photo_republish_targets(connection: &Connection) -> rusqlite::Result<Vec<String>> {
+    connection.execute_batch(PHOTO_REPUBLISH_SCHEMA)?;
+    connection.execute_batch(APPLIED_SCHEMA)?;
+    let mut targets: Vec<String> = connection
+        .prepare("SELECT entry_id FROM sync_photo_republish ORDER BY entry_id")?
+        .query_map([], |row| row.get(0))?
+        .collect::<Result<_, _>>()?;
+    let held: Vec<(String, bool, bool, bool)> = connection
+        .prepare(
+            "SELECT DISTINCT p.entry_id,
+                 EXISTS(SELECT 1 FROM local_entries e WHERE e.id = p.entry_id)
+                     OR EXISTS(SELECT 1 FROM local_notes n WHERE n.id = p.entry_id),
+                 EXISTS(SELECT 1 FROM sync_conflicts c WHERE c.entity_type = 'entry'
+                     AND c.entity_id = p.entry_id AND c.resolved_at_utc = ''),
+                 EXISTS(SELECT 1 FROM sync_operations o JOIN sync_applied_operations a ON a.mutation_id = o.mutation_id
+                     WHERE o.entity_type = 'entry' AND o.entity_id = p.entry_id AND o.kind = 'delete'
+                       AND o.device_id = t.deleted_by_device_id AND o.sequence > t.delete_sequence)
+             FROM local_entry_photos p
+             JOIN sync_tombstones t ON t.entity_type = 'photo' AND t.entity_id = p.id
+             WHERE NOT EXISTS (SELECT 1 FROM vault_records r WHERE r.entity_type = 'photo' AND r.entity_id = p.id)
+             ORDER BY p.entry_id",
+        )?
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)))?
+        .collect::<Result<_, _>>()?;
+    for (entry_id, exists, open, decided) in held {
+        if crate::photo_hold::held_photo_kept(exists, open, decided) && !targets.contains(&entry_id) {
+            targets.push(entry_id);
+        }
+    }
+    Ok(targets)
+}
+
 fn tombstoned(connection: &Connection, entity_type: &str, id: &str) -> rusqlite::Result<bool> {
     connection.query_row(
         "SELECT EXISTS(SELECT 1 FROM sync_tombstones WHERE entity_type = ?1 AND entity_id = ?2)",
@@ -684,16 +805,16 @@ fn resolve_dominated_conflicts(
     transaction: &Transaction<'_>,
     operation: &ChangeRecord,
 ) -> Result<(), ApplyError> {
-    let open: Vec<(String, String, String)> = transaction
+    let open: Vec<(String, String, String, String, String)> = transaction
         .prepare(
-            "SELECT conflict_id, local_version_json, remote_version_json FROM sync_conflicts
-             WHERE entity_type = ?1 AND entity_id = ?2 AND resolved_at_utc = ''",
+            "SELECT conflict_id, local_version_json, remote_version_json, local_change_hash, remote_change_hash
+             FROM sync_conflicts WHERE entity_type = ?1 AND entity_id = ?2 AND resolved_at_utc = ''",
         )?
         .query_map(params![operation.entity_type, operation.entity_id], |row| {
-            Ok((row.get(0)?, row.get(1)?, row.get(2)?))
+            Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?, row.get(4)?))
         })?
         .collect::<Result<_, _>>()?;
-    for (id, local, remote) in open {
+    for (id, local, remote, local_hash, remote_hash) in open {
         let dominates = [local, remote].iter().all(|json| {
             serde_json::from_str::<RecordVersion>(json).is_ok_and(|version| {
                 matches!(
@@ -707,6 +828,22 @@ fn resolve_dominated_conflicts(
                 "UPDATE sync_conflicts SET resolved_at_utc = ?2 WHERE conflict_id = ?1",
                 params![id, now_utc()?],
             )?;
+            // An entry kept against a delete: its photos are signed again (photo-hold-v1,
+            // `UnlockedVault::republish_kept_photos`). Marked here, in the same transaction.
+            let kept_against_delete = operation.entity_type == "entry"
+                && operation.kind == ChangeKind::Upsert
+                && transaction.query_row(
+                    "SELECT EXISTS(SELECT 1 FROM sync_operations WHERE hash IN (?1, ?2) AND kind = 'delete')",
+                    params![local_hash, remote_hash],
+                    |row| row.get::<_, bool>(0),
+                )?;
+            if kept_against_delete {
+                transaction.execute_batch(PHOTO_REPUBLISH_SCHEMA)?;
+                transaction.execute(
+                    "INSERT OR IGNORE INTO sync_photo_republish (entry_id) VALUES (?1)",
+                    [&operation.entity_id],
+                )?;
+            }
         }
     }
     Ok(())
@@ -1299,14 +1436,19 @@ fn materialize(
         }
         ChangeKind::Delete => {
             if operation.entity_type == "photo" {
-                transaction.execute(
-                    "DELETE FROM local_entry_photos WHERE id = ?1",
-                    [&operation.entity_id],
-                )?;
-                transaction.execute(
-                    "DELETE FROM sync_attachment_manifests WHERE attachment_id = ?1",
-                    [&operation.entity_id],
-                )?;
+                // Held with its entry (photo-hold-v1): the delete is recorded below, but the photo and
+                // its transfer data stay until the entry's own delete decides. A delete that applies
+                // removes them with the entry; one in conflict keeps them.
+                if !held_with_entry(transaction, operation, payload)? {
+                    transaction.execute(
+                        "DELETE FROM local_entry_photos WHERE id = ?1",
+                        [&operation.entity_id],
+                    )?;
+                    transaction.execute(
+                        "DELETE FROM sync_attachment_manifests WHERE attachment_id = ?1",
+                        [&operation.entity_id],
+                    )?;
+                }
             } else if operation.entity_type == "photo_cover" {
                 // Android never deletes a cover record; nothing to materialize.
             } else if operation.entity_type == "passkey" {
@@ -2264,6 +2406,86 @@ mod tests {
         );
         assert_eq!(photo_count(&connection, "entry-gone"), 0);
         assert_eq!(applied_count(&connection), 2);
+        let _ = std::fs::remove_dir_all(directory);
+    }
+
+    /// photo-hold-v1: a photo signed again when its entry was kept, arriving where that entry is still
+    /// deleted, waits for the entry change instead of being recorded without its image. One kept
+    /// with an entry version this PC already moved past is recorded only, as before.
+    #[test]
+    fn a_photo_kept_with_its_entry_waits_for_the_entry_change() {
+        let mut connection = connection();
+        let signer = SigningKey::from_bytes(&[24; 32]);
+        tombstone(&connection, "entry", "entry-gone");
+        let directory = std::env::temp_dir().join(format!("nuvori-apply-{}", uuid::Uuid::new_v4()));
+        let blobs = crate::photo_blobs::PhotoBlobs::new(&directory);
+        let kept = typed_operation(&signer, 1, GENESIS_HASH, "m-kept", "photo", "photo-x", ChangeKind::Upsert,
+            json!({"photo": {"id": "photo-x", "entryId": "entry-gone", "isCover": false, "addedAt": 30,
+                "blobHash": "a".repeat(64), "blobSize": 100,
+                "entryVersion": {"device-a": 1, "device-b": 2}}}));
+        insert_persisted(&connection, &kept);
+        assert!(matches!(
+            IncomingApply::apply_with_blobs(&mut connection, &kept, &CONTENT_KEY, Some(&blobs)),
+            Err(super::ApplyError::MissingPhotoDependency)
+        ));
+        assert_eq!(applied_count(&connection), 0);
+        let older = typed_operation(&signer, 2, &kept.hash, "m-older", "photo", "photo-y", ChangeKind::Upsert,
+            json!({"photo": {"id": "photo-y", "entryId": "entry-gone", "isCover": false, "addedAt": 30,
+                "blobHash": "a".repeat(64), "blobSize": 100, "entryVersion": {"device-a": 1}}}));
+        insert_persisted(&connection, &older);
+        assert_eq!(
+            IncomingApply::apply_with_blobs(&mut connection, &older, &CONTENT_KEY, Some(&blobs)).unwrap(),
+            ApplyOutcome::Applied
+        );
+        assert_eq!(photo_count(&connection, "entry-gone"), 0);
+        let _ = std::fs::remove_dir_all(directory);
+    }
+
+    /// photo-hold-v1: where this PC deleted the entry a second time, concurrently, the entry change that
+    /// kept it is applied as a conflict and the entry stays deleted. The photo signed again for it is
+    /// then recorded only, instead of waiting for good and holding back its author's later changes.
+    #[test]
+    fn a_photo_kept_with_its_entry_does_not_wait_once_that_entry_change_is_a_conflict_here() {
+        let mut connection = connection();
+        let signer = SigningKey::from_bytes(&[25; 32]);
+        connection
+            .execute(
+                "INSERT INTO sync_tombstones (tombstone_id, entity_type, entity_id, deleted_by_device_id,
+                     delete_sequence, record_version_json, deleted_at_utc, change_hash)
+                 VALUES ('t-entry-a', 'entry', 'entry-a', 'device-c', 1,
+                     '{\"counters\":{\"device-a\":1,\"device-c\":1}}', '2026-09-26T11:00:00Z', ?1)",
+                ["c".repeat(64)],
+            )
+            .unwrap();
+        let directory = std::env::temp_dir().join(format!("nuvori-apply-{}", uuid::Uuid::new_v4()));
+        let blobs = crate::photo_blobs::PhotoBlobs::new(&directory);
+        let kept_version = json!({"device-a": 2, "device-b": 2});
+        let photo = typed_operation(&signer, 1, GENESIS_HASH, "m-kept-photo", "photo", "photo-x", ChangeKind::Upsert,
+            json!({"photo": {"id": "photo-x", "entryId": "entry-a", "isCover": false, "addedAt": 30,
+                "blobHash": "a".repeat(64), "blobSize": 100, "entryVersion": kept_version}}));
+        insert_persisted(&connection, &photo);
+        // The entry change that kept it hasn't been applied here yet: the photo waits.
+        assert!(matches!(
+            IncomingApply::apply_with_blobs(&mut connection, &photo, &CONTENT_KEY, Some(&blobs)),
+            Err(super::ApplyError::MissingPhotoDependency)
+        ));
+        // Now it is, as a conflict with this PC's own delete.
+        let kept = operation(&signer, "device-d", 1, GENESIS_HASH, "m-kept-entry",
+            RecordVersion::from_entries([("device-a", 2), ("device-b", 2)]), ChangeKind::Upsert,
+            json!({"entry": entry("entry-a", "Kept"), "groupIds": []}), 1);
+        insert_persisted(&connection, &kept);
+        connection
+            .execute(
+                "INSERT INTO sync_applied_operations (mutation_id, change_hash, outcome, applied_at_utc)
+                 VALUES ('m-kept-entry', ?1, 'conflict', 'now')",
+                [&kept.hash],
+            )
+            .unwrap();
+        assert_eq!(
+            IncomingApply::apply_with_blobs(&mut connection, &photo, &CONTENT_KEY, Some(&blobs)).unwrap(),
+            ApplyOutcome::Applied
+        );
+        assert_eq!(photo_count(&connection, "entry-a"), 0);
         let _ = std::fs::remove_dir_all(directory);
     }
 

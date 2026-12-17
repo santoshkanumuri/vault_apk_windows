@@ -77,6 +77,7 @@ export function ConflictsPage() {
                         <span className="muted small">{info.label}{conflict.summary ? ` · ${conflict.summary}` : ""}</span>
                       </div>
                     </div>
+                    {conflict.photoNote && <p className="muted small">{conflict.photoNote}</p>}
                     <div className="conflict-sides">
                       <div className="conflict-side">
                         <span className="conflict-side-label"><Laptop aria-hidden="true" />This PC{localNewer && <span className="newer">{strings.newer}</span>}</span>

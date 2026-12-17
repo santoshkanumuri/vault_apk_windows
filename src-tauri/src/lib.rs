@@ -63,6 +63,7 @@ pub mod passkeys;
 pub mod payload;
 mod password_health;
 pub mod photo_blobs;
+pub mod photo_hold;
 mod plain_export;
 mod plain_export_save;
 pub mod portable_backup;
