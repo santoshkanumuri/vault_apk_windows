@@ -426,9 +426,22 @@ var NuvoriFields = (() => {
       return "exp";
     }
     // Not a loyalty, store, library or ID card's number (India's PAN and Aadhaar), and not a "confirm card number" box.
-    if (/cardnumber|cardno|ccnumber|ccnum|creditcard|debitcard|cardnum|numerodetarjeta|numerotarjeta|numerodecarte|numerodelacarte|kartennummer|numerodocartao|numerocartao|numerodellacarta|numerocarta|^pan$/.test(text) &&
-        !/name|holder|type|brand|loyalty|reward|member|library|store|club|pancard|aadhaar|aadhar|insurance|idcard|identity|ration|voter|medicare|health|confirm|reenter|retype|repeat|verify/.test(text)) return "number";
+    if (CARD_NUMBER_WORDS.test(text) && !OTHER_CARD_WORDS.test(text) && !CARD_CONFIRM_WORDS.test(text)) return "number";
     return null;
+  }
+
+  const CARD_NUMBER_WORDS = /cardnumber|cardno|ccnumber|ccnum|creditcard|debitcard|cardnum|numerodetarjeta|numerotarjeta|numerodecarte|numerodelacarte|kartennummer|numerodocartao|numerocartao|numerodellacarta|numerocarta|^pan$/;
+  const OTHER_CARD_WORDS = /name|holder|type|brand|loyalty|reward|member|library|store|club|pancard|aadhaar|aadhar|insurance|idcard|identity|ration|voter|medicare|health/;
+  const CARD_CONFIRM_WORDS = /confirm|reenter|retype|repeat|verify|again/;
+
+  /**
+   * A box that asks for the payment card's number again ("Confirm card number"): never part of the
+   * number (it doesn't split it), but a card fill puts the whole number in it too.
+   */
+  function confirmsCardNumber(input, labelOf) {
+    if (!TEXT_TYPES.has(typeOf(input)) || typeOf(input) === "email" || explicitPurposes(input).length) return false;
+    const text = fieldText(input, labelOf);
+    return CARD_NUMBER_WORDS.test(text) && !OTHER_CARD_WORDS.test(text) && CARD_CONFIRM_WORDS.test(text);
   }
 
   /** A separate expiry month or year (or a security code) only counts beside a card number. */
@@ -552,7 +565,7 @@ var NuvoriFields = (() => {
    * in document order). Card fields win over address fields; a code never mixes with either.
    */
   function detailFields(fields, { labelOf, live = () => true } = {}) {
-    const card = { number: [], name: null, exp: null, expMonth: null, expYear: null, cvv: null };
+    const card = { number: [], confirm: [], name: null, exp: null, expMonth: null, expYear: null, cvv: null };
     const profile = {};
     const seen = fields.filter((input) => live(input));
     for (const input of seen) {
@@ -565,11 +578,12 @@ var NuvoriFields = (() => {
       // A month or year box counts only after the card number: a date of birth before it never takes the expiry.
       for (const input of seen.slice(seen.indexOf(card.number[0]) + 1)) {
         if (card.number.includes(input) || Object.values(card).includes(input)) continue;
+        if (confirmsCardNumber(input, labelOf)) { card.confirm.push(input); continue; }
         const role = cardContextRole(input, labelOf);
         if (role && !card[role]) card[role] = input;
       }
     }
-    const cardInputs = new Set([...card.number, card.name, card.exp, card.expMonth, card.expYear, card.cvv].filter(Boolean));
+    const cardInputs = new Set([...card.number, ...card.confirm, card.name, card.exp, card.expMonth, card.expYear, card.cvv].filter(Boolean));
     for (const input of seen) {
       if (cardInputs.has(input)) continue;
       const role = profileRoleOf(input, labelOf);

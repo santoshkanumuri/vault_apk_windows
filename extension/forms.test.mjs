@@ -111,10 +111,18 @@ function copiedFromSuggestions(source) {
     if (!match) throw new Error(`suggestions.js has no const ${name}`);
     return match[0];
   };
+  const arrow = (name) => {
+    const at = source.indexOf(`const ${name} = (`);
+    if (at < 0) throw new Error(`suggestions.js has no const ${name}`);
+    return `${extractBlock(source, at)};`;
+  };
   const domAt = source.indexOf("const DOM = (() => {");
   if (domAt < 0) throw new Error("suggestions.js has no DOM capture");
   return [`${extractBlock(source, domAt)})();`, constant("MAX_DEEP_NODES"), constant("DIALOG_SELECTOR"),
-    ...["deepInputs", "scopeInputs", "labelOf", "captionBefore", "controlsFor", "dialogOf"].map(fn)].join("\n");
+    // controlsFor's scope: page chrome, search forms, one address block, one form section.
+    constant("CHROME_SELECTOR"), constant("SEARCH_SELECTOR"), constant("ADDRESS_PARTS"), arrow("ancestorMatching"),
+    constant("chromeOf"), constant("inSearch"), constant("DETAILS"),
+    ...["deepInputs", "scopeInputs", "labelOf", "captionBefore", "controlsFor", "dialogOf", "blockOf", "sectionOf", "scopeParts"].map(fn)].join("\n");
 }
 
 // ---------------------------------------------------------------------------
@@ -139,8 +147,11 @@ function instrument(window, sources, inFrame) {
   for (const proto of [window.Document.prototype, window.ShadowRoot.prototype]) if (typeof proto.elementFromPoint !== "function") proto.elementFromPoint = () => null;
   window.eval(sources.fields);
   window.eval(sources.profiles);
+  window.__nuvoriHarness = { usable: (input) => usable(input) };
   const env = window.eval(`(() => {
     const doc = document;
+    const F = window.NuvoriFields;
+    const usable = window.__nuvoriHarness.usable;
     ${sources.copied}
     const rootOf = (node) => DOM.getRootNode.call(node);
     const queryIn = (scope, selector) => [...(scope === doc ? DOM.querySelectorAll.call(doc, selector)
@@ -233,7 +244,8 @@ function fillMap(ctx, fields, focus) {
       for (const input of F.newPasswordFields(field, env.scopeInputs(field), CLASSIFY)?.fresh || []) add(input, "NEW_PASSWORD");
     } else if (detail === "card") {
       const { card } = F.detailFields(env.controlsFor(field), DETAILS);
-      for (const input of card.number) add(input, "card.number");
+      // A "Confirm card number" box gets the whole number too.
+      for (const input of [...card.number, ...(card.confirm || [])]) add(input, "card.number");
       // In a frame the card arrives without its code, so the security code is never filled there.
       for (const key of CARD_KEYS) if (key !== "number" && !(inFrame && key === "cvv")) add(card[key], `card.${key}`);
     } else if (detail === "profile") {
@@ -321,7 +333,7 @@ function runFixture(name, sources) {
         if (!other.fills.has(input)) other.fills.set(input, new Map());
         if (!other.fills.get(input).has(role)) other.fills.get(input).set(role, false);
       };
-      for (const input of card.number) put(input, "card.number");
+      for (const input of [...card.number, ...(card.confirm || [])]) put(input, "card.number");
       for (const key of ["name", "exp", "expMonth", "expYear"]) put(card[key], `card.${key}`);
     }
   }

@@ -1746,7 +1746,7 @@
 
   function fillCardInto(controls, card) {
     const { card: parts } = F.detailFields(controls, DETAILS);
-    fillCardNumber(parts.number, String(card.number || ""));
+    fillCardNumber(parts.number, parts.confirm, String(card.number || ""));
     if (card.name) fillCardName(parts.name, controls, String(card.name));
     const [month, year] = String(card.expiry || "").split("/");
     if (month && year) {
@@ -1767,9 +1767,10 @@
   /**
    * The number goes into one box, or across short boxes (each with a maxlength of 6 or less) when
    * the form splits it, and then into every box it needs or none, so digits never shift into the
-   * wrong box. A second full-size box gets it only when it asks for the number again.
+   * wrong box. A box that asks for the number again ("Confirm card number") gets the whole number;
+   * any other second number box (loyalty, ID card) is not the card's and is left alone.
    */
-  function fillCardNumber(boxes, number) {
+  function fillCardNumber(boxes, confirms, number) {
     if (!boxes.length || !number) return;
     if (boxes.length >= 2 && boxes.length <= 8 && boxes.every((box) => box.maxLength >= 1 && box.maxLength <= 6)) {
       const used = [];
@@ -1781,10 +1782,12 @@
       for (const box of targets) { setValue(box, rest.slice(0, box.maxLength)); rest = rest.slice(box.maxLength); }
       return;
     }
-    const [first, ...others] = boxes;
-    for (const box of [first, ...others.filter((other) => F.isConfirmField(other, labelOf))]) {
-      const target = emptyControl(box);
-      if (target) setValue(target, number);
+    const target = emptyControl(boxes[0]);
+    if (!target) return;
+    setValue(target, number);
+    for (const box of confirms || []) {
+      const again = emptyControl(box);
+      if (again) setValue(again, number);
     }
   }
 

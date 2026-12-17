@@ -465,6 +465,10 @@ test("a second card-number box (loyalty, confirm, ID cards) never splits the pay
   const confirm = input("text", { name: "cardnumber_confirm" }, "");
   const twice = labels(new Map([[main, "Card number"], [confirm, "Confirm card number"]]));
   assert.deepEqual([...F.detailFields([main, confirm], { labelOf: twice }).card.number], [main]);
+  // ...but the fill still puts the whole number in it: it is listed as the number's confirm box.
+  assert.deepEqual([...F.detailFields([main, confirm], { labelOf: twice }).card.confirm], [confirm]);
+  assert.deepEqual([...F.detailFields([main, input("text", { name: "cardnumber2" })]).card.confirm], [], "a second number box is no confirm box");
+  assert.deepEqual([...F.detailFields([confirm, main], { labelOf: twice }).card.confirm], [], "a confirm box counts only after the number");
   for (const words of ["PAN card number", "Aadhaar card number", "Insurance card number", "Library card number",
     "ID card number", "Membership card number", "Store card number", "Loyalty card number"]) {
     assert.equal(F.cardRoleOf(input("text", { name: "f" }), () => words), null, words);
@@ -652,6 +656,9 @@ test("the commonest fields in Spanish, French, German, Portuguese and Italian", 
   // Accented words that only look alike stay apart.
   assert.equal(roleBy("Estado civil"), null, "marital status is no region");
   assert.equal(roleBy("Best time to call evenings"), null);
+});
+
+// ---------------------------------------------------------------------------
 // Fitting values to fields (fill)
 
 const profilesContext = vm.createContext({ URL, Intl });

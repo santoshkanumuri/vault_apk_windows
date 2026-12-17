@@ -1748,6 +1748,9 @@ test("address list: each value shows once for the focused field, however many sa
 
 const pickFirstRow = async (state, field) => {
   await state.focus(field);
+  // A field that already has a value opens no list on focus (U-02): the Down key opens it.
+  if (!state.hosts().length) state.doc.fire("keydown", { key: "ArrowDown", target: field });
+  await settle();
   state.clock.now += 450;
   await state.click(state.inside(state.hosts()[0]).find((node) => node.attrs.role === "option"));
   await settle();
@@ -2118,6 +2121,8 @@ domTest("dom fill: the popup's login fill picks the sign-in form's fields, never
   shadow.byId("box").addEventListener("input", (event) => heard.push(event.composedPath()[0].id));
   assert.equal(shadow.send({ ...login }).filled, 2);
   assert.deepEqual(heard, ["user", "pw"]);
+});
+
 // --- Autofill v2: the in-page list's opening rules, keyboard, placement, frames and the save card --
 
 const oneLogin = { status: "ok", theme: "system", accounts: [{ id: "a", title: "Work", username: "jane@example.com" }] };
