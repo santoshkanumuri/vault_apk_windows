@@ -249,7 +249,10 @@ function fillMap(ctx, fields, focus) {
       // In a frame the card arrives without its code, so the security code is never filled there.
       for (const key of CARD_KEYS) if (key !== "number" && !(inFrame && key === "cvv")) add(card[key], `card.${key}`);
     } else if (detail === "profile") {
-      for (const [role, input] of Object.entries(F.detailFields(env.controlsFor(field), DETAILS).profile)) add(input, role);
+      const { profile, emailConfirm } = F.detailFields(env.controlsFor(field), DETAILS);
+      for (const [role, input] of Object.entries(profile)) add(input, role);
+      // A "Confirm email" box gets the same email.
+      for (const input of emailConfirm || []) add(input, "email");
     } else if (detail === "code" || detail === "code-weak") {
       const boxes = F.codeBoxes(field, env.controlsFor(field), ctx.usable, DETAILS.labelOf);
       for (const box of boxes.length ? boxes : [field]) add(box, "code");

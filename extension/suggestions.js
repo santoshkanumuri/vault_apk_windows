@@ -2768,8 +2768,9 @@
       if (login) {
         frameField = target;
         const pair = F.pairFields(target, inputs, CLASSIFY);
-        // A password this frame would hold back (http: form, a text box) is never asked for.
-        const want = pair.password && !fillTargets(target).withheld ? "both" : "username";
+        // A password this frame would hold back (http: form, a text box; see fillTargets) is never
+        // asked for. passwordWithheld alone: fillTargets' visibility check may scroll the page.
+        const want = pair.password && !passwordWithheld(pair.password) ? "both" : "username";
         void send({ action: "frame_field", detail: "login", quiet: login === "username-step" && !force, force,
           want, rect: box, nonce });
         return true;
