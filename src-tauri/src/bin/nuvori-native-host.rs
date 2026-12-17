@@ -12,6 +12,9 @@ mod browser;
 mod browser_ipc;
 #[path = "../dpapi.rs"]
 mod dpapi;
+#[path = "../profile_merge.rs"]
+#[allow(dead_code)]
+mod profile_merge;
 #[path = "../signer.rs"]
 #[allow(dead_code)]
 mod signer;
