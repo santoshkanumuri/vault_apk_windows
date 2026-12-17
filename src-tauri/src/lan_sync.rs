@@ -10,6 +10,7 @@ use crate::{
     incoming::{IncomingError, IncomingVerifier},
     incoming_apply::{ApplyError, IncomingApply},
     incoming_store::IncomingStore,
+    locked_sync::{self, LockedSync},
     membership::{self, MembershipEvent, VerifiedMembership},
     pairing::{self, PairingError},
     photo_blobs::{self, PhotoBlobs},
@@ -25,7 +26,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 use serde::Serialize;
 use sha2::Sha256;
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     io::{self, Read, Write},
     net::{IpAddr, SocketAddr, TcpStream},
     path::Path,
@@ -89,8 +90,8 @@ pub(crate) enum FailureClass {
 
 pub(crate) fn failure_class(error: &str) -> FailureClass {
     const TEMPORARY: [&str; 8] = [UNREACHABLE, BUSY, TIMED_OUT, INTERRUPTED, MORE_REMAIN, MEMBERSHIP_UPDATED, REJECTED, LEAVE_ANSWERED];
-    const NEEDS_YOU: [&str; 7] = [REMOVED, REMOVED_NOTICE, TOO_LARGE, "Unlock the vault first", "Vault state unavailable",
-        "Device identity unavailable", "Pair this PC with your phone first"];
+    const NEEDS_YOU: [&str; 8] = [REMOVED, REMOVED_NOTICE, TOO_LARGE, "Unlock the vault first", "Vault state unavailable",
+        "Device identity unavailable", "Pair this PC with your phone first", locked_sync::QUEUE_FULL];
     if TEMPORARY.contains(&error) { FailureClass::Temporary }
     else if NEEDS_YOU.contains(&error) || error.starts_with("Sync data could not be verified or stored")
         || error.contains("pairing helper") || error.contains("free space") { FailureClass::NeedsYou }
@@ -214,6 +215,11 @@ pub struct SyncStatus {
     pub drive_check_seconds: u64,
     /// One pass over Wi-Fi and Google Drive each time Nuvori opens, also with automatic sync off.
     pub sync_on_open: bool,
+    /// "Keep syncing while Nuvori is locked" (`locked_sync.rs`), off unless turned on.
+    pub keep_syncing_locked: bool,
+    /// Changes received while locked whose merge failed at unlock, kept to try again at the next
+    /// unlock (`locked_sync::keep`). Filled in by the `sync_status` command.
+    pub locked_changes_kept: bool,
     /// M12: paired devices whose last session failed, each with how and why.
     pub device_failures: Vec<DeviceFailure>,
     /// Part of `waiting_to_apply`: changes of a kind this version doesn't know, per device that made
@@ -674,6 +680,8 @@ pub(crate) fn status(vault: &mut UnlockedVault) -> Result<SyncStatus> {
         wifi_check_seconds: schedule(db).wifi_seconds,
         drive_check_seconds: schedule(db).drive_seconds,
         sync_on_open: sync_on_open(db),
+        keep_syncing_locked: locked_sync::enabled(db),
+        locked_changes_kept: false,
         device_failures: Vec::new(),
         needs_update: needs_update(db, &id).into_iter()
             .map(|(device_id, count)| NeedsUpdate { name: device_name(db, &device_id), device_id, count })
@@ -705,8 +713,17 @@ pub(crate) fn configure(vault: &mut UnlockedVault, address: &str, automatic: boo
 /// Sync windows: the active paired devices other than this PC, the ones a window pass tries to reach.
 /// `None` when the device list can't be read or verified.
 pub(crate) fn active_peers(vault: &mut UnlockedVault, local_device: &str) -> Option<std::collections::BTreeSet<String>> {
-    let events = vault.stored_membership().ok()?;
-    let membership = membership::verify(&events).ok()?;
+    active_peers_in(&vault.stored_membership().ok()?, local_device)
+}
+
+/// The signed history the transport copy of a locked vault holds.
+pub(crate) fn locked_membership(copy: &LockedSync) -> Option<Vec<MembershipEvent>> {
+    read_membership(copy.db(), copy.vault_id()).ok()
+}
+
+/// [active_peers] of a signed history `events`.
+pub(crate) fn active_peers_in(events: &[MembershipEvent], local_device: &str) -> Option<BTreeSet<String>> {
+    let membership = membership::verify(events).ok()?;
     Some(membership.members.values()
         .filter(|member| member.active && member.device_id != local_device)
         .map(|member| member.device_id.clone()).collect())
@@ -720,18 +737,26 @@ pub(crate) fn active_peers(vault: &mut UnlockedVault, local_device: &str) -> Opt
 pub(crate) fn run(state: &ManagedState, helper: &Path, address: &str,
     tracker: &SyncTracker, discovered: &[SocketAddr], quiet_miss: bool) -> Result<SyncReport> {
     let (id, local, peers, saved, revision) = {
-        let mut app = state.lock().map_err(|_| "Vault state unavailable")?;
+        let mut guard = state.lock().map_err(|_| "Vault state unavailable")?;
+        let app = &mut *guard;
         let local = app.store.identity_store().get_or_create().map_err(storage_error)?.device_id;
-        let vault = app.unlocked.as_mut().ok_or("Unlock the vault first")?;
-        // Changes that arrived earlier and can apply now show before this pass connects (H5).
-        let _ = apply_received(vault);
-        let revision = u64::from(vault.local_change_count().map_err(storage_error)?);
-        let events = vault.stored_membership().map_err(storage_error)?;
+        // Locked with "Keep syncing while Nuvori is locked" on: the transport copy knows the devices.
+        let (db, events, revision) = match (app.unlocked.as_mut(), app.locked.as_mut()) {
+            (Some(vault), _) => {
+                // Changes that arrived earlier and can apply now show before this pass connects (H5).
+                let _ = apply_received(vault);
+                let revision = u64::from(vault.local_change_count().map_err(storage_error)?);
+                let events = vault.stored_membership().map_err(storage_error)?;
+                (vault.connection(), events, revision)
+            }
+            (None, Some(copy)) => {
+                let events = read_membership(copy.db(), copy.vault_id())?;
+                (copy.connection(), events, 0)
+            }
+            (None, None) => return Err("Unlock the vault first".into()),
+        };
         let membership = membership::verify(&events).map_err(storage_error)?;
-        let peers: std::collections::BTreeSet<_> = membership.members.values()
-            .filter(|member| member.active && member.device_id != local)
-            .map(|member| member.device_id.clone()).collect();
-        let db = vault.connection();
+        let peers = active_peers_in(&events, &local).ok_or_else(|| storage_error("membership"))?;
         let mut query = db.prepare("SELECT peer_device_id, address FROM sync_peer_endpoints WHERE vault_id = ?1").map_err(storage_error)?;
         let saved = query.query_map([&membership.vault_id], |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)))
             .map_err(storage_error)?.collect::<std::result::Result<Vec<_>, _>>().map_err(storage_error)?;
@@ -832,8 +857,12 @@ fn served_peer_endpoint(db: &Connection, vault_id: &str, peer: &str, ip: IpAddr)
 /// Only called after signed enrollment or an authenticated exchange has committed.
 pub(crate) fn remember_peer_endpoint(vault: &mut UnlockedVault, vault_id: &str, peer: &str,
     address: SocketAddr) -> rusqlite::Result<()> {
+    remember_endpoint_in(vault.connection(), vault_id, peer, address)
+}
+
+fn remember_endpoint_in(db: &Connection, vault_id: &str, peer: &str, address: SocketAddr) -> rusqlite::Result<()> {
     if crate::discovery::private_address(address.ip()) {
-        vault.connection().execute("INSERT INTO sync_peer_endpoints (vault_id, peer_device_id, address) VALUES (?1, ?2, ?3) ON CONFLICT(vault_id, peer_device_id) DO UPDATE SET address = excluded.address",
+        db.execute("INSERT INTO sync_peer_endpoints (vault_id, peer_device_id, address) VALUES (?1, ?2, ?3) ON CONFLICT(vault_id, peer_device_id) DO UPDATE SET address = excluded.address",
             params![vault_id, peer, address.to_string()])?;
     }
     Ok(())
@@ -1016,7 +1045,10 @@ fn exchange_gated(
     if !helper.is_file() {
         return Err("The pairing helper is missing. Rebuild or reinstall Nuvori.".into());
     }
-    let (vault_id, events, secret, content_key, signer, blobs, freeze, key_sets, random) = {
+    let store = Store::of(state);
+    let (vault_id, events, secret, content_key, signer, blobs, freeze, key_sets, random) = if store.locked() {
+        locked_session_keys(state)?
+    } else {
         let mut app = state.lock().map_err(|_| "Vault state unavailable")?;
         let signer = app.store.identity_store();
         let vault = app.unlocked.as_mut().ok_or("Unlock the vault first")?;
@@ -1057,7 +1089,8 @@ fn exchange_gated(
             random,
         )
     };
-    if secret.len() != 32 || content_key.len() != 32 {
+    // A locked PC has no content key: it opens no change (`locked_sync.rs`).
+    if secret.len() != 32 || (content_key.len() != 32 && !store.locked()) {
         return Err("Invalid sync keys".into());
     }
     let local = signer
@@ -1206,8 +1239,8 @@ fn exchange_gated(
     let accepted = merge_membership(&events, &remote)?;
     require_member(&accepted, &local.device_id, &local.public_key).map_err(|_| REMOVED)?;
     require_member(&accepted, &session.peer.device_id, &session.peer.public_key)?;
-    with_vault(state, &vault_id, &membership.head, |vault| {
-        persist_membership(vault.connection(), &vault_id, &events, &remote, &accepted)
+    store.db(&vault_id, &membership.head, |db| {
+        persist_membership(db, &vault_id, &events, &remote, &accepted)
     })?;
     let local_proof = identity_proof(
         &session.key,
@@ -1246,13 +1279,16 @@ fn exchange_gated(
         let frame = channel.receive().map_err(|error| closed_as(error, REJECTED))?;
         if let Some((statement, sets)) = crate::epoch_keys::parse_frame(&frame) {
             let private = signer.x25519_private().map_err(storage_error)?;
-            let _ = with_vault(state, &vault_id, &accepted.head, |vault| {
-                let db = vault.connection();
+            let _ = store.db(&vault_id, &accepted.head, |db| {
                 if let Some(statement) = statement.filter(|statement| statement.device_id == session.peer.device_id) {
                     crate::epoch_keys::accept_statement(db, &accepted, &statement).map_err(storage_error)?;
                 }
                 let events = read_membership(db, &vault_id)?;
-                crate::epoch_keys::accept_packages(db, &events, &accepted, &local.device_id, &private, &sets).map_err(storage_error)?;
+                if store.locked() {
+                    accept_packages_locked(db, &events, &accepted, &local.device_id, &private, &sets).map_err(storage_error)?;
+                } else {
+                    crate::epoch_keys::accept_packages(db, &events, &accepted, &local.device_id, &private, &sets).map_err(storage_error)?;
+                }
                 Ok(())
             });
         }
@@ -1267,9 +1303,12 @@ fn exchange_gated(
     // The peer is now an authenticated active member: remember what it announced (the appearance
     // write gate reads it), and write a waiting appearance change if that opened the gate, so it
     // goes out in this session. A storage failure here must not stop the exchange.
-    let _ = with_vault(state, &vault_id, &accepted.head, |vault| {
-        crate::appearance::record_peer_features(vault.connection(), &vault_id, &session.peer.device_id, &session.peer_features)
-            .map_err(storage_error)?;
+    let _ = store.db(&vault_id, &accepted.head, |db| {
+        crate::appearance::record_peer_features(db, &vault_id, &session.peer.device_id, &session.peer_features)
+            .map_err(storage_error)
+    });
+    // Waiting changes of this PC are written only while it is unlocked.
+    let _ = (!store.locked()).then(|| with_vault(state, &vault_id, &accepted.head, |vault| {
         crate::appearance::flush_installed(vault, &signer);
         crate::site_icon_sync::flush_installed(vault, &signer);
         crate::sign_in_sync::flush_installed(vault, &signer);
@@ -1277,10 +1316,10 @@ fn exchange_gated(
         crate::password_history_sync::flush_installed(vault, &signer);
         crate::drive_account::publish_quietly(vault);
         Ok(())
-    });
+    }));
     let rounds = exchange_rounds_role(
         &mut channel,
-        state,
+        store,
         &accepted,
         &content_key,
         &local.device_id,
@@ -1294,9 +1333,11 @@ fn exchange_gated(
         Err(error) => {
             // Everything acknowledged so far is already committed; show it without waiting
             // for the next pass. This is local work only, so holding the vault lock is fine.
-            let _ = with_vault(state, &vault_id, &accepted.head, |vault| {
-                apply_waiting(vault, &vault_id, &content_key)
-            });
+            if !store.locked() {
+                let _ = with_vault(state, &vault_id, &accepted.head, |vault| {
+                    apply_waiting(vault, &vault_id, &content_key)
+                });
+            }
             return Err(error);
         }
     };
@@ -1304,11 +1345,12 @@ fn exchange_gated(
     // Photos this peer recently lacked or sent corrupt are left out, so the next ones get their
     // turn within the 32 a session may ask for (M13).
     let started = crate::activity::now_millis() as i64;
-    let wanted = with_vault(state, &vault_id, &accepted.head, |vault| {
+    // A locked PC serves the photo files it holds but asks for none: it can't read which it lacks.
+    let wanted = if store.locked() { Vec::new() } else { with_vault(state, &vault_id, &accepted.head, |vault| {
         let skips = photo_skips(vault.connection(), &vault_id, &session.peer.device_id, started)?;
         Ok(vault.waiting_photo_blobs().map_err(storage_error)?.into_iter()
             .filter(|(hash, _)| !skips.contains(hash)).collect::<Vec<_>>())
-    })?;
+    })? };
     let missing: Vec<(String, u64)> =
         wanted.into_iter().filter(|(hash, size)| !blobs.has(hash, *size)).collect();
     let more_photos = missing.len() > MAX_PHOTO_REQUESTS;
@@ -1325,8 +1367,28 @@ fn exchange_gated(
     if !server { report.photos_sent = serve_photos(&mut channel, &blobs, tracker, receipts)?; }
     // Skipped photos count as progress: the next session asks for the photos after them.
     let complete = complete && !(more_photos && report.photos_received + report.photos_skipped > 0);
-    tracker.set_phase(Phase::Applying);
     let peer_id = session.peer.device_id.clone();
+    if store.locked() {
+        with_locked(state, &vault_id, &accepted.head, |copy| {
+            let db = copy.connection();
+            crate::membership_exit::record_peer_seen(db, &peer_id, started).map_err(storage_error)?;
+            report.peer_device_id = peer_id.clone();
+            if let Some(address) = peer_address.filter(|address| crate::discovery::private_address(address.ip())) {
+                let address = if server { served_peer_endpoint(db, &vault_id, &peer_id, address.ip()) } else { address };
+                remember_endpoint_in(db, &vault_id, &peer_id, address).map_err(storage_error)?;
+            }
+            report.waiting_to_apply = locked_sync::queued(db);
+            if complete {
+                let now = time::OffsetDateTime::now_utc()
+                    .format(&time::format_description::well_known::Rfc3339)
+                    .map_err(storage_error)?;
+                db.execute("INSERT INTO sync_exchange_state (vault_id, last_sync_utc) VALUES (?1, ?2) ON CONFLICT(vault_id) DO UPDATE SET last_sync_utc = excluded.last_sync_utc", params![vault_id, now]).map_err(storage_error)?;
+            }
+            Ok(())
+        })?;
+        return Ok((report, complete));
+    }
+    tracker.set_phase(Phase::Applying);
     with_vault(state, &vault_id, &accepted.head, |vault| {
         record_photo_skips(vault.connection(), &vault_id, &peer_id, &photos, started)?;
         apply_waiting(vault, &vault_id, &content_key)?;
@@ -1362,6 +1424,54 @@ fn exchange_gated(
     Ok((report, complete))
 }
 
+/// What a session reads before it connects: the group, its signed history, the epoch-1 transport
+/// secret, the content key (empty while locked), the signer, the photo files, the "Mark as lost"
+/// freeze, the sealed key packages and the random transport secrets of rotated epochs.
+type SessionKeys = (String, Vec<MembershipEvent>, Zeroizing<Vec<u8>>, Zeroizing<Vec<u8>>, crate::identity::DeviceIdentityStore,
+    PhotoBlobs, Option<crate::merge_join::LostFreeze>, Vec<crate::epoch_keys::PackageSet>, BTreeMap<u64, Zeroizing<[u8; 32]>>);
+
+/// [SessionKeys] from the transport copy of a locked vault. No content key: none is kept there.
+fn locked_session_keys(state: &ManagedState) -> Result<SessionKeys> {
+    let app = state.lock().map_err(|_| "Vault state unavailable")?;
+    let copy = app.locked.as_ref().filter(|_| app.unlocked.is_none()).ok_or("Unlock the vault first")?;
+    let db = copy.db();
+    let id = copy.vault_id().to_owned();
+    let freeze = crate::merge_join::lost_freeze(db, &id).map_err(storage_error)?;
+    let key_sets = crate::epoch_keys::package_sets(db, &id).map_err(storage_error)?;
+    let random = locked_sync::random_secrets(db, &id).map_err(storage_error)?;
+    let events = read_membership(db, &id)?;
+    let secret = copy.group_secret().map_err(storage_error)?;
+    Ok((id, events, secret, Zeroizing::new(Vec::new()), app.store.identity_store(), app.store.photo_blobs(), freeze, key_sets, random))
+}
+
+/// [crate::epoch_keys::accept_packages] while locked: keeps each valid set (to relay it) and opens
+/// this PC's package for its transport secret only. The content key of that epoch is made from
+/// the vault's epoch-1 key, so it waits for the unlock (`merge_locked`).
+fn accept_packages_locked(db: &Connection, events: &[MembershipEvent], verified: &VerifiedMembership,
+    local_device_id: &str, private: &[u8; 32], sets: &[crate::epoch_keys::PackageSet]) -> rusqlite::Result<usize> {
+    db.execute_batch(crate::epoch_keys::SCHEMA)?;
+    let held = locked_sync::random_secrets(db, &verified.vault_id)?;
+    let mut opened = 0;
+    for set in sets.iter().take(crate::epoch_keys::MAX_SETS) {
+        if !set.valid_in(events, verified) {
+            continue;
+        }
+        db.execute(
+            "INSERT OR IGNORE INTO sync_key_packages (vault_id, epoch, set_json) VALUES (?1, ?2, ?3)",
+            params![verified.vault_id, set.epoch as i64, serde_json::to_string(set).unwrap_or_default()],
+        )?;
+        if held.contains_key(&set.epoch) {
+            continue;
+        }
+        let Some(sealed) = set.packages.get(local_device_id).and_then(|text| URL_SAFE_NO_PAD.decode(text).ok()) else { continue };
+        let Some((secret, _)) = crate::epoch_keys::open_package(&verified.vault_id, set.epoch, local_device_id, private, &sealed)
+        else { continue };
+        locked_sync::store_secret(db, &verified.vault_id, set.epoch, &secret)?;
+        opened += 1;
+    }
+    Ok(opened)
+}
+
 /// Alternates bounded receive and send batches in Android's order (the phone serves first).
 /// Returns `false` when the round limit ended the session before both sides were caught up.
 #[cfg(test)]
@@ -1369,13 +1479,13 @@ fn exchange_gated(
 fn exchange_rounds<R: Read, W: Write>(channel: &mut EncryptedSyncChannel<R, W>,
     state: &ManagedState, membership: &VerifiedMembership, key: &[u8], local: &str,
     peer: &str, tracker: &SyncTracker) -> Result<(SyncReport, bool)> {
-    exchange_rounds_role(channel, state, membership, key, local, peer, tracker, false, false)
+    exchange_rounds_role(channel, Store::Vault(state), membership, key, local, peer, tracker, false, false)
 }
 
 #[allow(clippy::too_many_arguments)]
 fn exchange_rounds_role<R: Read, W: Write>(
     channel: &mut EncryptedSyncChannel<R, W>,
-    state: &ManagedState,
+    store: Store<'_>,
     membership: &VerifiedMembership,
     key: &[u8],
     local: &str,
@@ -1389,11 +1499,11 @@ fn exchange_rounds_role<R: Read, W: Write>(
     let mut acknowledged = BTreeMap::new();
     for _ in 0..MAX_ROUNDS {
         let (sent, received) = if server {
-            let sent = send_batch(channel, state, membership, local, peer, tracker, relay_removed, &mut acknowledged)?;
-            (sent, receive_batch(channel, state, membership, key, local, peer, tracker)?)
+            let sent = send_batch(channel, store, membership, local, peer, tracker, relay_removed, &mut acknowledged)?;
+            (sent, receive_batch(channel, store, membership, key, local, peer, tracker)?)
         } else {
-            let received = receive_batch(channel, state, membership, key, local, peer, tracker)?;
-            (send_batch(channel, state, membership, local, peer, tracker, relay_removed, &mut acknowledged)?, received)
+            let received = receive_batch(channel, store, membership, key, local, peer, tracker)?;
+            (send_batch(channel, store, membership, local, peer, tracker, relay_removed, &mut acknowledged)?, received)
         };
         report.received += received;
         report.sent += sent;
@@ -1493,8 +1603,12 @@ fn connect_first(targets: &[SocketAddr]) -> Result<TcpStream> {
 /// announced it, the older port closes, so this PC listens on one port only.
 pub(crate) fn legacy_port_needed(vault: &mut UnlockedVault, local_device: &str) -> bool {
     let Ok(events) = vault.stored_membership() else { return true };
-    let Ok(membership) = membership::verify(&events) else { return true };
-    let db = vault.connection();
+    legacy_port_needed_in(vault.connection(), &events, local_device)
+}
+
+/// [legacy_port_needed] with the signed history `events` and the peers' features in `db`.
+pub(crate) fn legacy_port_needed_in(db: &Connection, events: &[MembershipEvent], local_device: &str) -> bool {
+    let Ok(membership) = membership::verify(events) else { return true };
     membership.members.values().filter(|member| member.active && member.device_id != local_device).any(|member| {
         !crate::appearance::peer_features(db, &membership.vault_id, &member.device_id)
             .is_some_and(|features| features.iter().any(|feature| feature == crate::protocol::SYNC_PORTS_FEATURE))
@@ -1553,6 +1667,59 @@ fn with_vault<T>(
         return Err("Device membership changed. Retry sync.".into());
     }
     work(vault)
+}
+
+/// Where a Wi-Fi session keeps the group's sync state: the unlocked vault or, while the vault is
+/// locked with "Keep syncing while Nuvori is locked" on, the transport copy (`locked_sync.rs`).
+/// The copy holds no content key: changes are checked, kept and passed on there, never opened.
+#[derive(Clone, Copy)]
+enum Store<'a> {
+    Vault(&'a ManagedState),
+    Locked(&'a ManagedState),
+}
+
+impl<'a> Store<'a> {
+    /// The transport copy while the vault is locked and the copy is open; otherwise the vault.
+    fn of(state: &'a ManagedState) -> Self {
+        if state.lock().is_ok_and(|app| app.unlocked.is_none() && app.locked.is_some()) {
+            Store::Locked(state)
+        } else {
+            Store::Vault(state)
+        }
+    }
+
+    fn locked(self) -> bool {
+        matches!(self, Store::Locked(_))
+    }
+
+    /// `work` on the store's database while the signed membership head is still `head`.
+    fn db<T>(self, vault_id: &str, head: &str, work: impl FnOnce(&mut Connection) -> Result<T>) -> Result<T> {
+        match self {
+            Store::Vault(state) => with_vault(state, vault_id, head, |vault| work(vault.connection())),
+            Store::Locked(state) => with_locked(state, vault_id, head, |copy| work(copy.connection())),
+        }
+    }
+}
+
+/// [with_vault] for the transport copy. A vault unlocked meanwhile ends the session: unlocking
+/// stores what the copy received in the vault and closes the copy.
+fn with_locked<T>(
+    state: &ManagedState,
+    vault_id: &str,
+    head: &str,
+    work: impl FnOnce(&mut LockedSync) -> Result<T>,
+) -> Result<T> {
+    let mut app = state.lock().map_err(|_| "Vault state unavailable")?;
+    if app.unlocked.is_some() {
+        return Err(INTERRUPTED.into());
+    }
+    let copy = app.locked.as_mut().filter(|copy| copy.vault_id() == vault_id).ok_or(INTERRUPTED)?;
+    let events = read_membership(copy.db(), vault_id)?;
+    let current = membership::verify(&events).map_err(storage_error)?;
+    if current.head != head {
+        return Err("Device membership changed. Retry sync.".into());
+    }
+    work(copy)
 }
 
 fn read_membership(db: &Connection, id: &str) -> Result<Vec<MembershipEvent>> {
@@ -1995,17 +2162,107 @@ pub(crate) fn apply_received(vault: &mut UnlockedVault) -> Result<()> {
     apply_waiting(vault, &id, &key)
 }
 
+/// At lock: the transport copy for "Keep syncing while Nuvori is locked", or `None` when the
+/// setting is off, this PC is not an active member of a group, or it waits to switch to the
+/// managing phone's new master password (sync waits then, locked or not). Any earlier copy goes.
+pub(crate) fn locked_copy(directory: &Path, vault: &mut UnlockedVault) -> Option<LockedSync> {
+    let wanted = locked_sync::enabled(vault.connection()) && vault.is_enrolled().unwrap_or(false)
+        && vault.master_password_switch().is_none();
+    let built = (|| {
+        if !wanted { return Ok(None); }
+        let Some(local) = vault.local_device_id() else { return Ok(None) };
+        let events = vault.stored_membership().map_err(storage_error)?;
+        let verified = membership::verify(&events).map_err(storage_error)?;
+        if !verified.members.get(&local).is_some_and(|member| member.active) { return Ok(None); }
+        let peers = active_peers_in(&events, &local).unwrap_or_default();
+        locked_sync::build(directory, vault.connection(), &local, &peers).map(Some)
+    })();
+    match built {
+        Ok(Some(copy)) => Some(copy),
+        Ok(None) => { let _ = locked_sync::clear(directory); None }
+        Err(error) => {
+            crate::activity::diagnostic(crate::activity::Category::Sync, "Could not keep syncing while locked", error);
+            None
+        }
+    }
+}
+
+/// At unlock: stores in the vault what the transport copy received while the vault was locked,
+/// checked again against the vault's chains: first a longer signed membership history, key
+/// statements and sealed key packages (now opened with the vault's keys), then the changes in
+/// chain order, then what the locked sessions learned about paired devices. Returns the number of
+/// changes stored; they apply with the others ([apply_received]). A change that fails here is
+/// dropped with the rest of its author's chain: this PC then reports less than it acknowledged,
+/// and the devices send it again. When this returns an error the caller keeps the copy and tries
+/// again at the next unlock (`locked_sync::keep`), with `kept` set: what is already stored is
+/// skipped, and peer details the vault has learned since are not replaced by older ones.
+pub(crate) fn merge_locked(vault: &mut UnlockedVault, copy: &LockedSync, local_device_id: &str,
+    private: Option<&[u8; 32]>, kept: bool) -> Result<usize> {
+    let id: Option<String> = vault.connection()
+        .query_row("SELECT vault_id FROM local_sync_settings WHERE id = 1", [], |row| row.get(0))
+        .optional().map_err(storage_error)?;
+    if id.as_deref() != Some(copy.vault_id()) {
+        return Ok(0);
+    }
+    let id = copy.vault_id();
+    let mirror = copy.db();
+    let stored = vault.stored_membership().map_err(storage_error)?;
+    let copied = read_membership(mirror, id)?;
+    if copied.len() > stored.len() && let Ok(accepted) = merge_membership(&stored, &copied) {
+        persist_membership(vault.connection(), id, &stored, &copied, &accepted)?;
+    }
+    let events = vault.stored_membership().map_err(storage_error)?;
+    let verified = membership::verify(&events).map_err(storage_error)?;
+    for statement in crate::epoch_keys::statements(mirror, id).map_err(storage_error)? {
+        crate::epoch_keys::accept_statement(vault.connection(), &verified, &statement).map_err(storage_error)?;
+    }
+    if let Some(private) = private {
+        let sets = crate::epoch_keys::package_sets(mirror, id).map_err(storage_error)?;
+        crate::epoch_keys::accept_packages(vault.connection(), &events, &verified, local_device_id, private, &sets)
+            .map_err(storage_error)?;
+    }
+    let queued = read_operations(mirror, &format!("SELECT {OPERATION_COLUMNS} FROM locked_received q
+        CROSS JOIN sync_operations o ON o.mutation_id = q.mutation_id WHERE o.vault_id = ?1 ORDER BY o.device_id, o.sequence"), [id])?;
+    let mut stopped = BTreeSet::new();
+    let mut stored_count = 0;
+    for operation in &queued {
+        if stopped.contains(&operation.device_id) { continue; }
+        match store_verified(vault.connection(), &verified, operation, None) {
+            Ok(()) => stored_count += 1,
+            Err(error) => {
+                crate::activity::diagnostic(crate::activity::Category::Sync, "A change received while locked was not kept", &error);
+                stopped.insert(operation.device_id.clone());
+            }
+        }
+    }
+    locked_sync::merge_peer_tables(mirror, vault.connection(), id, kept).map_err(storage_error)?;
+    Ok(stored_count)
+}
+
 /// Verifies one received change against its author's signed chain and commits it. Wi-Fi sync
 /// and cloud sync both store changes through this function.
 fn store_received(state: &ManagedState, membership: &VerifiedMembership, operation: &ChangeRecord) -> Result<()> {
+    store_received_in(Store::Vault(state), membership, operation)
+}
+
+/// [store_received] into `store`. In the transport copy the change also counts toward what a
+/// locked PC keeps before it must be unlocked ([locked_sync::MAX_QUEUED]).
+fn store_received_in(store: Store<'_>, membership: &VerifiedMembership, operation: &ChangeRecord) -> Result<()> {
+    let queued = if store.locked() { Some(operation_wire(operation)?.len()) } else { None };
+    store.db(&membership.vault_id, &membership.head, |db| store_verified(db, membership, operation, queued))
+}
+
+/// Checks `operation` against its author's signed chain in `db` and stores it there. `queued`: its
+/// size when `db` is the transport copy, where it is marked for the vault ([locked_sync::note_queued]).
+fn store_verified(db: &mut Connection, membership: &VerifiedMembership, operation: &ChangeRecord,
+    queued: Option<usize>) -> Result<()> {
     // An active member, or a removed one within its cutoff (Android `RemovalCutoff`).
     let member = membership
         .members
         .get(&operation.device_id)
         .filter(|m| m.active || crate::protocol::within_removal_cutoff(m.removal_cutoff.as_ref(), operation.sequence, &operation.hash))
         .ok_or(UNKNOWN_AUTHOR)?;
-    with_vault(state, &membership.vault_id, &membership.head, |vault| {
-        let db = vault.connection();
+    {
         // A managing device marked as lost here: nothing after its last known change.
         if crate::merge_join::lost_freeze(db, &membership.vault_id).map_err(storage_error)?
             .is_some_and(|freeze| !freeze.allows(&operation.device_id, operation.sequence, &operation.hash))
@@ -2020,6 +2277,11 @@ fn store_received(state: &ManagedState, membership: &VerifiedMembership, operati
             .unwrap_or((0, GENESIS_HASH.into()));
         if old_resend(db, &membership.vault_id, operation, &head)? {
             return Ok(());
+        }
+        if let Some(size) = queued
+            && !locked_sync::queue_room(db, size).map_err(storage_error)?
+        {
+            return Err(locked_sync::QUEUE_FULL.into());
         }
         let verifier = IncomingVerifier::new(
             &membership.vault_id,
@@ -2041,8 +2303,11 @@ fn store_received(state: &ManagedState, membership: &VerifiedMembership, operati
                 }
             })?;
         IncomingStore::persist_batch(db, &batch).map_err(storage_error)?;
+        if let Some(size) = queued {
+            locked_sync::note_queued(db, &operation.mutation_id, size).map_err(storage_error)?;
+        }
         Ok(())
-    })
+    }
 }
 
 /// True for a change at or below the received head that is acknowledged without storing it:
@@ -2082,7 +2347,7 @@ fn old_resend(db: &Connection, id: &str, operation: &ChangeRecord, head: &(u64, 
 #[allow(clippy::too_many_arguments)]
 fn receive_batch<R: Read, W: Write>(
     channel: &mut EncryptedSyncChannel<R, W>,
-    state: &ManagedState,
+    store: Store<'_>,
     membership: &VerifiedMembership,
     key: &[u8],
     local: &str,
@@ -2090,9 +2355,9 @@ fn receive_batch<R: Read, W: Write>(
     tracker: &SyncTracker,
 ) -> Result<usize> {
     tracker.set_phase(Phase::Receiving);
-    let encoded = with_vault(state, &membership.vault_id, &membership.head, |vault| {
-        initialize_received(vault.connection())?;
-        progress(vault.connection(), &membership.vault_id)?
+    let encoded = store.db(&membership.vault_id, &membership.head, |db| {
+        initialize_received(db)?;
+        progress(db, &membership.vault_id)?
             .encode()
             .map_err(storage_error)
     })?;
@@ -2111,15 +2376,15 @@ fn receive_batch<R: Read, W: Write>(
     for _ in 0..count {
         let frame = channel.receive().map_err(network_error)?;
         let operation = refuse_on(operation_from_wire(&frame), channel, crate::refusal::PROTOCOL)?;
-        if let Err(error) = store_received(state, membership, &operation) {
+        if let Err(error) = store_received_in(store, membership, &operation) {
             // M12: a change this PC refuses is told to the sender; a problem on this PC is not.
             if refuses_change(&error) {
                 channel.refuse(crate::refusal::CHANGE);
             }
             // The sender waits for this change's acknowledgement, so the session ends here; the
             // message says which device sent it and whose changes differ (M5).
-            return Err(with_vault(state, &membership.vault_id, &membership.head, |vault| {
-                Ok(named_refusal(vault.connection(), &error, peer, &operation.device_id, local))
+            return Err(store.db(&membership.vault_id, &membership.head, |db| {
+                Ok(named_refusal(db, &error, peer, &operation.device_id, local))
             }).unwrap_or(error));
         }
         // Acknowledge only after the verified operation is committed.
@@ -2128,7 +2393,8 @@ fn receive_batch<R: Read, W: Write>(
             .map_err(network_error)?;
         tracker.received_one();
     }
-    if count > 0 {
+    // A locked PC can't open changes: they apply on unlock (`merge_locked`).
+    if let (true, Store::Vault(state)) = (count > 0, store) {
         tracker.set_phase(Phase::Applying);
         with_vault(state, &membership.vault_id, &membership.head, |vault| {
             apply_waiting(vault, &membership.vault_id, key)
@@ -2369,10 +2635,24 @@ fn session_frontier(
     frontier
 }
 
+/// [crate::epoch_keys::stranded] in `store`: the transport copy reads the transport secrets it
+/// holds, as the vault reads its epoch keys.
+fn stranded_in(store: Store<'_>, db: &Connection, events: &[MembershipEvent], membership: &VerifiedMembership,
+    local: &str) -> rusqlite::Result<bool> {
+    if !store.locked() {
+        return crate::epoch_keys::stranded(db, events, membership, local);
+    }
+    let Some(awaited) = crate::epoch_keys::awaited_epoch(events, membership, local,
+        &crate::epoch_keys::package_sets(db, &membership.vault_id)?, &crate::epoch_keys::statements(db, &membership.vault_id)?)
+    else { return Ok(false) };
+    let newest = locked_sync::random_secrets(db, &membership.vault_id)?.keys().next_back().copied().unwrap_or(1);
+    Ok(awaited > newest)
+}
+
 #[allow(clippy::too_many_arguments)]
 fn send_batch<R: Read, W: Write>(
     channel: &mut EncryptedSyncChannel<R, W>,
-    state: &ManagedState,
+    store: Store<'_>,
     membership: &VerifiedMembership,
     local: &str,
     peer: &str,
@@ -2383,12 +2663,11 @@ fn send_batch<R: Read, W: Write>(
     let report = channel.receive().map_err(network_error)?;
     let progress = refuse_on(SyncProgress::parse(&report).map_err(storage_error), channel, crate::refusal::PROTOCOL)?;
     tracker.set_phase(Phase::Sending);
-    let selected = with_vault(state, &membership.vault_id, &membership.head, |vault| {
-        let db = vault.connection();
+    let selected = store.db(&membership.vault_id, &membership.head, |db| {
         let forked = validate_peer_progress(db, &membership.vault_id, local, peer, &progress, true)?;
         // Waiting for new keys (H1): nothing leaves this PC until they arrive.
         let events = read_membership(db, &membership.vault_id)?;
-        if crate::epoch_keys::stranded(db, &events, membership, local).map_err(storage_error)? {
+        if stranded_in(store, db, &events, membership, local).map_err(storage_error)? {
             return Ok((Vec::new(), 0));
         }
         pending_operations(
@@ -2418,7 +2697,7 @@ fn send_batch<R: Read, W: Write>(
         .send(pending.len().to_string().as_bytes())
         .map_err(network_error)?;
     for (operation, wire) in &pending {
-        with_vault(state, &membership.vault_id, &membership.head, |_| Ok(()))?;
+        store.db(&membership.vault_id, &membership.head, |_| Ok(()))?;
         channel.send(wire).map_err(network_error)?;
         if channel.receive().map_err(network_error)? != operation.hash.as_bytes() {
             channel.refuse(crate::refusal::PROTOCOL);
@@ -3055,6 +3334,7 @@ mod tests {
         let state = std::sync::Arc::new(std::sync::Mutex::new(AppState {
             store,
             unlocked: Some(vault),
+            locked: None,
         }));
         let phone_operation = phone_change();
         let mut acknowledged = None;
@@ -3287,6 +3567,7 @@ mod tests {
             state: std::sync::Arc::new(std::sync::Mutex::new(AppState {
                 store,
                 unlocked: Some(vault),
+                locked: None,
             })),
             local,
             membership: membership::verify(&events).unwrap(),
@@ -3857,7 +4138,7 @@ mod tests {
             message: String::new(), phase: "idle", progress_done: 0, progress_total: 0,
             last_error: String::new(), last_attempt: String::new(),
             consecutive_failures: 0, next_retry_seconds: 0, wifi_check_seconds: 60, drive_check_seconds: 15,
-            sync_on_open: true, device_failures: Vec::new(), needs_update: Vec::new(),
+            sync_on_open: true, keep_syncing_locked: false, locked_changes_kept: false, device_failures: Vec::new(), needs_update: Vec::new(),
         };
         tracker.fill(&mut status);
         assert_eq!(status.phase, "error");
@@ -3890,7 +4171,7 @@ mod tests {
             let mut app_status = SyncStatus { last_sync: String::new(), waiting_to_apply: 0, set_aside: 0, waiting_for_keys: false,
                 conflicts: 0, phone_address: String::new(), automatic: true, running: false, message: String::new(), phase: "idle",
                 progress_done: 0, progress_total: 0, last_error: String::new(), last_attempt: String::new(), consecutive_failures: 0,
-                next_retry_seconds: 0, wifi_check_seconds: 60, drive_check_seconds: 15, sync_on_open: true, device_failures: Vec::new(), needs_update: Vec::new() };
+                next_retry_seconds: 0, wifi_check_seconds: 60, drive_check_seconds: 15, sync_on_open: true, keep_syncing_locked: false, locked_changes_kept: false, device_failures: Vec::new(), needs_update: Vec::new() };
             tracker.fill(&mut app_status);
             app_status
         };

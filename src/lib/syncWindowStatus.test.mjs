@@ -40,6 +40,12 @@ test("the lines read like Android's", () => {
   assert.equal(syncWindowText.joinNames(["A", "B", "C"]), "A and 2 other devices");
 });
 
+test("with Keep syncing while Nuvori is locked on, the next check asks nothing of the user", () => {
+  assert.equal(syncWindowLines(status(), devices, true, now, time, dayTime, true).next, "Phones check in next at T15:47.");
+  assert.equal(syncWindowLines(status(), devices, true, now, time, dayTime, false).next,
+    "Phones check in next at T15:47. Keep Nuvori unlocked here to sync with them.");
+});
+
 test("a window from another day shows its date", () => {
   const yesterday = new Date(2026, 11, 16, 23, 47).getTime();
   assert.equal(sameLocalDay(yesterday, now), false);

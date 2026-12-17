@@ -144,6 +144,11 @@ impl VaultStore {
         DeviceIdentityStore::new(self.directory.join("device-identity-v1.json"))
     }
 
+    /// The encrypted photo files, which a locked PC still serves to paired devices.
+    pub(crate) fn photo_blobs(&self) -> PhotoBlobs {
+        PhotoBlobs::new(self.directory.join(PHOTO_BLOB_DIRECTORY))
+    }
+
     pub fn is_initialized(&self) -> bool {
         self.directory.join(BOOTSTRAP_FILE).exists()
     }
@@ -398,7 +403,7 @@ impl VaultStore {
             BOOTSTRAP_FILE,
             crate::unlock_throttle::FILE_NAME,
             crate::recovery_kit::FILE_NAME,
-        ] {
+        ].into_iter().map(str::to_owned).chain(crate::locked_sync::all_files()) {
             let path = self.directory.join(name);
             if path.exists() {
                 fs::remove_file(path)?;
@@ -4074,7 +4079,7 @@ impl Drop for UnlockedVault {
 
 /// `PRAGMA key = "x'<64 hex digits>'";` in one buffer of exact size, so it never reallocates and
 /// leaves no copy of the key text behind. The buffer is wiped when it drops.
-fn key_statement(key: &[u8; 32]) -> Zeroizing<String> {
+pub(crate) fn key_statement(key: &[u8; 32]) -> Zeroizing<String> {
     const PREFIX: &str = "PRAGMA key = \"x'";
     const SUFFIX: &str = "'\";";
     const DIGITS: &[u8; 16] = b"0123456789abcdef";

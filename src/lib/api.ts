@@ -197,6 +197,10 @@ export type SyncStatus = {
   driveCheckSeconds?: number;
   /** One pass over Wi-Fi and Google Drive each time Nuvori opens, also with automatic sync off. */
   syncOnOpen?: boolean;
+  /** "Keep syncing while Nuvori is locked": Wi-Fi sync keeps running on this PC while it's locked. Off by default; absent on older builds. */
+  keepSyncingLocked?: boolean;
+  /** Changes received while locked that couldn't be added to the vault at unlock; kept and tried again at the next unlock. Absent on older builds. */
+  lockedChangesKept?: boolean;
   /** Paired devices whose last session failed: dropped (temporary), a problem on this PC (needsYou), or refused. Absent on older builds. */
   deviceFailures?: DeviceFailure[];
   /** Part of waitingToApply: changes of a kind this version doesn't know, per device that made them. They apply after Nuvori is updated on this PC (M4). Absent on older builds. */
@@ -581,6 +585,8 @@ export const api = {
   syncNow: (address: string) => call<SyncReport>("sync_now", { address }),
   /** Turns "Sync when Nuvori opens" on or off on this PC. */
   setSyncOnOpen: (enabled: boolean) => call<void>("set_sync_on_open", { enabled }),
+  /** Turns "Keep syncing while Nuvori is locked" on or off on this PC. Needs Nuvori unlocked. */
+  setKeepSyncingLocked: (enabled: boolean) => call<void>("set_keep_syncing_locked", { enabled }),
 
   pairingStatus: () => call<PairingStatus>("pairing_status"),
   startPairing: (setupLink: string, masterPassword: string) => call<void>("start_pairing", { setupLink, masterPassword }),

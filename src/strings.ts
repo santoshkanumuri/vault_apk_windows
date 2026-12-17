@@ -518,6 +518,9 @@ export const strings = {
   findsPairedPhonesAndPcsOn: "Finds paired phones and PCs on your local network while unlocked. Sends new changes sooner and retries after a dropped connection.",
   syncWhenNuvoriOpens: "Sync when Nuvori opens",
   eachTimeYouOpenNuvoriIt: "Each time you open Nuvori, it checks paired devices on this Wi-Fi and Google Drive once, also when automatic sync is off.",
+  keepSyncingWhileLocked: "Keep syncing while Nuvori is locked",
+  lockedChangesKept: "Some changes received while locked couldn't be added yet. They'll be tried again at the next unlock.",
+  keepSyncingWhileLockedDescription: "Your phones can sync with this PC over Wi-Fi while Nuvori is locked. Their changes show here after you unlock. Nuvori keeps its sync keys on this PC, protected by your Windows account, so anyone signed in to your Windows account could sync as this PC. They still can't open your entries.",
   checkDevicesEvery: "Check devices every",
   howOftenThisPcLooksFor: "How often this PC looks for other PCs and phones with Auto sync. Phones from Google Play check in at the times below.",
   // Welcome back and start fresh (Unlock.tsx, lib/startFresh.ts)
@@ -860,7 +863,9 @@ export const vaultSyncScheduleText = {
 
 /** Sync windows on the Sync page, worded as Nuvori for Android words them (`SyncWindowStatusText.kt`). */
 export const syncWindowText = {
-  nextCheck: (time: string) => `Phones check in next at ${time}. Keep Nuvori unlocked here to sync with them.`,
+  /** With "Keep syncing while Nuvori is locked" on, this PC syncs locked too, so no unlock sentence. */
+  nextCheck: (time: string, syncsWhileLocked = false) =>
+    syncsWhileLocked ? `Phones check in next at ${time}.` : `Phones check in next at ${time}. Keep Nuvori unlocked here to sync with them.`,
   /** One name, two joined with "and", or the first and how many others. */
   joinNames: (names: string[]) => names.length <= 1 ? names[0] ?? "" : names.length === 2 ? `${names[0]} and ${names[1]}` : `${names[0]} and ${names.length - 1} other devices`,
   lastCheck: (time: string, phones: string[]) => `Last background check ${time}, ${phones.length === 0 ? "no phone answered" : `reached ${syncWindowText.joinNames(phones)}`}.`,
@@ -1404,6 +1409,8 @@ export const codeText = {
   nuvoriSyncsEachTimeYouOpen: "Nuvori syncs each time you open it",
   openingNuvoriNoLongerStartsA: "Opening Nuvori no longer starts a sync",
   couldnTChangeThisSetting: "Couldn't change this setting.",
+  syncsWhileLocked: "This PC keeps syncing while Nuvori is locked",
+  stopsSyncingWhileLocked: "This PC syncs only while Nuvori is unlocked",
   autoSyncOn: "Auto-sync on",
   autoSyncOff: "Auto-sync off",
   couldnTChangeAutoSync: "Couldn't change auto-sync.",

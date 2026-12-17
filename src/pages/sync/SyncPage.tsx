@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { History, Image, Laptop, Pencil, RefreshCw, Smartphone, Timer, Wifi, Zap } from "lucide-react";
+import { History, Image, Laptop, LockKeyhole, Pencil, RefreshCw, Smartphone, Timer, Wifi, Zap } from "lucide-react";
 import { Button, IconButton } from "../../components/Button";
 import { Card, SettingsGroup, SettingsRow } from "../../components/Display";
 import { DangerZone } from "../SettingsPage";
@@ -69,6 +69,9 @@ export function SyncPage() {
       )}
       {snapshot.enrolled && sync.data?.waitingForKeys && (
         <StatusBanner kind="info" title={strings.waitingForNewSyncKeysFrom}>{strings.aDeviceWasRemovedSoThe}</StatusBanner>
+      )}
+      {snapshot.enrolled && sync.data?.lockedChangesKept && (
+        <StatusBanner kind="info">{strings.lockedChangesKept}</StatusBanner>
       )}
       {snapshot.enrolled && sync.data && waitingToApplyHere(sync.data) > 0 && (
         <StatusBanner kind="info" title={`${plural(waitingToApplyHere(sync.data), "change")} waiting to apply`}>{strings.theyLlBeAppliedOnA}</StatusBanner>
@@ -276,6 +279,19 @@ function PhoneConnection({ status, reload, devices }: { status: SyncStatus; relo
     }
   };
 
+  const toggleLocked = async (enabled: boolean) => {
+    setBusy(true);
+    try {
+      await api.setKeepSyncingLocked(enabled);
+      toast.success(enabled ? codeText.syncsWhileLocked : codeText.stopsSyncingWhileLocked);
+      await reload();
+    } catch (failure) {
+      toast.error(failure, codeText.couldnTChangeThisSetting);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const toggleAuto = async (automatic: boolean) => {
     setBusy(true);
     try {
@@ -310,31 +326,39 @@ function PhoneConnection({ status, reload, devices }: { status: SyncStatus; relo
         <SettingsRow icon={Zap} title={strings.syncWhenNuvoriOpens} description={strings.eachTimeYouOpenNuvoriIt}
           control={<Toggle label={strings.syncWhenNuvoriOpens} checked={status.syncOnOpen} disabled={busy || running} onChange={(value) => void toggleOnOpen(value)} />} />
       )}
+      {status.keepSyncingLocked !== undefined && (
+        <SettingsRow icon={LockKeyhole} title={strings.keepSyncingWhileLocked} description={strings.keepSyncingWhileLockedDescription}
+          control={<Toggle label={strings.keepSyncingWhileLocked} checked={status.keepSyncingLocked} disabled={busy} onChange={(value) => void toggleLocked(value)} />} />
+      )}
       {status.automatic && status.wifiCheckSeconds !== undefined && (
         <SettingsRow icon={Timer} title={strings.checkDevicesEvery} description={strings.howOftenThisPcLooksFor}
           control={<Segmented label={strings.checkDevicesEvery} size="sm" value={String(status.wifiCheckSeconds)} onChange={(value) => void changeInterval(value)}
             options={WIFI_CHECK_OPTIONS} />} />
       )}
-      {schedule.data?.shared && <PhoneInterval schedule={schedule.data} busy={busy} onChange={(value) => void changePhoneInterval(value)}>
-        <SyncWindowNote everyWindows={schedule.data.everyWindows} devices={devices} automatic={status.automatic} />
+      {schedule.data?.shared && <PhoneInterval schedule={schedule.data} busy={busy} syncsWhileLocked={status.keepSyncingLocked === true} onChange={(value) => void changePhoneInterval(value)}>
+        <SyncWindowNote everyWindows={schedule.data.everyWindows} devices={devices} automatic={status.automatic} syncsWhileLocked={status.keepSyncingLocked === true} />
       </PhoneInterval>}
     </SettingsGroup>
   );
 }
 
-/** The managing PC chooses how often phones check in; every other PC shows the choice. */
-function PhoneInterval({ schedule, busy, onChange, children }: { schedule: VaultSyncSchedule; busy: boolean; onChange: (value: string) => void; children?: ReactNode }) {
+/**
+ * The managing PC chooses how often phones check in; every other PC shows the choice. The note
+ * that a locked PC doesn't sync is left out while "Keep syncing while Nuvori is locked" is on.
+ */
+function PhoneInterval({ schedule, busy, syncsWhileLocked, onChange, children }: { schedule: VaultSyncSchedule; busy: boolean; syncsWhileLocked: boolean; onChange: (value: string) => void; children?: ReactNode }) {
   const text = vaultSyncScheduleText;
+  const locked = syncsWhileLocked ? "" : ` ${text.lockedNote}`;
   if (schedule.canChange) {
     return (
-      <SettingsRow icon={Smartphone} title={text.title} description={`${text.chooseHere} ${text.lockedNote}`}
+      <SettingsRow icon={Smartphone} title={text.title} description={`${text.chooseHere}${locked}`}
         control={<Segmented label={text.title} size="sm" value={String(schedule.everyWindows)} onChange={(value) => { if (!busy) onChange(value); }}
           options={text.options} />}>{children}</SettingsRow>
     );
   }
   const note = !schedule.isManager ? text.managedElsewhere(schedule.managerName)
     : schedule.devicesNeedingUpdate.length > 0 ? text.needsUpdate(schedule.devicesNeedingUpdate) : text.pairFirst;
-  return <SettingsRow icon={Smartphone} title={text.title} description={`${note} ${text.lockedNote}`} control={<span className="row-value">{text.every(schedule.everyWindows)}</span>}>{children}</SettingsRow>;
+  return <SettingsRow icon={Smartphone} title={text.title} description={`${note}${locked}`} control={<span className="row-value">{text.every(schedule.everyWindows)}</span>}>{children}</SettingsRow>;
 }
 
 /**
@@ -342,7 +366,7 @@ function PhoneInterval({ schedule, busy, onChange, children }: { schedule: Vault
  * phones next check in, how the last window this PC dialed in went, and a note when Windows
  * doesn't set its clock automatically. Read again every 30 seconds and just after each window.
  */
-function SyncWindowNote({ everyWindows, devices, automatic }: { everyWindows: number; devices: MemberDevice[]; automatic: boolean }) {
+function SyncWindowNote({ everyWindows, devices, automatic, syncsWhileLocked }: { everyWindows: number; devices: MemberDevice[]; automatic: boolean; syncsWhileLocked: boolean }) {
   const toast = useToast();
   const shown = automatic && pairedPhones(devices).length > 0;
   const status = usePolling<SyncWindowStatus>(() => api.syncWindowStatus(everyWindows), 30000, shown);
@@ -356,7 +380,7 @@ function SyncWindowNote({ everyWindows, devices, automatic }: { everyWindows: nu
     return () => { window.clearInterval(tick); if (after !== undefined) window.clearTimeout(after); };
   }, [next, reload]);
   if (!shown) return null;
-  const lines = syncWindowLines(status.data, devices, automatic, now, localTime, localDayAndTime);
+  const lines = syncWindowLines(status.data, devices, automatic, now, localTime, localDayAndTime, syncsWhileLocked);
   const openClock = async () => {
     try {
       await api.openWindowsSettings("dateandtime");

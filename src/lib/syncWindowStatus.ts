@@ -27,13 +27,14 @@ export type SyncWindowLines = { next: string | null; last: string | null; clockW
 
 /**
  * The lines to show, or nulls. Only while this PC syncs automatically and is paired with a phone;
- * a last window from before today shows its date as well.
+ * a last window from before today shows its date as well. `syncsWhileLocked`: "Keep syncing while
+ * Nuvori is locked" is on, so the next check doesn't ask to keep Nuvori unlocked.
  */
 export function syncWindowLines(status: SyncWindowStatus | null, devices: MemberDevice[], automatic: boolean, now: number,
-  formatTime: (ms: number) => string, formatDayAndTime: (ms: number) => string): SyncWindowLines {
+  formatTime: (ms: number) => string, formatDayAndTime: (ms: number) => string, syncsWhileLocked = false): SyncWindowLines {
   if (!status || !automatic || pairedPhones(devices).length === 0) return { next: null, last: null, clockWarning: null };
   const next = status.nextPhoneWindowMs !== null && status.nextPhoneWindowMs > now
-    ? syncWindowText.nextCheck(formatTime(status.nextPhoneWindowMs)) : null;
+    ? syncWindowText.nextCheck(formatTime(status.nextPhoneWindowMs), syncsWhileLocked) : null;
   const window = status.lastWindow;
   const last = window && window.startMs <= now
     ? syncWindowText.lastCheck(sameLocalDay(window.startMs, now) ? formatTime(window.startMs) : formatDayAndTime(window.startMs),

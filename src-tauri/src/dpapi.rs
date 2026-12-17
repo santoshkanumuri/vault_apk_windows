@@ -10,6 +10,31 @@ use windows::{
 use zeroize::Zeroizing;
 
 pub fn protect(bytes: &[u8], description: &str) -> Result<Vec<u8>, String> {
+    protect_bound(bytes, description, None)
+}
+
+pub fn unprotect(ciphertext: &[u8]) -> Result<Zeroizing<Vec<u8>>, String> {
+    unprotect_bound(ciphertext, None)
+}
+
+/// [protect] for the current Windows user, bound to `entropy`: only a caller that passes the
+/// same bytes gets the plaintext back (`locked_sync.rs`). The native host shares this file.
+#[allow(dead_code)]
+pub fn protect_with(bytes: &[u8], description: &str, entropy: &[u8]) -> Result<Vec<u8>, String> {
+    protect_bound(bytes, description, Some(entropy))
+}
+
+#[allow(dead_code)]
+pub fn unprotect_with(ciphertext: &[u8], entropy: &[u8]) -> Result<Zeroizing<Vec<u8>>, String> {
+    unprotect_bound(ciphertext, Some(entropy))
+}
+
+fn entropy_blob(entropy: &[u8]) -> CRYPT_INTEGER_BLOB {
+    CRYPT_INTEGER_BLOB { cbData: entropy.len() as u32, pbData: entropy.as_ptr() as *mut u8 }
+}
+
+fn protect_bound(bytes: &[u8], description: &str, entropy: Option<&[u8]>) -> Result<Vec<u8>, String> {
+    let entropy = entropy.map(entropy_blob);
     let input = CRYPT_INTEGER_BLOB {
         cbData: bytes.len() as u32,
         pbData: bytes.as_ptr() as *mut u8,
@@ -19,7 +44,7 @@ pub fn protect(bytes: &[u8], description: &str) -> Result<Vec<u8>, String> {
         CryptProtectData(
             &input,
             &HSTRING::from(description),
-            None,
+            entropy.as_ref().map(std::ptr::from_ref),
             None,
             None,
             CRYPTPROTECT_UI_FORBIDDEN,
@@ -32,7 +57,8 @@ pub fn protect(bytes: &[u8], description: &str) -> Result<Vec<u8>, String> {
     }
 }
 
-pub fn unprotect(ciphertext: &[u8]) -> Result<Zeroizing<Vec<u8>>, String> {
+fn unprotect_bound(ciphertext: &[u8], entropy: Option<&[u8]>) -> Result<Zeroizing<Vec<u8>>, String> {
+    let entropy = entropy.map(entropy_blob);
     let input = CRYPT_INTEGER_BLOB {
         cbData: ciphertext.len() as u32,
         pbData: ciphertext.as_ptr() as *mut u8,
@@ -42,7 +68,7 @@ pub fn unprotect(ciphertext: &[u8]) -> Result<Zeroizing<Vec<u8>>, String> {
         CryptUnprotectData(
             &input,
             None,
-            None,
+            entropy.as_ref().map(std::ptr::from_ref),
             None,
             None,
             CRYPTPROTECT_UI_FORBIDDEN,
