@@ -19,7 +19,7 @@ use uuid::Uuid;
 use zeroize::{Zeroize, Zeroizing};
 
 use crate::{
-    browser,
+    browser, profile_merge,
     change_store::{ChangeStore, StoreError, StoredVaultRecord},
     hello,
     identity::{DeviceIdentityStore, IdentityError},
@@ -2582,7 +2582,8 @@ impl UnlockedVault {
     }
 
     /// "save_details": true when a captured card or address is not in the vault yet. A card
-    /// matches by number; an address matches when a saved profile has every captured value.
+    /// matches by number; an address is saved when each captured value is in some saved profile,
+    /// compared as a person reads it (profile_merge.rs).
     pub fn review_browser_details(&self, pending: &browser::PendingDetails) -> Result<bool, VaultError> {
         match (pending.kind, &pending.card, &pending.profile) {
             (browser::ItemKind::Card, Some(card), None) if browser::valid_card_capture(card) => {
@@ -2590,14 +2591,82 @@ impl UnlockedVault {
                     .any(|entry| browser::card_digits(entry["primaryValue"].as_str().unwrap_or("")) == card.number))
             }
             (browser::ItemKind::Profile, None, Some(profile)) if browser::valid_profile_capture(profile) => {
-                let same = |saved: &str, captured: &str| saved.trim().eq_ignore_ascii_case(captured.trim());
-                Ok(!self.entries_of_type("AUTOFILL")?.iter().any(|entry| {
-                    let saved = profile_of(entry);
-                    saved.fields().iter().zip(profile.fields()).all(|(saved, captured)| captured.trim().is_empty() || same(saved, captured))
-                }))
+                Ok(self.classify_browser_profile(profile)?.0.result != profile_merge::MergeResult::AlreadySaved)
             }
             _ => Err(VaultError::InvalidEntry),
         }
+    }
+
+    /// Every saved profile's id and values (its `primaryValue` object; another value reads as empty).
+    fn saved_profiles(&self) -> Result<Vec<(String, serde_json::Map<String, serde_json::Value>)>, VaultError> {
+        Ok(self.entries_of_type("AUTOFILL")?.iter().filter_map(|entry| {
+            let values = serde_json::from_str::<serde_json::Value>(entry["primaryValue"].as_str().unwrap_or(""))
+                .ok().and_then(|value| value.as_object().cloned()).unwrap_or_default();
+            Some((entry["id"].as_str()?.to_owned(), values))
+        }).collect())
+    }
+
+    /// A captured address against the saved profiles (profile_merge.rs), with the capture's values.
+    fn classify_browser_profile(&self, profile: &browser::ProfileDetails)
+        -> Result<(profile_merge::Classification, serde_json::Map<String, serde_json::Value>), VaultError> {
+        let capture = serde_json::to_value(profile)?.as_object().cloned().unwrap_or_default();
+        let saved = self.saved_profiles()?;
+        Ok((profile_merge::classify(&capture, &saved), capture))
+    }
+
+    /// "profile_merge": what a captured address would do, for the extension's prompt: the profile
+    /// an update applies to, its title, the parts it adds and replaces, and the replaced parts'
+    /// present values.
+    pub fn review_browser_profile(&self, profile: &browser::ProfileDetails) -> Result<browser::ProfileMergeAnswer, VaultError> {
+        if !browser::valid_profile_capture(profile) {
+            return Err(VaultError::InvalidEntry);
+        }
+        let (found, _) = self.classify_browser_profile(profile)?;
+        let result = serde_json::to_value(found.result)?.as_str().unwrap_or("new").to_owned();
+        let mut answer = browser::ProfileMergeAnswer {
+            result, add: found.add.iter().map(|part| (*part).to_owned()).collect(),
+            replace: found.replace.iter().map(|part| (*part).to_owned()).collect(), ..Default::default()
+        };
+        if let Some(id) = found.target.as_deref()
+            && let Some(entry) = self.entry_of_type(id, "AUTOFILL")?
+        {
+            answer.target_title = Some(entry["title"].as_str().unwrap_or("").to_owned());
+            let values = serde_json::from_str::<serde_json::Value>(entry["primaryValue"].as_str().unwrap_or("")).unwrap_or_default();
+            for part in &found.replace {
+                answer.current.insert((*part).to_owned(), values[*part].as_str().unwrap_or("").trim().to_owned());
+            }
+            answer.target_id = Some(id.to_owned());
+        }
+        Ok(answer)
+    }
+
+    /// "profile_merge": updates the saved profile `target` from a captured address: adds the parts
+    /// it lacks and replaces the parts the prompt named, only when the vault's own classification
+    /// of the capture is still exactly `merge` (profile_merge.rs). Saved as an ordinary edit (new
+    /// modified time, a change record for sync); never clears a part, keeps the id, title and any
+    /// keys this app doesn't know.
+    pub fn merge_browser_profile(&mut self, profile: &browser::ProfileDetails, target: &str, merge: &browser::ProfileMergeRequest)
+        -> Result<profile_merge::MergeOutcome, VaultError> {
+        use profile_merge::MergeOutcome;
+        if !browser::valid_profile_capture(profile) {
+            return Err(VaultError::InvalidEntry);
+        }
+        let (found, capture) = self.classify_browser_profile(profile)?;
+        if found.result == profile_merge::MergeResult::AlreadySaved {
+            return Ok(MergeOutcome::AlreadySaved);
+        }
+        let same = found.result == merge.result && found.target.as_deref() == Some(target)
+            && found.add.iter().copied().eq(merge.add.iter().map(String::as_str))
+            && found.replace.iter().copied().eq(merge.replace.iter().map(String::as_str));
+        let Some(entry) = self.entry_of_type(target, "AUTOFILL")?.filter(|_| same) else {
+            return Ok(MergeOutcome::Changed);
+        };
+        let mut values = serde_json::from_str::<serde_json::Value>(entry["primaryValue"].as_str().unwrap_or(""))
+            .ok().and_then(|value| value.as_object().cloned()).unwrap_or_default();
+        if profile_merge::merge(&mut values, &capture, &found.add, &found.replace) {
+            self.save_entry(serde_json::json!({ "id": target, "primaryValue": serde_json::to_string(&values)? }))?;
+        }
+        Ok(MergeOutcome::Updated)
     }
 
     /// Saves a captured card or address as a new item. Returns false when it is already saved.
@@ -4096,6 +4165,58 @@ mod tests {
         assert_eq!((profiles[0].1.as_str(), profiles[0].2.as_str()), ("Home", "A Person · Pune"));
         assert_eq!(profiles[0].3.postal_code, "411001");
         assert_eq!(vault.browser_profile(&profiles[0].0).unwrap().unwrap().postal_code, "411001");
+        drop(vault);
+        std::fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn browser_profile_updates_only_the_parts_the_prompt_showed() {
+        let directory = std::env::temp_dir().join(format!("nuvori-profile-merge-{}", Uuid::new_v4()));
+        let store = VaultStore::new(&directory);
+        let mut vault = store.create("synthetic-test-password").unwrap();
+        // Saved as Android writes it, plus a key this app doesn't know.
+        let saved = vault.save_entry(serde_json::json!({"type": "AUTOFILL", "title": "Home", "primaryValue":
+            r#"{"name":"Test Person","email":"test@example.com","phone":"","address1":"12 Main Street","country":"US","extra":"kept"}"#})).unwrap();
+        let id = saved["id"].as_str().unwrap().to_owned();
+        let before = saved["updatedAt"].as_i64().unwrap();
+        let pending = |profile: browser::ProfileDetails| browser::PendingDetails {
+            version: 1, origin: "https://shop.example".into(), created_at: 0, kind: browser::ItemKind::Profile, card: None, profile: Some(profile),
+        };
+        let capture = browser::ProfileDetails { name: "TEST PERSON".into(), email: "Test@Example.com".into(), phone: "(512) 555-0100".into(),
+            address1: "12 Main St.".into(), city: "Austin".into(), ..Default::default() };
+        let review = vault.review_browser_profile(&capture).unwrap();
+        assert_eq!((review.result.as_str(), review.target_id.as_deref(), review.target_title.as_deref()), ("update", Some(id.as_str()), Some("Home")));
+        assert_eq!((review.add.clone(), review.replace.clone()), (vec!["phone".to_owned(), "city".to_owned()], Vec::<String>::new()));
+        assert!(vault.review_browser_details(&pending(capture.clone())).unwrap(), "something to save");
+        // A request that doesn't match the vault's own classification changes nothing.
+        let asked = |result: profile_merge::MergeResult, add: &[&str], replace: &[&str]| browser::ProfileMergeRequest {
+            result, add: add.iter().map(|part| (*part).to_owned()).collect(), replace: replace.iter().map(|part| (*part).to_owned()).collect(),
+        };
+        use profile_merge::{MergeOutcome, MergeResult};
+        assert_eq!(vault.merge_browser_profile(&capture, &id, &asked(MergeResult::Update, &["phone"], &[])).unwrap(), MergeOutcome::Changed);
+        assert_eq!(vault.merge_browser_profile(&capture, &id, &asked(MergeResult::ConflictUpdate, &["phone", "city"], &["name"])).unwrap(), MergeOutcome::Changed);
+        assert_eq!(vault.merge_browser_profile(&capture, "another-id", &asked(MergeResult::Update, &["phone", "city"], &[])).unwrap(), MergeOutcome::Changed);
+        assert_eq!(vault.entry_of_type(&id, "AUTOFILL").unwrap().unwrap()["primaryValue"], saved["primaryValue"]);
+        assert_eq!(vault.merge_browser_profile(&capture, &id, &asked(MergeResult::Update, &["phone", "city"], &[])).unwrap(), MergeOutcome::Updated);
+        let entry = vault.entry_of_type(&id, "AUTOFILL").unwrap().unwrap();
+        let values: serde_json::Value = serde_json::from_str(entry["primaryValue"].as_str().unwrap()).unwrap();
+        assert_eq!(values, serde_json::json!({"name": "Test Person", "email": "test@example.com", "phone": "(512) 555-0100",
+            "address1": "12 Main Street", "country": "US", "extra": "kept", "city": "Austin"}), "saved spellings stay; nothing cleared");
+        assert_eq!((entry["title"].as_str(), entry["id"].as_str()), (Some("Home"), Some(id.as_str())));
+        assert!(entry["updatedAt"].as_i64().unwrap() >= before);
+        assert_eq!(vault.browser_profiles().unwrap().len(), 1, "no new profile");
+        // Now everything is saved: no prompt, and a second update is refused as already saved.
+        assert!(!vault.review_browser_details(&pending(capture.clone())).unwrap());
+        assert_eq!(vault.merge_browser_profile(&capture, &id, &asked(MergeResult::Update, &["phone", "city"], &[])).unwrap(), MergeOutcome::AlreadySaved);
+        // A new phone for the same email replaces only the phone, after the prompt showed the old one.
+        let moved = browser::ProfileDetails { email: "test@example.com".into(), phone: "+44 20 7946 0000".into(), ..Default::default() };
+        let review = vault.review_browser_profile(&moved).unwrap();
+        assert_eq!((review.result.as_str(), review.replace.clone()), ("conflict_update", vec!["phone".to_owned()]));
+        assert_eq!(review.current.get("phone").map(String::as_str), Some("(512) 555-0100"));
+        assert_eq!(vault.merge_browser_profile(&moved, &id, &asked(MergeResult::ConflictUpdate, &[], &["phone"])).unwrap(), MergeOutcome::Updated);
+        let entry = vault.entry_of_type(&id, "AUTOFILL").unwrap().unwrap();
+        let values: serde_json::Value = serde_json::from_str(entry["primaryValue"].as_str().unwrap()).unwrap();
+        assert_eq!((values["phone"].as_str(), values["city"].as_str(), values["extra"].as_str()), (Some("+44 20 7946 0000"), Some("Austin"), Some("kept")));
         drop(vault);
         std::fs::remove_dir_all(directory).unwrap();
     }

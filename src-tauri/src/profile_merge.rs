@@ -235,6 +235,15 @@ pub enum MergeResult {
     New,
 }
 
+/// "profile_merge": what applying an update did (`merge_details`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MergeOutcome {
+    Updated,
+    /// The vault no longer classifies the capture as the prompt showed; nothing changed.
+    Changed,
+    AlreadySaved,
+}
+
 /// SPEC 3: what to do with a captured profile.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Classification {
