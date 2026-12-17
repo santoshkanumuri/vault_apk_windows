@@ -15,11 +15,13 @@ var NuvoriFields = (() => {
     "first", "last", "full", "nick", "display", "refer", "billing", "shipping",
     // Sign-in screens often ask for a server or workspace before the password; that box is not the account.
     "server", "workspace", "domain", "host", "tenant", "company", "organization", "organisation", "captcha", "website"];
-  const SECRET_TOKENS = ["password", "passwd", "pwd", "passcode"];
+  const SECRET_TOKENS = ["password", "passwd", "pwd", "passcode", "contrasena", "motdepasse", "passwort", "kennwort", "senha"];
   // Words a site uses for its account box in a name or id that isn't one of USERNAME_NAMES
   // ("ctl00_txtUserName"), or in its placeholder, aria-label, title or label ("Username/Wizard
   // Number", "Member ID", "Email or phone"). Compared after normalize().
-  const USERNAME_WORDS = /username|userid|userlogin|loginid|loginname|loginemail|signinid|signinname|signinemail|memberid|membernumber|membershipnumber|membershipid|loyaltynumber|loyaltyid|rewardsnumber|customerid|customernumber|accountid|accountname|emailorphone|phoneoremail|emailormobile|mobileoremail|emailorusername|usernameoremail|emailor(?!order|confirmation|booking|reservation|tracking)[a-z0-9]{0,24}(?:number|id)|(?<!order|confirmation|booking|reservation|tracking)(?:number|id)oremail/;
+  const USERNAME_WORDS = /username|userid|userlogin|loginid|loginname|loginemail|signinid|signinname|signinemail|memberid|membernumber|membershipnumber|membershipid|loyaltynumber|loyaltyid|rewardsnumber|customerid|customernumber|accountid|accountname|emailorphone|phoneoremail|emailormobile|mobileoremail|emailorusername|usernameoremail|emailor(?!order|confirmation|booking|reservation|tracking)[a-z0-9]{0,24}(?:number|id)|(?<!order|confirmation|booking|reservation|tracking)(?:number|id)oremail|usuario|identifiant|nomdutilisateur|benutzername|anmeldename|utilizador|nomeutente/;
+  // A box whose whole label is "Email" (any spelling) is read like type=email: an account box.
+  const EMAIL_LABEL = /^(e?mail|emailaddress|youremail|youremailaddress|emailadresse|correo|correoelectronico|courriel|adresseemail|adressedecourriel|enderecodeemail|postaelettronica|indirizzoemail)$/;
   const OTP_HINTS = new Set(["onetimecode", "2faappotpcode"]);
   const OTP_NAMES = new Set(["otp", "totp", "otpcode", "totpcode", "onetimecode", "onetimepassword", "twofactor",
     "twofactorcode", "2fa", "2facode", "mfa", "mfacode", "authcode", "authenticationcode", "authenticatorcode",
@@ -27,10 +29,24 @@ var NuvoriFields = (() => {
   const NEW_WORDS = ["new", "confirm", "repeat", "retype", "verify", "again"];
   const CONFIRM_WORDS = ["confirm", "repeat", "retype", "verify", "again"];
   const CURRENT_WORDS = ["current", "old", "existing"];
+  // More names for a confirmation box: "cpassword", "repassword", "re_pwd", "password_check", "pass_conf".
+  const CONFIRM_NAMES = /^re(pass|pwd)|^c(pass|pwd)|check|conf/;
+  // The words of a password box's label, placeholder or title (English, Spanish, French, German,
+  // Portuguese, Italian), read only when its name and id say nothing.
+  const CONFIRM_LABEL = /confirm|conferm|repeat|repet|ripet|retype|reenter|verify|again|wiederhol|bestatig|otravez|denouveau|novamente|dinuovo/;
+  const NEW_LABEL = /(new|create|choose)(a|your)?password|nuevacontrasena|nouveaumotdepasse|neuespasswort|neueskennwort|novasenha|nuovapassword/;
+  const CURRENT_LABEL = /(current|old|existing)password|contrasenaactual|motdepasseactuel|(aktuelles|bisheriges|altes)(passwort|kennwort)|senhaatual|passwordattuale/;
   const ACCOUNT_TYPES = new Set(["", "text", "email"]);
   const OTP_TYPES = new Set(["", "text", "tel", "number", "password"]);
+  const SKIPPED_TYPES = new Set(["checkbox", "radio", "button", "submit", "reset", "image"]);
+  // A masked card security code is never a sign-in password, and neither is a masked national ID.
+  const CVV_WORDS = /cvv|cvc|csc|cvn|cvd|cardcode|cardverification|cardsecurity|cryptogramme|prufnummer|prufziffer/;
+  const ID_NUMBER_WORDS = /(^|\s)(ssn|sin|itin|tin)($|\s)|socialsecurity|socialinsurance|taxid|taxpayer|taxnumber|nationalid|nationalinsurance|dateofbirth|birthdate/;
 
-  const normalize = (value) => String(value ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  // Accents are folded ("Teléfono" reads "telefono", "Straße" "strasse") and letters of other
+  // scripts are kept, so a label in any language still has words to read.
+  const normalize = (value) => String(value ?? "").normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase()
+    .replace(/ß/g, "ss").replace(/[^\p{L}\p{N}]/gu, "");
   const attr = (input, name) => {
     const value = input?.getAttribute?.(name);
     return typeof value === "string" ? value : typeof input?.[name] === "string" ? input[name] : "";
@@ -38,13 +54,33 @@ var NuvoriFields = (() => {
   const typeOf = (input) => String(input?.type ?? attr(input, "type")).trim().toLowerCase();
   const names = (input) => [attr(input, "name"), attr(input, "id")].filter(Boolean);
 
-  /** Autocomplete tokens: lower-case, split on whitespace, qualifiers and section-* dropped. */
+  // The autofill field names of the HTML standard (and on/off), plus "password" and GitHub's
+  // "2fa-app-otp-code". Browsers ignore any other value, and sites put junk there ("nope",
+  // "chrome-off", random strings) just to stop browser autofill, so it never hides a field's words.
+  const FIELD_NAMES = new Set(("on off name honorific-prefix given-name additional-name family-name honorific-suffix " +
+    "nickname username new-password current-password password one-time-code 2fa-app-otp-code organization-title organization " +
+    "street-address address-line1 address-line2 address-line3 address-level4 address-level3 address-level2 address-level1 " +
+    "country country-name postal-code cc-name cc-given-name cc-additional-name cc-family-name cc-number cc-exp cc-exp-month " +
+    "cc-exp-year cc-csc cc-type transaction-currency transaction-amount language bday bday-day bday-month bday-year sex url " +
+    "photo tel tel-country-code tel-national tel-area-code tel-local tel-local-prefix tel-local-suffix tel-extension email impp").split(" "));
+  // Contact kinds before a tel or email name; a fax or pager number is no contact phone.
+  const CONTACT_KINDS = new Set(["home", "work", "mobile"]);
+
+  /** Autocomplete tokens: lower-case, split on whitespace, qualifiers, section-* and unknown values dropped. */
   function purposeTokens(input) {
     const source = attr(input, "autocomplete") || String(input?.autocomplete || "");
-    return source.toLowerCase().split(/\s+/).filter((token) => token && !QUALIFIERS.has(token) && !token.startsWith("section-"));
+    const tokens = source.toLowerCase().split(/\s+/).filter((token) => token && !QUALIFIERS.has(token) && !token.startsWith("section-") && !CONTACT_KINDS.has(token));
+    if (tokens.includes("fax") || tokens.includes("pager")) return ["fax"];
+    return tokens.filter((token) => FIELD_NAMES.has(token));
   }
   const purposes = (input) => purposeTokens(input).map(normalize).filter(Boolean);
-  const explicitPurposes = (input) => purposes(input).filter((token) => token !== "on" && token !== "off");
+  const PASSWORD_PURPOSES = new Set(["newpassword", "currentpassword", "password"]);
+  const PASSWORD_TEXT = /passw|pwd|passcode|(^|\s)pass\d*($|\s)|contrasena|motdepasse|kennwort|senha/;
+  // "new-password" on an address box is the usual trick to stop browser autofill, not a purpose: only
+  // a password box has one, or a text box whose own words say password (a revealed "New password").
+  const passwordLike = (input, labelOf) => typeOf(input) === "password" || PASSWORD_TEXT.test(fieldText(input, labelOf));
+  const explicitPurposes = (input) => purposes(input).filter((token) => token !== "on" && token !== "off" &&
+    (!PASSWORD_PURPOSES.has(token) || passwordLike(input)));
   const hasNegative = (texts, negatives = [...NEGATIVE_TOKENS, ...SECRET_TOKENS]) =>
     texts.map(normalize).some((text) => text && negatives.some((word) => text.includes(word)));
 
@@ -56,12 +92,16 @@ var NuvoriFields = (() => {
     if (type === "hidden") return null;
     const norm = purposes(input);
     if (norm.some((token) => token.startsWith("cc") || token.startsWith("creditcard"))) return null;
-    if (norm.includes("newpassword")) return "NEW_PASSWORD";
+    // Password purposes count only on a password box ("new-password" on an address box stops browser autofill).
+    const masked = type === "password";
+    if (masked && notLoginSecret(input, labelOf)) return null;
+    const secretPurpose = norm.some((token) => PASSWORD_PURPOSES.has(token)) && passwordLike(input, labelOf);
+    if (secretPurpose && norm.includes("newpassword")) return "NEW_PASSWORD";
     if (norm.some((token) => OTP_HINTS.has(token))) return "OTP";
-    if (norm.includes("password") || norm.includes("currentpassword")) return "PASSWORD";
+    if (secretPurpose) return "PASSWORD";
     // A masked code box is still a code: its name wins over its input type.
     if (!explicitPurposes(input).length && OTP_TYPES.has(type) && names(input).some((name) => OTP_NAMES.has(normalize(name)))) return "OTP";
-    if (type === "password") return "PASSWORD";
+    if (masked) return "PASSWORD";
     if (isUsernameField(input, labelOf)) return "USERNAME";
     return null;
   }
@@ -80,7 +120,17 @@ var NuvoriFields = (() => {
     const label = typeof labelOf === "function" ? String(labelOf(input) || "") : "";
     const texts = [...names(input), attr(input, "placeholder"), attr(input, "aria-label"), attr(input, "title"), label];
     if (hasNegative(texts)) return false;
-    return texts.some((text) => USERNAME_WORDS.test(normalize(text)));
+    return texts.some((text) => USERNAME_WORDS.test(normalize(text)) || EMAIL_LABEL.test(normalize(text)));
+  }
+
+  /**
+   * A masked box that holds no sign-in password: a card security code ("cvv", "Kartenprüfnummer")
+   * or a national ID number ("SSN", "Tax ID"). Card details and ID numbers are never saved or
+   * filled as a login.
+   */
+  function notLoginSecret(input, labelOf) {
+    const text = fieldText(input, labelOf);
+    return CVV_WORDS.test(text) || /cardpin|atmpin/.test(text) || ID_NUMBER_WORDS.test(text);
   }
 
   function isPasswordField(input) {
@@ -92,31 +142,45 @@ var NuvoriFields = (() => {
     return roleOf(input) === "NEW_PASSWORD";
   }
 
-  function kindOf(input) {
+  /** The words a password box shows: placeholder, aria-label, title and label. */
+  const shownText = (input, labelOf) => [attr(input, "placeholder"), attr(input, "aria-label"), attr(input, "title"),
+    typeof labelOf === "function" ? String(labelOf(input) || "") : ""].map(normalize).filter(Boolean).join(" ");
+
+  function kindOf(input, labelOf) {
     const norm = purposes(input);
     if (norm.includes("newpassword")) return "NEW";
     if (norm.includes("currentpassword")) return "CURRENT";
     const list = names(input).map(normalize).filter(Boolean);
-    if (list.some((name) => NEW_WORDS.some((word) => name.includes(word)) || name.endsWith("2"))) return "NEW";
+    if (list.some((name) => NEW_WORDS.some((word) => name.includes(word)) || name.endsWith("2") || CONFIRM_NAMES.test(name))) return "NEW";
     if (list.some((name) => CURRENT_WORDS.some((word) => name.includes(word)))) return "CURRENT";
+    // Names such as "pw1" say nothing: read what the box shows ("Confirm new password", "Current password").
+    const shown = shownText(input, labelOf);
+    if (CURRENT_LABEL.test(shown)) return "CURRENT";
+    if (NEW_LABEL.test(shown)) return "NEW";
     return "PLAIN";
   }
 
-  const confirmsPassword = (input) => names(input).map(normalize)
-    .some((name) => name && (CONFIRM_WORDS.some((word) => name.includes(word)) || name.endsWith("2")));
+  const confirmsPassword = (input, labelOf) => names(input).map(normalize)
+    .some((name) => name && (CONFIRM_WORDS.some((word) => name.includes(word)) || name.endsWith("2") || CONFIRM_NAMES.test(name))) ||
+    CONFIRM_LABEL.test(shownText(input, labelOf));
 
   /**
    * Split password fields into { current, fresh } using only unambiguous shapes:
    * a lone field, registration (password + confirmation), or change (current + new + confirmation).
    * Returns null for anything else, including a plain password beside one marked only as new.
    */
-  function splitPasswords(secrets) {
-    const kinds = secrets.map(kindOf);
+  function splitPasswords(secrets, labelOf) {
+    // A later box that says "Confirm password" or "Enter it again" is a new password's confirmation
+    // (never the first: a re-sign-in page may ask for the password "again").
+    const kinds = secrets.map((input, index) => {
+      const kind = kindOf(input, labelOf);
+      return kind === "PLAIN" && index > 0 && confirmsPassword(input, labelOf) ? "NEW" : kind;
+    });
     if (secrets.length === 1) return kinds[0] === "NEW" ? { current: null, fresh: secrets } : { current: secrets[0], fresh: [] };
     if (secrets.length === 2) {
       if (kinds[1] !== "NEW") return null;
       if (kinds[0] === "CURRENT") return { current: secrets[0], fresh: [secrets[1]] };
-      if (kinds[0] === "NEW" || confirmsPassword(secrets[1])) return { current: null, fresh: secrets };
+      if (kinds[0] === "NEW" || confirmsPassword(secrets[1], labelOf)) return { current: null, fresh: secrets };
       return null;
     }
     if (secrets.length === 3 && kinds[1] === "NEW" && kinds[2] === "NEW" && kinds[0] !== "NEW") {
@@ -129,6 +193,8 @@ var NuvoriFields = (() => {
   function precedingAccount(members, password) {
     for (let index = members.indexOf(password) - 1; index >= 0; index--) {
       const candidate = members[index];
+      // A "Remember me" box or a button between the account and the password is skipped.
+      if (SKIPPED_TYPES.has(typeOf(candidate))) continue;
       if (roleOf(candidate) === "OTP") return null;
       if (explicitPurposes(candidate).length || hasNegative(names(candidate))) return null;
       // Many sites sign in with a phone number or an e-mail; a name or address part is never the account.
@@ -151,7 +217,7 @@ var NuvoriFields = (() => {
    */
   function secretRole(input, secret, labelOf) {
     const role = roleOf(input, labelOf);
-    if (role === "PASSWORD" || role === "NEW_PASSWORD" || typeOf(input) === "hidden" || !secret(input)) return role;
+    if (role === "PASSWORD" || role === "NEW_PASSWORD" || typeOf(input) === "hidden" || !secret(input) || notLoginSecret(input, labelOf)) return role;
     return purposes(input).includes("newpassword") ? "NEW_PASSWORD" : "PASSWORD";
   }
 
@@ -164,6 +230,11 @@ var NuvoriFields = (() => {
    */
   function classifyForm(inputs, { live = () => true, groupOf = (input) => input?.form ?? null, focused = null, secret = () => false, labelOf } = {}) {
     const items = inputs.filter((input) => input === focused || live(input)).map((input) => ({ input, role: secretRole(input, secret, labelOf), group: groupOf(input) }));
+    // A masked "Security code" beside a card number is the card's code, not a password.
+    for (const item of items) {
+      if (item.role === "PASSWORD" && CARD_CONTEXT_CODE.test(fieldText(item.input, labelOf)) &&
+          items.some((other) => other.group === item.group && cardRoleOf(other.input, labelOf) === "number")) item.role = null;
+    }
     const credentialGroups = [...new Set(items.filter((item) => ["PASSWORD", "NEW_PASSWORD", "OTP"].includes(item.role)).map((item) => item.group))];
     if (!credentialGroups.length) {
       // A username-only step (password on the next page): exactly one candidate.
@@ -187,13 +258,14 @@ var NuvoriFields = (() => {
     // A sign-in that also asks for the code on the same form is still a sign-in: the account and
     // password fill together, and the code field is never part of that fill (factors never mix).
     const otp = codes[0] || null;
-    const split = splitPasswords(secrets);
+    const split = splitPasswords(secrets, labelOf);
     if (!split) return null;
     const order = members.map((item) => item.input);
     const anchor = order.indexOf(secrets[0]);
     let username = null;
     for (const candidate of usernames) if (order.indexOf(candidate) < anchor) username = candidate;
-    if (!username && usernames.length === 1) username = usernames[0];
+    // The one account box after the password only in a real form: outside one, it can be a footer newsletter.
+    if (!username && usernames.length === 1 && group !== null) username = usernames[0];
     if (!username && !usernames.length && secrets.length === 1 && split.current) username = precedingAccount(order, split.current);
     const kind = split.current && split.fresh.length ? "change" : split.current ? "login" : "register";
     return { kind, username, password: split.current, fresh: split.fresh, otp, pin: Boolean(split.current && isPin(split.current)) };
@@ -249,8 +321,8 @@ var NuvoriFields = (() => {
    * Read the login a user just submitted from one form's inputs. Returns { username, password } or null.
    * New-password fields win (registration or change); confirmations must match.
    */
-  function pickCaptureFields(inputs, live = () => true, { allowPasswordOnly = false, secret = () => false } = {}) {
-    const form = classifyForm(inputs, { live: (input) => !input.disabled && live(input), groupOf: () => null, secret });
+  function pickCaptureFields(inputs, live = () => true, { allowPasswordOnly = false, secret = () => false, labelOf } = {}) {
+    const form = classifyForm(inputs, { live: (input) => !input.disabled && live(input), groupOf: () => null, secret, labelOf });
     if (!form || !["login", "register", "change"].includes(form.kind)) return null;
     const candidates = form.fresh.length ? form.fresh : [form.password];
     const password = candidates[0]?.value;
@@ -264,6 +336,8 @@ var NuvoriFields = (() => {
     // or the save card asks for it. A numeric PIN with no account field is never a login.
     if (!username) {
       if (!allowPasswordOnly || form.pin) return null;
+      // A masked number shaped like a US SSN (123-45-6789) is no password-only sign-in.
+      if (/^\d{3}-?\d{2}-?\d{4}$/.test(password.trim())) return null;
       return password.length > 4096 ? null : { username: "", password, kind: form.kind };
     }
     const name = username.value.trim();
@@ -296,8 +370,8 @@ var NuvoriFields = (() => {
    * The account name a user just entered on an identifier-first page (the password comes on the
    * next page), or "". Only a page whose one credential field is the account name counts.
    */
-  function pickUsernameStep(inputs, live = () => true, { secret = () => false } = {}) {
-    const form = classifyForm(inputs, { live: (input) => !input.disabled && live(input), groupOf: () => null, secret });
+  function pickUsernameStep(inputs, live = () => true, { secret = () => false, labelOf } = {}) {
+    const form = classifyForm(inputs, { live: (input) => !input.disabled && live(input), groupOf: () => null, secret, labelOf });
     if (!form || form.kind !== "username") return "";
     const name = typeof form.username?.value === "string" ? form.username.value.trim() : "";
     return name && name.length <= 1024 ? name : "";
@@ -316,9 +390,11 @@ var NuvoriFields = (() => {
   const TEXT_TYPES = new Set(["", "text", "tel", "email", "number", "search", "select-one", "textarea", "url"]);
   // Also a travel or booking search box ("Pick-up location", "Enter a city, zip code or airport"):
   // an address typed there starts the page's own search, which can replace the form being filled.
-  const NOT_DETAILS = /search|coupon|promo|voucher|gift|captcha|referral|newsletter|comment|message|quantity|qty|pickup|dropoff|returnlocation|airport|departure|arrival|flyingfrom|flyingto|travelfrom|travelto|wherefrom|whereto/;
+  const NOT_DETAILS = /search|lookup|finder|findaddress|findyouraddress|starttyping|coupon|promo|voucher|gift|captcha|referral|newsletter|comment|message|quantity|qty|pickup|dropoff|returnlocation|airport|departure|arrival|flyingfrom|flyingto|travelfrom|travelto|wherefrom|whereto/;
   // "2fa" never as part of "fax" (a field named "22faxphone" is a fax number, not a code).
-  const CODE_WORDS = /otp|totp|onetime|2fa(?!x)|twofa(?!x)|twofactor|2step|twostep|mfa|authcode|authenticat|verificationcode|verifycode|securitycode|logincode|signincode|6digit|sixdigit|8digit/;
+  const CODE_WORDS = /otp|totp|onetime|2fa(?!x)|twofa(?!x)|twofactor|2step|twostep|mfa|authcode|authenticat|verificationcode|verifycode|securitycode|logincode|signincode|6digit|sixdigit|8digit|(^|\s)otc($|\s)|saotcc|code(we|you)(sent|texted|emailed|received)|(sms|text|texted|emailed)code/;
+  // "Security code" in a few languages: a card's code only beside a card number.
+  const CARD_CONTEXT_CODE = /securitycode|securitynumber|codigodeseguridad|codigodeseguranca|codicedisicurezza|codedesecurite|sicherheitscode/;
   const AUTHENTICATOR_WORDS = /authenticat|totp|2fa(?!x)|twofa(?!x)|twofactor|2step|twostep|mfa/;
 
   /** Lower-case letters and digits of the field's name, id, placeholder, aria-label, title and label. */
@@ -335,31 +411,46 @@ var NuvoriFields = (() => {
 
   /** The card part a field holds, or null. `securitycode` alone is a card code only beside a card number. */
   function cardRoleOf(input, labelOf) {
+    // A masked box is at most the security code (many checkouts mask it), never another card part.
+    if (typeOf(input) === "password") return purposes(input).includes("cccsc") || CVV_WORDS.test(fieldText(input, labelOf)) ? "cvv" : null;
     if (!TEXT_TYPES.has(typeOf(input)) || typeOf(input) === "email") return null;
     for (const token of purposes(input)) if (CARD_PURPOSES[token]) return CARD_PURPOSES[token];
     if (explicitPurposes(input).length) return null;
     const text = fieldText(input, labelOf);
     if (!text || NOT_DETAILS.test(text)) return null;
-    if (/cvv|cvc|csc|cvn|cardcode|cardverification|cardsecurity|cvd/.test(text)) return "cvv";
-    if (/nameoncard|cardholder|holdername|ccname|ccuname|cardname|cardusername|nameoncc/.test(text)) return "name";
-    if (/expir|expdate|validthru|validtill|validuntil|ccexp|cardexp|mmyy|mmaa/.test(text)) {
+    if (CVV_WORDS.test(text)) return "cvv";
+    if (/nameoncard|cardholder|holdername|ccname|ccuname|cardname|cardusername|nameoncc|titulardelatarjeta|nombreenlatarjeta|titulaire|nomsurlacarte|karteninhaber|nomenocartao|intestatario/.test(text)) return "name";
+    if (/expir|expdate|validthru|validtill|validuntil|ccexp|cardexp|mmyy|mmaa|vencimiento|caducidad|ablauf|gultigbis|validade|vencimento|scadenza/.test(text)) {
       if (/month|(^|[^m])mm($|[^y])/.test(text) && !/mmyy|year/.test(text)) return "expMonth";
       if (/year|yyyy|(^|[^m])yy$/.test(text) && !/mmyy|month/.test(text)) return "expYear";
       return "exp";
     }
-    if (/cardnumber|cardno|ccnumber|ccnum|creditcard|debitcard|cardnum|numerodetarjeta|kartennummer|^pan$/.test(text) &&
-        !/name|holder|type|brand/.test(text)) return "number";
+    // Not a loyalty, store, library or ID card's number (India's PAN and Aadhaar), and not a "confirm card number" box.
+    if (/cardnumber|cardno|ccnumber|ccnum|creditcard|debitcard|cardnum|numerodetarjeta|numerotarjeta|numerodecarte|numerodelacarte|kartennummer|numerodocartao|numerocartao|numerodellacarta|numerocarta|^pan$/.test(text) &&
+        !/name|holder|type|brand|loyalty|reward|member|library|store|club|pancard|aadhaar|aadhar|insurance|idcard|identity|ration|voter|medicare|health|confirm|reenter|retype|repeat|verify/.test(text)) return "number";
     return null;
   }
 
   /** A separate expiry month or year (or a security code) only counts beside a card number. */
   function cardContextRole(input, labelOf) {
+    if (typeOf(input) === "password") return CARD_CONTEXT_CODE.test(fieldText(input, labelOf)) ? "cvv" : null;
     if (!TEXT_TYPES.has(typeOf(input))) return null;
     const text = fieldText(input, labelOf);
     if (/(^|\s)(month|mm|expmonth)(\s|$)|month/.test(text) && !/year/.test(text)) return "expMonth";
     if (/(^|\s)(year|yy|yyyy|expyear)(\s|$)|year/.test(text) && !/month/.test(text)) return "expYear";
-    if (/securitycode|securitynumber/.test(text)) return "cvv";
+    if (CARD_CONTEXT_CODE.test(text)) return "cvv";
     return null;
+  }
+
+  /**
+   * The field text for an address part. A label's aside in brackets or after a dash ("Phone (we may
+   * message you about your delivery)", "Mobile - we will text you a code") is left out, so a word
+   * there doesn't hide the field or change its part.
+   */
+  function profileText(input, labelOf) {
+    const label = typeof labelOf === "function" ? String(labelOf(input) || "") : "";
+    const core = label.replace(/\([^)]*\)?/g, " ").replace(/\s[-\u2013\u2014:]\s.*$/, " ");
+    return fieldText(input, () => core);
   }
 
   /** The profile part a field holds, or null. */
@@ -373,24 +464,27 @@ var NuvoriFields = (() => {
     if (explicitPurposes(input).length) return null;
     if (type === "email") return "email";
     if (type === "tel") return "phone";
-    const text = fieldText(input, labelOf);
-    if (!text || NOT_DETAILS.test(text) || /user|login|password|otp|code(?!postal)/.test(text) && !/postcode|zipcode|pincode|postalcode/.test(text)) return null;
-    if (/email|emailaddress/.test(text)) return "email";
+    const text = profileText(input, labelOf);
+    // "user" alone is no account word: Rails and Django forms name fields "user[first_name]".
+    if (!text || NOT_DETAILS.test(text) || /username|userid|login|password|contrasena|motdepasse|passwort|senha|otp|code(?!postal)/.test(text) && !/postcode|zipcode|pincode|postalcode/.test(text)) return null;
+    if (/email|emailaddress|correo|courriel|postaelettronica/.test(text)) return "email";
     // A fax number is not the contact phone.
     if (/fax/.test(text)) return null;
     // "phon" covers short names such as "homephon" and "cellphon".
-    if (/phone|phon($|\s)|mobile|telephone|cellnumber|contactnumber/.test(text)) return "phone";
-    if (/fullname|yourname|customername|contactname|recipientname/.test(text)) return "name";
-    if (/firstname|(^|\s)fname($|\s)|givenname|forename/.test(text)) return "given";
-    if (/lastname|(^|\s)lname($|\s)|surname|familyname/.test(text)) return "family";
-    if (/zip|postal|postcode|pincode/.test(text)) return "postalCode";
-    if (/country/.test(text)) return "country";
-    if (/address2|addressline2|addr2|line2/.test(text)) return "address2";
+    if (/phone|phon($|\s)|mobile|telephone|cellnumber|contactnumber|telefon|movil|celular|cellulare|handynummer|mobilnummer/.test(text)) return "phone";
+    if (/fullname|yourname|customername|contactname|recipientname|nombrecompleto|nomecompleto|nomcomplet/.test(text)) return "name";
+    if (/firstname|(^|\s)fname($|\s)|givenname|forename|prenom|vorname|primeironome/.test(text)) return "given";
+    if (/lastname|(^|\s)lname($|\s)|surname|familyname|apellido|nachname|nomdefamille|sobrenome|cognome/.test(text)) return "family";
+    if (/zip|postal|postcode|pincode|postleitzahl|(^|\s)plz|(^|\s)(cep|cap)($|\s)/.test(text)) return "postalCode";
+    if (/country|(^|\s)(pais|pays|paese|land)($|\s)|paisregion/.test(text)) return "country";
+    if (/address2|addressline2|addr2|line2|complemento|adresszusatz/.test(text)) return "address2";
     // Apartment, suite and unit numbers are their own part, as on the phone (address-line3).
-    if (/apartment|suite|(^|\s)apt|(^|\s)unit($|\s|no|number)|flatno|flatnumber|houseno|housenumber|building/.test(text)) return "unit";
-    if (/address1|addressline1|addr1|line1|street|^address|address$|shippingaddress|billingaddress/.test(text) && !/email|ip/.test(text)) return "address1";
-    if (/city|town|locality/.test(text)) return "city";
-    if (/(^|[^a-z])(state|province|region|county)($|[^a-z])|^state|state$|province|region/.test(text) && !/statement/.test(text)) return "state";
+    if (/apartment|suite|(^|\s)apt|(^|\s)unit($|\s|no|number)|flatno|flatnumber|houseno|housenumber|housename|building|addressline3|address3|addr3|line3/.test(text)) return "unit";
+    // Never "ip" inside "shipping": only an IP address box is left out.
+    if (/address1|addressline1|addr1|line1|street|^address|address$|shippingaddress|billingaddress|direccion|adresse|indirizzo|endereco|(^|\s)calle|strasse|(^|\s)rue($|\s)|logradouro/.test(text) &&
+        !/email|(^|\s)ip(addr[a-z]*|adress[a-z]*)?($|\s)|instruction|nickname|addresstype/.test(text)) return "address1";
+    if (/city|town|locality|ciudad|localidad|ville|stadt|(^|\s)ort($|\s)|wohnort|cidade|citta|comune|municipio/.test(text)) return "city";
+    if (/(^|[^a-z])(state|province|region|county)($|[^a-z])|^state|state$|province|region|(^|\s)(estado|provincia|bundesland)($|\s)/.test(text) && !/statement/.test(text)) return "state";
     if (/fullname|^name$|^name\s|\sname$|yourname|customername|contactname|recipientname|shippingname|billingname/.test(text)) return "name";
     return null;
   }
@@ -401,14 +495,33 @@ var NuvoriFields = (() => {
     const type = typeOf(input);
     if (!["", "text", "tel", "number", "password"].includes(type) || explicitPurposes(input).some((token) => token !== "onetimecode")) return false;
     const text = fieldText(input, labelOf);
-    return Boolean(text) && CODE_WORDS.test(text) && !NOT_DETAILS.test(text) && !/card|cvv|cvc|zip|postal|pincode/.test(text);
+    // A delivery "Security code (gate code)" or door code is no sign-in code.
+    return Boolean(text) && CODE_WORDS.test(text) && !NOT_DETAILS.test(text) && !/card|cvv|cvc|zip|postal|pincode|gate|door|entrycode|buzzer|intercom|alarm/.test(text);
   }
 
-  /** Single-digit boxes in a row (maxlength 1): a split one-time code. */
-  function codeBoxes(focused, fields, live = () => true) {
-    if (maxLength(focused) !== 1) return [];
-    const boxes = fields.filter((input) => input === focused || (live(input) && maxLength(input) === 1 &&
-      ["", "text", "tel", "number", "password"].includes(typeOf(input))));
+  const CODE_BOX_TYPES = new Set(["", "text", "tel", "number", "password"]);
+  /**
+   * One box of a split code: maxlength 1, or a numeric box with no maxlength (maxlength is ignored
+   * on type=number, so code libraries leave it out) that is small (size 1 or 2) or says "digit" or
+   * code words.
+   */
+  function isCodeBox(input, labelOf) {
+    if (!CODE_BOX_TYPES.has(typeOf(input))) return false;
+    const max = maxLength(input);
+    if (max === 1) return true;
+    if (max) return false;
+    const numeric = typeOf(input) === "number" || ["numeric", "decimal"].includes(attr(input, "inputmode").toLowerCase());
+    if (!numeric) return false;
+    const size = Number.parseInt(attr(input, "size"), 10);
+    if (size > 0 && size <= 2) return true;
+    const text = fieldText(input, labelOf);
+    return /digit|character|ziffer|digito|chiffre|cifra/.test(text) || CODE_WORDS.test(text) || purposes(input).includes("onetimecode");
+  }
+
+  /** Single-character boxes in a row (4 to 8 of them, side by side): a split one-time code. */
+  function codeBoxes(focused, fields, live = () => true, labelOf) {
+    if (!isCodeBox(focused, labelOf)) return [];
+    const boxes = fields.filter((input) => input === focused || (live(input) && isCodeBox(input, labelOf)));
     const index = boxes.indexOf(focused);
     if (index < 0) return [];
     // The run of consecutive boxes that contains the focused one.
@@ -418,6 +531,20 @@ var NuvoriFields = (() => {
     while (end < boxes.length - 1 && fields.indexOf(boxes[end + 1]) === fields.indexOf(boxes[end]) + 1) end++;
     const run = boxes.slice(start, end + 1);
     return run.length >= 4 && run.length <= 8 ? run : [];
+  }
+
+  /**
+   * Several card-number boxes are one split number only when they sit side by side and are sized
+   * for groups of digits: each has maxlength 2 to 6, or there are 3 to 5 boxes with no longer
+   * maxlength. Otherwise only one is the number: the one marked cc-number, else the first.
+   */
+  function splitNumber(numbers, seen) {
+    const at = numbers.map((input) => seen.indexOf(input));
+    const adjacent = at.every((position, index) => index === 0 || position === at[index - 1] + 1);
+    const sized = numbers.every((input) => maxLength(input) >= 2 && maxLength(input) <= 6) ||
+      (numbers.length >= 3 && numbers.every((input) => maxLength(input) <= 6));
+    if (adjacent && sized && numbers.length <= 5) return numbers;
+    return [numbers.find((input) => purposes(input).includes("ccnumber")) || numbers[0]];
   }
 
   /**
@@ -433,8 +560,10 @@ var NuvoriFields = (() => {
       if (role === "number") card.number.push(input);
       else if (role && !card[role]) card[role] = input;
     }
+    if (card.number.length > 1) card.number = splitNumber(card.number, seen);
     if (card.number.length) {
-      for (const input of seen) {
+      // A month or year box counts only after the card number: a date of birth before it never takes the expiry.
+      for (const input of seen.slice(seen.indexOf(card.number[0]) + 1)) {
         if (card.number.includes(input) || Object.values(card).includes(input)) continue;
         const role = cardContextRole(input, labelOf);
         if (role && !card[role]) card[role] = input;
@@ -455,11 +584,12 @@ var NuvoriFields = (() => {
    */
   function detailKind(focused, fields, options = {}) {
     if (!focused) return null;
-    if (isCodeField(focused, options.labelOf) || codeBoxes(focused, fields, options.live).length) {
-      return AUTHENTICATOR_WORDS.test(fieldText(focused, options.labelOf)) || purposes(focused).includes("onetimecode") ? "code" : "code-weak";
-    }
+    // A card's "Security code" beside its number is the card's, never a sign-in code.
     const { card, profile, cardInputs } = detailFields(fields, options);
     if (card.number.length && cardInputs.has(focused)) return "card";
+    if (isCodeField(focused, options.labelOf) || codeBoxes(focused, fields, options.live, options.labelOf).length) {
+      return AUTHENTICATOR_WORDS.test(fieldText(focused, options.labelOf)) || purposes(focused).includes("onetimecode") ? "code" : "code-weak";
+    }
     const profileInputs = Object.values(profile);
     if (!profileInputs.includes(focused)) return null;
     // One lone email box is usually a newsletter; an address form has several parts.
