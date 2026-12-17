@@ -190,7 +190,10 @@ function PreviousPasswords({ entryId, updatedAt }: { entryId: string; updatedAt:
   if (list.length === 0) return null;
 
   const clear = async () => {
-    if (!(await confirm({ title: codeText.clearPreviousPasswords, message: codeText.forgetPreviousPasswordsMessage, confirmLabel: strings.clear, danger: true }))) return;
+    if (!(await confirm({ title: codeText.clearPreviousPasswords, message: <>
+      <span style={{ display: "block" }}>{codeText.forgetPreviousPasswordsMessage}</span>
+      <span className="field-hint" style={{ display: "block", marginTop: "var(--s2)" }}>{codeText.previousPasswordsCopiesNote}</span>
+    </>, confirmLabel: strings.clear, danger: true }))) return;
     try {
       await api.clearPreviousPasswords(entryId);
       setList([]);

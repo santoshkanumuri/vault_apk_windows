@@ -472,7 +472,8 @@ fn write_change<E>(
         params![operation.vault_id, operation.device_id, operation.sequence as i64, operation.hash],
     )?;
     let payload_json = incoming_apply::resolve_links(&transaction, &operation, &payload_json)?;
-    incoming_apply::materialize_checked(&transaction, &operation, &payload_json, content_key, blobs)?;
+    // Signed here: a password the chosen side replaces joins this PC's previous passwords and syncs.
+    incoming_apply::materialize_checked_by(&transaction, &operation, &payload_json, content_key, blobs, true)?;
     let open: bool = transaction.query_row(
         "SELECT EXISTS(SELECT 1 FROM sync_conflicts WHERE conflict_id = ?1 AND resolved_at_utc = '')",
         [conflict_id],

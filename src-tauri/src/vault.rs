@@ -2911,7 +2911,7 @@ impl UnlockedVault {
     }
 
     pub fn clear_previous_passwords(&self, entry_id: &str) -> Result<(), VaultError> {
-        Ok(crate::local_recovery::clear_previous_passwords(&self.connection, entry_id, now_millis()?)?)
+        Ok(crate::local_recovery::clear_previous_passwords(&self.connection, entry_id)?)
     }
 
     /// Sets of logins whose saved fields and folders match exactly, as on Android

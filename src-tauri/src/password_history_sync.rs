@@ -6,17 +6,23 @@
 //! - Sync entity [ENTITY_TYPE], one per login. The entity id is an HMAC of the login's id under the
 //!   group's content key ([entity_id]), because entity ids travel in plain text.
 //! - Upsert plaintext `{"passwordHistory":{"entryId","clearedAt","passwords":[{"password","replacedAt"}]}}`.
-//!   There is no delete: a delete change is invalid and set aside. The receiver checks every field
-//!   ([parse_payload]) and recomputes the id.
+//!   There is no delete. The receiver checks every field ([parse_payload]) and recomputes the id. An
+//!   unreadable change (a delete too) is kept in its author's chain and ignored, so it never holds back
+//!   that device's later changes.
 //! - Never a conflict to review. Two values always merge the same way on every device ([merge]): the
 //!   later clear wins, the lists are joined, a password replaced at or before the clear is dropped, each
 //!   password stays once with its latest time, and the 10 newest stay.
 //! - Clear on a device keeps the time of the clear (`clearedAt`), so a cleared password never comes back
 //!   from a device that had not seen the clear yet.
+//! - Clocks (SPEC-password-history-fixes.md): a replaced password is stamped [stamp_replaced], a clear
+//!   [stamp_clear]; a received value goes through [received] first.
 //! - A device writes a change only for something done on it: a password replaced here, a clear here, a
-//!   restore from Recently deleted, or the list it had before this version (written once). A change that
-//!   arrives is merged into the local list and never sent back. `local_password_history_sync` keeps each
-//!   login's clear time and whether its list waits to be written (`dirty`).
+//!   restore from Recently deleted, a login deleted for good, or the list it had before this version
+//!   (written once). A change that arrives is merged into the local list and never sent back.
+//!   `local_password_history_sync` keeps each login's clear time and whether its list waits to be
+//!   written (`dirty`). Nothing is written for a login in Recently deleted. A login deleted for good
+//!   keeps only its clear, which [flush] writes with an empty list so the other devices drop its
+//!   passwords too, then forgets. This PC keeps no list of a login it does not have.
 //! - Released builds stop a writer's chain at an unknown entity type, so changes are written only while
 //!   every other active member announced [FEATURE] ([crate::appearance::gate_open_for]). Until then they
 //!   wait, and [flush] writes them later.
@@ -49,6 +55,8 @@ pub const MAX_PASSWORD_CHARS: usize = 4096;
 pub const MAX_ENTRY_ID_CHARS: usize = 128;
 /// Times are Unix milliseconds that every platform holds exactly: 0 to 2^53 - 1.
 pub const MAX_TIME: i64 = (1 << 53) - 1;
+/// How far ahead of this PC's clock a received time may be: one day.
+pub const MAX_AHEAD: i64 = 86_400_000;
 /// Most changes one flush writes, so one sync session stays small. The rest go next time.
 const FLUSH_LIMIT: usize = 50;
 
@@ -99,6 +107,56 @@ pub fn normalize(cleared_at: i64, passwords: impl IntoIterator<Item = PreviousPa
 pub fn merge(a: &History, b: &History) -> History {
     let cleared_at = a.cleared_at.max(b.cleared_at);
     normalize(cleared_at, a.passwords.iter().chain(&b.passwords).cloned())
+}
+
+/// The latest time a received value may hold at this PC's clock `now`.
+pub fn limit(now: i64) -> i64 {
+    if now >= MAX_TIME - MAX_AHEAD { MAX_TIME } else { now.max(0) + MAX_AHEAD }
+}
+
+/// What this PC takes from a received value at its clock `now`: the value's own clear applies first,
+/// then a clear at or after [limit] is ignored and a password replaced after it is left out. So a device
+/// whose clock is far ahead can neither wipe nor flood the other devices' lists.
+pub fn received(history: &History, now: i64) -> History {
+    let limit = limit(now);
+    let own = normalize(history.cleared_at, history.passwords.iter().cloned());
+    let cleared_at = if own.cleared_at < limit { own.cleared_at } else { 0 };
+    normalize(cleared_at, own.passwords.into_iter().filter(|item| item.replaced_at <= limit))
+}
+
+/// Whether a password a received entry change replaced at `at` stays here ([received]'s rule, and
+/// after the clear).
+pub fn keeps_received(at: i64, cleared_at: i64, now: i64) -> bool {
+    at > cleared_at && (0..=limit(now)).contains(&at)
+}
+
+/// When a password replaced on this PC at `now` counts as replaced: after this login's clear, even one
+/// stamped ahead of this clock. So a clear never removes a password replaced on a device that had
+/// already received it.
+pub fn stamp_replaced(now: i64, cleared_at: i64) -> i64 {
+    now.max(cleared_at.saturating_add(1)).clamp(0, MAX_TIME)
+}
+
+/// When a clear of `passwords` counts: at the newest of them, never the clock. So it removes exactly
+/// what this PC shows, and no password replaced later on another device.
+pub fn stamp_clear(cleared_at: i64, passwords: &[PreviousPassword]) -> i64 {
+    passwords.iter().map(|item| item.replaced_at).fold(cleared_at, i64::max).clamp(0, MAX_TIME)
+}
+
+/// What this PC writes of its list: only passwords and times every receiver reads ([parse_history]),
+/// the [LIMIT] newest.
+pub fn writable(history: &History) -> History {
+    normalize(
+        history.cleared_at.clamp(0, MAX_TIME),
+        history.passwords.iter().filter(|item| {
+            (1..=MAX_PASSWORD_CHARS).contains(&item.password.chars().count()) && (0..=MAX_TIME).contains(&item.replaced_at)
+        }).cloned(),
+    )
+}
+
+/// This PC's clock, Unix milliseconds.
+pub(crate) fn now_millis() -> i64 {
+    (OffsetDateTime::now_utc().unix_timestamp_nanos() / 1_000_000) as i64
 }
 
 /// The plaintext of one upsert.
@@ -195,11 +253,25 @@ pub(crate) fn mark_dirty(db: &Connection, entry_id: &str) -> rusqlite::Result<()
     Ok(())
 }
 
-/// A merge of a received value into this PC's list. Returns true when the list changed. Whether the
-/// list waits to be written stays as it was: a received value is never sent back.
-pub(crate) fn store_received(db: &Connection, entry_id: &str, incoming: &History) -> rusqlite::Result<bool> {
+/// Whether a login is on this PC, in the vault or in Recently deleted.
+pub(crate) fn login_here(db: &Connection, entry_id: &str) -> rusqlite::Result<bool> {
+    crate::local_recovery::initialize(db)?;
+    db.query_row(
+        "SELECT EXISTS(SELECT 1 FROM local_entries WHERE id = ?1) OR EXISTS(SELECT 1 FROM local_trash WHERE item_id = ?1)",
+        [entry_id],
+        |row| row.get(0),
+    )
+}
+
+/// A merge of a received value ([received] at `now`) into this PC's list. Returns true when the list
+/// changed. Whether the list waits to be written stays as it was: a received value is never sent back.
+/// A login this PC doesn't have (deleted for good, or never here) keeps nothing.
+pub(crate) fn store_received(db: &Connection, entry_id: &str, incoming: &History, now: i64) -> rusqlite::Result<bool> {
+    if !login_here(db, entry_id)? {
+        return Ok(false);
+    }
     let own = local(db, entry_id)?;
-    let merged = merge(&own, incoming);
+    let merged = merge(&own, &received(incoming, now));
     if merged == own {
         return Ok(false);
     }
@@ -213,14 +285,33 @@ pub(crate) struct Waiting {
     pub entry_id: String,
     pub entity_id: String,
     pub history: History,
+    /// The login was deleted for good: `history` is its clear with an empty list, and the row goes
+    /// once it is written.
+    pub gone: bool,
 }
 
-/// The lists to write, at most `limit`. A list with nothing in it and no clear, which the group never
-/// had, needs no change: it stops waiting here. So does the list of an id the protocol cannot carry.
+/// Notes that a list was written: it stops waiting, and a login deleted for good is forgotten.
+fn written(db: &Connection, entry_id: &str, gone: bool) -> rusqlite::Result<()> {
+    if gone {
+        db.execute("DELETE FROM local_password_history WHERE entry_id = ?1", [entry_id])?;
+        db.execute("DELETE FROM local_password_history_sync WHERE entry_id = ?1", [entry_id])?;
+    } else {
+        db.execute("UPDATE local_password_history_sync SET dirty = 0 WHERE entry_id = ?1", [entry_id])?;
+    }
+    Ok(())
+}
+
+/// The lists to write, at most `limit`, each as every receiver reads it ([writable]). A login in
+/// Recently deleted waits: it is written if it comes back, or cleared if it is deleted for good. A list
+/// with nothing in it and no clear, which the group never had, needs no change: it stops waiting here.
+/// So does the list of an id the protocol cannot carry, and the clear of a login the group never had.
 pub(crate) fn waiting(db: &Connection, content_key: &[u8], limit: usize) -> rusqlite::Result<Vec<Waiting>> {
     crate::local_recovery::initialize(db)?;
     let ids: Vec<String> = db
-        .prepare("SELECT entry_id FROM local_password_history_sync WHERE dirty = 1 ORDER BY entry_id")?
+        .prepare(
+            "SELECT entry_id FROM local_password_history_sync WHERE dirty = 1
+                 AND entry_id NOT IN (SELECT item_id FROM local_trash) ORDER BY entry_id",
+        )?
         .query_map([], |row| row.get(0))?
         .collect::<rusqlite::Result<_>>()?;
     let mut out = Vec::new();
@@ -228,15 +319,17 @@ pub(crate) fn waiting(db: &Connection, content_key: &[u8], limit: usize) -> rusq
         if out.len() >= limit {
             break;
         }
-        let own = local(db, &entry_id)?;
-        let history = normalize(own.cleared_at, own.passwords);
+        let gone = !login_here(db, &entry_id)?;
+        let own = writable(&local(db, &entry_id)?);
+        let history = if gone { History { cleared_at: own.cleared_at, passwords: Vec::new() } } else { own };
         let entity_id = entity_id(content_key, &entry_id);
         let empty = history.passwords.is_empty() && history.cleared_at == 0;
-        if !valid_entry_id(&entry_id) || (empty && ChangeStore::record(db, ENTITY_TYPE, &entity_id).ok().flatten().is_none()) {
-            db.execute("UPDATE local_password_history_sync SET dirty = 0 WHERE entry_id = ?1", [&entry_id])?;
+        let known = ChangeStore::record(db, ENTITY_TYPE, &entity_id).ok().flatten().is_some();
+        if !valid_entry_id(&entry_id) || ((empty || gone) && !known) || (gone && history.cleared_at == 0) {
+            written(db, &entry_id, gone)?;
             continue;
         }
-        out.push(Waiting { entry_id, entity_id, history });
+        out.push(Waiting { entry_id, entity_id, history, gone });
     }
     Ok(out)
 }
@@ -262,6 +355,14 @@ pub(crate) fn flush_with(
     limit: usize,
 ) -> Result<usize, String> {
     if events.is_empty() || !identity_store.exists() {
+        // Outside a sync group no device holds the passwords of a login deleted for good: its clear goes.
+        crate::local_recovery::initialize(db).map_err(|error| error.to_string())?;
+        db.execute(
+            "DELETE FROM local_password_history_sync WHERE entry_id NOT IN (SELECT id FROM local_entries)
+                 AND entry_id NOT IN (SELECT item_id FROM local_trash)",
+            [],
+        )
+        .map_err(|error| error.to_string())?;
         return Ok(0);
     }
     let membership = membership::verify(events).map_err(|error| error.to_string())?;
@@ -285,15 +386,14 @@ pub(crate) fn write_waiting(
             .map_err(|error| error.to_string())?,
     );
     let waiting = waiting(db, &content_key, limit).map_err(|error| error.to_string())?;
-    let mut written = 0;
+    let mut count = 0;
     for change in waiting {
         let at = now_utc()?;
         write_change(db, identity_store, local, vault_id, &content_key, &change, &at).map_err(|error| error.to_string())?;
-        db.execute("UPDATE local_password_history_sync SET dirty = 0 WHERE entry_id = ?1", [&change.entry_id])
-            .map_err(|error| error.to_string())?;
-        written += 1;
+        written(db, &change.entry_id, change.gone).map_err(|error| error.to_string())?;
+        count += 1;
     }
-    Ok(written)
+    Ok(count)
 }
 
 /// Signs one upsert as the next link of this device's chain. The version is the record's current one
@@ -367,9 +467,10 @@ pub(crate) struct SnapshotChoice<'a> {
     pub history: History,
 }
 
-/// Of the readable upserts of each entity: their merge, with the latest writer's change of those no
-/// other change includes. Merging older values too changes nothing: a later value already holds them.
-pub(crate) fn snapshot_choices<'a>(operations: &[&'a ChangeRecord], content_key: &[u8]) -> Vec<SnapshotChoice<'a>> {
+/// Of the readable upserts of each entity: their merge (each read as [received] at `now`), with the
+/// latest writer's change of those no other change includes. Merging older values too changes nothing:
+/// a later value already holds them.
+pub(crate) fn snapshot_choices<'a>(operations: &[&'a ChangeRecord], content_key: &[u8], now: i64) -> Vec<SnapshotChoice<'a>> {
     let readable: Vec<(&ChangeRecord, String, History)> = operations
         .iter()
         .filter(|operation| operation.entity_type == ENTITY_TYPE && operation.kind == ChangeKind::Upsert)
@@ -377,7 +478,7 @@ pub(crate) fn snapshot_choices<'a>(operations: &[&'a ChangeRecord], content_key:
             let plaintext = zeroize::Zeroizing::new(payload::decrypt(content_key, operation).ok()?);
             let value: Value = serde_json::from_slice(&plaintext).ok()?;
             let (entry_id, history) = parse_payload(&value, &operation.entity_id, content_key)?;
-            Some((*operation, entry_id, history))
+            Some((*operation, entry_id, received(&history, now)))
         })
         .collect();
     let mut by_entity: BTreeMap<&str, Vec<&(&ChangeRecord, String, History)>> = BTreeMap::new();
@@ -402,17 +503,21 @@ pub(crate) fn snapshot_choices<'a>(operations: &[&'a ChangeRecord], content_key:
     chosen
 }
 
-/// After a snapshot import: this PC merges the group's lists into its own. A list of its own that adds
-/// something to the group's (or that the group does not have: the group's key is new) waits to be
-/// written; a list equal to the group's does not.
+/// After a snapshot import: this PC merges the group's lists into its own, for the logins it has. A
+/// list of its own that adds something to the group's (or that the group does not have: the group's
+/// key is new) waits to be written; a list equal to the group's does not.
 pub(crate) fn adopt_from_snapshot(db: &Connection, choices: &[SnapshotChoice<'_>]) -> rusqlite::Result<()> {
     crate::local_recovery::initialize(db)?;
     db.execute_batch(
         "INSERT OR IGNORE INTO local_password_history_sync (entry_id, cleared_at, dirty)
-             SELECT DISTINCT entry_id, 0, 1 FROM local_password_history;
-         UPDATE local_password_history_sync SET dirty = 1;",
+             SELECT DISTINCT entry_id, 0, 1 FROM local_password_history WHERE entry_id IN (SELECT id FROM local_entries);
+         UPDATE local_password_history_sync SET dirty = 1 WHERE entry_id IN (SELECT id FROM local_entries);",
     )?;
     for choice in choices {
+        // The history of a login this PC doesn't have stays out.
+        if !login_here(db, &choice.entry_id)? {
+            continue;
+        }
         let merged = merge(&local(db, &choice.entry_id)?, &choice.history);
         let group = normalize(choice.history.cleared_at, choice.history.passwords.iter().cloned());
         store_local(db, &choice.entry_id, &merged, Some(merged != group))?;
@@ -530,6 +635,104 @@ mod tests {
         assert!(valid_entry_id("5a0c1e2d-7b3f-4c9a-8d61-2e4f9b7a0c13"));
     }
 
+    #[test]
+    fn the_clock_rules_match_the_vectors() {
+        let vectors = vectors();
+        assert_eq!(vectors["maxAheadMillis"], MAX_AHEAD);
+        for case in vectors["received"].as_array().unwrap() {
+            let now = case["now"].as_i64().unwrap();
+            assert_eq!(received(&history_of(&case["value"]), now), history_of(&case["result"]), "{}", case["name"]);
+        }
+        for case in vectors["stamps"]["replaced"].as_array().unwrap() {
+            let (now, cleared_at) = (case["now"].as_i64().unwrap(), case["clearedAt"].as_i64().unwrap());
+            assert_eq!(stamp_replaced(now, cleared_at), case["result"].as_i64().unwrap(), "{}", case["name"]);
+        }
+        for case in vectors["stamps"]["clear"].as_array().unwrap() {
+            let shown: Vec<PreviousPassword> =
+                case["replacedAt"].as_array().unwrap().iter().map(|at| item("p", at.as_i64().unwrap())).collect();
+            assert_eq!(stamp_clear(case["clearedAt"].as_i64().unwrap(), &shown), case["result"].as_i64().unwrap(), "{}", case["name"]);
+        }
+        for case in vectors["writable"].as_array().unwrap() {
+            assert_eq!(writable(&history_of(&case["value"])), history_of(&case["result"]), "{}", case["name"]);
+        }
+        let now = 1_700_000_000_000;
+        assert!(keeps_received(now + MAX_AHEAD, 0, now));
+        assert!(!keeps_received(now + MAX_AHEAD + 1, 0, now), "too far ahead");
+        assert!(!keeps_received(500, 500, now), "not after the clear");
+        assert!(!keeps_received(-1, -5, now));
+        assert_eq!(limit(MAX_TIME - 1), MAX_TIME);
+    }
+
+    #[test]
+    fn a_device_far_ahead_can_neither_wipe_nor_flood_this_list() {
+        let db = database();
+        login(&db, "a", "one");
+        change_password(&db, "a", "two", 100, true);
+        let now = now_millis();
+        let ahead = now + 10 * MAX_AHEAD;
+        let wipe = History { cleared_at: ahead, passwords: vec![] };
+        assert!(!store_received(&db, "a", &wipe, now).unwrap(), "a clear ahead of every clock is ignored");
+        assert_eq!(passwords(&db, "a"), ["one"]);
+        let flood = History { cleared_at: 0, passwords: vec![item("future", ahead), item("fine", now)] };
+        assert!(store_received(&db, "a", &flood, now).unwrap());
+        assert_eq!(passwords(&db, "a"), ["fine", "one"]);
+        // A paired device's entry change far ahead keeps no password here either.
+        change_password(&db, "a", "three", ahead, false);
+        assert_eq!(passwords(&db, "a"), ["fine", "one"]);
+    }
+
+    #[test]
+    fn a_login_not_here_keeps_no_list_and_one_in_recently_deleted_waits() {
+        let db = database();
+        let incoming = History { cleared_at: 0, passwords: vec![item("x", 5)] };
+        assert!(!store_received(&db, "nowhere", &incoming, now_millis()).unwrap());
+        assert!(passwords(&db, "nowhere").is_empty());
+        login(&db, "a", "one");
+        change_password(&db, "a", "two", 100, true);
+        crate::local_recovery::keep_deleted(&db, "a", 1_000, false).unwrap();
+        db.execute("DELETE FROM local_entries WHERE id = 'a'", []).unwrap();
+        assert!(waiting_ids(&db).is_empty(), "a login in Recently deleted is not written");
+        assert!(store_received(&db, "a", &incoming, now_millis()).unwrap(), "but it keeps what arrives");
+    }
+
+    #[test]
+    fn a_login_deleted_for_good_writes_a_clear_once_and_is_forgotten() {
+        let db = database();
+        login(&db, "a", "one");
+        change_password(&db, "a", "two", 100, true);
+        change_password(&db, "a", "three", 300, true);
+        sent(&db);
+        // The group has the list.
+        let entity = entity_id(&KEY, "a");
+        db.execute(
+            "INSERT INTO vault_records (entity_type, entity_id, payload_ciphertext, revision, record_version_json) VALUES (?1, ?2, 'x', 1, '{}')",
+            params![ENTITY_TYPE, entity],
+        )
+        .unwrap();
+        crate::local_recovery::keep_deleted(&db, "a", 1_000, false).unwrap();
+        db.execute("DELETE FROM local_entries WHERE id = 'a'", []).unwrap();
+        let trash_id: String = db.query_row("SELECT id FROM local_trash WHERE item_id = 'a'", [], |row| row.get(0)).unwrap();
+        assert!(crate::local_recovery::forget(&db, &trash_id).unwrap());
+        assert!(passwords(&db, "a").is_empty());
+        let waiting = waiting(&db, &KEY, 50).unwrap();
+        assert_eq!(waiting.len(), 1);
+        assert_eq!(waiting[0].history, History { cleared_at: 300, passwords: vec![] }, "cleared at the newest it had");
+        assert!(waiting[0].gone);
+        written(&db, "a", true).unwrap();
+        assert!(waiting_ids(&db).is_empty());
+        let rows: i64 = db.query_row("SELECT COUNT(*) FROM local_password_history_sync", [], |row| row.get(0)).unwrap();
+        assert_eq!(rows, 0, "then the login is forgotten");
+
+        // A login the group never had a list of: nothing to write.
+        login(&db, "b", "one");
+        change_password(&db, "b", "two", 100, true);
+        db.execute("DELETE FROM local_entries WHERE id = 'b'", []).unwrap();
+        crate::local_recovery::empty(&db).unwrap();
+        assert!(waiting_ids(&db).is_empty());
+        let rows: i64 = db.query_row("SELECT COUNT(*) FROM local_password_history_sync", [], |row| row.get(0)).unwrap();
+        assert_eq!(rows, 0);
+    }
+
     const KEY: [u8; 32] = [5; 32];
 
     fn database() -> Connection {
@@ -593,10 +796,10 @@ mod tests {
             PreviousPassword { password: "two".into(), replaced_at: 201 },
             PreviousPassword { password: "zero".into(), replaced_at: 50 },
         ] };
-        assert!(store_received(&db, "a", &incoming).unwrap());
+        assert!(store_received(&db, "a", &incoming, now_millis()).unwrap());
         assert_eq!(passwords(&db, "a"), ["two", "one", "zero"]);
         assert!(waiting_ids(&db).is_empty());
-        assert!(!store_received(&db, "a", &incoming).unwrap(), "the same list again changes nothing");
+        assert!(!store_received(&db, "a", &incoming, now_millis()).unwrap(), "the same list again changes nothing");
     }
 
     #[test]
@@ -605,19 +808,23 @@ mod tests {
         login(&db, "a", "one");
         change_password(&db, "a", "two", 100, true);
         sent(&db);
-        crate::local_recovery::clear_previous_passwords(&db, "a", 150).unwrap();
+        crate::local_recovery::clear_previous_passwords(&db, "a").unwrap();
         assert!(passwords(&db, "a").is_empty());
         let waiting = waiting(&db, &KEY, 50).unwrap();
         assert_eq!(waiting.len(), 1);
-        assert_eq!(waiting[0].history, History { cleared_at: 150, passwords: vec![] });
+        assert_eq!(waiting[0].history, History { cleared_at: 100, passwords: vec![] }, "at the newest password it showed");
         // A device that had not seen the clear sends its older list: nothing comes back.
         let stale = History { cleared_at: 0, passwords: vec![PreviousPassword { password: "one".into(), replaced_at: 100 }] };
-        assert!(!store_received(&db, "a", &stale).unwrap());
+        assert!(!store_received(&db, "a", &stale, now_millis()).unwrap());
         assert!(passwords(&db, "a").is_empty());
         // A password replaced after the clear stays.
-        let later = History { cleared_at: 0, passwords: vec![PreviousPassword { password: "two".into(), replaced_at: 160 }] };
-        assert!(store_received(&db, "a", &later).unwrap());
-        assert_eq!(passwords(&db, "a"), ["two"]);
+        let later = History { cleared_at: 0, passwords: vec![PreviousPassword { password: "later".into(), replaced_at: 101 }] };
+        assert!(store_received(&db, "a", &later, now_millis()).unwrap());
+        assert_eq!(passwords(&db, "a"), ["later"]);
+        // A password replaced here after the clear counts after it, even with this clock behind.
+        change_password(&db, "a", "three", 50, true);
+        let kept = crate::local_recovery::previous_passwords(&db, "a").unwrap();
+        assert!(kept.contains(&item("two", 101)), "{kept:?}");
     }
 
     #[test]
@@ -626,11 +833,12 @@ mod tests {
         db.execute_batch(
             "CREATE TABLE local_entries (id TEXT PRIMARY KEY NOT NULL, type TEXT NOT NULL, data_json TEXT NOT NULL, updated_at INTEGER NOT NULL);
              CREATE TABLE local_password_history (entry_id TEXT NOT NULL, password TEXT NOT NULL, replaced_at INTEGER NOT NULL);
-             INSERT INTO local_password_history VALUES ('old', 'x', 1), ('old', 'y', 2), ('other', 'z', 3);",
+             INSERT INTO local_entries VALUES ('old', 'PASSWORD', '{}', 0), ('other', 'PASSWORD', '{}', 0), ('new', 'PASSWORD', '{}', 0);
+             INSERT INTO local_password_history VALUES ('old', 'x', 1), ('old', 'y', 2), ('other', 'z', 3), ('deleted', 'w', 4);",
         )
         .unwrap();
         crate::local_recovery::initialize(&db).unwrap();
-        assert_eq!(waiting_ids(&db), ["old", "other"], "an update writes the lists this PC already had");
+        assert_eq!(waiting_ids(&db), ["old", "other"], "an update writes the lists of logins this PC has");
         sent(&db);
         crate::local_recovery::initialize(&db).unwrap();
         assert!(waiting_ids(&db).is_empty(), "only once");
@@ -682,7 +890,7 @@ mod tests {
         let three = signed("laptop", 1, RecordVersion::from_entries([("phone", 1), ("laptop", 1)]), "2026-12-16T10:06:00Z", "a", &pc);
         let same = signed("phone", 3, RecordVersion::from_entries([("phone", 3)]), "2026-12-16T10:07:00Z", "b",
             &History { cleared_at: 0, passwords: vec![item("q", 5)] });
-        let chosen = snapshot_choices(&[&one, &two, &three, &same], &KEY);
+        let chosen = snapshot_choices(&[&one, &two, &three, &same], &KEY, now_millis());
         assert_eq!(chosen.len(), 2);
         let a = chosen.iter().find(|choice| choice.entry_id == "a").unwrap();
         assert_eq!(a.history, History { cleared_at: 2500, passwords: vec![item("p3", 3000)] });

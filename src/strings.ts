@@ -1159,6 +1159,7 @@ export const codeText = {
   updatedCreated: (formatDateTime: string | number, formatDateTime2: string | number) => `Updated ${formatDateTime} · Created ${formatDateTime2}`,
   clearPreviousPasswords: "Clear previous passwords?",
   forgetPreviousPasswordsMessage: "This PC and your paired devices forget the earlier passwords of this login. The current password stays.",
+  previousPasswordsCopiesNote: "Older copies stay in your devices' encrypted sync history until it's tidied up.",
   previousPasswordsCleared: "Previous passwords cleared",
   couldnTClearThePreviousPasswords: "Couldn't clear the previous passwords.",
   replaced: (relativeTime: string | number) => `Replaced ${relativeTime}`,

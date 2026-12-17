@@ -48,7 +48,8 @@ pub fn initialize(connection: &Connection) -> rusqlite::Result<()> {
         );",
     )?;
     // Added with `password-history-v1`: each login's last clear and whether its list waits to be
-    // written. The lists this PC kept before wait once, so the group gets them.
+    // written. The lists this PC kept before of logins in the vault wait once, so the group gets them;
+    // logins in Recently deleted or gone are left out.
     let has_sync = connection
         .prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'local_password_history_sync'")?
         .exists([])?;
@@ -58,10 +59,19 @@ pub fn initialize(connection: &Connection) -> rusqlite::Result<()> {
                 entry_id TEXT NOT NULL PRIMARY KEY,
                 cleared_at INTEGER NOT NULL DEFAULT 0,
                 dirty INTEGER NOT NULL DEFAULT 1
-            );
-            INSERT OR IGNORE INTO local_password_history_sync (entry_id, cleared_at, dirty)
-                SELECT DISTINCT entry_id, 0, 1 FROM local_password_history;",
+            );",
         )?;
+        // A connection without the vault's tables (a test fixture) has no logins to write.
+        let has_entries = connection
+            .prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'local_entries'")?
+            .exists([])?;
+        if has_entries {
+            connection.execute(
+                "INSERT OR IGNORE INTO local_password_history_sync (entry_id, cleared_at, dirty)
+                     SELECT DISTINCT entry_id, 0, 1 FROM local_password_history WHERE entry_id IN (SELECT id FROM local_entries)",
+                [],
+            )?;
+        }
     }
     // Added later: why an item is here. "" = deleted; [`REASON_JOIN`] = kept aside at a join.
     let has_reason = connection
@@ -113,18 +123,34 @@ pub struct TrashedItem {
     pub reason: String,
 }
 
-/// Before an entry is written here: [note_entry_write], and a kept password waits to be synced.
+/// Before an entry is written here: keeps a replaced password, stamped after the login's last clear
+/// (`password_history_sync::stamp_replaced`), and it waits to be synced.
 pub fn note_local_entry_write(connection: &Connection, id: &str, new_entry: &serde_json::Value, now: i64) -> rusqlite::Result<()> {
-    if note_entry_write(connection, id, new_entry, now)? {
+    if keep_replaced(connection, id, new_entry, |cleared_at| Some(crate::password_history_sync::stamp_replaced(now, cleared_at)))? {
         crate::password_history_sync::mark_dirty(connection, id)?;
     }
     Ok(())
 }
 
-/// Before an entry is written: when a login's password changes, keeps the old one, replaced at
-/// `now`. A change from a paired device passes its own time, so a clear made after it on any device
-/// removes it. Returns true when a password was kept.
+/// Before an entry from a paired device is written: when a login's password changes, keeps the old
+/// one, replaced at `now`, that change's own time, so a clear made after it on any device removes it.
+/// It is kept only after the login's clear and not too far ahead of this clock
+/// (`password_history_sync::keeps_received`). Returns true when a password was kept.
 pub fn note_entry_write(connection: &Connection, id: &str, new_entry: &serde_json::Value, now: i64) -> rusqlite::Result<bool> {
+    let clock = crate::password_history_sync::now_millis();
+    keep_replaced(connection, id, new_entry, |cleared_at| {
+        crate::password_history_sync::keeps_received(now, cleared_at, clock).then_some(now)
+    })
+}
+
+/// When a login's password changes, keeps the old one at the time `at` gives for the login's last clear
+/// (`None`: not kept). Returns true when a password was kept.
+fn keep_replaced(
+    connection: &Connection,
+    id: &str,
+    new_entry: &serde_json::Value,
+    at: impl FnOnce(i64) -> Option<i64>,
+) -> rusqlite::Result<bool> {
     // A connection that skipped the vault's setup (an older vault mid-sync, a test fixture) must
     // never fail a sync because of this local extra.
     initialize(connection)?;
@@ -139,9 +165,14 @@ pub fn note_entry_write(connection: &Connection, id: &str, new_entry: &serde_jso
     if old["type"] != "PASSWORD" || old_password.is_empty() || old_password == new_password {
         return Ok(false);
     }
+    let cleared_at: i64 = connection
+        .query_row("SELECT cleared_at FROM local_password_history_sync WHERE entry_id = ?1", [id], |row| row.get(0))
+        .optional()?
+        .unwrap_or(0);
+    let Some(at) = at(cleared_at) else { return Ok(false) };
     connection.execute(
         "INSERT INTO local_password_history (entry_id, password, replaced_at) VALUES (?1, ?2, ?3)",
-        params![id, old_password, now],
+        params![id, old_password, at],
     )?;
     connection.execute(
         "DELETE FROM local_password_history WHERE entry_id = ?1 AND rowid NOT IN (
@@ -237,22 +268,42 @@ pub fn purge(connection: &Connection, now: i64) -> rusqlite::Result<()> {
     initialize(connection)?;
     connection.execute("DELETE FROM local_trash WHERE deleted_at < ?1 AND reason IN ('', ?2)",
         params![now - TRASH_MILLIS, REASON_REMOVAL])?;
-    connection.execute(
-        "DELETE FROM local_password_history WHERE entry_id NOT IN (SELECT id FROM local_entries)
-             AND entry_id NOT IN (SELECT item_id FROM local_trash)",
-        [],
-    )?;
-    forget_gone_sync_rows(connection)?;
-    Ok(())
+    forget_gone(connection)
 }
 
-/// The sync notes of logins that are gone, with their lists.
-fn forget_gone_sync_rows(connection: &Connection) -> rusqlite::Result<()> {
-    connection.execute(
-        "DELETE FROM local_password_history_sync WHERE entry_id NOT IN (SELECT id FROM local_entries)
-             AND entry_id NOT IN (SELECT item_id FROM local_trash)",
-        [],
-    )?;
+/// The previous passwords of logins that are gone (deleted for good). A login with passwords here, or
+/// with a change that waits, keeps only its clear (`password_history_sync::stamp_clear`), which waits:
+/// the next flush writes it with an empty list, so paired devices drop its passwords too, and then
+/// forgets the login. Notes of a login with nothing to clear go now.
+fn forget_gone(connection: &Connection) -> rusqlite::Result<()> {
+    let gone: Vec<String> = connection
+        .prepare(
+            "SELECT entry_id FROM local_password_history WHERE entry_id NOT IN (SELECT id FROM local_entries)
+                 AND entry_id NOT IN (SELECT item_id FROM local_trash)
+             UNION SELECT entry_id FROM local_password_history_sync WHERE entry_id NOT IN (SELECT id FROM local_entries)
+                 AND entry_id NOT IN (SELECT item_id FROM local_trash)",
+        )?
+        .query_map([], |row| row.get(0))?
+        .collect::<rusqlite::Result<_>>()?;
+    for entry_id in gone {
+        let passwords = previous_passwords(connection, &entry_id)?;
+        let state: Option<(i64, bool)> = connection
+            .query_row("SELECT cleared_at, dirty FROM local_password_history_sync WHERE entry_id = ?1", [&entry_id], |row| {
+                Ok((row.get(0)?, row.get(1)?))
+            })
+            .optional()?;
+        if !passwords.is_empty() {
+            let cleared_at = crate::password_history_sync::stamp_clear(state.map_or(0, |(at, _)| at), &passwords);
+            connection.execute("DELETE FROM local_password_history WHERE entry_id = ?1", [&entry_id])?;
+            connection.execute(
+                "INSERT INTO local_password_history_sync (entry_id, cleared_at, dirty) VALUES (?1, ?2, 1)
+                 ON CONFLICT(entry_id) DO UPDATE SET cleared_at = excluded.cleared_at, dirty = 1",
+                params![entry_id, cleared_at],
+            )?;
+        } else if state.is_some_and(|(_, dirty)| !dirty) {
+            connection.execute("DELETE FROM local_password_history_sync WHERE entry_id = ?1", [&entry_id])?;
+        }
+    }
     Ok(())
 }
 
@@ -266,15 +317,20 @@ pub fn previous_passwords(connection: &Connection, entry_id: &str) -> rusqlite::
         .collect()
 }
 
-/// Clears a login's previous passwords at `now`. The clear waits to be synced: a paired device
-/// drops every password replaced at or before it, also one it has not sent yet.
-pub fn clear_previous_passwords(connection: &Connection, entry_id: &str, now: i64) -> rusqlite::Result<()> {
+/// Clears a login's previous passwords, at the newest of them (`password_history_sync::stamp_clear`).
+/// The clear waits to be synced: a paired device drops every password replaced at or before it, also
+/// one it has not sent yet, and keeps one replaced later.
+pub fn clear_previous_passwords(connection: &Connection, entry_id: &str) -> rusqlite::Result<()> {
     initialize(connection)?;
+    let cleared_at = crate::password_history_sync::stamp_clear(
+        crate::password_history_sync::local(connection, entry_id)?.cleared_at,
+        &previous_passwords(connection, entry_id)?,
+    );
     connection.execute("DELETE FROM local_password_history WHERE entry_id = ?1", [entry_id])?;
     connection.execute(
         "INSERT INTO local_password_history_sync (entry_id, cleared_at, dirty) VALUES (?1, ?2, 1)
          ON CONFLICT(entry_id) DO UPDATE SET cleared_at = max(cleared_at, excluded.cleared_at), dirty = 1",
-        params![entry_id, now],
+        params![entry_id, cleared_at],
     )?;
     Ok(())
 }
@@ -343,20 +399,17 @@ pub fn forget(connection: &Connection, id: &str) -> rusqlite::Result<bool> {
     let item_id: Option<String> = connection
         .query_row("SELECT item_id FROM local_trash WHERE id = ?1", [id], |row| row.get(0))
         .optional()?;
-    let Some(item_id) = item_id else { return Ok(false) };
+    if item_id.is_none() {
+        return Ok(false);
+    }
     connection.execute("DELETE FROM local_trash WHERE id = ?1", [id])?;
-    connection.execute(
-        "DELETE FROM local_password_history WHERE entry_id = ?1 AND ?1 NOT IN (SELECT id FROM local_entries)
-             AND ?1 NOT IN (SELECT item_id FROM local_trash)",
-        [&item_id],
-    )?;
-    forget_gone_sync_rows(connection)?;
+    initialize(connection)?;
+    forget_gone(connection)?;
     Ok(true)
 }
 
 pub fn empty(connection: &Connection) -> rusqlite::Result<()> {
+    initialize(connection)?;
     connection.execute("DELETE FROM local_trash", [])?;
-    connection.execute("DELETE FROM local_password_history WHERE entry_id NOT IN (SELECT id FROM local_entries)", [])?;
-    forget_gone_sync_rows(connection)?;
-    Ok(())
+    forget_gone(connection)
 }

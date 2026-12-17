@@ -309,7 +309,7 @@ fn password_history_choices(metadata: &VerifiedSnapshotMetadata) -> Vec<crate::p
         .iter()
         .filter(|operation| operation.entity_type == crate::password_history_sync::ENTITY_TYPE)
         .collect();
-    crate::password_history_sync::snapshot_choices(&operations, &*metadata.content_key)
+    crate::password_history_sync::snapshot_choices(&operations, &*metadata.content_key, crate::password_history_sync::now_millis())
 }
 
 /// After the commit: a joining device merges the group's previous passwords into its own. Best effort:
