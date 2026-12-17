@@ -275,21 +275,20 @@ scenario("S3", "Edit username and name on the save card (SPA sign-in, no <form>)
   return "saved with the corrected username and chosen name";
 });
 
-scenario("S4", "Changed password on a real site offers Update and updates the vault", async ({ page }) => {
+// A sign-in the site rejects ("Your password is invalid!") must not offer Update: the sign-in
+// form is still there, so the typed password is most likely a typo, not a new password.
+scenario("S4", "Rejected sign-in on a real site offers no Update", async ({ page }) => {
   await goto(page, "https://the-internet.herokuapp.com/login");
   await page.locator("#username").click(); await page.keyboard.press("Escape");
   await page.locator("#username").pressSequentially("tomsmith");
   await page.locator("#password").click(); await page.keyboard.press("Escape");
-  await page.locator("#password").pressSequentially("NewPassword!42");
+  await page.locator("#password").pressSequentially("Mistyped!42");
   await page.locator("button[type=submit]").click();
-  const prompt = await card(page, /update/i);
-  expect(prompt, "no Update prompt for a known account with a new password");
-  await d.clickInSurface(page, prompt, /^update$/i);
-  await d.sleep(1500);
+  await page.waitForLoadState("domcontentloaded");
+  expect(!(await card(page, /update/i, 5000)), "Update offered after the site rejected the password");
   const entry = vaultLogin("https://the-internet.herokuapp.com", "tomsmith");
-  expect(entry.password === "NewPassword!42", "password not updated");
-  d.patchState((s) => { s.vault.find((e) => e.id === "login-herokuapp").password = "SuperSecretPassword!"; });
-  return "Update replaced the saved password (restored afterwards)";
+  expect(entry.password === "SuperSecretPassword!", "saved password changed");
+  return "no Update card; saved password unchanged";
 });
 
 scenario("S5", "Change-password form updates the right account of two", async ({ page }) => {
