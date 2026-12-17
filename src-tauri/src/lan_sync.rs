@@ -1868,6 +1868,11 @@ fn apply_waiting(vault: &mut UnlockedVault, id: &str, key: &[u8]) -> Result<()> 
     if let Err(error) = vault.merge_conflicts() {
         crate::activity::diagnostic(crate::activity::Category::Sync, "Conflicting edits could not be combined", &error);
     }
+    // photo-hold-v1: an item kept against a delete gets its photos signed again, so the devices
+    // that deleted it get them back. Never fails the pass; it is tried again on the next one.
+    if let Err(error) = vault.republish_kept_photos() {
+        crate::activity::diagnostic(crate::activity::Category::Sync, "Photos of a kept item could not be shared again", &error);
+    }
     Ok(())
 }
 

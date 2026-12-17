@@ -1044,6 +1044,12 @@ impl UnlockedVault {
     }
 
     pub fn delete_entry_photo(&mut self, photo_id: &str) -> Result<(), VaultError> {
+        self.delete_photo(photo_id, false)
+    }
+
+    /// `with_entry`: signed as part of deleting its entry, so a device where the entry was edited
+    /// meanwhile keeps the photo with the entry (photo-hold-v1, `photo_hold.rs`).
+    fn delete_photo(&mut self, photo_id: &str, with_entry: bool) -> Result<(), VaultError> {
         let exists: bool = self.connection.query_row(
             "SELECT EXISTS(SELECT 1 FROM local_entry_photos WHERE id = ?1)",
             [photo_id],
@@ -1054,7 +1060,8 @@ impl UnlockedVault {
         }
         if ChangeStore::record(&self.connection, "photo", photo_id)?.is_some() {
             let id = photo_id.to_owned();
-            return self.write_change("photo", photo_id, ChangeKind::Delete, serde_json::json!({"deleted": true}), move |transaction| {
+            let payload = serde_json::json!({"deleted": true, crate::photo_hold::WITH_ENTRY: with_entry});
+            return self.write_change("photo", photo_id, ChangeKind::Delete, payload, move |transaction| {
                 transaction.execute("DELETE FROM local_entry_photos WHERE id = ?1", [&id])?;
                 transaction.execute("DELETE FROM sync_attachment_manifests WHERE attachment_id = ?1", [&id])?;
                 Ok(())
@@ -1747,6 +1754,11 @@ impl UnlockedVault {
         let identity = &self.identity_store;
         crate::conflicts::resolve(&mut self.connection, id, keep_remote, &*key, &device.device_id,
             Some(&self.blobs), |bytes| identity.sign(bytes))?;
+        // An item kept against a delete: its photos are signed again now (photo-hold-v1). The
+        // choice is saved either way; a failure here is tried again on the next sync.
+        if let Err(error) = self.republish_kept_photos() {
+            crate::activity::diagnostic(crate::activity::Category::Sync, "Photos of a kept item could not be shared again", &error);
+        }
         Ok(())
     }
 
@@ -1849,6 +1861,108 @@ impl UnlockedVault {
             published += 1;
         }
         Ok(published)
+    }
+
+    /// photo-hold-v1 (`photo_hold.rs`): once an entry is kept against a delete (marked by
+    /// `incoming_apply`, or a held photo whose entry's delete has been decided), this PC signs the
+    /// entry's photos again, so devices that deleted them get them back. Every device that does
+    /// this writes the same version, so two of them never make a photo conflict. Returns how many.
+    pub(crate) fn republish_kept_photos(&mut self) -> Result<usize, VaultError> {
+        if !self.is_enrolled()? || !self.identity_store.exists() {
+            return Ok(0);
+        }
+        let targets = crate::incoming_apply::photo_republish_targets(&self.connection)?;
+        let Some(key) = self.sync_content_key()? else { return Ok(0) };
+        let device = self.identity_store.get_or_create()?;
+        let mut signed = 0;
+        for entry_id in targets {
+            let open: bool = self.connection.query_row(
+                "SELECT EXISTS(SELECT 1 FROM sync_conflicts WHERE entity_type = 'entry' AND entity_id = ?1 AND resolved_at_utc = '')",
+                [&entry_id],
+                |row| row.get(0),
+            )?;
+            if open {
+                continue; // Decided later; the mark stays.
+            }
+            let entry_version: Option<String> = self
+                .connection
+                .query_row(
+                    "SELECT record_version_json FROM vault_records WHERE entity_type = 'entry' AND entity_id = ?1",
+                    [&entry_id],
+                    |row| row.get(0),
+                )
+                .optional()?;
+            let present: bool = self.connection.query_row(
+                "SELECT EXISTS(SELECT 1 FROM local_entries WHERE id = ?1) OR EXISTS(SELECT 1 FROM local_notes WHERE id = ?1)",
+                [&entry_id],
+                |row| row.get(0),
+            )?;
+            if let (Some(entry_version), true) = (entry_version, present) {
+                let entry_version: RecordVersion = serde_json::from_str(&entry_version)?;
+                // The device whose change kept the entry: every device that signs the photos again
+                // counts it once more, so they all write the same version.
+                let kept_by = crate::conflicts::operations_for(&self.connection, "entry", &entry_id)
+                    .map_err(|_| VaultError::InvalidPhoto)?
+                    .into_iter()
+                    .find(|operation| operation.kind == ChangeKind::Upsert && operation.record_version == entry_version)
+                    .map_or_else(|| device.device_id.clone(), |operation| operation.device_id);
+                signed += self.republish_photos_of(&entry_id, &entry_version, &kept_by, &*key)?;
+            }
+            self.connection.execute("DELETE FROM sync_photo_republish WHERE entry_id = ?1", [&entry_id])?;
+        }
+        Ok(signed)
+    }
+
+    fn republish_photos_of(&mut self, entry_id: &str, entry_version: &RecordVersion, kept_by: &str, key: &[u8]) -> Result<usize, VaultError> {
+        let photos: Vec<(String, bool, i64)> = self
+            .connection
+            .prepare("SELECT id, is_cover, added_at FROM local_entry_photos WHERE entry_id = ?1 ORDER BY id")?
+            .query_map([entry_id], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))?
+            .collect::<Result<_, _>>()?;
+        let mut signed = 0;
+        for (photo_id, is_cover, added_at) in photos {
+            let current: Option<String> = self
+                .connection
+                .query_row(
+                    "SELECT record_version_json FROM vault_records WHERE entity_type = 'photo' AND entity_id = ?1
+                     UNION ALL SELECT record_version_json FROM sync_tombstones WHERE entity_type = 'photo' AND entity_id = ?1
+                     LIMIT 1",
+                    [&photo_id],
+                    |row| row.get(0),
+                )
+                .optional()?;
+            let current: Option<RecordVersion> = current.map(|json| serde_json::from_str(&json)).transpose()?;
+            // A photo already signed with this entry version (by this PC or one whose change applied here) is done.
+            let signed_with = current.as_ref().and_then(|version| {
+                crate::conflicts::operations_for(&self.connection, "photo", &photo_id)
+                    .ok()?
+                    .into_iter()
+                    .find(|operation| operation.kind == ChangeKind::Upsert && &operation.record_version == version)
+                    .and_then(|operation| crate::payload::decrypt(key, &operation).ok())
+                    .map(Zeroizing::new)
+                    .and_then(|plain| serde_json::from_slice::<serde_json::Value>(&plain).ok())
+                    .and_then(|payload| crate::photo_hold::parse_version(payload["photo"].get(crate::photo_hold::ENTRY_VERSION)))
+            });
+            if crate::photo_hold::already_signed(signed_with.as_ref(), entry_version) {
+                continue;
+            }
+            let version = crate::photo_hold::republish_version(current.as_ref(), kept_by).ok_or(VaultError::InvalidPhoto)?;
+            let data: Zeroizing<Vec<u8>> = Zeroizing::new(self.connection.query_row(
+                "SELECT data FROM local_entry_photos WHERE id = ?1",
+                [&photo_id],
+                |row| row.get(0),
+            )?);
+            let (hash, size, epoch) = self.create_photo_blob(&photo_id, &data)?;
+            let mut payload = photo_payload(&photo_id, entry_id, is_cover, added_at, &hash, size, epoch);
+            payload["photo"][crate::photo_hold::ENTRY_VERSION] = crate::photo_hold::version_json(entry_version);
+            let (id, owner) = (photo_id.clone(), entry_id.to_owned());
+            self.write_change_at("photo", &photo_id, ChangeKind::Upsert, payload, Some(version), move |transaction| {
+                transaction.execute("DELETE FROM sync_tombstones WHERE entity_type = 'photo' AND entity_id = ?1", [&id])?;
+                insert_manifest(transaction, &id, &owner, &hash, size)
+            })?;
+            signed += 1;
+        }
+        Ok(signed)
     }
 
     /// Blob references of received photo uploads that are not applied yet.
@@ -3027,7 +3141,7 @@ impl UnlockedVault {
             .query_map([id], |row| row.get(0))?
             .collect::<Result<_, _>>()?;
         for photo_id in published {
-            self.delete_entry_photo(&photo_id)?;
+            self.delete_photo(&photo_id, true)?;
         }
         self.write_change(
             "entry",
@@ -3171,6 +3285,19 @@ impl UnlockedVault {
         payload_json: serde_json::Value,
         materialize: impl FnOnce(&Transaction<'_>) -> Result<(), StoreError>,
     ) -> Result<(), VaultError> {
+        self.write_change_at(entity_type, entity_id, kind, payload_json, None, materialize)
+    }
+
+    /// `write_change` with the record version given (`None`: the current one, counted once more here).
+    fn write_change_at(
+        &mut self,
+        entity_type: &str,
+        entity_id: &str,
+        kind: ChangeKind,
+        payload_json: serde_json::Value,
+        version: Option<RecordVersion>,
+        materialize: impl FnOnce(&Transaction<'_>) -> Result<(), StoreError>,
+    ) -> Result<(), VaultError> {
         if !self.identity_store.exists() && ChangeStore::operation_count(&self.connection)? > 0 {
             return Err(VaultError::MissingDeviceIdentity);
         }
@@ -3221,17 +3348,22 @@ impl UnlockedVault {
             None if kind == ChangeKind::Upsert => crate::passkey_trash::deleted_version(&self.connection, entity_type, entity_id)?,
             _ => None,
         };
-        let mut counters: BTreeMap<String, u64> = current
-            .as_ref()
-            .map(|record| record.record_version_json.as_str())
-            .or(deleted.as_deref())
-            .map(serde_json::from_str::<RecordVersion>)
-            .transpose()?
-            .unwrap_or_default()
-            .counters()
-            .clone();
-        *counters.entry(identity.device_id.clone()).or_default() += 1;
-        let version = RecordVersion::new(counters);
+        let version = match version {
+            Some(version) => version,
+            None => {
+                let mut counters: BTreeMap<String, u64> = current
+                    .as_ref()
+                    .map(|record| record.record_version_json.as_str())
+                    .or(deleted.as_deref())
+                    .map(serde_json::from_str::<RecordVersion>)
+                    .transpose()?
+                    .unwrap_or_default()
+                    .counters()
+                    .clone();
+                *counters.entry(identity.device_id.clone()).or_default() += 1;
+                RecordVersion::new(counters)
+            }
+        };
         let mutation_id = Uuid::new_v4().to_string();
         let plaintext = serde_json::to_vec(&payload_json)?;
         let encrypted = payload::encrypt_in(
