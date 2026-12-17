@@ -218,7 +218,11 @@ function ProfileFields({ draft, set, say, isNew }: FieldsProps) {
   const profile = profileFrom(draft.primaryValue);
   const update = (key: keyof Profile, value: string) => set("primaryValue", JSON.stringify({ ...profile, [key]: value }));
   const label = (key: keyof Profile) => profileFields.find(([field]) => field === key)?.[1] ?? key;
-  const field = (key: keyof Profile, wide: boolean) => (
+  // A birth date is picked from a calendar and kept as "YYYY-MM-DD", the form every device and the extension read.
+  const today = new Date().toISOString().slice(0, 10);
+  const field = (key: keyof Profile, wide: boolean) => key === "birthDate" ? (
+    <TextField key={key} label={label(key)} value={profile.birthDate} onValue={(v) => update(key, v)} autoComplete="off" type="date" min="1900-01-01" max={today} />
+  ) : (
     <TextField key={key} label={label(key)} value={profile[key]} onValue={(v) => update(key, v)} autoComplete="off"
       type={key === "email" ? "email" : key === "phone" ? "tel" : "text"} inputMode={key === "email" ? "email" : key === "phone" ? "tel" : undefined}
       spellCheck={key === "email" ? false : undefined} autoCapitalize={key === "email" ? "off" : "words"} fieldClassName={wide ? "span-2" : undefined} />

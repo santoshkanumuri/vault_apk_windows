@@ -387,12 +387,15 @@ pub struct ProfileDetails {
     pub postal_code: String,
     #[serde(default)]
     pub country: String,
+    /// "YYYY-MM-DD", or empty. Filled into birth date fields; a page never sends one to save.
+    #[serde(default)]
+    pub birth_date: String,
 }
 
 impl ProfileDetails {
-    pub fn fields(&self) -> [&String; 10] {
+    pub fn fields(&self) -> [&String; 11] {
         [&self.name, &self.email, &self.phone, &self.address1, &self.address2, &self.unit,
-            &self.city, &self.state, &self.postal_code, &self.country]
+            &self.city, &self.state, &self.postal_code, &self.country, &self.birth_date]
     }
 }
 
@@ -620,6 +623,18 @@ pub fn valid_card_capture(card: &CardDetails) -> bool {
 pub fn valid_profile_capture(profile: &ProfileDetails) -> bool {
     profile.fields().iter().all(|field| clean_text(field, 256))
         && profile.fields().iter().any(|field| !field.trim().is_empty())
+        && (profile.birth_date.is_empty() || valid_birth_date(&profile.birth_date))
+}
+
+/// A stored birth date: "YYYY-MM-DD" of a real calendar day between 1900 and 2100.
+pub fn valid_birth_date(value: &str) -> bool {
+    let bytes = value.as_bytes();
+    if bytes.len() != 10 || bytes[4] != b'-' || bytes[7] != b'-' { return false; }
+    let number = |range: std::ops::Range<usize>| value.get(range).filter(|part| part.bytes().all(|b| b.is_ascii_digit())).and_then(|part| part.parse::<u32>().ok());
+    let (Some(year), Some(month), Some(day)) = (number(0..4), number(5..7), number(8..10)) else { return false };
+    let leap = (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
+    let days = match month { 1 | 3 | 5 | 7 | 8 | 10 | 12 => 31, 4 | 6 | 9 | 11 => 30, 2 if leap => 29, 2 => 28, _ => return false };
+    (1900..=2100).contains(&year) && (1..=days).contains(&day)
 }
 
 /// A browser-captured username: empty for a password-only form ("password_only"),
@@ -1010,6 +1025,14 @@ mod protocol_addition_tests {
         let json = r#"{"name":"A","postalCode":"560001","country":"India"}"#;
         assert_eq!(serde_json::from_str::<ProfileDetails>(json).unwrap().postal_code, "560001");
         assert!(serde_json::from_str::<ProfileDetails>(r#"{"cvv":"1"}"#).is_err());
+        let born = |date: &str| ProfileDetails { name: "A".into(), birth_date: date.into(), ..Default::default() };
+        assert!(valid_profile_capture(&born("1990-07-04")));
+        assert!(!valid_profile_capture(&born("07/04/1990")), "only the stored form");
+        assert_eq!(serde_json::from_str::<ProfileDetails>(r#"{"birthDate":"1990-07-04"}"#).unwrap().birth_date, "1990-07-04");
+        for good in ["1990-07-04", "2000-02-29", "1900-01-01", "2024-12-31"] { assert!(valid_birth_date(good), "{good}"); }
+        for bad in ["", "1990-7-4", "1990-02-30", "1900-02-29", "1899-12-31", "1990-13-01", "1990-00-10", "1990/07/04", "+990-07-04", "1990-07-04T00"] {
+            assert!(!valid_birth_date(bad), "{bad}");
+        }
     }
 
     #[test]

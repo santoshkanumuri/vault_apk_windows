@@ -791,6 +791,29 @@
   }
   const DETAILS = { labelOf, live: (input) => usable(input) };
 
+  /** Help text a field points to (aria-describedby), such as a date format under it. Never a value. */
+  function hintOf(input) {
+    try {
+      const root = rootOf(input);
+      return String(DOM.getAttribute.call(input, "aria-describedby") || "").split(/\s+/).filter(Boolean).slice(0, 4)
+        .map((id) => (typeof root.getElementById === "function" ? root.getElementById(id) : null))
+        .map((node) => String(node?.textContent || "")).join(" ").replace(/\s+/g, " ").trim().slice(0, 120);
+    } catch { return ""; }
+  }
+  // The page's language when it names a region ("en-GB"), else the browser's ("en-US" for lang="en").
+  const pageLang = String(doc.documentElement?.lang || "");
+  const BIRTH_FORMAT = { labelOf, hintOf, locale: /-[a-z]{2}\b/i.test(pageLang) ? pageLang : String(navigator.language || pageLang) };
+
+  /** A stored birth date for a person to read: "Jul 4, 1990" in the page's language. */
+  function birthDateLabel(iso) {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || ""));
+    if (!match) return "";
+    try {
+      return new Intl.DateTimeFormat(BIRTH_FORMAT.locale || undefined, { dateStyle: "medium", timeZone: "UTC" })
+        .format(new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]))));
+    } catch { return iso; }
+  }
+
   /**
    * The controls a card, address or code fill may touch for `field`: its form's, or the formless
    * controls around it, cut down to the part of the form the field is in (shipping or billing).
@@ -1154,7 +1177,9 @@
     const fallback = { title: item.title || item.subtitle || KINDS.profile.label, sub: item.subtitle || "" };
     const preview = item.preview;
     if (!preview || typeof preview !== "object") return fallback;
-    const main = dropdown.role ? String(profileValues(preview)[dropdown.role] || "").trim() : "";
+    const main = !dropdown.role ? ""
+      : F.BIRTH_ROLES.has(dropdown.role) ? birthDateLabel(preview.birthDate)
+      : String(profileValues(preview)[dropdown.role] || "").trim();
     if (!main) return fallback;
     const others = ["name", "email", "phone", "address1", "city", "postalCode"]
       .map((key) => String(preview[key] || "").trim()).filter((value) => value && value !== main);
@@ -1835,6 +1860,11 @@
    * (doesn't fit: left empty), all address lines in a lone street text area.
    */
   function fillProfilePart(parts, role, values, controls = [], options = {}) {
+    if (F.BIRTH_ROLES.has(role)) {
+      // Each part of a birth date in the form its field asks for ("07/04/1990", "Jul", "1990").
+      const target = values.birthDate && emptyControl(parts[role]);
+      return target ? setChoice(target, F.birthChoices(role, values.birthDate, target, BIRTH_FORMAT), options) : false;
+    }
     const value = String(values[role] || "");
     const target = value && emptyControl(parts[role]);
     if (!target) return false;

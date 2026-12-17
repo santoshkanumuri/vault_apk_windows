@@ -386,7 +386,9 @@ var NuvoriFields = (() => {
   const PROFILE_PURPOSES = { name: "name", givenname: "given", familyname: "family", email: "email", tel: "phone",
     telnational: "phone", streetaddress: "address1", addressline1: "address1", addressline2: "address2",
     addressline3: "unit", addresslevel2: "city", addresslevel1: "state", postalcode: "postalCode",
-    country: "country", countryname: "country" };
+    country: "country", countryname: "country", bday: "birthDate", bdayday: "birthDay", bdaymonth: "birthMonth", bdayyear: "birthYear" };
+  /** The birth date roles: a whole date in one field, or one part of it. */
+  const BIRTH_ROLES = new Set(["birthDate", "birthDay", "birthMonth", "birthYear"]);
   const TEXT_TYPES = new Set(["", "text", "tel", "email", "number", "search", "select-one", "textarea", "url"]);
   // Also a travel or booking search box ("Pick-up location", "Enter a city, zip code or airport"):
   // an address typed there starts the page's own search, which can replace the form being filled.
@@ -475,17 +477,23 @@ var NuvoriFields = (() => {
   /** The profile part a field holds, or null. */
   function profileRoleOf(input, labelOf) {
     const type = typeOf(input);
-    if (!TEXT_TYPES.has(type)) return null;
+    // A date input holds only a birth date here.
+    if (!TEXT_TYPES.has(type) && type !== "date") return null;
     for (const token of purposes(input)) {
       if (token.startsWith("cc")) return null;
-      if (PROFILE_PURPOSES[token]) return PROFILE_PURPOSES[token];
+      if (PROFILE_PURPOSES[token]) {
+        const role = PROFILE_PURPOSES[token];
+        return type === "date" && role !== "birthDate" ? null : role;
+      }
     }
     if (explicitPurposes(input).length) return null;
     if (type === "email") return "email";
     if (type === "tel") return "phone";
     const text = profileText(input, labelOf);
+    if (type === "date") return text && BIRTH_WORDS.test(text) ? "birthDate" : null;
     // "user" alone is no account word: Rails and Django forms name fields "user[first_name]".
     if (!text || NOT_DETAILS.test(text) || /username|userid|login|password|contrasena|motdepasse|passwort|senha|otp|code(?!postal)/.test(text) && !/postcode|zipcode|pincode|postalcode/.test(text)) return null;
+    if (BIRTH_WORDS.test(text)) return birthPartOf(input, text);
     if (/email|emailaddress|correo|courriel|postaelettronica/.test(text)) return "email";
     // A fax number is not the contact phone.
     if (/fax/.test(text)) return null;
@@ -506,6 +514,84 @@ var NuvoriFields = (() => {
     if (/(^|[^a-z])(state|province|region|county)($|[^a-z])|^state|state$|province|region|(^|\s)(estado|provincia|bundesland)($|\s)/.test(text) && !/statement/.test(text)) return "state";
     if (/fullname|^name$|^name\s|\sname$|yourname|customername|contactname|recipientname|shippingname|billingname/.test(text)) return "name";
     return null;
+  }
+
+  // "Birthdate", "Date of birth", "DOB", "bday": normalized text, so "Birth Day" reads "birthday" too.
+  const BIRTH_WORDS = /birth|(^|\s)dob|bday/;
+  const MONTHS_SHORT = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+
+  /**
+   * Which part of a birth date a field holds. A drop-down tells by its entries (12 months, up to
+   * 31 days, four-digit years), since "Birth Day" and "Birthday" read the same once normalized.
+   * A text field tells by its words; with none, it holds the whole date.
+   */
+  function birthPartOf(input, text) {
+    if (typeOf(input) === "select-one") {
+      const entries = [...(input.options || [])].map((option) => String(option.text ?? option.textContent ?? "").trim().toLowerCase())
+        .filter((entry) => entry && /[a-z0-9]/.test(entry));
+      const numbers = entries.map((entry) => /^\d+$/.test(entry) ? Number(entry) : null).filter((n) => n !== null);
+      if (entries.filter((entry) => MONTHS_SHORT.some((month) => entry.startsWith(month) || entry.includes(` ${month}`))).length >= 12) return "birthMonth";
+      if (numbers.length >= 20 && numbers.every((n) => n >= 1900 && n <= 2100)) return "birthYear";
+      if (numbers.length >= 28 && numbers.length <= 31 && numbers.every((n) => n >= 1 && n <= 31)) return "birthDay";
+      if (numbers.length === 12 && numbers.every((n) => n >= 1 && n <= 12)) return "birthMonth";
+    }
+    const rest = text.replace(/birthday|bday|birthdate|dateofbirth/g, " ");
+    if (/month|(^|\s)mm($|\s)/.test(rest)) return "birthMonth";
+    if (/year|(^|\s)yy(yy)?($|\s)/.test(rest)) return "birthYear";
+    if (/day|(^|\s)dd($|\s)/.test(rest)) return "birthDay";
+    return typeOf(input) === "select-one" ? null : "birthDate";
+  }
+
+  /** "1990-07-04" as { year: "1990", month: "07", day: "04" }, or null for anything else. */
+  function birthDateParts(iso) {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso ?? ""));
+    return match ? { year: match[1], month: match[2], day: match[3] } : null;
+  }
+
+  // "MM-DD-YYYY", "dd/mm/yyyy", "YYYY.MM.DD", "MMDDYYYY": three parts, each letter once.
+  const DATE_PATTERN = /(?:^|[^a-z])(d{1,2}|m{1,2}|y{2,4})([./\- ]?)(d{1,2}|m{1,2}|y{2,4})\2(d{1,2}|m{1,2}|y{2,4})(?:$|[^a-z])/i;
+  const YEAR_FIRST = /^(ja|zh|ko|hu|lt|sv|mn|fa)\b/i;
+  const MONTH_FIRST = /^[a-z]{2,3}-(us|ph|fm|mh|pw|as|gu|mp|vi|um)\b/i;
+
+  /**
+   * A birth date written the way one field asks for it: a date input takes "1990-07-04"; a pattern
+   * on the field ("MM-DD-YYYY" in its placeholder, label or hint) is followed; otherwise the page's
+   * language decides (07/04/1990 in the US, 1990-07-04 in Japan, 04/07/1990 elsewhere).
+   */
+  function birthDateText(input, iso, { labelOf, hintOf, locale = "" } = {}) {
+    const parts = birthDateParts(iso);
+    if (!parts) return "";
+    if (typeOf(input) === "date") return `${parts.year}-${parts.month}-${parts.day}`;
+    const sources = [attr(input, "placeholder"), attr(input, "aria-label"), attr(input, "title"),
+      typeof labelOf === "function" ? labelOf(input) : "", typeof hintOf === "function" ? hintOf(input) : ""];
+    for (const source of sources) {
+      const match = DATE_PATTERN.exec(String(source || ""));
+      if (!match) continue;
+      const tokens = [match[1], match[3], match[4]].map((token) => token.toLowerCase());
+      if (new Set(tokens.map((token) => token[0])).size !== 3) continue;
+      const piece = (token) => token[0] === "y" ? (token.length === 2 ? parts.year.slice(2) : parts.year)
+        : token[0] === "m" ? (token.length === 1 ? String(Number(parts.month)) : parts.month)
+        : token.length === 1 ? String(Number(parts.day)) : parts.day;
+      return tokens.map(piece).join(match[2]);
+    }
+    const lang = String(locale || "");
+    if (YEAR_FIRST.test(lang)) return `${parts.year}-${parts.month}-${parts.day}`;
+    if (MONTH_FIRST.test(lang)) return `${parts.month}/${parts.day}/${parts.year}`;
+    return `${parts.day}/${parts.month}/${parts.year}`;
+  }
+
+  /**
+   * What fills one part of a birth date: the choices a drop-down may list it as, the first of them
+   * typed into a text field. A year field two characters long takes "90".
+   */
+  function birthChoices(role, iso, input, options = {}) {
+    const parts = birthDateParts(iso);
+    if (!parts) return [];
+    if (role === "birthDate") { const text = birthDateText(input, iso, options); return text ? [text] : []; }
+    if (role === "birthDay") return [parts.day, String(Number(parts.day))];
+    if (role === "birthMonth") return monthChoices(parts.month);
+    if (role === "birthYear") return maxLength(input) === 2 ? [parts.year.slice(2), parts.year] : [parts.year, parts.year.slice(2)];
+    return [];
   }
 
   /** True for a one-time-code field: the login classifier's OTP role or code words in its labels. */
@@ -891,7 +977,7 @@ var NuvoriFields = (() => {
   return {
     roleOf, isUsernameField, isPasswordField, isNewPassword, splitPasswords, classifyForm,
     suggestionKind, newPasswordFields, pairFields, pickCaptureFields, pickUsernameStep, buttonIntent, placeDropdown, boxIsUsable,
-    cardRoleOf, profileRoleOf, isCodeField, codeBoxes, detailFields, detailKind,
+    cardRoleOf, profileRoleOf, isCodeField, codeBoxes, detailFields, detailKind, BIRTH_ROLES, birthDateText, birthChoices,
     luhn, normalizeExpiry, expiryText, optionValue, monthChoices, yearChoices, pickCardCapture, pickProfileCapture,
     monthOption, yearText, matchOption, fitValue, nationalDigits, splitBoxes, splitDigits, sectionToken, cardNamePart, isConfirmField,
   };

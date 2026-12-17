@@ -27,12 +27,20 @@ export function categoryForType(type: EntryType): Category {
   return ({ PASSWORD: "logins", CARD: "cards", AUTHENTICATOR: "codes", QUESTION: "questions", AUTOFILL: "autofill" } as const)[type];
 }
 
-export type Profile = { name: string; email: string; phone: string; address1: string; address2: string; unit: string; city: string; state: string; postalCode: string; country: string };
-export const emptyProfile: Profile = { name: "", email: "", phone: "", address1: "", address2: "", unit: "", city: "", state: "", postalCode: "", country: "" };
+/** A contact profile. `birthDate` is "YYYY-MM-DD" or empty; keys this version doesn't know are kept as they are. */
+export type Profile = { name: string; email: string; phone: string; birthDate: string; address1: string; address2: string; unit: string; city: string; state: string; postalCode: string; country: string };
+export const emptyProfile: Profile = { name: "", email: "", phone: "", birthDate: "", address1: "", address2: "", unit: "", city: "", state: "", postalCode: "", country: "" };
 export const profileFields: ReadonlyArray<readonly [keyof Profile, string]> = [
-  ["name", codeText.fullName], ["email", "Email"], ["phone", "Phone"], ["address1", codeText.addressLine1], ["address2", codeText.addressLine2],
+  ["name", codeText.fullName], ["email", "Email"], ["phone", "Phone"], ["birthDate", codeText.birthDate], ["address1", codeText.addressLine1], ["address2", codeText.addressLine2],
   ["unit", codeText.flatOrUnit], ["city", "City"], ["state", codeText.stateOrRegion], ["postalCode", codeText.postalCode], ["country", "Country"]
 ];
+
+/** A stored birth date ("1990-07-04") for a person to read ("Jul 4, 1990"); anything else as it is. */
+export function birthDateLabel(value: string, locale?: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value.trim());
+  if (!match) return value;
+  return new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" }).format(new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]))));
+}
 
 export function profileFrom(value: string): Profile {
   try {

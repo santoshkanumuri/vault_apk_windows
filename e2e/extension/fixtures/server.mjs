@@ -56,6 +56,16 @@ const PAGES = {
   // Six single-digit code boxes.
   "/otp-boxes": page("Two-step verification", `<form method="post" action="/done"><p>Enter the 6-digit code from your authenticator app.</p>
     ${Array.from({ length: 6 }, (_, i) => `<input name="d${i}" maxlength="1" inputmode="numeric" style="width:32px;text-align:center">`).join(" ")}<br><button>Verify</button></form>`),
+  // Birth dates three ways: a text box whose format is only in its help text, a date input, and drop-downs.
+  "/birthdate": page("Join", `<form method="post" action="/done">
+    <label>First name <input id="first" autocomplete="given-name"></label><label>Last name <input id="last" autocomplete="family-name"></label>
+    <label for="dob">Birthdate</label><input id="dob" name="birthDate" autocomplete="bday" aria-describedby="dob-hint"><small id="dob-hint">MM-DD-YYYY</small>
+    <label>Birth month <select id="bm" name="bmonth"><option value="">Month</option>${["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"].map((m, i) => `<option value="${i + 1}">${m}</option>`).join("")}</select></label>
+    <label>Birth year <select id="by" name="byear"><option value="">Year</option>${Array.from({ length: 90 }, (_, i) => `<option>${2010 - i}</option>`).join("")}</select></label>
+    <button>Join</button></form>`),
+  "/birthdate-calendar": page("Join", `<form method="post" action="/done">
+    <label>Full name <input id="name" autocomplete="name"></label><label>Email <input id="mail" type="email" autocomplete="email"></label>
+    <label>Date of birth <input id="dob2" type="date" name="dateOfBirth"></label><button>Join</button></form>`),
   "/newsletter": page("Newsletter", `<form method="post" action="/done"><label>Your email <input name="email" type="email"></label><button>Subscribe</button></form>`),
 };
 const FRAME_PAGES = {

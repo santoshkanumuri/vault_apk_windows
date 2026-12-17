@@ -57,11 +57,12 @@ const MUST_PASS = [
   ["magento-luma-checkout", "#X1STR2"], ["magento-luma-checkout", "#P0STC0"],
   ["signup-dob-then-card-plain", "select[name=year]"], ["signup-dob-then-card-plain", "select[name=month]"],
   ["signup-dob-then-card-plain", "#ccnum"], ["signup-dob-then-card-plain", "#cvc"],
+  // A date of birth gets the saved birth date, never the card expiry.
+  ["signup-dob-then-card-plain", "select[name=birth_year]"], ["signup-dob-then-card-plain", "select[name=birth_month]"],
 ];
 // Fields that must get nothing (beyond, at most, a quiet login offer when a login is saved).
 const MUST_SKIP = [
-  ["amazon-us-address", "#address-ui-widgets-addr-details-gate-code"], ["signup-dob-then-card-plain", "select[name=birth_year]"],
-  ["signup-dob-then-card-plain", "select[name=birth_month]"], ["uk-address-postcode-lookup", "#addressFinder"],
+  ["amazon-us-address", "#address-ui-widgets-addr-details-gate-code"], ["uk-address-postcode-lookup", "#addressFinder"],
   ["google-signin-identifier", "input[name=hiddenPassword]"], ["google-signin-identifier", "#ca"],
   ["giftcard-beside-card", "#gc"], ["giftcard-beside-card", "#gcpin"],
 ];

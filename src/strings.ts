@@ -912,6 +912,7 @@ export const codeText = {
   flatOrUnit: "Flat or unit",
   stateOrRegion: "State or region",
   postalCode: "Postal code",
+  birthDate: "Birth date",
   securityQuestion: "Security question",
   contactProfile: "Contact profile",
   nuvoriSDesktopServiceIsnT: "Nuvori's desktop service isn't available.",

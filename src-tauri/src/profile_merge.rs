@@ -9,8 +9,9 @@
 use serde::Serialize;
 use serde_json::{Map, Value};
 
-/// The ten stored parts of a profile, in their fixed order.
-pub const PARTS: [&str; 10] = ["name", "email", "phone", "address1", "address2", "unit", "city", "state", "postalCode", "country"];
+/// The eleven stored parts of a profile, in their fixed order. A birth date is only filled, never
+/// captured from a page: it counts for listing each value once and for "most complete".
+pub const PARTS: [&str; 11] = ["name", "email", "phone", "address1", "address2", "unit", "city", "state", "postalCode", "country", "birthDate"];
 const IDENTITY: [&str; 4] = ["name", "email", "phone", "address1"];
 
 // --- Tables (SPEC "tables"; tested against the shared vectors file) ---------------------------------
@@ -188,6 +189,8 @@ pub fn key_of(part: &str, value: &str, country: &str) -> String {
                 .map_or(compact, |(code, _)| (*code).to_owned())
         }
         "country" => country_key(typed),
+        // A real day, "YYYY-MM-DD" in 1900-2100, as stored; anything else counts as empty.
+        "birthDate" => if crate::browser::valid_birth_date(typed) { typed.to_owned() } else { String::new() },
         "address1" | "address2" | "unit" => {
             let words: Vec<String> = tokens(typed).into_iter()
                 .map(|word| STREET_WORDS.iter().find(|(long, _)| *long == word).map_or(word, |(_, short)| (*short).to_owned()))

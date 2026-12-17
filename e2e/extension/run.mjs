@@ -398,6 +398,24 @@ scenario("A1", "Address form: one pick fills every part", async ({ page }) => {
   return Object.entries(got).map(([k, v]) => `${k}=${v}`).join(", ");
 });
 
+scenario("A5", "Birth date: a text box by its help text, a date input, and month/year drop-downs", async ({ page, context }) => {
+  d.patchState((st) => { st.vault.find((e) => e.id === "profile-home").profile.birthDate = "1990-07-04"; });
+  await goto(page, LOCAL + "/birthdate");
+  const { list } = await pick(page, page.locator("#first"), "Alex");
+  const got = { dob: await val(page.locator("#dob")), month: await val(page.locator("#bm")), year: await val(page.locator("#by")) };
+  expect(got.dob === "07-04-1990", `text box got "${got.dob}"`);
+  expect(got.month === "7" && got.year === "1990", `drop-downs got ${got.month}/${got.year}`);
+  const born = await (async () => { await page.keyboard.press("Escape"); return openList(page, page.locator("#dob")); })();
+  expect(born && /Jul 4, 1990|4 Jul 1990/.test(born.text), `birth field row: ${born?.text}`);
+  const calendar = await context.newPage();
+  await goto(calendar, LOCAL + "/birthdate-calendar");
+  await pick(calendar, calendar.locator("#name"), "Alex");
+  got.dateInput = await val(calendar.locator("#dob2"));
+  await calendar.close();
+  expect(got.dateInput === "1990-07-04", `date input got "${got.dateInput}"`);
+  return `${Object.entries(got).map(([k, v]) => `${k}=${v}`).join(", ")}; row "${born.options[0]?.text}"`;
+});
+
 scenario("A2", "RoboForm all-fields page: identity section", async ({ page }) => {
   await goto(page, "https://www.roboform.com/filling-test-all-fields");
   await pick(page, page.locator("input[name='10address1']"), "1 Market St");

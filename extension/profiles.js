@@ -7,10 +7,14 @@
 // nuvori-build/shared/profile-merge/SPEC.md). Change them together.
 // eslint-disable-next-line no-unused-vars
 var NuvoriProfiles = (() => {
-  /** The ten stored parts of an address, in their fixed order. */
-  const STORED = ["name", "email", "phone", "address1", "address2", "unit", "city", "state", "postalCode", "country"];
-  /** The parts a field can ask for: the stored ones plus the name split in two. */
-  const PARTS = ["name", "given", "family", ...STORED.slice(1)];
+  /**
+   * The eleven stored parts of an address, in their fixed order. A birth date is only filled, never
+   * captured from a page: it counts for listing each value once and for "most complete".
+   */
+  const STORED = ["name", "email", "phone", "address1", "address2", "unit", "city", "state", "postalCode", "country", "birthDate"];
+  /** The parts a field can ask for: the stored ones plus the name and the birth date split up. */
+  const PARTS = ["name", "given", "family", ...STORED.slice(1), "birthDay", "birthMonth", "birthYear"];
+  const BIRTH_PARTS = ["birthDay", "birthMonth", "birthYear"];
   const IDENTITY = ["name", "email", "phone", "address1"];
 
   // --- Tables (SPEC "tables"; the tests check them against the shared vectors file) ---------------
@@ -120,6 +124,14 @@ var NuvoriProfiles = (() => {
     return `+${callingCode}${digits}`;
   }
 
+  function validBirthDate(value) {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+    if (!match) return false;
+    const [year, month, day] = match.slice(1).map(Number);
+    if (year < 1900 || year > 2100 || month < 1 || month > 12) return false;
+    return day >= 1 && day <= new Date(Date.UTC(year, month, 0)).getUTCDate();
+  }
+
   /**
    * One part of an address as a person reads it ("" when empty). `country` is the country part of
    * the same address; only a phone uses it (a number written without its country code).
@@ -145,6 +157,8 @@ var NuvoriProfiles = (() => {
         const kept = words.filter((word) => !UNIT_WORDS.includes(word));
         return (kept.length ? kept : words).join(" ");
       }
+      // A real day, "YYYY-MM-DD" in 1900-2100, as stored; anything else counts as empty.
+      case "birthDate": return validBirthDate(typed) ? typed : "";
       default: return tokens(typed).join(" ");
     }
   }
@@ -218,12 +232,14 @@ var NuvoriProfiles = (() => {
     return result;
   }
 
-  /** The address's values with the name also split in two, as the fields that ask for them see it. */
+  /** The address's values with the name split in two and the birth date in its parts, as the fields that ask for them see it. */
   function partsOf(values) {
     const source = valuesOf(values);
     const words = String(source.name || "").trim().split(/\s+/).filter(Boolean);
+    const born = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(source.birthDate || ""));
     return {
       ...source,
+      ...(born ? { birthYear: born[1], birthMonth: born[2], birthDay: born[3] } : {}),
       given: typeof source.given === "string" && source.given ? source.given : words.length > 1 ? words.slice(0, -1).join(" ") : words[0] || "",
       family: typeof source.family === "string" && source.family ? source.family : words.length > 1 ? words[words.length - 1] : "",
     };
@@ -239,7 +255,7 @@ var NuvoriProfiles = (() => {
    */
   function uniqueForPart(items, part) {
     const list = Array.isArray(items) ? items : [];
-    const field = part === "given" || part === "family" ? "name" : part;
+    const field = part === "given" || part === "family" ? "name" : BIRTH_PARTS.includes(part) ? "birthDate" : part;
     const valued = STORED.includes(field) ? list.filter((item) => ownKey(item?.preview, field)) : [];
     const pool = valued.length ? valued : list;
     const keyFor = (item) => {

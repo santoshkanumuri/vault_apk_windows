@@ -29,6 +29,10 @@ const CARD_CODE_WAIT_MS = 2 * 60 * 1000;
 // Item kinds and the host feature each needs.
 const ITEM_FEATURES = { card: "cards", profile: "profiles", code: "codes" };
 const PROFILE_KEYS = ["name", "email", "phone", "address1", "address2", "unit", "city", "state", "postalCode", "country"];
+// What a picked address releases to the page: the saved parts plus a birth date. A birth date is
+// never captured from a page (PROFILE_KEYS), so an older desktop app never receives one to save.
+const FILL_PROFILE_KEYS = [...PROFILE_KEYS, "birthDate"];
+const BIRTH_DATE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 // Older hosts need an HTTPS origin even for "status"; this reserved name is the fallback.
 const STATUS_ORIGIN = "https://status.nuvori.invalid";
 const MAX_TITLE = 256;
@@ -902,8 +906,9 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const cardColor = (value) => Number.isSafeInteger(value) && value >= 0 && value <= 0xffffffff ? value : undefined;
 const clip = (value, max = 256) => typeof value === "string" ? value.slice(0, max) : "";
 /** The parts of an address a field can hold, as the content script names them. */
-const PROFILE_ROLES = ["name", "given", "family", "email", "phone", "address1", "address2", "unit", "city", "state", "postalCode", "country"];
-const PREVIEW_KEYS = ["name", "email", "phone", "address1", "address2", "unit", "city", "state", "postalCode", "country"];
+const PROFILE_ROLES = ["name", "given", "family", "email", "phone", "address1", "address2", "unit", "city", "state", "postalCode", "country",
+  "birthDate", "birthDay", "birthMonth", "birthYear"];
+const PREVIEW_KEYS = ["name", "email", "phone", "address1", "address2", "unit", "city", "state", "postalCode", "country", "birthDate"];
 /** An address's values from the host, for its suggestion row: known text parts only, or nothing. */
 function profilePreview(value) {
   if (!value || typeof value !== "object") return undefined;
@@ -1028,7 +1033,9 @@ async function handleFillItem(page, message) {
     return { status: "ok", card: { number: clip(card.number, 19), name: clip(card.name, 200), expiry: clip(card.expiry, 5), network: clip(card.network, 40), hasCode: cardCodeTokens.has(key) } };
   }
   if (kind === "profile" && item.profile) {
-    return { status: "ok", profile: Object.fromEntries(PROFILE_KEYS.map((key) => [key, clip(item.profile[key])])) };
+    const profile = Object.fromEntries(FILL_PROFILE_KEYS.map((key) => [key, clip(item.profile[key])]));
+    if (!BIRTH_DATE.test(profile.birthDate)) profile.birthDate = "";
+    return { status: "ok", profile };
   }
   if (kind === "code" && item.code && /^\d{6,8}$/.test(item.code.value)) {
     return { status: "ok", code: { value: item.code.value, secondsLeft: Number(item.code.secondsLeft) || 0 } };
@@ -1118,7 +1125,7 @@ async function profileCheck(page, profile) {
   return { known: NuvoriProfiles.alreadySaved(profile, previews), fresh: NuvoriProfiles.newParts(profile, previews) };
 }
 const PART_NAMES = { name: "name", email: "email", phone: "phone", address1: "street", address2: "address line 2", unit: "apartment",
-  city: "city", state: "state", postalCode: "postal code", country: "country" };
+  city: "city", state: "state", postalCode: "postal code", country: "country", birthDate: "birth date" };
 const capitalized = (text) => text.replace(/^./, (letter) => letter.toUpperCase());
 
 /**

@@ -13,7 +13,7 @@ import { useToast } from "../../app/toast";
 import { useVault } from "../../app/vault";
 import { api, type EntryPhoto, type PreviousPassword, type VaultEntry } from "../../lib/api";
 import { deleteMessage, restoreDeleted } from "../../lib/trash";
-import { categoryForType, profileFields, profileFrom, typeLabel } from "../../lib/entries";
+import { birthDateLabel, categoryForType, profileFields, profileFrom, typeLabel } from "../../lib/entries";
 import { codeLabel, linkedCode } from "../../lib/linkedCode";
 import { iconHints } from "../../lib/siteIcons";
 import { LoginWebsites } from "../../components/LinkedWebsites";
@@ -257,7 +257,7 @@ function EntryFields({ entry, entries }: { entry: VaultEntry; entries: VaultEntr
     case "AUTOFILL": {
       const profile = profileFrom(entry.primaryValue);
       const filled = profileFields.filter(([key]) => profile[key].trim());
-      return filled.length ? <>{filled.map(([key, label]) => <DetailField key={key} label={label} value={profile[key]} />)}</> : <DetailField label={strings.details} value="" copy={false} />;
+      return filled.length ? <>{filled.map(([key, label]) => <DetailField key={key} label={label} value={key === "birthDate" ? birthDateLabel(profile[key]) : profile[key]} />)}</> : <DetailField label={strings.details} value="" copy={false} />;
     }
   }
 }

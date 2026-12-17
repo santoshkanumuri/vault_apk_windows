@@ -3506,6 +3506,7 @@ fn validate_entry(entry: &serde_json::Value, secret_may_be_blank: bool) -> Resul
                     "state",
                     "postalCode",
                     "country",
+                    "birthDate",
                 ]
                 .iter()
                 .any(|field| {
@@ -4088,6 +4089,8 @@ fn profile_of(entry: &serde_json::Value) -> browser::ProfileDetails {
         name: text("name"), email: text("email"), phone: text("phone"), address1: text("address1"),
         address2: text("address2"), unit: text("unit"), city: text("city"), state: text("state"),
         postal_code: text("postalCode"), country: text("country"),
+        // Only a well-formed date leaves the vault for a page.
+        birth_date: Some(text("birthDate")).filter(|date| browser::valid_birth_date(date)).unwrap_or_default(),
     }
 }
 
@@ -4106,6 +4109,14 @@ fn site_label(origin: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn profile_of_reads_a_well_formed_birth_date_only() {
+        let entry = |value: &str| serde_json::json!({ "primaryValue": value });
+        assert_eq!(profile_of(&entry(r#"{"name":"A","birthDate":"1990-07-04"}"#)).birth_date, "1990-07-04");
+        assert_eq!(profile_of(&entry(r#"{"name":"A","birthDate":"July 4"}"#)).birth_date, "");
+        assert_eq!(profile_of(&entry(r#"{"name":"A"}"#)).birth_date, "");
+    }
+
     #[test]
     fn browser_cards_profiles_and_codes() {
         let directory = std::env::temp_dir().join(format!("nuvori-browser-items-{}", Uuid::new_v4()));

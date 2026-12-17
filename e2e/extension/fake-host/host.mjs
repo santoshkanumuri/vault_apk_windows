@@ -171,7 +171,7 @@ function updateChoices(state, origin, username) {
 function profileOf(entry) {
   const p = entry.profile || {};
   return { name: p.name || "", email: p.email || "", phone: p.phone || "", address1: p.address1 || "", address2: p.address2 || "",
-    unit: p.unit || "", city: p.city || "", state: p.state || "", postalCode: p.postalCode || "", country: p.country || "" };
+    unit: p.unit || "", city: p.city || "", state: p.state || "", postalCode: p.postalCode || "", country: p.country || "", birthDate: p.birthDate || "" };
 }
 
 // ---------------------------------------------------------------------------- dispatch

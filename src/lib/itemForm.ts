@@ -65,5 +65,5 @@ export function hasMoreDetails(draft: Pick<EntryDraft, "type" | "notes" | "tags"
 }
 
 /** A profile's fields in the two groups the form shows them in. */
-export const contactKeys: ReadonlyArray<keyof Profile> = ["name", "email", "phone"];
+export const contactKeys: ReadonlyArray<keyof Profile> = ["name", "email", "phone", "birthDate"];
 export const addressKeys: ReadonlyArray<keyof Profile> = ["address1", "address2", "unit", "city", "state", "postalCode", "country"];

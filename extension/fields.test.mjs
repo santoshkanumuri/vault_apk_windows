@@ -782,3 +782,55 @@ test("an address form's Confirm email box is listed after the email, a second pl
   assert.deepEqual([...F.detailFields([input("text", { autocomplete: "name" }), email, again, other]).emailConfirm], [again]);
   assert.deepEqual([...F.detailFields([again, email]).emailConfirm], [], "only after the email box");
 });
+
+test("birth date fields: autocomplete, words, a date input, and drop-downs told apart by their entries", () => {
+  assert.equal(F.profileRoleOf(input("text", { autocomplete: "bday" })), "birthDate");
+  assert.equal(F.profileRoleOf(input("text", { autocomplete: "bday-month" })), "birthMonth");
+  assert.equal(F.profileRoleOf(input("date", { name: "dob" })), "birthDate");
+  assert.equal(F.profileRoleOf(input("date", { name: "arrival" })), null, "a date input is only ever a birth date");
+  assert.equal(F.profileRoleOf(input("date", { autocomplete: "email" })), null);
+  assert.equal(F.profileRoleOf(input("text", { name: "birthDate", placeholder: "MM-DD-YYYY" })), "birthDate");
+  assert.equal(F.profileRoleOf(input("text", { id: "date-of-birth" })), "birthDate");
+  assert.equal(F.profileRoleOf(input("text", { name: "dob_year", maxlength: "4" })), "birthYear");
+  const months = [["", "Month"], ...["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+    .map((name, index) => [String(index + 1), name])];
+  const days = [["", "Day"], ...Array.from({ length: 31 }, (_, index) => [String(index + 1), String(index + 1)])];
+  const years = [["", "Year"], ...Array.from({ length: 100 }, (_, index) => [String(2010 - index), String(2010 - index)])];
+  // Macy's: "Birth Month*" and "Birth Day*" read "birthmonth" and "birthday" once normalized.
+  assert.equal(F.profileRoleOf(select({ name: "birthMonth" }, months)), "birthMonth");
+  assert.equal(F.profileRoleOf(select({ name: "birthday" }, days)), "birthDay", "the entries say day, not the whole date");
+  assert.equal(F.profileRoleOf(select({ name: "bday" }, years)), "birthYear");
+  assert.equal(F.profileRoleOf(select({ name: "birthday" }, [["", "Choose"], ["a", "Yes"], ["b", "No"]])), null);
+  assert.equal(F.profileRoleOf(input("text", { name: "statement_month" })), null, "month alone is not a birth date");
+});
+
+test("a birth date follows the field's own pattern, a date input, or the language", () => {
+  const iso = "1990-07-04";
+  assert.equal(F.birthDateText(input("text", { placeholder: "MM-DD-YYYY" }), iso), "07-04-1990");
+  assert.equal(F.birthDateText(input("text", { placeholder: "dd/mm/yyyy" }), iso), "04/07/1990");
+  assert.equal(F.birthDateText(input("text", { placeholder: "YYYY.MM.DD" }), iso), "1990.07.04");
+  assert.equal(F.birthDateText(input("text", { placeholder: "MMDDYYYY" }), iso), "07041990");
+  assert.equal(F.birthDateText(input("text", { placeholder: "M/D/YY" }), iso), "7/4/90");
+  assert.equal(F.birthDateText(input("text"), iso, { hintOf: () => "Format: MM-DD-YYYY" }), "07-04-1990", "help text under the field");
+  assert.equal(F.birthDateText(input("date", { placeholder: "dd/mm/yyyy" }), iso), "1990-07-04");
+  assert.equal(F.birthDateText(input("text"), iso, { locale: "en-US" }), "07/04/1990");
+  assert.equal(F.birthDateText(input("text"), iso, { locale: "en-GB" }), "04/07/1990");
+  assert.equal(F.birthDateText(input("text"), iso, { locale: "ja-JP" }), "1990-07-04");
+  assert.equal(F.birthDateText(input("text", { placeholder: "mm/mm/yyyy" }), iso, { locale: "en-US" }), "07/04/1990", "a broken pattern is ignored");
+  assert.equal(F.birthDateText(input("text"), "July 4"), "", "only a stored date fills");
+  assert.deepEqual([...F.birthChoices("birthDay", iso, input("text"))], ["04", "4"]);
+  assert.equal(F.birthChoices("birthMonth", iso, input("text"))[0], "07");
+  assert.ok(F.birthChoices("birthMonth", iso, input("text")).includes("july"));
+  assert.equal(F.birthChoices("birthYear", iso, input("text", { maxlength: "2" }))[0], "90");
+  assert.equal(F.birthChoices("birthYear", iso, input("text"))[0], "1990");
+  const months = select({ name: "birthMonth" }, [["", "Month"], ["7", "July"], ["8", "August"]]);
+  assert.equal(F.optionValue(months, F.birthChoices("birthMonth", iso, months)), "7");
+});
+
+test("a birth date counts as an address part: a sign-up with names and a birth date gets the list", () => {
+  const given = input("text", { autocomplete: "given-name" });
+  const born = input("text", { autocomplete: "bday", placeholder: "MM-DD-YYYY" });
+  const { profile } = F.detailFields([given, born]);
+  assert.equal(profile.birthDate, born);
+  assert.equal(F.detailKind(born, [given, born]), "profile");
+});
