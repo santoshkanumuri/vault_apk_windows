@@ -2098,3 +2098,24 @@ test("save card: an Update prompt from the previous page doesn't show over a sig
   const after = await page({ build: signedIn, reply: (message) => message.action === "inline_pending" ? { status: "ok", prompt: { ...savePrompt, kind: "update" } } : { status: "none" } });
   assert.match(textOf(after.hosts()[0].closedRoot), /Update password/);
 });
+
+test("site autocomplete: a field naming a listbox in aria-controls waits for that list to close before Down opens Nuvori's (U-01)", async () => {
+  let places;
+  const state = await page({ reply: fillReply, before: (dom, { username }) => {
+    dom.Document.prototype.getElementById = function (id) { return [...this._root.descendants()].find((node) => node.attrs?.id === id) || null; };
+    places = new dom.Element("ul");
+    Object.assign(places.attrs, { id: "PlacesList", role: "listbox" });
+    dom.doc.body.append(places);
+    username.attrs["aria-controls"] = "PlacesList";
+  } });
+  await state.focus(state.username);
+  assert.equal(state.hosts().length, 0, "no list on focus");
+  places.rect = { left: 100, top: 134, right: 400, bottom: 234, width: 300, height: 100 }; // the site's suggestions show
+  state.doc.fire("keydown", { key: "ArrowDown", target: state.username });
+  await settle();
+  assert.equal(state.hosts().length, 0, "Down belongs to the site's open list");
+  places.rect = undefined;
+  state.doc.fire("keydown", { key: "ArrowDown", target: state.username });
+  await settle();
+  assert.equal(state.hosts().length, 1, "with the site's list closed, Down opens Nuvori's");
+});

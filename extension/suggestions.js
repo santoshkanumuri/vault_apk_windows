@@ -1341,7 +1341,7 @@
   /** The site's list elements that `node` names in aria-controls or aria-owns. */
   function popupsOf(node) {
     const root = rootOf(node);
-    const ids = `${attrOf(node, "aria-controls")} ${attrOf(node, "aria-owns")}`.split(/\s+/).filter(Boolean).slice(0, 4);
+    const ids = `${DOM.getAttribute.call(node, "aria-controls") ?? ""} ${DOM.getAttribute.call(node, "aria-owns") ?? ""}`.split(/\s+/).filter(Boolean).slice(0, 4);
     const found = [];
     for (const id of ids) {
       let target = null;
