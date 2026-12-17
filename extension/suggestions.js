@@ -1953,7 +1953,7 @@
   // ---------------------------------------------------------------------------
   // Save / update card
 
-  const card = { surface: null, prompt: null, busy: false, hideTimer: 0, body: null, nameInput: null, usernameInput: null, passwordInput: null, accountInput: null, choice: null, updateButton: null };
+  const card = { surface: null, prompt: null, busy: false, hideTimer: 0, body: null, nameInput: null, usernameInput: null, passwordInput: null, accountInput: null, choice: null, updateButton: null, returnFocus: null };
 
   function ensureCard() {
     if (card.surface) return;
@@ -1963,7 +1963,15 @@
       el("div", { class: "head" }, el("span", { class: "mark" }, icon("key")), el("span", { class: "brand", text: "Nuvori" }), el("span", { class: "host", text: location.host })),
       card.body);
     on(panel, "keydown", (event) => {
-      if (event.isTrusted && event.key === "Escape") { event.stopPropagation(); hideCard(); }
+      if (!event.isTrusted || event.key !== "Escape") return;
+      event.stopPropagation();
+      // Esc on a save or update prompt is "Not now": the prompt doesn't come back on the next page.
+      const prompt = card.prompt;
+      const back = card.returnFocus;
+      if (prompt && !card.busy) void send({ action: "inline_approve", id: prompt.id, decision: "dismiss" });
+      hideCard();
+      // Focus goes back where it was before the user moved into the card, not to the page's <body>.
+      if (back?.isConnected) back.focus?.({ preventScroll: true });
     });
     surface.frame.append(panel);
     surface.place("top:16px !important;right:16px !important;width:min(352px, calc(100vw - 32px)) !important;");
@@ -2288,9 +2296,13 @@
     listen(doc, type, (event) => { if (event.isTrusted) notePasswords(eventTarget(event)); }, true);
   }
 
-  /** What a click on `button` means for a capture (F.buttonIntent): "submit", "toggle" or null. */
-  function intentOf(button) {
-    const tag = tagOf(button);
+  /**
+   * What a click on `button` means for a capture (F.buttonIntent): "submit", "toggle" or null.
+   * `formless`: outside a <form> a submit button sends nothing, so only its words count (a bare
+   * icon button, such as help, copy or show, is not a sign-in).
+   */
+  function intentOf(button, { formless = false } = {}) {
+    const tag = formless ? "" : tagOf(button);
     return F.buttonIntent({ tag, type: tag === "BUTTON" || tag === "INPUT" ? String(button.type || "") : "",
       text: String(button.textContent || button.value || "").slice(0, 120),
       label: DOM.getAttribute.call(button, "aria-label") || DOM.getAttribute.call(button, "title") || "",
@@ -2353,16 +2365,44 @@
     if (key === lastCapture || !takeActivation()) return;
     lastCapture = key;
     capturing = true;
+    // The sign-in form's password boxes, filled in when it was sent.
+    const sent = inputs.filter((input) => (F.isPasswordField(input) || secret(input)) && input.value);
     try {
       const result = await send({ action: "capture_submitted_login", username: login.username, password: login.password, kind: login.kind, titleHint: siteName() });
       login.password = "";
-      if (result?.status === "review" && result.prompt) showCard(result.prompt, result.theme);
+      if (result?.status === "review" && result.prompt?.kind === "update" && login.kind === "login") showUpdateAfterSignIn(result.prompt, result.theme, sent);
+      else if (result?.status === "review" && result.prompt) showCard(result.prompt, result.theme);
       // The same kind of brief card a dismissed prompt leaves, so "already saved" is not silent.
       else if (result?.status === "already_saved") notice("success", "Already saved in Nuvori.", result.theme);
       else if (result?.status === "error" || result?.status === "offline") lastCapture = "";
     } finally {
       capturing = false;
     }
+  }
+
+  /**
+   * Update replaces a saved password, so its card waits until the sign-in went through: the
+   * submitted password box has gone or been hidden (the page moved on). A sign-in form still
+   * showing after a few seconds usually means a wrong password, and Update would save the typo
+   * over the good one. Then no card shows here; the background keeps the prompt for the next page.
+   */
+  const UPDATE_CHECK_MS = 300;
+  const UPDATE_WAIT_MS = 5000;
+  function showUpdateAfterSignIn(prompt, nextTheme, sent, waited = 0) {
+    if (card.prompt) return;
+    const gone = !sent.length || sent.every((input) => !input.isConnected || !seenField(input));
+    if (gone) { showCard(prompt, nextTheme); return; }
+    if (waited >= UPDATE_WAIT_MS) return;
+    setTimeout(() => showUpdateAfterSignIn(prompt, nextTheme, sent, waited + UPDATE_CHECK_MS), UPDATE_CHECK_MS);
+  }
+
+  /** A sign-in form (not sign-up or change password) with a visible password box on this page. */
+  function signInFormShown() {
+    return deepInputs().some((input) => {
+      if (!F.isPasswordField(input) || !usable(input)) return false;
+      const form = F.classifyForm(scopeInputs(input), { ...CLASSIFY, focused: input });
+      return form?.kind === "login" && form.password === input;
+    });
   }
 
   let lastStep = "";
@@ -2542,10 +2582,11 @@
       if (!button) return;
       const form = formOf(button);
       if (form) { captureFormClick(event, button, form); return; }
-      if (intentOf(button) === "toggle") return;
+      const intent = intentOf(button, { formless: true });
+      if (intent === "toggle") return;
       const inputs = formlessInputs(button);
       rememberStep(inputs);
-      if (hasSecret(inputs)) void capture(inputs);
+      if (intent === "submit" && hasSecret(inputs)) void capture(inputs);
     }, true);
     listen(doc, "keydown", (event) => {
       if (!event.isTrusted || event.key !== "Enter") return;
@@ -2695,6 +2736,8 @@
     if (!event.isTrusted) return;
     const target = eventTarget(event);
     if (dropdown.surface?.contains(target) || card.surface?.contains(target)) return;
+    // Where Esc on the save card sends focus back to.
+    card.returnFocus = target instanceof Element && target !== DOM.body.call(doc) ? target : null;
     focusedField = isInput(target) ? target : null;
     clearTimeout(dropdown.blurTimer);
     if (!focusedField || filling) return;
@@ -2749,10 +2792,12 @@
     if (!button) return;
     const form = formOf(button);
     if (form) { captureFormClick(event, button, form); return; }
-    if (intentOf(button) === "toggle") return;
+    const intent = intentOf(button, { formless: true });
+    if (intent === "toggle") return;
     const inputs = formlessInputs(button);
     rememberStep(inputs);
-    if (hasSecret(inputs)) void capture(inputs);
+    // Only a button that says it signs in: an icon (help, copy, show) is not a submit here.
+    if (hasSecret(inputs)) { if (intent === "submit") void capture(inputs); }
     // Single-page checkouts: a Pay / Save / Continue button outside a form.
     else if (/pay|place\s*order|save|continue|submit|confirm|proceed|checkout|next|add/i.test(String(button.textContent || button.value || "").slice(0, 80))) {
       void captureDetails(controlsIn(rootOf(button)).filter((control) => !control.form));
@@ -2826,6 +2871,9 @@
   setTimeout(() => void offerReminder().catch(() => {}), 1200);
 
   void send({ action: "inline_pending" }).then((result) => {
+    // An Update prompt from the previous page, and this page shows a sign-in form again: most
+    // likely the password was wrong ("Incorrect password"), so don't offer to save it over the good one.
+    if (result?.status === "ok" && result.prompt?.kind === "update" && signInFormShown()) return;
     if (result?.status === "ok" && result.prompt && !card.prompt) showCard(result.prompt, result.theme);
     // The login just submitted on the previous page is already in Nuvori.
     else if (result?.status === "notice" && typeof result.text === "string") notice("success", result.text.slice(0, 120), result.theme);

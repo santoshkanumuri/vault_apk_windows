@@ -308,6 +308,8 @@ test("capture rejects scripted submits and mismatched confirmation passwords", a
 });
 
 const savePrompt = { id: "item-1", kind: "save", host: "example.com", username: "synthetic-user", locked: false };
+// The page after a sign-in went through: no sign-in form on it (an Update card waits for that).
+const signedIn = (_dom, { form }) => form.remove();
 
 test("a submitted login shows a save card that stays after the form disappears", async () => {
   const state = await page({ reply: (message) => message.action === "capture_submitted_login" ? { status: "review", prompt: savePrompt, theme: "dark" } : { status: "none" } });
@@ -362,7 +364,7 @@ test("restyling the card from the page restarts the activation delay", async () 
 
 test("an update prompt offers Update and switches to a fresh review when approval expires", async () => {
   let approvals = 0;
-  const state = await page({ reply: (message) => message.action === "inline_pending" ? { status: "ok", prompt: { ...savePrompt, kind: "update" } }
+  const state = await page({ build: signedIn, reply: (message) => message.action === "inline_pending" ? { status: "ok", prompt: { ...savePrompt, kind: "update" } }
     : message.action === "inline_approve" ? (++approvals === 1 ? { status: "review", message: "Approval expired.", prompt: { ...savePrompt, kind: "update" } } : { status: "updated" })
     : { status: "none" } });
   const [card] = state.hosts();
@@ -746,7 +748,7 @@ test("a numeric PIN with no account field is never captured", async () => {
 
 test("several saved accounts: Update waits until one is picked with a trusted click", async () => {
   const choices = [{ id: "a", title: "Personal", username: "u" }, { id: "b", title: "Work", username: "u" }];
-  const state = await page({ reply: (message) => message.action === "inline_pending" ? { status: "ok", prompt: { ...savePrompt, kind: "update", choices } }
+  const state = await page({ build: signedIn, reply: (message) => message.action === "inline_pending" ? { status: "ok", prompt: { ...savePrompt, kind: "update", choices } }
     : message.action === "inline_approve" ? { status: "updated" } : { status: "none" } });
   const [card] = state.hosts();
   assert.match(textOf(card.closedRoot), /Choose which saved account to update/);
@@ -1558,7 +1560,7 @@ test("sign-in prompt: a page focus trap that pulls focus back is undone; the use
 test("same site: the update card names the page the account is saved for, keeps history, and offers Save as new", async () => {
   const choice = { id: "www", title: "Example", username: "alice", related: true, site: "example.com" };
   const prompt = { ...savePrompt, kind: "update", host: "accounts.example.com", username: "alice", choices: [choice], canSaveNew: true, keepsHistory: true };
-  const state = await page({ reply: (message) => message.action === "inline_pending" ? { status: "ok", prompt }
+  const state = await page({ build: signedIn, reply: (message) => message.action === "inline_pending" ? { status: "ok", prompt }
     : message.action === "inline_approve" ? { status: "saved" } : { status: "none" } });
   const [card] = state.hosts();
   assert.match(textOf(card.closedRoot), /Update password for alice\?/);
@@ -1575,7 +1577,7 @@ test("same site: the update card names the page the account is saved for, keeps 
 
 test("same site: several accounts show each one's page; a card without the new fields is unchanged", async () => {
   const choices = [{ id: "own", title: "Accounts", username: "alice" }, { id: "www", title: "Example", username: "alice", related: true, site: "example.com" }];
-  const state = await page({ reply: (message) => message.action === "inline_pending" ? { status: "ok", prompt: { ...savePrompt, kind: "update", choices } } : { status: "none" } });
+  const state = await page({ build: signedIn, reply: (message) => message.action === "inline_pending" ? { status: "ok", prompt: { ...savePrompt, kind: "update", choices } } : { status: "none" } });
   const [card] = state.hosts();
   const rows = state.inside(card).filter((node) => node.attrs.role === "radio");
   assert.equal(textOf(rows[0]).includes("·"), false);
@@ -2024,4 +2026,75 @@ test("frames: a field box a frame reports outside the frame element opens nothin
   await settle();
   const [list] = state.hosts();
   assert.match(list.getAttribute("style"), /top:354px !important;left:60px !important/);
+});
+
+test("capture: a formless click on an icon button without words is not a sign-in; a Sign in button is (P-02)", async () => {
+  const state = await page({ build: formless, reply: () => ({ status: "none" }) });
+  state.username._value = "jane@example.com";
+  state.password._value = "half-typed";
+  const press = async (button) => {
+    state.doc.body.append(button);
+    state.doc.fire("pointerdown", { target: button });
+    state.doc.fire("click", { target: button, composedPath: () => [button, state.doc.body] });
+    await settle();
+  };
+  const help = new state.Element("button");
+  help.type = "button";
+  await press(help);
+  const icon = new state.Element("button");
+  icon.type = "submit"; // a <button> with no type attribute: outside a form it sends nothing
+  await press(icon);
+  assert.equal(state.requests.some((request) => request.action === "capture_submitted_login"), false);
+  const signIn = new state.Element("button");
+  signIn.type = "button";
+  signIn.textContent = "Sign in";
+  await press(signIn);
+  assert.equal(state.requests.some((request) => request.action === "capture_submitted_login"), true);
+});
+
+test("save card: Esc is Not now, so the prompt doesn't come back on the next page, and focus goes back (P-03)", async () => {
+  const state = await page({ reply: (message) => message.action === "inline_pending" ? { status: "ok", prompt: savePrompt } : { status: "dismissed" } });
+  await state.focus(state.username);
+  const [card] = state.hosts().filter((host) => /Save login/.test(textOf(host.closedRoot)));
+  const save = state.find(card, (node) => node.attrs["data-decision"] === "save");
+  save.focus();
+  await state.key(save, "Escape");
+  const approve = state.requests.find((request) => request.action === "inline_approve");
+  assert.deepEqual([approve?.id, approve?.decision], ["item-1", "dismiss"]);
+  assert.equal(card.isConnected, false);
+  assert.equal(state.doc.focused, state.username, "focus returns to the page field");
+});
+
+test("save card: an Update prompt waits for the sign-in form to go away, and never shows while it stays (P-01)", async () => {
+  const update = { ...savePrompt, kind: "update" };
+  const reply = (message) => message.action === "capture_submitted_login" ? { status: "review", prompt: update } : { status: "none" };
+  // A wrong password: the form stays, with the site's error.
+  const failed = await page({ reply });
+  failed.username._value = "synthetic-user";
+  failed.password._value = "typo-password";
+  await failed.submit(true);
+  for (let round = 0; round < 25; round++) await failed.runTimers();
+  assert.equal(failed.hosts().some((host) => /Update password/.test(textOf(host.closedRoot))), false, "no offer to save the typo over the good password");
+  // The sign-in went through: the form goes away and the card shows.
+  const passed = await page({ reply });
+  passed.username._value = "synthetic-user";
+  passed.password._value = "changed-password";
+  await passed.submit(true);
+  assert.equal(passed.hosts().length, 0, "not at once");
+  passed.form.remove();
+  await passed.runTimers();
+  assert.match(textOf(passed.hosts()[0].closedRoot), /Update password for synthetic-user\?/);
+  // A Save card for a new account shows at once, as before.
+  const saved = await page({ reply: (message) => message.action === "capture_submitted_login" ? { status: "review", prompt: savePrompt } : { status: "none" } });
+  saved.username._value = "synthetic-user";
+  saved.password._value = "synthetic-password";
+  await saved.submit(true);
+  assert.match(textOf(saved.hosts()[0].closedRoot), /Save login/);
+});
+
+test("save card: an Update prompt from the previous page doesn't show over a sign-in form shown again (P-01)", async () => {
+  const state = await page({ reply: (message) => message.action === "inline_pending" ? { status: "ok", prompt: { ...savePrompt, kind: "update" } } : { status: "none" } });
+  assert.equal(state.hosts().length, 0);
+  const after = await page({ build: signedIn, reply: (message) => message.action === "inline_pending" ? { status: "ok", prompt: { ...savePrompt, kind: "update" } } : { status: "none" } });
+  assert.match(textOf(after.hosts()[0].closedRoot), /Update password/);
 });
