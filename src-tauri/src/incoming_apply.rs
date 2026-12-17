@@ -82,6 +82,8 @@ impl IncomingApply {
             crate::item_usage_sync::ENTITY_TYPE => true,
             // A delete is readable but invalid: `validate_payload` sets it aside.
             crate::master_password::ENTITY_TYPE => true,
+            // A delete is readable but invalid: `validate_payload` sets it aside.
+            crate::sync_schedule::ENTITY_TYPE => true,
             _ => false,
         };
         if !supported {
@@ -170,6 +172,14 @@ impl IncomingApply {
         if operation.entity_type == crate::master_password::ENTITY_TYPE {
             // `master-password-v1`: nothing to materialize. The vault reads the current check from
             // the applied changes, with the membership (`UnlockedVault::refresh_master_password`).
+            mark_applied(&transaction, operation, ApplyOutcome::Applied)?;
+            transaction.commit()?;
+            return Ok(ApplyOutcome::Applied);
+        }
+
+        if operation.entity_type == crate::sync_schedule::ENTITY_TYPE {
+            // `sync-schedule-v1`: nothing to materialize either. The value is read from the stored
+            // changes, with the membership (`UnlockedVault::sync_schedule`).
             mark_applied(&transaction, operation, ApplyOutcome::Applied)?;
             transaction.commit()?;
             return Ok(ApplyOutcome::Applied);
@@ -885,6 +895,13 @@ fn validate_payload(operation: &ChangeRecord, payload: &Value) -> Result<(), App
         // `master-password-v1`: a check under the vault ID or a switch under the author's own device
         // ID, always an upsert. Whether a check's author was the managing device is decided on read.
         let valid = crate::master_password::read(&operation.vault_id, &operation.device_id, &operation.entity_id,
+            operation.kind == ChangeKind::Upsert, payload).is_some();
+        return if valid { Ok(()) } else { Err(ApplyError::InvalidPayload) };
+    }
+    if operation.entity_type == crate::sync_schedule::ENTITY_TYPE {
+        // `sync-schedule-v1`: one choice under the vault ID, always an upsert. Whether its author
+        // was the managing device is decided on read.
+        let valid = crate::sync_schedule::read(&operation.vault_id, &operation.entity_id,
             operation.kind == ChangeKind::Upsert, payload).is_some();
         return if valid { Ok(()) } else { Err(ApplyError::InvalidPayload) };
     }

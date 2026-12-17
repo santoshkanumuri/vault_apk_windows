@@ -12,7 +12,7 @@ import { DevicesGroup, PendingLeaveChip, RemovedNoticeBanner } from "./Membershi
 import { useRouter } from "../../app/router";
 import { useToast } from "../../app/toast";
 import { useVault } from "../../app/vault";
-import { api, type ActivityEvent, type SyncStatus } from "../../lib/api";
+import { api, type ActivityEvent, type SyncStatus, type VaultSyncSchedule } from "../../lib/api";
 import { formatDateTime, plural, relativeTime } from "../../lib/format";
 import { isSyncing, phaseLabel } from "../../lib/syncState";
 import { waitingToApplyHere } from "../../lib/syncOverview";
@@ -21,7 +21,7 @@ import { useSyncNow } from "../Home";
 import { PairedNotice, PairingCard } from "./Pairing";
 import { CloudCard, DriveAccountNote } from "./Cloud";
 import { MasterPasswordSwitchBanner } from "./MasterPasswordSwitch";
-import { codeText, driveBackupText, strings, syncStatusText } from "../../strings";
+import { codeText, driveBackupText, strings, syncStatusText, vaultSyncScheduleText } from "../../strings";
 
 export function SyncPage() {
   const { snapshot } = useVault();
@@ -209,6 +209,8 @@ function PhoneConnection({ status, reload }: { status: SyncStatus; reload: () =>
   const [busy, setBusy] = useState(false);
   const running = isSyncing(status);
   const syncNow = useSyncNow(address, reload);
+  // `sync-schedule-v1`: how often phones check in, for the whole vault. A new choice arrives with a sync.
+  const schedule = usePolling<VaultSyncSchedule>(() => api.vaultSyncSchedule(), 15000);
 
   useEffect(() => { if (!editing) setAddress(status.phoneAddress); }, [status.phoneAddress, editing]);
 
@@ -242,6 +244,20 @@ function PhoneConnection({ status, reload }: { status: SyncStatus; reload: () =>
     } catch (failure) {
       toast.error(failure, codeText.couldnTChangeTheCheckInterval);
     } finally {
+      setBusy(false);
+    }
+  };
+
+  const changePhoneInterval = async (value: string) => {
+    const everyWindows = Number(value) as VaultSyncSchedule["everyWindows"];
+    setBusy(true);
+    try {
+      await api.setVaultSyncSchedule(everyWindows);
+      toast.success(vaultSyncScheduleText.changed(everyWindows));
+    } catch (failure) {
+      toast.error(failure, vaultSyncScheduleText.failed);
+    } finally {
+      await schedule.reload();
       setBusy(false);
     }
   };
@@ -298,6 +314,22 @@ function PhoneConnection({ status, reload }: { status: SyncStatus; reload: () =>
           control={<Segmented label={strings.checkDevicesEvery} size="sm" value={String(status.wifiCheckSeconds)} onChange={(value) => void changeInterval(value)}
             options={WIFI_CHECK_OPTIONS} />} />
       )}
+      {schedule.data?.shared && <PhoneInterval schedule={schedule.data} busy={busy} onChange={(value) => void changePhoneInterval(value)} />}
     </SettingsGroup>
   );
+}
+
+/** The managing PC chooses how often phones check in; every other PC shows the choice. */
+function PhoneInterval({ schedule, busy, onChange }: { schedule: VaultSyncSchedule; busy: boolean; onChange: (value: string) => void }) {
+  const text = vaultSyncScheduleText;
+  if (schedule.canChange) {
+    return (
+      <SettingsRow icon={Smartphone} title={text.title} description={text.chooseHere}
+        control={<Segmented label={text.title} size="sm" value={String(schedule.everyWindows)} onChange={(value) => { if (!busy) onChange(value); }}
+          options={text.options} />} />
+    );
+  }
+  const note = !schedule.isManager ? text.managedElsewhere
+    : schedule.devicesNeedingUpdate.length > 0 ? text.needsUpdate(schedule.devicesNeedingUpdate) : text.pairFirst;
+  return <SettingsRow icon={Smartphone} title={text.title} description={note} control={<span className="row-value">{text.every(schedule.everyWindows)}</span>} />;
 }

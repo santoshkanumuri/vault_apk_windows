@@ -3704,6 +3704,131 @@ impl UnlockedVault {
     }
 }
 
+/// Protocol `sync-schedule-v1` (`sync_schedule.rs`): the managing device chooses how often phones
+/// check in on Wi-Fi in the background. This PC dials in every window whatever the value; it shows
+/// the value, and writes a new one only while it is the managing device.
+impl UnlockedVault {
+    /// The interval in force and whether this PC may change it. Keeps the value it reads as the one
+    /// last seen here, which counts while the managing device has no choice of its own (a transfer).
+    pub fn sync_schedule(&self) -> Result<crate::sync_schedule::View, VaultError> {
+        use crate::sync_schedule as rules;
+        let mut view = rules::View { every_windows: rules::DEFAULT_EVERY_WINDOWS, ..Default::default() };
+        if !self.is_enrolled()? {
+            return Ok(view);
+        }
+        let (Some(local), Some(key)) = (self.local_device_id(), self.sync_content_key()?) else { return Ok(view) };
+        // A membership that doesn't verify syncs nothing either.
+        let Ok(verified) = crate::membership::verify(&self.membership_events()?) else { return Ok(view) };
+        let last_seen = self.last_seen_sync_schedule(&verified.vault_id)?;
+        view.every_windows = last_seen.filter(|every| rules::valid_every(*every)).unwrap_or(rules::DEFAULT_EVERY_WINDOWS);
+        if !verified.members.get(&local).is_some_and(|member| member.active) {
+            return Ok(view);
+        }
+        let candidates = self.sync_schedule_candidates(&verified.vault_id, &verified.manager_device_id, &*key)?;
+        let manager = Some(verified.manager_device_id.as_str());
+        let every = rules::current_every(&candidates, manager, last_seen);
+        if rules::current(&candidates, manager).is_some() && last_seen != Some(every) {
+            self.connection.execute(
+                "INSERT OR REPLACE INTO local_sync_schedule (id, vault_id, every_windows) VALUES (1, ?1, ?2)",
+                params![verified.vault_id, every as i64],
+            )?;
+        }
+        view.shared = true;
+        view.every_windows = every;
+        view.is_manager = verified.manager_device_id == local;
+        let others: Vec<&str> = verified.members.values()
+            .filter(|member| member.active && member.device_id != local)
+            .map(|member| member.device_id.as_str())
+            .collect();
+        let waiting = rules::devices_without_feature(&others, |device| {
+            crate::appearance::peer_features(&self.connection, &verified.vault_id, device)
+        });
+        view.devices_needing_update = waiting.iter()
+            .map(|device| self.member_name(device).unwrap_or_else(|| "A paired device".to_owned()))
+            .collect();
+        // The same gate as appearance changes: a lone PC writes nothing, so a device on an older
+        // build paired later never gets the choice in its pairing snapshot.
+        view.can_change = view.is_manager
+            && crate::appearance::gate_open_for(&self.connection, &verified, &local, rules::FEATURE);
+        Ok(view)
+    }
+
+    /// Writes `every_windows` as this managing PC's choice, a signed `sync_schedule` change under the
+    /// vault ID. Only while [Self::sync_schedule] says it may change it; the same value writes nothing.
+    pub fn set_sync_schedule_every(&mut self, every_windows: u64) -> Result<crate::sync_schedule::View, VaultError> {
+        use crate::sync_schedule as rules;
+        if !rules::valid_every(every_windows) {
+            return Err(VaultError::InvalidSyncSchedule);
+        }
+        let view = self.sync_schedule()?;
+        if !view.can_change {
+            return Err(VaultError::SyncScheduleLocked);
+        }
+        if view.every_windows == every_windows {
+            return Ok(view);
+        }
+        let key = self.sync_content_key()?.ok_or(VaultError::NotSharing)?;
+        let verified = crate::membership::verify(&self.membership_events()?).map_err(|_| VaultError::NotSharing)?;
+        let candidates = self.sync_schedule_candidates(&verified.vault_id, &verified.manager_device_id, &*key)?;
+        let previous = rules::current(&candidates, Some(verified.manager_device_id.as_str()));
+        let now = u64::try_from(now_millis()?).map_err(|_| VaultError::Clock)?;
+        let schedule = rules::Schedule { every_windows, set_at_ms: rules::next_set_at(now, previous) };
+        self.write_change(rules::ENTITY_TYPE, &verified.vault_id, ChangeKind::Upsert, rules::payload(schedule), |_| Ok(()))?;
+        self.sync_schedule()
+    }
+
+    /// The value this PC last read as current in `vault_id`, if any.
+    fn last_seen_sync_schedule(&self, vault_id: &str) -> Result<Option<u64>, VaultError> {
+        self.connection.execute_batch(
+            "CREATE TABLE IF NOT EXISTS local_sync_schedule (
+                id INTEGER NOT NULL PRIMARY KEY CHECK (id = 1),
+                vault_id TEXT NOT NULL,
+                every_windows INTEGER NOT NULL
+            );",
+        )?;
+        let stored: Option<i64> = self
+            .connection
+            .query_row("SELECT every_windows FROM local_sync_schedule WHERE id = 1 AND vault_id = ?1", [vault_id], |row| row.get(0))
+            .optional()?;
+        Ok(stored.and_then(|every| u64::try_from(every).ok()))
+    }
+
+    /// `manager`'s valid choices held here. A change counts once this PC applied it, which verified
+    /// its author's signature and chain, or when it is this PC's own or came in a pairing snapshot
+    /// (verified as a whole, and never marked as received). A received change that waits or was set
+    /// aside (unreadable, or by a managing phone marked as lost) does not count.
+    fn sync_schedule_candidates(&self, vault_id: &str, manager: &str, key: &[u8]) -> Result<Vec<crate::sync_schedule::Candidate>, VaultError> {
+        use crate::sync_schedule as rules;
+        let rows: Vec<(String, String, String, String, String, String)> = self
+            .connection
+            .prepare(
+                "SELECT o.entity_id, o.kind, o.mutation_id, o.payload_ciphertext, o.payload_nonce, o.hash
+                 FROM sync_operations o
+                 WHERE o.vault_id = ?1 AND o.entity_type = ?2 AND o.device_id = ?3
+                   AND (EXISTS (SELECT 1 FROM sync_applied_operations a WHERE a.mutation_id = o.mutation_id)
+                        OR NOT EXISTS (SELECT 1 FROM sync_received_operations r WHERE r.mutation_id = o.mutation_id))",
+            )?
+            .query_map(params![vault_id, rules::ENTITY_TYPE, manager], |row| {
+                Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?, row.get(4)?, row.get(5)?))
+            })?
+            .collect::<Result<_, _>>()?;
+        let mut candidates = Vec::new();
+        for (entity_id, kind, mutation_id, ciphertext, nonce, hash) in rows {
+            let operation = ChangeRecord::create(
+                vault_id, "", 1, GENESIS_HASH, mutation_id, rules::ENTITY_TYPE, entity_id.clone(),
+                ChangeKind::Upsert, 0, RecordVersion::default(), "", ciphertext, nonce, "",
+            );
+            let Ok(plaintext) = payload::decrypt(key, &operation) else { continue };
+            let plaintext = Zeroizing::new(plaintext);
+            let Ok(value) = serde_json::from_slice::<serde_json::Value>(&plaintext) else { continue };
+            if let Some(schedule) = rules::read(vault_id, &entity_id, kind == "upsert", &value) {
+                candidates.push(rules::Candidate { author: manager.to_owned(), hash, schedule });
+            }
+        }
+        Ok(candidates)
+    }
+}
+
 fn membership_step(action: crate::membership::MembershipAction) -> crate::master_password::Step {
     use crate::{master_password::Step, membership::MembershipAction};
     match action {
@@ -4009,6 +4134,10 @@ pub enum VaultError {
     InUse,
     #[error("device name is empty, too long or has control characters")]
     InvalidDeviceName,
+    #[error("background sync interval is not 1, 2 or 4 sync windows")]
+    InvalidSyncSchedule,
+    #[error("only the managing device changes the background sync interval, once every device can read it")]
+    SyncScheduleLocked,
 }
 
 /// An "AUTOFILL" item's profile; unknown or missing fields are empty.
@@ -5929,6 +6058,70 @@ mod tests {
             "SELECT member_json FROM sync_memberships WHERE device_id = ?1", [device_id],
             |row| row.get::<_, String>(0),
         ).optional().unwrap().map(|json| serde_json::from_str::<serde_json::Value>(&json).unwrap()["displayName"].as_str().unwrap().to_owned())
+    }
+
+    /// Stores a `sync_schedule` change by `author` as a received one, applied when `applied`.
+    fn store_schedule_change(vault: &mut UnlockedVault, author: &str, sequence: i64, entity_id: &str, payload: serde_json::Value, applied: bool) {
+        let mutation = format!("{author}-schedule-{sequence}");
+        let sealed = crate::payload::encrypt(&[7; 32], crate::sync_schedule::ENTITY_TYPE, "android-vault", &mutation, entity_id,
+            &serde_json::to_vec(&payload).unwrap()).unwrap();
+        let hash = format!("{author}-hash-{sequence}");
+        vault.connection().execute(
+            "INSERT INTO sync_operations (mutation_id, format_version, vault_id, device_id, sequence, previous_hash, entity_type,
+                 entity_id, kind, base_revision, record_version_json, occurred_at_utc, payload_ciphertext, payload_nonce,
+                 device_signature, hash)
+             VALUES (?1, 1, 'android-vault', ?2, ?3, 'previous', ?4, ?5, 'upsert', 0, '{}', '2026-12-16T12:00:00Z', ?6, ?7, 'signed', ?8)",
+            params![mutation, author, sequence, crate::sync_schedule::ENTITY_TYPE, entity_id, sealed.ciphertext, sealed.nonce, hash],
+        ).unwrap();
+        vault.connection().execute("INSERT INTO sync_received_operations (mutation_id) VALUES (?1)", [&mutation]).unwrap();
+        if applied {
+            vault.connection().execute(
+                "INSERT INTO sync_applied_operations (mutation_id, change_hash, outcome, applied_at_utc) VALUES (?1, ?2, 'applied', 'now')",
+                params![mutation, hash],
+            ).unwrap();
+        }
+    }
+
+    /// `sync-schedule-v1`: only the managing phone's applied choices count, the newest first; a member
+    /// PC can't change the interval, and keeps the value it last saw while the phone has none.
+    #[test]
+    fn a_member_pc_follows_the_managing_phones_background_interval() {
+        use crate::sync_schedule::FEATURE;
+        let directory = std::env::temp_dir().join(format!("nuvori-sync-schedule-{}", Uuid::new_v4()));
+        let store = VaultStore::new(&directory);
+        let mut vault = store.create("twelve-character-password").unwrap();
+        let alone = vault.sync_schedule().unwrap();
+        assert!(!alone.shared && !alone.is_manager && !alone.can_change);
+        assert_eq!(alone.every_windows, 1);
+        enroll_this_pc(&mut vault, "android-vault", [7; 32], None);
+
+        let view = vault.sync_schedule().unwrap();
+        assert!(view.shared && !view.is_manager && !view.can_change);
+        assert_eq!(view.every_windows, 1, "every window until the managing phone chooses");
+        assert_eq!(view.devices_needing_update, vec!["A paired device".to_owned()]);
+        crate::appearance::record_peer_features(vault.connection(), "android-vault", "host", &[FEATURE.to_owned()]).unwrap();
+        assert!(vault.sync_schedule().unwrap().devices_needing_update.is_empty());
+        assert!(matches!(vault.set_sync_schedule_every(3), Err(VaultError::InvalidSyncSchedule)));
+        assert!(matches!(vault.set_sync_schedule_every(2), Err(VaultError::SyncScheduleLocked)), "only the managing device chooses");
+
+        let choice = |every: u64, at: u64| serde_json::json!({"syncSchedule": {"everyWindows": every, "setAtMs": at}});
+        store_schedule_change(&mut vault, "host", 1, "android-vault", choice(4, 100), true);
+        assert_eq!(vault.sync_schedule().unwrap().every_windows, 4);
+        // Not counted: a newer choice still waiting (or set aside), another device's, one under another ID.
+        store_schedule_change(&mut vault, "host", 2, "android-vault", choice(2, 200), false);
+        store_schedule_change(&mut vault, "tablet", 1, "android-vault", choice(2, 300), true);
+        store_schedule_change(&mut vault, "host", 3, "another-id", choice(2, 400), true);
+        assert_eq!(vault.sync_schedule().unwrap().every_windows, 4);
+        store_schedule_change(&mut vault, "host", 4, "android-vault", choice(2, 50), true);
+        assert_eq!(vault.sync_schedule().unwrap().every_windows, 4, "the newest choice counts, not the last stored");
+
+        // Without a choice of the managing phone's (as after a transfer), the value last seen stays.
+        for table in ["sync_applied_operations", "sync_received_operations", "sync_operations"] {
+            vault.connection().execute(&format!("DELETE FROM {table} WHERE mutation_id LIKE 'host-schedule-%'"), []).unwrap();
+        }
+        assert_eq!(vault.sync_schedule().unwrap().every_windows, 4);
+        drop(vault);
+        fs::remove_dir_all(directory).unwrap();
     }
 
     /// Android `LocalDeviceNameChangeWriter`: the PC names only itself, in a signed `device_name`

@@ -42,12 +42,16 @@ pub const SYNC_PORTS_FEATURE: &str = "sync-ports-v2";
 /// (`master_password.rs`). The phone changes its password while paired only when every other active
 /// member announced it.
 pub const MASTER_PASSWORD_FEATURE: &str = crate::master_password::FEATURE;
+/// Announced by builds that read the managing device's background Wi-Fi interval
+/// (`sync_schedule.rs`). The managing device changes it only when every other active member
+/// announced it.
+pub const SYNC_SCHEDULE_FEATURE: &str = crate::sync_schedule::FEATURE;
 /// M12 and M11 (`refusal.rs`): this build tells a peer when it refuses what the peer sent, and
 /// confirms received photo bytes as they arrive. Each is used only with a peer that announced it.
-pub const SYNC_FEATURES: [&str; 13] = [REMOVAL_CUTOFF_FEATURE, APPEARANCE_FEATURE, SITE_ICONS_FEATURE, CHECKPOINT_ENROLL_FEATURE,
+pub const SYNC_FEATURES: [&str; 14] = [REMOVAL_CUTOFF_FEATURE, APPEARANCE_FEATURE, SITE_ICONS_FEATURE, CHECKPOINT_ENROLL_FEATURE,
     SIGN_IN_METHODS_FEATURE, MERGE_JOIN_FEATURE, EPOCH_KEYS_FEATURE, HISTORY_COMPACTION_FEATURE, SYNC_PORTS_FEATURE,
     crate::refusal::FEATURE, crate::refusal::PHOTO_RECEIPTS_FEATURE, MASTER_PASSWORD_FEATURE,
-    crate::item_usage_sync::FEATURE];
+    crate::item_usage_sync::FEATURE, SYNC_SCHEDULE_FEATURE];
 
 /// `cutoff1:<sequence>:<hash>` in a REMOVE event's subject key field (Android `RemovalCutoff`).
 /// `Ok(None)` for an empty field; `Err` for anything else that is not a valid cutoff.

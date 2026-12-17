@@ -1,7 +1,7 @@
 // Development-only stand-in for the Tauri backend so the UI can be previewed in a plain browser
 // (`npm run dev`, then open http://localhost:1420). Synthetic data only. Never bundled in production:
 // it is reached solely through a branch guarded by `import.meta.env.DEV`.
-import type { ActivityEvent, Appearance, AppSnapshot, BrowserStatus, BuildStatus, CloudStatus, EntryPhoto, LocalNote, MembershipStatus, PairingStatus, PasskeyRequest, PasskeySummary, QuickSearchStatus, SyncConflict, SyncStatus, VaultEntry, VaultGroup } from "../lib/api";
+import type { ActivityEvent, Appearance, AppSnapshot, BrowserStatus, BuildStatus, CloudStatus, EntryPhoto, LocalNote, MembershipStatus, PairingStatus, PasskeyRequest, PasskeySummary, QuickSearchStatus, SyncConflict, SyncStatus, VaultEntry, VaultGroup, VaultSyncSchedule } from "../lib/api";
 import { MOCK_APPEARANCE_EVENT } from "../lib/api";
 import { appSiteGuess } from "../lib/appLogins";
 
@@ -22,6 +22,7 @@ const state = {
   quickSearch: { enabled: true, preset: "ctrl-shift-space" },
   appearance: { accent: "green", surface: "sage", pendingSync: false } as Appearance,
   enrolled: true,
+  scheduleEvery: 2 as VaultSyncSchedule["everyWindows"],
   deviceName: "This PC",
   revision: 1,
   entries: [
@@ -92,6 +93,17 @@ const mockWeakPassword = { prompt: window.location.search.includes("weakpassword
 if (mockWeakPassword.prompt) state.enrolled = false;
 // Sync status previews (lib/syncOverview.ts): ?wifidrive = Wi-Fi couldn't reach the devices but Google Drive
 // delivered everything; ?uptodate = every device confirmed every change. Synthetic devices only.
+// `?pcmanages` previews the background interval as the managing PC sees it; `?pcmanages&oldphone`
+// with a device that needs an update first.
+const scheduleManaged = window.location.search.includes("pcmanages");
+const scheduleWaiting = window.location.search.includes("oldphone");
+function vaultSyncSchedule(): VaultSyncSchedule {
+  return {
+    shared: state.enrolled, everyWindows: state.scheduleEvery, isManager: state.enrolled && scheduleManaged,
+    canChange: state.enrolled && scheduleManaged && !scheduleWaiting, devicesNeedingUpdate: scheduleWaiting ? ["Pixel 8"] : []
+  };
+}
+
 const syncScenario = window.location.search.includes("wifidrive") ? "wifidrive" : window.location.search.includes("uptodate") ? "uptodate" : "";
 if (syncScenario) {
   state.conflicts = [];
@@ -538,6 +550,16 @@ export async function mockInvoke(command: string, args: Record<string, unknown> 
       if (args.driveSeconds != null) { state.sync.driveCheckSeconds = Number(args.driveSeconds); state.cloud.checkSeconds = Number(args.driveSeconds); }
       return null;
     case "set_sync_on_open": state.sync.syncOnOpen = Boolean(args.enabled); return null;
+    case "vault_sync_schedule": requireUnlocked(); return vaultSyncSchedule();
+    case "set_vault_sync_schedule": {
+      requireUnlocked();
+      const every = Number(args.everyWindows);
+      if (every !== 1 && every !== 2 && every !== 4) throw new Error("Choose 15 minutes, 30 minutes or 1 hour.");
+      if (!vaultSyncSchedule().canChange) throw new Error(scheduleManaged ? "Update Nuvori on your other devices first." : "Your managing device sets this.");
+      state.scheduleEvery = every as VaultSyncSchedule["everyWindows"];
+      log("info", "sync", `Phones now check in every ${every * 15} minutes in the background`);
+      return vaultSyncSchedule();
+    }
     case "sync_now": {
       state.sync = { ...state.sync, running: true, phase: "connecting", progressDone: 0, progressTotal: 0, lastAttempt: new Date().toISOString() };
       log("progress", "sync", "Sync started");

@@ -142,6 +142,22 @@ export type EntryPhoto = { id: string; mimeType: string; dataUrl: string; isCove
  */
 export type PasskeyRequest = { at: number; create: boolean; site: string; offered: boolean; reason: string };
 
+/**
+ * How often phones check in on Wi-Fi in the background, for the whole vault (protocol
+ * `sync-schedule-v1`): every 1, 2 or 4 sync windows of 15 minutes. Only the managing device sets
+ * it; this PC still checks in every 15 minutes whatever the value.
+ */
+export type VaultSyncSchedule = {
+  /** True while this PC is an active member of a sync group. */
+  shared: boolean;
+  everyWindows: 1 | 2 | 4;
+  isManager: boolean;
+  /** The managing PC may change it now: every other device can read the choice. */
+  canChange: boolean;
+  /** Other devices that need a newer Nuvori before the managing PC can change it. */
+  devicesNeedingUpdate: string[];
+};
+
 export type SyncPhase = "idle" | "connecting" | "sending" | "receiving" | "applying" | "done" | "error";
 export type SyncStatus = {
   lastSync: string;
@@ -542,6 +558,10 @@ export const api = {
   /** Saves the check interval of one or both ways; a value left out keeps its saved choice. */
   setSyncSchedule: (schedule: { wifiSeconds?: number; driveSeconds?: number }) =>
     call<void>("set_sync_schedule", { wifiSeconds: schedule.wifiSeconds ?? null, driveSeconds: schedule.driveSeconds ?? null }),
+  /** The background Wi-Fi interval phones use, set by the managing device. */
+  vaultSyncSchedule: () => call<VaultSyncSchedule>("vault_sync_schedule"),
+  /** On the managing PC: a new background interval for every phone, in 15-minute windows. */
+  setVaultSyncSchedule: (everyWindows: 1 | 2 | 4) => call<VaultSyncSchedule>("set_vault_sync_schedule", { everyWindows }),
   syncNow: (address: string) => call<SyncReport>("sync_now", { address }),
   /** Turns "Sync when Nuvori opens" on or off on this PC. */
   setSyncOnOpen: (enabled: boolean) => call<void>("set_sync_on_open", { enabled }),

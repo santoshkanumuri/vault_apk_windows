@@ -1772,6 +1772,7 @@ fn known_entity_type(entity_type: &str) -> bool {
         || entity_type == crate::appearance::ENTITY_TYPE
         || entity_type == crate::site_icon_sync::ENTITY_TYPE
         || entity_type == crate::sign_in_sync::ENTITY_TYPE
+        || entity_type == crate::sync_schedule::ENTITY_TYPE
 }
 
 /// Waiting changes that need a newer Nuvori on this PC, per author: `(author, count)`.

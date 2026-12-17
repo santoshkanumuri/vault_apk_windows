@@ -87,6 +87,7 @@ mod store_build;
 pub mod store_launch;
 mod store_update;
 pub mod sync;
+pub mod sync_schedule;
 mod sync_windows;
 mod totp;
 pub mod unlock_throttle;
@@ -2921,6 +2922,11 @@ fn refresh_master_password(state: &ManagedState) -> bool {
     if let Err(error) = vault.refresh_master_password() {
         activity::diagnostic(Category::Sync, "Could not read the master password state", &error);
     }
+    // `sync-schedule-v1`: keep the managing device's newest choice as the one last seen here, so it
+    // stays shown after a transfer until the new managing device chooses.
+    if let Err(error) = vault.sync_schedule() {
+        activity::diagnostic(Category::Sync, "Could not read the background sync interval", &error);
+    }
     vault.master_password_switch().is_some()
 }
 
@@ -3874,6 +3880,35 @@ fn public_vault_error(error: VaultError) -> String {
     }
 }
 
+/// Sync page: how often phones check in on Wi-Fi in the background (`sync_schedule.rs`), and
+/// whether this PC may change it.
+#[tauri::command]
+fn vault_sync_schedule(state: State<'_, ManagedState>) -> Result<sync_schedule::View, String> {
+    let app = state.lock().map_err(|_| "Vault state is unavailable")?;
+    app.unlocked.as_ref().ok_or("Unlock the vault first")?.sync_schedule().map_err(public_vault_error)
+}
+
+/// Sync page, on the managing PC: a new interval for the whole vault, in 15-minute windows (1, 2
+/// or 4). It reaches the other devices as a signed change with the next automatic pass, which a
+/// new change starts (`WayClock::due`).
+#[tauri::command]
+fn set_vault_sync_schedule(every_windows: u64, state: State<'_, ManagedState>) -> Result<sync_schedule::View, String> {
+    let mut app = state.lock().map_err(|_| "Vault state is unavailable")?;
+    let vault = app.unlocked.as_mut().ok_or("Unlock the vault first")?;
+    let before = vault.sync_schedule().map_err(public_vault_error)?;
+    let view = vault.set_sync_schedule_every(every_windows).map_err(|error| match error {
+        VaultError::InvalidSyncSchedule => "Choose 15 minutes, 30 minutes or 1 hour.".to_owned(),
+        VaultError::SyncScheduleLocked if !before.is_manager => "Your managing device sets this.".to_owned(),
+        VaultError::SyncScheduleLocked => "Update Nuvori on your other devices first.".to_owned(),
+        other => public_vault_error(other),
+    })?;
+    if view.every_windows != before.every_windows {
+        activity::log(Level::Info, Category::Sync, format!(
+            "Phones now check in every {} minutes in the background", sync_schedule::minutes(view.every_windows)));
+    }
+    Ok(view)
+}
+
 // Synced appearance commands. The rules live in `appearance.rs`.
 
 /// Works while the vault is locked: the unlock screen uses it.
@@ -4206,6 +4241,8 @@ pub fn run() {
             sync_status,
             configure_sync,
             set_sync_schedule,
+            vault_sync_schedule,
+            set_vault_sync_schedule,
             set_sync_on_open,
             pairing_status,
             start_pairing,

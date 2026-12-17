@@ -844,6 +844,19 @@ export const masterPasswordText = {
   bannerAction: "Enter password",
 } as const;
 
+/** How often phones check in on Wi-Fi in the background, set by the managing device (Sync page). */
+export const vaultSyncScheduleText = {
+  title: "Phones check in the background every",
+  options: [{ value: "1", label: "15 min" }, { value: "2", label: "30 min" }, { value: "4", label: "1 hour" }],
+  every: (everyWindows: number) => everyWindows === 4 ? "1 hour" : `${everyWindows * 15} min`,
+  chooseHere: "For every phone in this vault. This PC still checks in every 15 minutes.",
+  managedElsewhere: "Your managing device sets this.",
+  needsUpdate: (devices: string[]) => `Update Nuvori on ${devices.length === 1 ? devices[0] : devices.length === 2 ? `${devices[0]} and ${devices[1]}` : `${devices.length} devices`} first, then choose this here.`,
+  pairFirst: "Pair a phone to choose this.",
+  changed: (everyWindows: number) => `Phones now check in every ${everyWindows === 4 ? "hour" : `${everyWindows * 15} minutes`}`,
+  failed: "Couldn't change how often phones check in",
+} as const;
+
 /**
  * Text chosen or built in code: labels passed to components, notices, and sentences that
  * fill in values. Each value is exactly what the screen showed before it moved here.
