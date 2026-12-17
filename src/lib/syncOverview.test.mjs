@@ -101,7 +101,7 @@ test("device rows", () => {
   assert.equal(peerAckText(peer("Pixel 8", { unconfirmed: 1 }), "waiting", now).detail, "Waiting for Pixel 8 to confirm 1 change.");
   const silent = peerAckText(peer("Tablet", { unconfirmed: 2, seenAgo: 6 * day }), "silent", now);
   assert.equal(silent.kind, "error");
-  assert.equal(silent.detail, "Hasn't synced in 6 days. Open Nuvori on it to catch up.");
+  assert.equal(silent.detail, "Hasn't synced in 6 days. Open and unlock Nuvori on it to catch up.");
 });
 
 test("facts read the backend: unreachable Wi-Fi is a transport failure, other errors stay errors", () => {

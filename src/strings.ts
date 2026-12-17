@@ -519,7 +519,7 @@ export const strings = {
   syncWhenNuvoriOpens: "Sync when Nuvori opens",
   eachTimeYouOpenNuvoriIt: "Each time you open Nuvori, it checks paired devices on this Wi-Fi and Google Drive once, also when automatic sync is off.",
   checkDevicesEvery: "Check devices every",
-  howOftenThisPcLooksFor: "How often this PC looks for paired devices on this Wi-Fi. Your own changes go out about 2 seconds after you save them.",
+  howOftenThisPcLooksFor: "How often this PC looks for other PCs and phones with Auto sync. Phones from Google Play check in at the times below.",
   // Welcome back and start fresh (Unlock.tsx, lib/startFresh.ts)
   welcomeBack: "Welcome back",
   nuvoriFoundAVaultFromAnEarlierInstall: "Nuvori found a vault on this PC from an earlier install.",
@@ -781,7 +781,7 @@ export const syncStatusText = {
   peerCantSync: "Can't sync",
   peerDetailUpToDate: "Has all your changes.",
   peerDetailWaiting: (count: number, name: string) => `Waiting for ${name} to confirm ${count} ${count === 1 ? "change" : "changes"}.`,
-  peerDetailSilent: (days: number) => `Hasn't synced in ${days} days. Open Nuvori on it to catch up.`,
+  peerDetailSilent: (days: number) => `Hasn't synced in ${days} days. Open and unlock Nuvori on it to catch up.`,
   peerDetailNotChecked: "It has not synced yet. If pairing did not finish on it, remove it on the managing phone and pair it again.",
   factWifi: "Wi-Fi",
   factDrive: "Google Drive",
@@ -843,6 +843,31 @@ export const masterPasswordText = {
   bannerBody: "Your phone's master password changed. Enter the new one to resume sync.",
   bannerAction: "Enter password",
 } as const;
+
+/** How often phones check in on Wi-Fi in the background, set by the managing device (Sync page). */
+export const vaultSyncScheduleText = {
+  title: "Phones check in the background every",
+  options: [{ value: "1", label: "15 min" }, { value: "2", label: "30 min" }, { value: "4", label: "1 hour" }],
+  every: (everyWindows: number) => everyWindows === 4 ? "1 hour" : `${everyWindows * 15} min`,
+  chooseHere: "Applies to every phone in this vault. This PC checks every 15 minutes.",
+  managedElsewhere: (manager?: string | null) => manager ? `Set by ${manager}, your managing device.` : "Set by your managing device.",
+  lockedNote: "While Nuvori is locked, this PC doesn't sync with your phones.",
+  needsUpdate: (devices: string[]) => `Update Nuvori on ${devices.length === 1 ? devices[0] : devices.length === 2 ? `${devices[0]} and ${devices[1]}` : `${devices.length} devices`} first, then choose this here.`,
+  pairFirst: "Pair a phone to choose this.",
+  changed: (everyWindows: number) => `Phones now check in every ${everyWindows === 4 ? "hour" : `${everyWindows * 15} minutes`}`,
+  failed: "Couldn't change how often phones check in",
+} as const;
+
+/** Sync windows on the Sync page, worded as Nuvori for Android words them (`SyncWindowStatusText.kt`). */
+export const syncWindowText = {
+  nextCheck: (time: string) => `Phones check in next at ${time}. Keep Nuvori unlocked here to sync with them.`,
+  /** One name, two joined with "and", or the first and how many others. */
+  joinNames: (names: string[]) => names.length <= 1 ? names[0] ?? "" : names.length === 2 ? `${names[0]} and ${names[1]}` : `${names[0]} and ${names.length - 1} other devices`,
+  lastCheck: (time: string, phones: string[]) => `Last background check ${time}, ${phones.length === 0 ? "no phone answered" : `reached ${syncWindowText.joinNames(phones)}`}.`,
+  clockWarning: "Turn on Set time automatically in Windows settings so your phones' background checks find this PC.",
+  clockAction: "Open Date & time",
+  clockFailed: "Couldn't open Windows Settings",
+};
 
 /**
  * Text chosen or built in code: labels passed to components, notices, and sentences that

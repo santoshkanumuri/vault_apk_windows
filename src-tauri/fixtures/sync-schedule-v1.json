@@ -1,0 +1,750 @@
+{
+  "feature": "sync-schedule-v1",
+  "entityType": "sync_schedule",
+  "everyChoices": [
+    1,
+    2,
+    4
+  ],
+  "defaultEveryWindows": 1,
+  "maxSetAtMs": 9007199254740991,
+  "parse": [
+    {
+      "name": "every 15 minutes",
+      "plaintext": "{\"syncSchedule\":{\"everyWindows\":1,\"setAtMs\":1797456000000}}",
+      "valid": true,
+      "everyWindows": 1,
+      "setAtMs": 1797456000000
+    },
+    {
+      "name": "every 30 minutes",
+      "plaintext": "{\"syncSchedule\":{\"everyWindows\":2,\"setAtMs\":1797456000000}}",
+      "valid": true,
+      "everyWindows": 2,
+      "setAtMs": 1797456000000
+    },
+    {
+      "name": "every hour",
+      "plaintext": "{\"syncSchedule\":{\"everyWindows\":4,\"setAtMs\":1797456000000}}",
+      "valid": true,
+      "everyWindows": 4,
+      "setAtMs": 1797456000000
+    },
+    {
+      "name": "set at zero",
+      "plaintext": "{\"syncSchedule\":{\"everyWindows\":1,\"setAtMs\":0}}",
+      "valid": true,
+      "everyWindows": 1,
+      "setAtMs": 0
+    },
+    {
+      "name": "set at the largest time",
+      "plaintext": "{\"syncSchedule\":{\"everyWindows\":4,\"setAtMs\":9007199254740991}}",
+      "valid": true,
+      "everyWindows": 4,
+      "setAtMs": 9007199254740991
+    },
+    {
+      "name": "keys in another order",
+      "plaintext": "{\"syncSchedule\":{\"setAtMs\":5,\"everyWindows\":2}}",
+      "valid": true,
+      "everyWindows": 2,
+      "setAtMs": 5
+    },
+    {
+      "name": "extra keys are ignored",
+      "plaintext": "{\"v\":2,\"syncSchedule\":{\"everyWindows\":2,\"setAtMs\":7,\"note\":\"x\"},\"z\":[1.5,null]}",
+      "valid": true,
+      "everyWindows": 2,
+      "setAtMs": 7
+    },
+    {
+      "name": "extra fraction under an ignored key",
+      "plaintext": "{\"syncSchedule\":{\"everyWindows\":4,\"setAtMs\":7,\"x\":2.5}}",
+      "valid": true,
+      "everyWindows": 4,
+      "setAtMs": 7
+    },
+    {
+      "name": "whitespace around",
+      "plaintext": " \n{ \"syncSchedule\" : { \"everyWindows\" : 1 , \"setAtMs\" : 3 } }\n",
+      "valid": true,
+      "everyWindows": 1,
+      "setAtMs": 3
+    },
+    {
+      "name": "every 3 windows",
+      "plaintext": "{\"syncSchedule\":{\"everyWindows\":3,\"setAtMs\":1}}",
+      "valid": false
+    },
+    {
+      "name": "every 0 windows",
+      "plaintext": "{\"syncSchedule\":{\"everyWindows\":0,\"setAtMs\":1}}",
+      "valid": false
+    },
+    {
+      "name": "every 8 windows",
+      "plaintext": "{\"syncSchedule\":{\"everyWindows\":8,\"setAtMs\":1}}",
+      "valid": false
+    },
+    {
+      "name": "negative every",
+      "plaintext": "{\"syncSchedule\":{\"everyWindows\":-1,\"setAtMs\":1}}",
+      "valid": false
+    },
+    {
+      "name": "every as fraction",
+      "plaintext": "{\"syncSchedule\":{\"everyWindows\":2.0,\"setAtMs\":1}}",
+      "valid": false
+    },
+    {
+      "name": "every with exponent",
+      "plaintext": "{\"syncSchedule\":{\"everyWindows\":2e0,\"setAtMs\":1}}",
+      "valid": false
+    },
+    {
+      "name": "every as string",
+      "plaintext": "{\"syncSchedule\":{\"everyWindows\":\"2\",\"setAtMs\":1}}",
+      "valid": false
+    },
+    {
+      "name": "every as boolean",
+      "plaintext": "{\"syncSchedule\":{\"everyWindows\":true,\"setAtMs\":1}}",
+      "valid": false
+    },
+    {
+      "name": "every null",
+      "plaintext": "{\"syncSchedule\":{\"everyWindows\":null,\"setAtMs\":1}}",
+      "valid": false
+    },
+    {
+      "name": "every with leading zero",
+      "plaintext": "{\"syncSchedule\":{\"everyWindows\":02,\"setAtMs\":1}}",
+      "valid": false
+    },
+    {
+      "name": "every missing",
+      "plaintext": "{\"syncSchedule\":{\"setAtMs\":1}}",
+      "valid": false
+    },
+    {
+      "name": "set at missing",
+      "plaintext": "{\"syncSchedule\":{\"everyWindows\":1}}",
+      "valid": false
+    },
+    {
+      "name": "set at negative",
+      "plaintext": "{\"syncSchedule\":{\"everyWindows\":1,\"setAtMs\":-5}}",
+      "valid": false
+    },
+    {
+      "name": "set at minus zero",
+      "plaintext": "{\"syncSchedule\":{\"everyWindows\":1,\"setAtMs\":-0}}",
+      "valid": false
+    },
+    {
+      "name": "set at 2^53",
+      "plaintext": "{\"syncSchedule\":{\"everyWindows\":1,\"setAtMs\":9007199254740992}}",
+      "valid": false
+    },
+    {
+      "name": "set at fraction",
+      "plaintext": "{\"syncSchedule\":{\"everyWindows\":1,\"setAtMs\":1.5}}",
+      "valid": false
+    },
+    {
+      "name": "set at as string",
+      "plaintext": "{\"syncSchedule\":{\"everyWindows\":1,\"setAtMs\":\"1\"}}",
+      "valid": false
+    },
+    {
+      "name": "schedule missing",
+      "plaintext": "{\"everyWindows\":1,\"setAtMs\":1}",
+      "valid": false
+    },
+    {
+      "name": "schedule null",
+      "plaintext": "{\"syncSchedule\":null}",
+      "valid": false
+    },
+    {
+      "name": "schedule as array",
+      "plaintext": "{\"syncSchedule\":[1,1]}",
+      "valid": false
+    },
+    {
+      "name": "schedule as string",
+      "plaintext": "{\"syncSchedule\":\"1\"}",
+      "valid": false
+    },
+    {
+      "name": "top level array",
+      "plaintext": "[{\"syncSchedule\":{\"everyWindows\":1,\"setAtMs\":1}}]",
+      "valid": false
+    },
+    {
+      "name": "trailing data",
+      "plaintext": "{\"syncSchedule\":{\"everyWindows\":1,\"setAtMs\":1}}{}",
+      "valid": false
+    },
+    {
+      "name": "trailing comma",
+      "plaintext": "{\"syncSchedule\":{\"everyWindows\":1,\"setAtMs\":1},}",
+      "valid": false
+    },
+    {
+      "name": "single quotes",
+      "plaintext": "{'syncSchedule':{'everyWindows':1,'setAtMs':1}}",
+      "valid": false
+    },
+    {
+      "name": "bare names",
+      "plaintext": "{syncSchedule:{everyWindows:1,setAtMs:1}}",
+      "valid": false
+    },
+    {
+      "name": "comment",
+      "plaintext": "{\"syncSchedule\":{\"everyWindows\":1,\"setAtMs\":1}/*x*/}",
+      "valid": false
+    },
+    {
+      "name": "NaN under an ignored key",
+      "plaintext": "{\"syncSchedule\":{\"everyWindows\":1,\"setAtMs\":1},\"x\":NaN}",
+      "valid": false
+    },
+    {
+      "name": "not JSON",
+      "plaintext": "every 15 minutes",
+      "valid": false
+    },
+    {
+      "name": "empty",
+      "plaintext": "",
+      "valid": false
+    },
+    {
+      "name": "byte order mark",
+      "plaintext": "\ufeff{\"syncSchedule\":{\"everyWindows\":1,\"setAtMs\":1}}",
+      "valid": false
+    },
+    {
+      "name": "lone leading surrogate under an ignored key",
+      "plaintext": "{\"syncSchedule\":{\"everyWindows\":1,\"setAtMs\":1},\"x\":\"\\ud800\"}",
+      "valid": false
+    },
+    {
+      "name": "lone trailing surrogate in an ignored name",
+      "plaintext": "{\"syncSchedule\":{\"everyWindows\":1,\"setAtMs\":1},\"\\udc00\":1}",
+      "valid": false
+    },
+    {
+      "name": "leading surrogate before another escape",
+      "plaintext": "{\"syncSchedule\":{\"everyWindows\":1,\"setAtMs\":1},\"x\":\"\\ud800\\u0041\"}",
+      "valid": false
+    },
+    {
+      "name": "surrogate pair under an ignored key",
+      "plaintext": "{\"syncSchedule\":{\"everyWindows\":1,\"setAtMs\":1},\"x\":\"\\ud83d\\ude00\"}",
+      "valid": true,
+      "everyWindows": 1,
+      "setAtMs": 1
+    },
+    {
+      "name": "number too large under an ignored key",
+      "plaintext": "{\"syncSchedule\":{\"everyWindows\":1,\"setAtMs\":1},\"x\":1e400}",
+      "valid": false
+    },
+    {
+      "name": "negative number too large under an ignored key",
+      "plaintext": "{\"syncSchedule\":{\"everyWindows\":1,\"setAtMs\":1},\"x\":[-1e400]}",
+      "valid": false
+    },
+    {
+      "name": "400-digit integer under an ignored key",
+      "plaintext": "{\"syncSchedule\":{\"everyWindows\":1,\"setAtMs\":1},\"x\":1111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111}",
+      "valid": false
+    },
+    {
+      "name": "number too small to tell from zero under an ignored key",
+      "plaintext": "{\"syncSchedule\":{\"everyWindows\":1,\"setAtMs\":1},\"x\":1e-400}",
+      "valid": true,
+      "everyWindows": 1,
+      "setAtMs": 1
+    },
+    {
+      "name": "127 levels deep under an ignored key",
+      "plaintext": "{\"syncSchedule\":{\"everyWindows\":1,\"setAtMs\":1},\"x\":[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]}",
+      "valid": true,
+      "everyWindows": 1,
+      "setAtMs": 1
+    },
+    {
+      "name": "128 levels deep under an ignored key",
+      "plaintext": "{\"syncSchedule\":{\"everyWindows\":1,\"setAtMs\":1},\"x\":[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]}",
+      "valid": false
+    }
+  ],
+  "parseBytes": [
+    {
+      "name": "UTF-8 under an ignored key",
+      "plaintextHex": "7b2273796e635363686564756c65223a7b22657665727957696e646f7773223a312c2273657441744d73223a317d2c2278223a22636166c3a920f09f9880227d",
+      "valid": true,
+      "everyWindows": 1,
+      "setAtMs": 1
+    },
+    {
+      "name": "byte order mark",
+      "plaintextHex": "efbbbf7b2273796e635363686564756c65223a7b22657665727957696e646f7773223a312c2273657441744d73223a317d7d",
+      "valid": false
+    },
+    {
+      "name": "invalid byte in an ignored string",
+      "plaintextHex": "7b2273796e635363686564756c65223a7b22657665727957696e646f7773223a312c2273657441744d73223a317d2c2278223a22ff227d",
+      "valid": false
+    },
+    {
+      "name": "encoded surrogate in an ignored string",
+      "plaintextHex": "7b2273796e635363686564756c65223a7b22657665727957696e646f7773223a312c2273657441744d73223a317d2c2278223a22eda080227d",
+      "valid": false
+    },
+    {
+      "name": "overlong encoding in an ignored string",
+      "plaintextHex": "7b2273796e635363686564756c65223a7b22657665727957696e646f7773223a312c2273657441744d73223a317d2c2278223a22c0af227d",
+      "valid": false
+    },
+    {
+      "name": "truncated sequence in an ignored string",
+      "plaintextHex": "7b2273796e635363686564756c65223a7b22657665727957696e646f7773223a312c2273657441744d73223a317d2c2278223a22e282227d",
+      "valid": false
+    },
+    {
+      "name": "truncated sequence at the end",
+      "plaintextHex": "7b2273796e635363686564756c65223a7b22657665727957696e646f7773223a312c2273657441744d73223a317d7de2",
+      "valid": false
+    }
+  ],
+  "read": [
+    {
+      "name": "upsert of the vault",
+      "vaultId": "6f1c8a52-3c1e-4b8e-9a51-0d2f7f0c9e11",
+      "entityId": "6f1c8a52-3c1e-4b8e-9a51-0d2f7f0c9e11",
+      "upsert": true,
+      "plaintext": "{\"syncSchedule\":{\"everyWindows\":2,\"setAtMs\":1797456000000}}",
+      "valid": true
+    },
+    {
+      "name": "delete of the vault",
+      "vaultId": "6f1c8a52-3c1e-4b8e-9a51-0d2f7f0c9e11",
+      "entityId": "6f1c8a52-3c1e-4b8e-9a51-0d2f7f0c9e11",
+      "upsert": false,
+      "plaintext": "{\"syncSchedule\":{\"everyWindows\":2,\"setAtMs\":1797456000000}}",
+      "valid": false
+    },
+    {
+      "name": "upsert of another id",
+      "vaultId": "6f1c8a52-3c1e-4b8e-9a51-0d2f7f0c9e11",
+      "entityId": "vault",
+      "upsert": true,
+      "plaintext": "{\"syncSchedule\":{\"everyWindows\":2,\"setAtMs\":1797456000000}}",
+      "valid": false
+    },
+    {
+      "name": "upsert of a device id",
+      "vaultId": "6f1c8a52-3c1e-4b8e-9a51-0d2f7f0c9e11",
+      "entityId": "Wm9vbS1kZXZpY2UtaWQtMDAwMDAwMDAwMDAwMDA",
+      "upsert": true,
+      "plaintext": "{\"syncSchedule\":{\"everyWindows\":2,\"setAtMs\":1797456000000}}",
+      "valid": false
+    },
+    {
+      "name": "upsert of the vault, bad payload",
+      "vaultId": "6f1c8a52-3c1e-4b8e-9a51-0d2f7f0c9e11",
+      "entityId": "6f1c8a52-3c1e-4b8e-9a51-0d2f7f0c9e11",
+      "upsert": true,
+      "plaintext": "{\"syncSchedule\":{\"everyWindows\":3,\"setAtMs\":1}}",
+      "valid": false
+    }
+  ],
+  "current": [
+    {
+      "name": "nothing held, never seen one",
+      "candidates": [],
+      "manager": "device-manager",
+      "lastSeen": null,
+      "expectedHash": null,
+      "expectedEveryWindows": 1
+    },
+    {
+      "name": "nothing held, last seen 30 minutes",
+      "candidates": [],
+      "manager": "device-manager",
+      "lastSeen": 2,
+      "expectedHash": null,
+      "expectedEveryWindows": 2
+    },
+    {
+      "name": "nothing held, last seen an invalid value",
+      "candidates": [],
+      "manager": "device-manager",
+      "lastSeen": 3,
+      "expectedHash": null,
+      "expectedEveryWindows": 1
+    },
+    {
+      "name": "one from the managing device",
+      "candidates": [
+        {
+          "author": "device-manager",
+          "hash": "00000000000000000000000000000000000000000000000000000000000000a0",
+          "everyWindows": 4,
+          "setAtMs": 100
+        }
+      ],
+      "manager": "device-manager",
+      "lastSeen": null,
+      "expectedHash": "00000000000000000000000000000000000000000000000000000000000000a0",
+      "expectedEveryWindows": 4
+    },
+    {
+      "name": "one from the managing device beats last seen",
+      "candidates": [
+        {
+          "author": "device-manager",
+          "hash": "00000000000000000000000000000000000000000000000000000000000000a0",
+          "everyWindows": 1,
+          "setAtMs": 100
+        }
+      ],
+      "manager": "device-manager",
+      "lastSeen": 4,
+      "expectedHash": "00000000000000000000000000000000000000000000000000000000000000a0",
+      "expectedEveryWindows": 1
+    },
+    {
+      "name": "only another member's change",
+      "candidates": [
+        {
+          "author": "device-other",
+          "hash": "00000000000000000000000000000000000000000000000000000000000000a0",
+          "everyWindows": 4,
+          "setAtMs": 100
+        }
+      ],
+      "manager": "device-manager",
+      "lastSeen": null,
+      "expectedHash": null,
+      "expectedEveryWindows": 1
+    },
+    {
+      "name": "another member's change is ignored, last seen kept",
+      "candidates": [
+        {
+          "author": "device-other",
+          "hash": "00000000000000000000000000000000000000000000000000000000000000a0",
+          "everyWindows": 4,
+          "setAtMs": 100
+        }
+      ],
+      "manager": "device-manager",
+      "lastSeen": 2,
+      "expectedHash": null,
+      "expectedEveryWindows": 2
+    },
+    {
+      "name": "a later change from another member loses",
+      "candidates": [
+        {
+          "author": "device-manager",
+          "hash": "00000000000000000000000000000000000000000000000000000000000000a0",
+          "everyWindows": 2,
+          "setAtMs": 100
+        },
+        {
+          "author": "device-other",
+          "hash": "00000000000000000000000000000000000000000000000000000000000000a1",
+          "everyWindows": 4,
+          "setAtMs": 900
+        }
+      ],
+      "manager": "device-manager",
+      "lastSeen": null,
+      "expectedHash": "00000000000000000000000000000000000000000000000000000000000000a0",
+      "expectedEveryWindows": 2
+    },
+    {
+      "name": "a former managing device's later change loses",
+      "candidates": [
+        {
+          "author": "device-former-manager",
+          "hash": "00000000000000000000000000000000000000000000000000000000000000a0",
+          "everyWindows": 4,
+          "setAtMs": 900
+        },
+        {
+          "author": "device-manager",
+          "hash": "00000000000000000000000000000000000000000000000000000000000000a1",
+          "everyWindows": 2,
+          "setAtMs": 100
+        }
+      ],
+      "manager": "device-manager",
+      "lastSeen": null,
+      "expectedHash": "00000000000000000000000000000000000000000000000000000000000000a1",
+      "expectedEveryWindows": 2
+    },
+    {
+      "name": "after a transfer, only the former managing device's change: last seen",
+      "candidates": [
+        {
+          "author": "device-former-manager",
+          "hash": "00000000000000000000000000000000000000000000000000000000000000a0",
+          "everyWindows": 4,
+          "setAtMs": 900
+        }
+      ],
+      "manager": "device-manager",
+      "lastSeen": 4,
+      "expectedHash": null,
+      "expectedEveryWindows": 4
+    },
+    {
+      "name": "greatest setAtMs wins",
+      "candidates": [
+        {
+          "author": "device-manager",
+          "hash": "00000000000000000000000000000000000000000000000000000000000000a0",
+          "everyWindows": 4,
+          "setAtMs": 300
+        },
+        {
+          "author": "device-manager",
+          "hash": "00000000000000000000000000000000000000000000000000000000000000a1",
+          "everyWindows": 1,
+          "setAtMs": 200
+        },
+        {
+          "author": "device-manager",
+          "hash": "00000000000000000000000000000000000000000000000000000000000000a2",
+          "everyWindows": 2,
+          "setAtMs": 100
+        }
+      ],
+      "manager": "device-manager",
+      "lastSeen": null,
+      "expectedHash": "00000000000000000000000000000000000000000000000000000000000000a0",
+      "expectedEveryWindows": 4
+    },
+    {
+      "name": "greatest setAtMs wins whatever the order",
+      "candidates": [
+        {
+          "author": "device-manager",
+          "hash": "00000000000000000000000000000000000000000000000000000000000000a2",
+          "everyWindows": 2,
+          "setAtMs": 100
+        },
+        {
+          "author": "device-manager",
+          "hash": "00000000000000000000000000000000000000000000000000000000000000a1",
+          "everyWindows": 1,
+          "setAtMs": 200
+        },
+        {
+          "author": "device-manager",
+          "hash": "00000000000000000000000000000000000000000000000000000000000000a0",
+          "everyWindows": 4,
+          "setAtMs": 300
+        }
+      ],
+      "manager": "device-manager",
+      "lastSeen": null,
+      "expectedHash": "00000000000000000000000000000000000000000000000000000000000000a0",
+      "expectedEveryWindows": 4
+    },
+    {
+      "name": "same time: greater hash wins",
+      "candidates": [
+        {
+          "author": "device-manager",
+          "hash": "00000000000000000000000000000000000000000000000000000000000000a3",
+          "everyWindows": 4,
+          "setAtMs": 500
+        },
+        {
+          "author": "device-manager",
+          "hash": "00000000000000000000000000000000000000000000000000000000000000a5",
+          "everyWindows": 2,
+          "setAtMs": 500
+        }
+      ],
+      "manager": "device-manager",
+      "lastSeen": null,
+      "expectedHash": "00000000000000000000000000000000000000000000000000000000000000a5",
+      "expectedEveryWindows": 2
+    },
+    {
+      "name": "same time: hashes compare as UTF-8 bytes",
+      "candidates": [
+        {
+          "author": "device-manager",
+          "hash": "\uff61",
+          "everyWindows": 2,
+          "setAtMs": 500
+        },
+        {
+          "author": "device-manager",
+          "hash": "\ud83d\ude00",
+          "everyWindows": 4,
+          "setAtMs": 500
+        }
+      ],
+      "manager": "device-manager",
+      "lastSeen": null,
+      "expectedHash": "\ud83d\ude00",
+      "expectedEveryWindows": 4
+    },
+    {
+      "name": "same time: a longer hash with the same start wins",
+      "candidates": [
+        {
+          "author": "device-manager",
+          "hash": "ab",
+          "everyWindows": 2,
+          "setAtMs": 500
+        },
+        {
+          "author": "device-manager",
+          "hash": "abc",
+          "everyWindows": 4,
+          "setAtMs": 500
+        }
+      ],
+      "manager": "device-manager",
+      "lastSeen": null,
+      "expectedHash": "abc",
+      "expectedEveryWindows": 4
+    },
+    {
+      "name": "no managing device",
+      "candidates": [
+        {
+          "author": "device-manager",
+          "hash": "00000000000000000000000000000000000000000000000000000000000000a0",
+          "everyWindows": 4,
+          "setAtMs": 100
+        }
+      ],
+      "manager": null,
+      "lastSeen": 2,
+      "expectedHash": null,
+      "expectedEveryWindows": 2
+    },
+    {
+      "name": "the largest time",
+      "candidates": [
+        {
+          "author": "device-manager",
+          "hash": "00000000000000000000000000000000000000000000000000000000000000a0",
+          "everyWindows": 1,
+          "setAtMs": 9007199254740991
+        },
+        {
+          "author": "device-manager",
+          "hash": "00000000000000000000000000000000000000000000000000000000000000a1",
+          "everyWindows": 4,
+          "setAtMs": 9007199254740990
+        }
+      ],
+      "manager": "device-manager",
+      "lastSeen": null,
+      "expectedHash": "00000000000000000000000000000000000000000000000000000000000000a0",
+      "expectedEveryWindows": 1
+    }
+  ],
+  "gate": [
+    {
+      "name": "no other devices",
+      "otherActive": [],
+      "announced": {},
+      "withoutFeature": []
+    },
+    {
+      "name": "every other device announced it",
+      "otherActive": [
+        "a",
+        "b"
+      ],
+      "announced": {
+        "a": [
+          "appearance-v1",
+          "sync-schedule-v1"
+        ],
+        "b": [
+          "sync-schedule-v1"
+        ]
+      },
+      "withoutFeature": []
+    },
+    {
+      "name": "one device on an older build",
+      "otherActive": [
+        "a",
+        "b"
+      ],
+      "announced": {
+        "a": [
+          "sync-schedule-v1"
+        ],
+        "b": [
+          "appearance-v1",
+          "master-password-v1"
+        ]
+      },
+      "withoutFeature": [
+        "b"
+      ]
+    },
+    {
+      "name": "a device that announced nothing",
+      "otherActive": [
+        "a",
+        "b"
+      ],
+      "announced": {
+        "a": [
+          "sync-schedule-v1"
+        ]
+      },
+      "withoutFeature": [
+        "b"
+      ]
+    },
+    {
+      "name": "none announced it",
+      "otherActive": [
+        "a",
+        "b"
+      ],
+      "announced": {},
+      "withoutFeature": [
+        "a",
+        "b"
+      ]
+    },
+    {
+      "name": "a similar name does not count",
+      "otherActive": [
+        "a"
+      ],
+      "announced": {
+        "a": [
+          "sync-schedule-v2",
+          "sync-windows-v1"
+        ]
+      },
+      "withoutFeature": [
+        "a"
+      ]
+    }
+  ]
+}

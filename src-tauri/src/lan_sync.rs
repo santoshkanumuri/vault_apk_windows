@@ -340,6 +340,11 @@ struct TrackerState {
     session_peer: Option<String>,
     /// M12: devices whose last session failed. Cleared by that device's next good session.
     device_failures: BTreeMap<String, (FailureClass, String)>,
+    /// Sync windows: when each device last finished a session with this PC, either way, in
+    /// wall-clock UTC milliseconds (`sync_windows::wall_now_ms`).
+    reached_at: BTreeMap<String, i64>,
+    /// The last sync window this PC dialed in, for the Sync page (`sync_window_status`).
+    last_window: Option<crate::sync_windows::LastWindow>,
 }
 
 impl TrackerState {
@@ -468,12 +473,51 @@ impl SyncTracker {
     }
 
     pub(crate) fn device_succeeded(&self, peer: &str) {
-        self.update(|state| { state.device_failures.remove(peer); });
+        self.device_succeeded_at(peer, crate::sync_windows::wall_now_ms());
+    }
+
+    fn device_succeeded_at(&self, peer: &str, now_ms: i64) {
+        self.update(|state| {
+            state.device_failures.remove(peer);
+            state.reached_at.insert(peer.to_owned(), now_ms);
+        });
+    }
+
+    /// Sync windows: true when every device in `peers` finished a session with this PC (either
+    /// way) at or after `since_ms` and no later than `now_ms`, wall-clock UTC milliseconds. A time
+    /// after `now_ms` (the clock was set back) doesn't count. True for no devices.
+    pub(crate) fn reached_all_since(&self, peers: &std::collections::BTreeSet<String>, since_ms: i64, now_ms: i64) -> bool {
+        self.state.lock().is_ok_and(|state| peers.iter().all(|peer| state.reached_at.get(peer)
+            .is_some_and(|at| crate::sync_windows::reached_in_window(*at, since_ms, now_ms))))
     }
 
     /// Forgets devices that are no longer active members.
     pub(crate) fn keep_devices(&self, active: &std::collections::BTreeSet<String>) {
-        self.update(|state| state.device_failures.retain(|peer, _| active.contains(peer)));
+        self.update(|state| {
+            state.device_failures.retain(|peer, _| active.contains(peer));
+            state.reached_at.retain(|peer, _| active.contains(peer));
+            if let Some(window) = state.last_window.as_mut() { window.reached.retain(|peer| active.contains(peer)); }
+        });
+    }
+
+    /// A pass for the sync window that opened at `start_ms` ended: the devices that finished a
+    /// session with this PC since then become the last window's, for the Sync page.
+    pub(crate) fn window_pass_ended(&self, start_ms: i64) {
+        self.window_pass_ended_at(start_ms, crate::sync_windows::wall_now_ms());
+    }
+
+    fn window_pass_ended_at(&self, start_ms: i64, now_ms: i64) {
+        self.update(|state| {
+            let reached: Vec<String> = state.reached_at.iter()
+                .filter(|(_, at)| crate::sync_windows::reached_in_window(**at, start_ms, now_ms))
+                .map(|(peer, _)| peer.clone()).collect();
+            state.last_window = Some(crate::sync_windows::LastWindow::after_pass(state.last_window.as_ref(), start_ms, reached));
+        });
+    }
+
+    /// The last sync window this PC dialed in, while Nuvori has run.
+    pub(crate) fn last_window(&self) -> Option<crate::sync_windows::LastWindow> {
+        self.state.lock().ok().and_then(|state| state.last_window.clone())
     }
 
     pub fn fail(&self, message: &str) {
@@ -658,9 +702,21 @@ pub(crate) fn configure(vault: &mut UnlockedVault, address: &str, automatic: boo
     Ok(())
 }
 
+/// Sync windows: the active paired devices other than this PC, the ones a window pass tries to reach.
+/// `None` when the device list can't be read or verified.
+pub(crate) fn active_peers(vault: &mut UnlockedVault, local_device: &str) -> Option<std::collections::BTreeSet<String>> {
+    let events = vault.stored_membership().ok()?;
+    let membership = membership::verify(&events).ok()?;
+    Some(membership.members.values()
+        .filter(|member| member.active && member.device_id != local_device)
+        .map(|member| member.device_id.clone()).collect())
+}
+
 /// Checks every discovered or last-authenticated endpoint, so one offline peer cannot block others.
-/// `quiet_miss`: the pass on opening Nuvori. No device on this Wi-Fi is then normal, so it is not
-/// counted as a failure and the status goes back to idle.
+/// `quiet_miss`: the pass on opening Nuvori, or a sync-window pass. Reaching no paired device is
+/// then normal (no device on this Wi-Fi, or a phone that was not awake), so it is not counted as a
+/// failure, the status goes back to idle and the error is [UNREACHABLE], whatever devices outside
+/// the group answered. A paired device that proved itself and then failed still counts.
 pub(crate) fn run(state: &ManagedState, helper: &Path, address: &str,
     tracker: &SyncTracker, discovered: &[SocketAddr], quiet_miss: bool) -> Result<SyncReport> {
     let (id, local, peers, saved, revision) = {
@@ -686,7 +742,8 @@ pub(crate) fn run(state: &ManagedState, helper: &Path, address: &str,
     if !address.trim().is_empty() { targets.push(endpoint(address, &id)?); }
     targets.extend(saved.into_iter().filter(|(peer, _)| peers.contains(peer))
         .filter_map(|(_, address)| endpoint(&address, &id).ok()));
-    targets.extend_from_slice(discovered);
+    let discovered = discovered_targets(discovered, &targets, &id);
+    targets.extend(discovered);
     let mut seen = std::collections::BTreeSet::new();
     targets.retain(|target| seen.insert(*target));
     let mut checked = std::collections::BTreeSet::new();
@@ -734,7 +791,10 @@ pub(crate) fn run(state: &ManagedState, helper: &Path, address: &str,
             });
         }
         if last_error == BUSY { tracker.defer_busy(); }
-        else if quiet_miss && last_error == UNREACHABLE { tracker.set_phase(Phase::Idle); }
+        else if quiet_miss && failed.is_empty() && failure_class(&last_error) == FailureClass::Temporary {
+            tracker.set_phase(Phase::Idle);
+            return Err(UNREACHABLE.into());
+        }
         else { tracker.fail(&last_error); }
         return Err(last_error);
     }
@@ -910,6 +970,31 @@ fn exchange_role(
 /// How long a device that proved membership waits for the sync lock before a busy reply (M7).
 const GATE_WAIT: Duration = Duration::from_secs(2);
 
+/// A device this PC dials has this long in total, from the connection, to send its challenge and
+/// accept this PC's proof (its "ok"), however slowly it sends: a device on the Wi-Fi that isn't in
+/// the group can't hold a pass (and the sync lock) for long. Above Android's 8 s wait for its own
+/// sync lock before it answers.
+const DIAL_PROOF_DEADLINE: Duration = Duration::from_secs(12);
+/// Then the handshake, in which the device proves it holds the group's secret, has this long.
+const DIAL_HANDSHAKE_DEADLINE: Duration = Duration::from_secs(30);
+/// At most this many discovered addresses that aren't already a target are dialled in one pass.
+const MAX_DISCOVERED_PER_PASS: usize = 8;
+
+/// The discovered addresses one pass dials: those not already in `known`, the ones on this
+/// group's ports first (most likely a paired device at a new address), at most
+/// [MAX_DISCOVERED_PER_PASS].
+fn discovered_targets(discovered: &[SocketAddr], known: &[SocketAddr], vault_id: &str) -> Vec<SocketAddr> {
+    let ports = [sync_port(vault_id), fallback_sync_port(vault_id), legacy_sync_port(vault_id)];
+    let mut fresh: Vec<SocketAddr> = Vec::new();
+    for address in discovered {
+        if !known.contains(address) && !fresh.contains(address) { fresh.push(*address); }
+    }
+    // Stable: the advertised order is kept within each group.
+    fresh.sort_by_key(|address| !ports.contains(&address.port()));
+    fresh.truncate(MAX_DISCOVERED_PER_PASS);
+    fresh
+}
+
 /// The sync lock, waiting up to [GATE_WAIT] for a pass that is finishing.
 fn wait_for_gate(gate: &Mutex<()>) -> Option<std::sync::MutexGuard<'_, ()>> {
     let deadline = Instant::now() + GATE_WAIT;
@@ -986,10 +1071,14 @@ fn exchange_gated(
     let _ = stream.set_nodelay(true);
     let timeout_handle = stream.try_clone().map_err(network_error)?;
     // Security review L-20: a device that has not proved membership gets 20 s in total, however
-    // slowly it sends. Dropped once the proof is accepted, or on any early return.
-    let deadline = if server {
-        Some(crate::preauth::close_after(stream.try_clone().map_err(network_error)?, crate::preauth::PRE_AUTH_DEADLINE))
-    } else { None };
+    // slowly it sends. Dropped once the proof is accepted, or on any early return. A device this PC
+    // dials gets [DIAL_PROOF_DEADLINE] to answer with "ok".
+    let limit = if server { crate::preauth::PRE_AUTH_DEADLINE } else { DIAL_PROOF_DEADLINE };
+    let deadline = crate::preauth::close_after(stream.try_clone().map_err(network_error)?, limit);
+    let connected_at = Instant::now();
+    // The dialled device's time ran out (the socket was closed under the read): it counts as not
+    // answering, not as busy or as a refusal.
+    let dial_expired = || !server && connected_at.elapsed() >= DIAL_PROOF_DEADLINE;
     let reader = stream.try_clone().map_err(network_error)?;
     let mut frames = SyncFrames::new(reader, PacedWriter { stream });
     let mut epoch_secret = crate::membership_exit::transport_epoch_secret(&secret, &vault_id, membership.key_epoch, &random)
@@ -1066,13 +1155,15 @@ fn exchange_gated(
         }
         frames.send(b"ok", 4096).map_err(network_error)?;
     } else {
-        challenge = frames.receive(4096).map_err(|error| closed_as(error, BUSY))?;
+        let expired_or = |error: WireError, closed: &str| if dial_expired() { UNREACHABLE.to_owned() } else { closed_as(error, closed) };
+        challenge = frames.receive(4096).map_err(|error| expired_or(error, BUSY))?;
         if is_busy_reply(&challenge) { return Err(BUSY.into()); }
         if challenge.len() != 32 { return Err("Invalid peer challenge".into()); }
         let mut mac = <Hmac<Sha256> as Mac>::new_from_slice(&epoch_secret).map_err(storage_error)?;
         mac.update(b"nuvori-lan-probe-v1"); mac.update(&challenge);
-        frames.send(URL_SAFE_NO_PAD.encode(mac.finalize().into_bytes()).as_bytes(), 4096).map_err(network_error)?;
-        let reply = frames.receive(4096).map_err(|error| closed_as(error, REJECTED))?;
+        frames.send(URL_SAFE_NO_PAD.encode(mac.finalize().into_bytes()).as_bytes(), 4096)
+            .map_err(|error| if dial_expired() { UNREACHABLE.to_owned() } else { network_error(error) })?;
+        let reply = frames.receive(4096).map_err(|error| expired_or(error, REJECTED))?;
         if reply == b"removed1" { return Err(accept_removal(state, &mut frames, &events, &local.device_id, freeze.as_ref())); }
         // A phone from 2.3.5 checks the proof before it waits for its sync lock, and answers busy
         // when the lock stays taken. That is a busy peer, not a rejection.
@@ -1080,6 +1171,11 @@ fn exchange_gated(
         if reply != b"ok" { return Err(REJECTED.into()); }
     }
     drop(deadline);
+    // The device this PC dialled said "ok" without proving anything yet: it proves the group's
+    // secret in the handshake, which gets [DIAL_HANDSHAKE_DEADLINE] in total.
+    let handshake_deadline = if server { None } else {
+        Some(crate::preauth::close_after(timeout_handle.try_clone().map_err(network_error)?, DIAL_HANDSHAKE_DEADLINE))
+    };
 
     timeout_handle.set_read_timeout(Some(READ_IDLE)).map_err(network_error)?;
     let encoded_secret = Zeroizing::new(URL_SAFE_NO_PAD.encode(&epoch_secret));
@@ -1094,6 +1190,7 @@ fn exchange_gated(
         None,
     )
     .map_err(handshake_error)?;
+    drop(handshake_deadline);
     let mut channel =
         EncryptedSyncChannel::new(frames, &session.key, server).map_err(network_error)?;
     channel
@@ -1328,9 +1425,10 @@ fn endpoint(address: &str, vault_id: &str) -> Result<SocketAddr> {
     Ok(endpoint)
 }
 
-/// Java's `String.hashCode` of the group ID, the same number Android derives its ports from.
+/// Java's `String.hashCode` of the group ID, the same number Android derives its ports from
+/// (and, with a prefix, its sync windows: `sync_windows.rs`).
 fn group_hash(vault_id: &str) -> i32 {
-    vault_id.encode_utf16().fold(0i32, |hash, c| hash.wrapping_mul(31).wrapping_add(i32::from(c)))
+    crate::sync_windows::java_string_hash(vault_id)
 }
 
 /// L5: the first of the ports this group listens on, and how many there are: 20000 to 32767, below
@@ -1744,6 +1842,7 @@ fn known_entity_type(entity_type: &str) -> bool {
         || entity_type == crate::site_icon_sync::ENTITY_TYPE
         || entity_type == crate::sign_in_sync::ENTITY_TYPE
         || entity_type == crate::password_history_sync::ENTITY_TYPE
+        || entity_type == crate::sync_schedule::ENTITY_TYPE
 }
 
 /// Waiting changes that need a newer Nuvori on this PC, per author: `(author, count)`.
@@ -5152,4 +5251,95 @@ mod tests {
         assert_eq!(sent, b"busy1");
     }
 
+    /// A pass dials at most a few discovered addresses that aren't already targets, this group's
+    /// ports first, so devices outside the group that answer slowly can't stretch a pass for long.
+    #[test]
+    fn a_pass_dials_a_few_discovered_addresses_this_groups_ports_first() {
+        let vault = "android-vault";
+        let at = |host: u8, port: u16| SocketAddr::from(([192, 168, 1, host], port));
+        let ours = sync_port(vault);
+        let other = if ours == 20_001 { 20_002 } else { 20_001 };
+        let saved = vec![at(2, ours)];
+        let mut discovered: Vec<SocketAddr> = (10..30).map(|host| at(host, other)).collect();
+        discovered.push(at(2, ours));
+        discovered.push(at(40, ours));
+        discovered.push(at(40, ours));
+        let picked = discovered_targets(&discovered, &saved, vault);
+        assert_eq!(picked.len(), MAX_DISCOVERED_PER_PASS);
+        assert_eq!(picked[0], at(40, ours), "a new address on this group's port comes first, once");
+        assert!(!picked.contains(&at(2, ours)), "a saved address is not dialled twice");
+        assert_eq!(picked[1..], discovered[..MAX_DISCOVERED_PER_PASS - 1], "then the rest, in the advertised order");
+        assert!(discovered_targets(&[], &saved, vault).is_empty());
+    }
+
+    /// A device this PC dials that never finishes its challenge is given up on at the deadline,
+    /// however slowly it sends, and counts as not answering (not as busy).
+    #[test]
+    fn a_dialled_device_that_stalls_before_its_answer_is_dropped_at_the_deadline() {
+        let synthetic = synthetic_vault(0);
+        let helper = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../pairing-helper/publish/Nuvori.PairingHelper.exe");
+        let (listener, address) = loopback_pair();
+        let stranger = std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            // A 32-byte challenge announced, then one byte every 2 s: no read waits long.
+            stream.write_all(&32u32.to_be_bytes()).unwrap();
+            for _ in 0..16 {
+                if stream.write_all(&[0]).is_err() { break; }
+                std::thread::sleep(Duration::from_secs(2));
+            }
+        });
+        let started = Instant::now();
+        let result = exchange(&synthetic.state, &helper, &SyncTracker::default(), |_| {
+            TcpStream::connect(address).map_err(network_error)
+        });
+        assert_eq!(result.unwrap_err(), UNREACHABLE);
+        assert!(started.elapsed() >= DIAL_PROOF_DEADLINE && started.elapsed() < DIAL_PROOF_DEADLINE + Duration::from_secs(5));
+        stranger.join().unwrap();
+        drop(synthetic.state);
+        std::fs::remove_dir_all(synthetic.directory).unwrap();
+    }
+
+    /// Sync windows: a window's retries are for devices not reached since it opened, either way.
+    #[test]
+    fn a_window_counts_devices_reached_since_it_opened() {
+        let tracker = SyncTracker::default();
+        let peers = std::collections::BTreeSet::from(["pixel".to_owned(), "tablet".to_owned()]);
+        let now = 2_000;
+        assert!(tracker.reached_all_since(&std::collections::BTreeSet::new(), 1_000, now), "no devices: nothing to reach");
+        assert!(!tracker.reached_all_since(&peers, 1_000, now));
+        tracker.device_succeeded_at("pixel", 900);
+        tracker.device_succeeded_at("tablet", 1_500);
+        assert!(!tracker.reached_all_since(&peers, 1_000, now), "the phone was reached before the window opened");
+        tracker.device_succeeded_at("pixel", 1_000);
+        assert!(tracker.reached_all_since(&peers, 1_000, now));
+        assert!(!tracker.reached_all_since(&peers, 1_001, now));
+        // The clock was set back below the stored times: they don't count, so the window still dials.
+        assert!(!tracker.reached_all_since(&peers, 1_000, 1_200));
+        // A device that left the group is forgotten.
+        tracker.keep_devices(&std::collections::BTreeSet::from(["pixel".to_owned()]));
+        assert!(!tracker.reached_all_since(&peers, 1_000, now));
+    }
+
+    /// The Sync page's last window: the devices reached since it opened, over all its passes.
+    #[test]
+    fn the_last_window_names_the_devices_reached_in_it() {
+        let tracker = SyncTracker::default();
+        assert_eq!(tracker.last_window(), None);
+        tracker.device_succeeded_at("pixel", 900);
+        tracker.window_pass_ended_at(1_000, 1_100);
+        assert_eq!(tracker.last_window(), Some(crate::sync_windows::LastWindow { start_ms: 1_000, reached: vec![] }),
+            "reached before the window opened");
+        tracker.device_succeeded_at("tablet", 1_150);
+        tracker.window_pass_ended_at(1_000, 1_200);
+        tracker.device_succeeded_at("pixel", 1_250);
+        tracker.window_pass_ended_at(1_000, 1_300);
+        assert_eq!(tracker.last_window().unwrap().reached, ["tablet", "pixel"]);
+        // A device that left the group is forgotten here too.
+        tracker.keep_devices(&std::collections::BTreeSet::from(["pixel".to_owned()]));
+        assert_eq!(tracker.last_window().unwrap().reached, ["pixel"]);
+        // The next window starts over.
+        tracker.window_pass_ended_at(1_900, 1_950);
+        assert_eq!(tracker.last_window(), Some(crate::sync_windows::LastWindow { start_ms: 1_900, reached: vec![] }));
+    }
 }
