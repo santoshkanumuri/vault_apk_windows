@@ -217,6 +217,9 @@ pub struct SyncStatus {
     pub sync_on_open: bool,
     /// "Keep syncing while Nuvori is locked" (`locked_sync.rs`), off unless turned on.
     pub keep_syncing_locked: bool,
+    /// Changes received while locked whose merge failed at unlock, kept to try again at the next
+    /// unlock (`locked_sync::keep`). Filled in by the `sync_status` command.
+    pub locked_changes_kept: bool,
     /// M12: paired devices whose last session failed, each with how and why.
     pub device_failures: Vec<DeviceFailure>,
     /// Part of `waiting_to_apply`: changes of a kind this version doesn't know, per device that made
@@ -678,6 +681,7 @@ pub(crate) fn status(vault: &mut UnlockedVault) -> Result<SyncStatus> {
         drive_check_seconds: schedule(db).drive_seconds,
         sync_on_open: sync_on_open(db),
         keep_syncing_locked: locked_sync::enabled(db),
+        locked_changes_kept: false,
         device_failures: Vec::new(),
         needs_update: needs_update(db, &id).into_iter()
             .map(|(device_id, count)| NeedsUpdate { name: device_name(db, &device_id), device_id, count })
@@ -2181,9 +2185,11 @@ pub(crate) fn locked_copy(directory: &Path, vault: &mut UnlockedVault) -> Option
 /// chain order, then what the locked sessions learned about paired devices. Returns the number of
 /// changes stored; they apply with the others ([apply_received]). A change that fails here is
 /// dropped with the rest of its author's chain: this PC then reports less than it acknowledged,
-/// and the devices send it again.
+/// and the devices send it again. When this returns an error the caller keeps the copy and tries
+/// again at the next unlock (`locked_sync::keep`), with `kept` set: what is already stored is
+/// skipped, and peer details the vault has learned since are not replaced by older ones.
 pub(crate) fn merge_locked(vault: &mut UnlockedVault, copy: &LockedSync, local_device_id: &str,
-    private: Option<&[u8; 32]>) -> Result<usize> {
+    private: Option<&[u8; 32]>, kept: bool) -> Result<usize> {
     let id: Option<String> = vault.connection()
         .query_row("SELECT vault_id FROM local_sync_settings WHERE id = 1", [], |row| row.get(0))
         .optional().map_err(storage_error)?;
@@ -2221,7 +2227,7 @@ pub(crate) fn merge_locked(vault: &mut UnlockedVault, copy: &LockedSync, local_d
             }
         }
     }
-    locked_sync::merge_peer_tables(mirror, vault.connection(), id).map_err(storage_error)?;
+    locked_sync::merge_peer_tables(mirror, vault.connection(), id, kept).map_err(storage_error)?;
     Ok(stored_count)
 }
 
@@ -4124,7 +4130,7 @@ mod tests {
             message: String::new(), phase: "idle", progress_done: 0, progress_total: 0,
             last_error: String::new(), last_attempt: String::new(),
             consecutive_failures: 0, next_retry_seconds: 0, wifi_check_seconds: 60, drive_check_seconds: 15,
-            sync_on_open: true, keep_syncing_locked: false, device_failures: Vec::new(), needs_update: Vec::new(),
+            sync_on_open: true, keep_syncing_locked: false, locked_changes_kept: false, device_failures: Vec::new(), needs_update: Vec::new(),
         };
         tracker.fill(&mut status);
         assert_eq!(status.phase, "error");
@@ -4157,7 +4163,7 @@ mod tests {
             let mut app_status = SyncStatus { last_sync: String::new(), waiting_to_apply: 0, set_aside: 0, waiting_for_keys: false,
                 conflicts: 0, phone_address: String::new(), automatic: true, running: false, message: String::new(), phase: "idle",
                 progress_done: 0, progress_total: 0, last_error: String::new(), last_attempt: String::new(), consecutive_failures: 0,
-                next_retry_seconds: 0, wifi_check_seconds: 60, drive_check_seconds: 15, sync_on_open: true, keep_syncing_locked: false, device_failures: Vec::new(), needs_update: Vec::new() };
+                next_retry_seconds: 0, wifi_check_seconds: 60, drive_check_seconds: 15, sync_on_open: true, keep_syncing_locked: false, locked_changes_kept: false, device_failures: Vec::new(), needs_update: Vec::new() };
             tracker.fill(&mut app_status);
             app_status
         };

@@ -70,6 +70,9 @@ export function SyncPage() {
       {snapshot.enrolled && sync.data?.waitingForKeys && (
         <StatusBanner kind="info" title={strings.waitingForNewSyncKeysFrom}>{strings.aDeviceWasRemovedSoThe}</StatusBanner>
       )}
+      {snapshot.enrolled && sync.data?.lockedChangesKept && (
+        <StatusBanner kind="info">{strings.lockedChangesKept}</StatusBanner>
+      )}
       {snapshot.enrolled && sync.data && waitingToApplyHere(sync.data) > 0 && (
         <StatusBanner kind="info" title={`${plural(waitingToApplyHere(sync.data), "change")} waiting to apply`}>{strings.theyLlBeAppliedOnA}</StatusBanner>
       )}

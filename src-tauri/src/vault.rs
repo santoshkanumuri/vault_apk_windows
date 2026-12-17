@@ -403,7 +403,7 @@ impl VaultStore {
             BOOTSTRAP_FILE,
             crate::unlock_throttle::FILE_NAME,
             crate::recovery_kit::FILE_NAME,
-        ].into_iter().chain(crate::locked_sync::FILES) {
+        ].into_iter().map(str::to_owned).chain(crate::locked_sync::all_files()) {
             let path = self.directory.join(name);
             if path.exists() {
                 fs::remove_file(path)?;

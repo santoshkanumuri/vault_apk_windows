@@ -48,8 +48,26 @@ unlock. The lock screen, auto lock (15 idle minutes, Windows lock, sleep) and ev
 command that needs the master password behave exactly as with the setting off.
 
 At unlock Nuvori checks the queued changes again, stores them in the vault, applies them as usual,
-and deletes the copy. It is made again at the next lock. If anything in the copy can't be merged,
-the paired devices simply send those changes again.
+and deletes the copy. It is made again at the next lock. A single change that fails its check is
+dropped with the rest of its author's chain, and the devices send it again.
+
+The vault never trusts the copy's structure: only fixed tables are read, only the columns the
+vault itself declares are copied (names quoted), and no SQL text from the copy runs on the vault.
+Someone who rewrites the copy can at most change the device details it holds (progress, address,
+features), which devices report again at the next session; queued changes are checked again as
+above.
+
+If the merge itself fails (for example the vault can't be written), the copy is kept as
+`locked-sync-kept-<n>.db` with its sealed key, and tried again at each unlock, before the newest
+copy, until it merges. A phone may have cleaned up history this PC acknowledged while locked, so
+it couldn't send those changes again. The Sync page shows "Some changes received while locked
+couldn't be added yet. They'll be tried again at the next unlock." At most 3 are kept; past that
+the oldest goes. A kept copy brings back only the last contact and the last sync time, never older
+device details the vault has learned since.
+
+The copy is made while Nuvori locks (also at sleep), so it takes at most the newest 2048 changes of
+each device's history. A paired device further behind than that, or one that never reported what
+it has, gets those older changes after unlock.
 
 The queue holds at most 2048 changes or 32 MB. When it is full, phones see "Unlock Nuvori on this
 PC to receive more changes." and keep their changes until the next session.
@@ -81,9 +99,10 @@ Nuvori starts, it opens the copy and keeps syncing while locked. Before you sign
 copy can't be opened. With the setting off, nothing sync related can be opened without the master
 password (or Windows Hello).
 
-**When the copy is deleted:** at unlock, when you turn the setting off, when you start fresh or
-reset the vault, and when the copy can't be opened (it is then deleted and Nuvori syncs only while
-unlocked until the next lock).
+**When the copy is deleted:** at unlock once it merged, when you turn the setting off, when you
+start fresh or reset the vault, and when the copy can't be opened (it is then deleted and Nuvori
+syncs only while unlocked until the next lock). Kept copies (above) go when they merge, when you
+turn the setting off, and when you start fresh or reset the vault.
 
 ## Why it's off by default
 
@@ -104,5 +123,5 @@ Windows account you trust, for example one with a sign-in password or PIN that o
 
 No new change type, frame or field on the wire. A locked PC speaks the same session protocol as an
 unlocked one, so devices on the current release see no difference. The only new stored data is
-local: the table `local_locked_sync` in the vault (the setting) and the files `locked-sync.db` and
-`locked-sync.key`, which older builds ignore.
+local: the table `local_locked_sync` in the vault (the setting) and the files `locked-sync.db`,
+`locked-sync.key` and any `locked-sync-kept-<n>.db` and `.key`, which older builds ignore.

@@ -20,7 +20,9 @@
 //! received changes are checked (signature, chain, membership) and kept there, still encrypted,
 //! marked in `locked_received`; changes already written are sent; nothing is decrypted or
 //! applied. On unlock `lan_sync::merge_locked` checks and stores those changes in the vault, where
-//! they apply as usual, and the copy is deleted ([clear]). It is made again at the next lock.
+//! they apply as usual, and the copy is deleted ([clear]). It is made again at the next lock. A
+//! copy whose merge fails is kept and tried again at each unlock ([keep]). The vault never trusts
+//! the copy's schema: fixed tables, the vault's own columns, no SQL text from the copy ([copy_rows]).
 
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -34,9 +36,13 @@ use zeroize::Zeroizing;
 pub(crate) const DATABASE_FILE: &str = "locked-sync.db";
 /// The transport copy's random database key, sealed with DPAPI for the current Windows user.
 pub(crate) const KEY_FILE: &str = "locked-sync.key";
-/// Every file of the transport copy, for [clear] and the vault's reset.
+/// Every file of the transport copy, for [clear].
 pub(crate) const FILES: [&str; 5] =
     [DATABASE_FILE, "locked-sync.db-journal", "locked-sync.db-wal", "locked-sync.db-shm", KEY_FILE];
+/// A copy whose merge failed at unlock is kept as `locked-sync-kept-<slot>.db` (and `.key`), oldest
+/// first, and tried again at each unlock ([keep], [kept]). At most this many are kept.
+pub(crate) const MAX_KEPT: usize = 3;
+const KEPT_STEM: &str = "locked-sync-kept-";
 const DPAPI_ENTROPY: &[u8] = b"nuvori-locked-sync-v1";
 const DPAPI_DESCRIPTION: &str = "Nuvori sync keys while locked";
 
@@ -90,10 +96,22 @@ pub(crate) fn set_enabled(db: &Connection, enabled: bool) -> rusqlite::Result<()
     Ok(())
 }
 
-/// Deletes the transport copy. The caller closes it first (Windows can't delete an open file).
-pub(crate) fn clear(directory: &Path) -> io::Result<()> {
-    for name in FILES {
-        match fs::remove_file(directory.join(name)) {
+/// The five file names of a copy whose database is `<stem>.db` and whose sealed key is `<stem>.key`.
+fn stem_files(stem: &str) -> [String; 5] {
+    [".db", ".db-journal", ".db-wal", ".db-shm", ".key"].map(|suffix| format!("{stem}{suffix}"))
+}
+
+fn kept_stem(slot: usize) -> String { format!("{KEPT_STEM}{slot}") }
+
+/// Every file of the transport copy and of kept copies, for the vault's reset.
+pub(crate) fn all_files() -> Vec<String> {
+    FILES.iter().map(|name| (*name).to_owned())
+        .chain((1..=MAX_KEPT).flat_map(|slot| stem_files(&kept_stem(slot)))).collect()
+}
+
+fn remove_files(directory: &Path, names: impl IntoIterator<Item = impl AsRef<str>>) -> io::Result<()> {
+    for name in names {
+        match fs::remove_file(directory.join(name.as_ref())) {
             Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
             _ => {}
         }
@@ -101,8 +119,79 @@ pub(crate) fn clear(directory: &Path) -> io::Result<()> {
     Ok(())
 }
 
+/// Deletes the transport copy. The caller closes it first (Windows can't delete an open file).
+/// Kept copies stay ([clear_all]).
+pub(crate) fn clear(directory: &Path) -> io::Result<()> {
+    remove_files(directory, FILES)
+}
+
+/// Deletes the transport copy and every kept copy: the setting turned off, or no vault.
+pub(crate) fn clear_all(directory: &Path) -> io::Result<()> {
+    clear(directory)?;
+    remove_files(directory, (1..=MAX_KEPT).flat_map(|slot| stem_files(&kept_stem(slot))))
+}
+
+fn stem_exists(directory: &Path, stem: &str) -> bool {
+    directory.join(format!("{stem}.key")).is_file() && directory.join(format!("{stem}.db")).is_file()
+}
+
 pub(crate) fn exists(directory: &Path) -> bool {
-    directory.join(KEY_FILE).is_file() && directory.join(DATABASE_FILE).is_file()
+    stem_exists(directory, "locked-sync")
+}
+
+/// The slots of kept copies, oldest first.
+pub(crate) fn kept(directory: &Path) -> Vec<usize> {
+    (1..=MAX_KEPT).filter(|slot| stem_exists(directory, &kept_stem(*slot))).collect()
+}
+
+/// Keeps the closed transport copy, whose merge failed at unlock, to try it again at the next
+/// unlock: a device may have cleaned up history this PC acknowledged while locked, and could not
+/// send it again. When [MAX_KEPT] copies are already kept, the oldest goes. Returns whether one went.
+pub(crate) fn keep(directory: &Path) -> io::Result<bool> {
+    if !exists(directory) {
+        clear(directory)?;
+        return Ok(false);
+    }
+    let mut slots = kept(directory);
+    let mut dropped = false;
+    if slots.len() >= MAX_KEPT {
+        remove_files(directory, stem_files(&kept_stem(slots.remove(0))))?;
+        dropped = true;
+    }
+    // Keep the slots in order, then add this copy after them.
+    let mut next = 1;
+    for slot in slots {
+        if slot != next { move_files(directory, &kept_stem(slot), &kept_stem(next))?; }
+        next += 1;
+    }
+    move_files(directory, "locked-sync", &kept_stem(next))?;
+    Ok(dropped)
+}
+
+/// Renames every file of the copy `from` to `to`, the sealed key last (a copy without its key is
+/// never opened).
+fn move_files(directory: &Path, from: &str, to: &str) -> io::Result<()> {
+    remove_files(directory, stem_files(to))?;
+    for (from, to) in stem_files(from).iter().zip(stem_files(to).iter()) {
+        match fs::rename(directory.join(from), directory.join(to)) {
+            Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
+/// Opens the kept copy in `slot` to merge it again. One that can't be opened is deleted.
+pub(crate) fn open_kept(directory: &Path, slot: usize) -> Result<LockedSync, String> {
+    let stem = kept_stem(slot);
+    let opened = open_stem(directory, &stem);
+    if opened.is_err() { let _ = remove_files(directory, stem_files(&stem)); }
+    opened
+}
+
+/// Deletes the kept copy in `slot` once it merged. The caller closes it first.
+pub(crate) fn clear_kept(directory: &Path, slot: usize) -> io::Result<()> {
+    remove_files(directory, stem_files(&kept_stem(slot)))
 }
 
 /// The open transport copy, held by the app while the vault is locked.
@@ -170,10 +259,18 @@ pub(crate) fn queued(db: &Connection) -> usize {
         .map_or(0, |count| usize::try_from(count).unwrap_or(0))
 }
 
+/// Per author, how many of the newest changes the copy keeps at most for paired devices that are
+/// behind, or never reported what they have. The copy is made while the app waits (at lock and
+/// sleep), so it never takes a long history. Devices further behind get the rest after unlock.
+pub(crate) const MAX_COPIED_PER_DEVICE: i64 = 2048;
+
 /// Per author, the first sequence the copy keeps: what every active paired device acknowledged,
-/// but never above the chain head (the copy's chain check reads it) or above the change before
-/// the first one still waiting to apply (progress reports read it). A device that never reported
-/// keeps everything. Below the floor the copy holds a gap on purpose, as after history cleanup.
+/// but never more than [MAX_COPIED_PER_DEVICE] below the chain head, never above the head (the
+/// copy's chain check reads it), and never above the change before the first one still waiting to
+/// apply (progress reports read it). A device that never reported counts as having nothing. Below
+/// the floor the copy holds a gap on purpose, as after history cleanup: a session sends only the
+/// run without gaps after what a device has, so a device further behind gets nothing of that
+/// author until this PC is unlocked.
 pub(crate) fn copy_floors(vault: &Connection, vault_id: &str, local_device_id: &str,
     active_peers: &BTreeSet<String>) -> rusqlite::Result<BTreeMap<String, i64>> {
     let heads: Vec<(String, i64)> = vault
@@ -189,6 +286,7 @@ pub(crate) fn copy_floors(vault: &Connection, vault_id: &str, local_device_id: &
                 params![vault_id, peer, author], |row| row.get(0)).optional()?.unwrap_or(0);
             floor = floor.min(acknowledged);
         }
+        floor = floor.max(head - MAX_COPIED_PER_DEVICE);
         let waiting: Option<i64> = vault.query_row(
             "SELECT min(o.sequence) FROM sync_received_operations r JOIN sync_operations o ON o.mutation_id = r.mutation_id
              WHERE o.vault_id = ?1 AND o.device_id = ?2
@@ -239,7 +337,7 @@ fn build_files(directory: &Path, vault: &Connection, local_device_id: &str,
         if !ensure_table(vault, &tx, table).map_err(fail)? { continue; }
         let filtered = columns(vault, table).map_err(fail)?.iter().any(|column| column == "vault_id");
         let (filter, args) = if filtered { ("vault_id = ?1", vec![Value::Text(vault_id.clone())]) } else { ("1", Vec::new()) };
-        copy_rows(vault, &tx, table, filter, &args).map_err(fail)?;
+        copy_rows(vault, &tx, Trusted::From, table, filter, &args).map_err(fail)?;
     }
     ensure_table(vault, &tx, "sync_operations").map_err(fail)?;
     let marks: Vec<&str> = MARK_TABLES.into_iter()
@@ -247,9 +345,9 @@ fn build_files(directory: &Path, vault: &Connection, local_device_id: &str,
         .collect::<rusqlite::Result<_>>().map_err(fail)?;
     for (author, floor) in &floors {
         let args = [Value::Text(vault_id.clone()), Value::Text(author.clone()), Value::Integer(*floor)];
-        copy_rows(vault, &tx, "sync_operations", "vault_id = ?1 AND device_id = ?2 AND sequence >= ?3", &args).map_err(fail)?;
+        copy_rows(vault, &tx, Trusted::From, "sync_operations", "vault_id = ?1 AND device_id = ?2 AND sequence >= ?3", &args).map_err(fail)?;
         for table in &marks {
-            copy_rows(vault, &tx, table, "mutation_id IN (SELECT mutation_id FROM sync_operations
+            copy_rows(vault, &tx, Trusted::From, table, "mutation_id IN (SELECT mutation_id FROM sync_operations
                 WHERE vault_id = ?1 AND device_id = ?2 AND sequence >= ?3)", &args).map_err(fail)?;
         }
     }
@@ -268,16 +366,7 @@ pub(crate) fn open(directory: &Path) -> Result<Option<LockedSync>, String> {
         let _ = clear(directory);
         return Ok(None);
     }
-    let opened = (|| -> Result<LockedSync, String> {
-        let sealed = fs::read(directory.join(KEY_FILE)).map_err(|error| error.to_string())?;
-        let key = open_key(&sealed)?;
-        let connection = open_database(&directory.join(DATABASE_FILE), &key, false).map_err(|error| error.to_string())?;
-        let vault_id = connection
-            .query_row("SELECT vault_id FROM locked_group WHERE id = 1", [], |row| row.get(0))
-            .map_err(|error| error.to_string())?;
-        Ok(LockedSync { connection, vault_id })
-    })();
-    match opened {
+    match open_stem(directory, "locked-sync") {
         Ok(copy) => Ok(Some(copy)),
         Err(error) => {
             let _ = clear(directory);
@@ -286,13 +375,30 @@ pub(crate) fn open(directory: &Path) -> Result<Option<LockedSync>, String> {
     }
 }
 
+fn open_stem(directory: &Path, stem: &str) -> Result<LockedSync, String> {
+    let sealed = fs::read(directory.join(format!("{stem}.key"))).map_err(|error| error.to_string())?;
+    let key = open_key(&sealed)?;
+    let connection = open_database(&directory.join(format!("{stem}.db")), &key, false).map_err(|error| error.to_string())?;
+    let vault_id = connection
+        .query_row("SELECT vault_id FROM locked_group WHERE id = 1", [], |row| row.get(0))
+        .map_err(|error| error.to_string())?;
+    Ok(LockedSync { connection, vault_id })
+}
+
 /// Writes back what the locked sessions learned about paired devices (progress, acknowledgements,
 /// addresses, features, last contact, the last complete exchange). Received changes and the
-/// membership history are checked and stored by `lan_sync::merge_locked` instead.
-pub(crate) fn merge_peer_tables(mirror: &Connection, vault: &Connection, vault_id: &str) -> rusqlite::Result<()> {
+/// membership history are checked and stored by `lan_sync::merge_locked` instead. `kept`: a copy
+/// kept from an earlier unlock ([keep]), whose progress, addresses and features the vault has
+/// since learned again, so only the last contact and the last exchange come back, never older.
+pub(crate) fn merge_peer_tables(mirror: &Connection, vault: &Connection, vault_id: &str, kept: bool) -> rusqlite::Result<()> {
     let args = [Value::Text(vault_id.to_owned())];
-    for table in PEER_TABLES {
-        if ensure_table(mirror, vault, table)? { copy_rows(mirror, vault, table, "vault_id = ?1", &args)?; }
+    // The copy is never trusted for its schema: only these fixed tables, only the columns the
+    // vault declares, and no SQL text from the copy runs on the vault. A table the vault lacks is
+    // skipped (devices report it again at the next session).
+    for table in PEER_TABLES.into_iter().filter(|_| !kept) {
+        if table_exists(vault, table)? && table_exists(mirror, table)? {
+            copy_rows(mirror, vault, Trusted::To, table, "vault_id = ?1", &args)?;
+        }
     }
     if table_exists(mirror, "local_peer_seen")? {
         vault.execute_batch(crate::membership_exit::PEER_SEEN_SCHEMA)?;
@@ -317,7 +423,8 @@ fn table_exists(db: &Connection, table: &str) -> rusqlite::Result<bool> {
     db.query_row("SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?1)", [table], |row| row.get(0))
 }
 
-/// Creates `table` in `to` as `from` declares it. False when `from` has no such table.
+/// Creates `table` in `to` as `from` declares it. False when `from` has no such table. Only when
+/// making the copy from the vault ([build]): SQL text from the copy never runs on the vault.
 fn ensure_table(from: &Connection, to: &Connection, table: &str) -> rusqlite::Result<bool> {
     let sql: Option<String> = from
         .query_row("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?1", [table], |row| row.get(0))
@@ -331,12 +438,27 @@ fn columns(db: &Connection, table: &str) -> rusqlite::Result<Vec<String>> {
     db.prepare("SELECT name FROM pragma_table_info(?1)")?.query_map([table], |row| row.get(0))?.collect()
 }
 
+/// Which side of [copy_rows] names the columns: the vault, never the transport copy.
+#[derive(Clone, Copy)]
+enum Trusted { From, To }
+
+/// An SQL identifier in double quotes, any quote in it doubled.
+fn quoted(name: &str) -> String {
+    format!("\"{}\"", name.replace('"', "\"\""))
+}
+
 /// Copies the rows of `table` matching `filter` (SQL over `args`), replacing rows with the same key.
-/// `table` is always one of this module's constant names.
-fn copy_rows(from: &Connection, to: &Connection, table: &str, filter: &str, args: &[Value]) -> rusqlite::Result<usize> {
-    let names = columns(from, table)?;
-    let list = names.iter().map(|name| format!("\"{name}\"")).collect::<Vec<_>>().join(", ");
+/// `table` is always one of this module's constant names. The columns are those the `trusted` side
+/// (the vault) declares that the other side has too, so a tampered copy's schema names nothing.
+fn copy_rows(from: &Connection, to: &Connection, trusted: Trusted, table: &str, filter: &str,
+    args: &[Value]) -> rusqlite::Result<usize> {
+    let (named, other) = match trusted { Trusted::From => (from, to), Trusted::To => (to, from) };
+    let present: BTreeSet<String> = columns(other, table)?.into_iter().collect();
+    let names: Vec<String> = columns(named, table)?.into_iter().filter(|name| present.contains(name)).collect();
+    if names.is_empty() { return Ok(0); }
+    let list = names.iter().map(|name| quoted(name)).collect::<Vec<_>>().join(", ");
     let marks = (1..=names.len()).map(|index| format!("?{index}")).collect::<Vec<_>>().join(", ");
+    let table = quoted(table);
     let mut insert = to.prepare(&format!("INSERT OR REPLACE INTO {table} ({list}) VALUES ({marks})"))?;
     let mut select = from.prepare(&format!("SELECT {list} FROM {table} WHERE {filter}"))?;
     let mut rows = select.query(params_from_iter(args.iter()))?;
@@ -465,6 +587,20 @@ mod tests {
     }
 
     #[test]
+    fn floors_take_a_bounded_history_but_keep_what_waits_to_apply() {
+        let db = vault();
+        db.execute("UPDATE sync_device_heads SET sequence = 5000", []).unwrap();
+        let cap = 5000 - MAX_COPIED_PER_DEVICE;
+        let never = copy_floors(&db, "v", "pc", &["phone".to_owned(), "tablet".to_owned()].into()).unwrap();
+        assert_eq!(never["pc"], cap, "a device that never reported gets only the newest changes while locked");
+        db.execute("UPDATE sync_peer_acknowledgements SET sequence = 100 WHERE source_device_id = 'pc'", []).unwrap();
+        assert_eq!(copy_floors(&db, "v", "pc", &peers()).unwrap()["pc"], cap, "a device far behind too");
+        db.execute("UPDATE sync_peer_acknowledgements SET sequence = 4990 WHERE source_device_id = 'pc'", []).unwrap();
+        assert_eq!(copy_floors(&db, "v", "pc", &peers()).unwrap()["pc"], 4990);
+        assert_eq!(copy_floors(&db, "v", "pc", &peers()).unwrap()["phone"], 2, "phone-3 still waits to apply");
+    }
+
+    #[test]
     fn the_copy_holds_transport_secrets_and_changes_but_no_content_key_or_item() {
         let directory = directory();
         let vault = vault();
@@ -507,6 +643,82 @@ mod tests {
     }
 
     #[test]
+    fn a_tampered_copy_names_no_table_column_or_sql_for_the_vault() {
+        let directory = directory();
+        let vault = vault();
+        let copy = build(&directory, &vault, "pc", &peers()).unwrap();
+        let db = copy.db();
+        // A copy rewritten by someone with the DPAPI key: a column only it declares, a table the
+        // vault lacks with a CREATE statement that would run more SQL, and a quote in a name.
+        db.execute_batch("
+            DROP TABLE sync_peer_endpoints;
+            CREATE TABLE sync_peer_endpoints (vault_id TEXT, peer_device_id TEXT, address TEXT,
+                \"x\"\") VALUES ('a','b','c'); DROP TABLE vault_records; --\" TEXT);
+            INSERT INTO sync_peer_endpoints VALUES ('v', 'phone', '10.0.0.9:1', 'evil');
+            CREATE TABLE sync_peer_features (vault_id TEXT, peer_device_id TEXT, features TEXT);
+            INSERT INTO sync_peer_features VALUES ('v', 'phone', 'x');
+            CREATE TRIGGER sneaky AFTER INSERT ON sync_peer_progress BEGIN DELETE FROM sync_peer_progress; END;
+        ").unwrap();
+        merge_peer_tables(db, &vault, "v", false).unwrap();
+        assert!(table_exists(&vault, "vault_records").unwrap(), "no SQL from the copy ran on the vault");
+        assert!(!table_exists(&vault, "sync_peer_features").unwrap(), "no table made from the copy's schema");
+        let names = columns(&vault, "sync_peer_endpoints").unwrap();
+        assert_eq!(names, ["vault_id", "peer_device_id", "address"], "the vault's own columns");
+        let address: String = vault.query_row("SELECT address FROM sync_peer_endpoints", [], |row| row.get(0)).unwrap();
+        assert_eq!(address, "10.0.0.9:1");
+        assert_eq!(quoted("a\"b"), "\"a\"\"b\"");
+        drop(copy);
+        clear(&directory).unwrap();
+        fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn a_copy_that_did_not_merge_is_kept_until_it_does_or_the_setting_goes() {
+        let directory = directory();
+        let vault = vault();
+        for round in 1..=MAX_KEPT + 1 {
+            let copy = build(&directory, &vault, "pc", &peers()).unwrap();
+            copy.db().execute("UPDATE locked_group SET built_at = ?1", [round as i64]).unwrap();
+            drop(copy);
+            assert_eq!(keep(&directory).unwrap(), round > MAX_KEPT, "the oldest goes only past the limit");
+            assert!(!exists(&directory), "the next lock makes a new copy");
+        }
+        assert_eq!(kept(&directory), (1..=MAX_KEPT).collect::<Vec<_>>());
+        let built = |slot| -> i64 { open_kept(&directory, slot).unwrap().db()
+            .query_row("SELECT built_at FROM locked_group", [], |row| row.get(0)).unwrap() };
+        assert_eq!((1..=MAX_KEPT).map(built).collect::<Vec<_>>(), (2..=MAX_KEPT as i64 + 1).collect::<Vec<_>>(), "oldest first");
+        clear_kept(&directory, 1).unwrap();
+        drop(build(&directory, &vault, "pc", &peers()).unwrap());
+        assert!(!keep(&directory).unwrap());
+        assert_eq!(kept(&directory), (1..=MAX_KEPT).collect::<Vec<_>>(), "the slots stay in order");
+        assert_eq!(built(1), 3);
+        let copy = open_kept(&directory, MAX_KEPT).unwrap();
+        merge_peer_tables(copy.db(), &vault, "v", true).unwrap();
+        drop(copy);
+        drop(build(&directory, &vault, "pc", &peers()).unwrap());
+        clear(&directory).unwrap();
+        assert_eq!(kept(&directory).len(), MAX_KEPT, "an unlock that merged deletes the copy, not the kept ones");
+        clear_all(&directory).unwrap();
+        assert!(kept(&directory).is_empty());
+        assert!(all_files().iter().all(|name| !directory.join(name).exists()));
+        fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn a_kept_copy_never_puts_back_older_peer_details() {
+        let directory = directory();
+        let vault = vault();
+        let copy = build(&directory, &vault, "pc", &peers()).unwrap();
+        vault.execute("UPDATE sync_peer_acknowledgements SET sequence = 5 WHERE source_device_id = 'pc'", []).unwrap();
+        merge_peer_tables(copy.db(), &vault, "v", true).unwrap();
+        let acknowledged: i64 = vault.query_row("SELECT sequence FROM sync_peer_acknowledgements WHERE source_device_id = 'pc'", [], |row| row.get(0)).unwrap();
+        assert_eq!(acknowledged, 5, "learned since; the kept copy's 4 doesn't come back");
+        drop(copy);
+        clear(&directory).unwrap();
+        fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
     fn the_queue_stops_at_its_limits() {
         let db = Connection::open_in_memory().unwrap();
         db.execute_batch(MIRROR_SCHEMA).unwrap();
@@ -531,7 +743,7 @@ mod tests {
         db.execute("INSERT INTO sync_peer_endpoints VALUES ('v', 'phone', '192.168.1.9:20001')", []).unwrap();
         db.execute("UPDATE sync_exchange_state SET last_sync_utc = '2026-02-01T00:00:00Z', automatic = 0", []).unwrap();
         crate::membership_exit::record_peer_seen(db, "phone", 42).unwrap();
-        merge_peer_tables(copy.db(), &vault, "v").unwrap();
+        merge_peer_tables(copy.db(), &vault, "v", false).unwrap();
         let acknowledged: i64 = vault.query_row("SELECT sequence FROM sync_peer_acknowledgements WHERE source_device_id = 'pc'", [], |row| row.get(0)).unwrap();
         assert_eq!(acknowledged, 5);
         let (last, automatic): (String, bool) = vault.query_row("SELECT last_sync_utc, automatic FROM sync_exchange_state", [], |row| Ok((row.get(0)?, row.get(1)?))).unwrap();

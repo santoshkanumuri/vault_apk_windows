@@ -793,6 +793,7 @@ fn log_sync_result(result: &Result<lan_sync::SyncReport, String>, manual: bool) 
 fn sync_status(state: State<'_, ManagedState>, sync: State<'_, Arc<SyncController>>) -> Result<lan_sync::SyncStatus, String> {
     let mut app = state.lock().map_err(|_| "Vault state unavailable")?;
     let mut status = lan_sync::status(app.unlocked.as_mut().ok_or("Unlock the vault first")?)?;
+    status.locked_changes_kept = !locked_sync::kept(app.store.directory()).is_empty();
     drop(app);
     status.running = sync.gate.try_lock().is_err();
     status.message = sync.message.lock().map_err(|_| "Sync status unavailable")?.clone();
@@ -834,7 +835,7 @@ fn set_keep_syncing_locked(enabled: bool, state: State<'_, ManagedState>) -> Res
         activity::diagnostic(Category::Sync, "Could not save the locked sync setting", error);
         "Couldn't save this setting. Try again.".to_owned()
     })?;
-    if !enabled && let Err(error) = locked_sync::clear(app.store.directory()) {
+    if !enabled && let Err(error) = locked_sync::clear_all(app.store.directory()) {
         activity::diagnostic(Category::Sync, "Could not delete the sync copy", error);
     }
     activity::log(Level::Info, Category::Sync,
@@ -2561,23 +2562,44 @@ fn lock_vault(
 }
 
 /// After an unlock: what this PC received while locked goes into the vault (`locked_sync.rs`),
-/// the transport copy is deleted, and received changes that wait apply now, before the vault is
-/// shown (H5).
+/// copies kept from earlier unlocks first, and received changes that wait apply now, before the
+/// vault is shown (H5). A copy that merged is deleted; one whose merge failed is kept and tried
+/// again at the next unlock (`locked_sync::keep`), since a device may have cleaned up history this
+/// PC acknowledged while locked.
 fn apply_after_unlock(app: &mut AppState) {
-    if let (Some(copy), Some(vault)) = (app.locked.take(), app.unlocked.as_mut()) {
-        let identity = app.store.identity_store();
-        let local = identity.get_or_create().map(|identity| identity.device_id);
-        let private = identity.x25519_private().ok();
-        match local.map_err(|error| error.to_string())
-            .and_then(|local| lan_sync::merge_locked(vault, &copy, &local, private.as_deref())) {
+    let directory = app.store.directory().to_path_buf();
+    let identity = app.store.identity_store();
+    let Some(vault) = app.unlocked.as_mut() else { return };
+    let copy = app.locked.take();
+    let local = identity.get_or_create().map(|identity| identity.device_id).map_err(|error| error.to_string());
+    let private = identity.x25519_private().ok();
+    let mut merge = |copy: &locked_sync::LockedSync, kept: bool| {
+        let merged = local.clone().and_then(|local| lan_sync::merge_locked(vault, copy, &local, private.as_deref(), kept));
+        match &merged {
             Ok(0) => {}
             Ok(count) => activity::log(Level::Info, Category::Sync,
-                format!("{count} {} received while Nuvori was locked", if count == 1 { "change was" } else { "changes were" })),
+                format!("{count} {} received while Nuvori was locked", if *count == 1 { "change was" } else { "changes were" })),
             Err(error) => activity::diagnostic(Category::Sync, "Could not keep the changes received while locked", error),
         }
+        merged.is_ok()
+    };
+    for slot in locked_sync::kept(&directory) {
+        match locked_sync::open_kept(&directory, slot) {
+            Ok(kept) => if merge(&kept, true) {
+                drop(kept);
+                if let Err(error) = locked_sync::clear_kept(&directory, slot) {
+                    activity::diagnostic(Category::Sync, "Could not delete the sync copy", error);
+                }
+            },
+            Err(error) => activity::diagnostic(Category::Sync, "Could not open a kept sync copy", error),
+        }
     }
-    if let Err(error) = locked_sync::clear(app.store.directory()) {
-        activity::diagnostic(Category::Sync, "Could not delete the sync copy", error);
+    let failed = copy.is_some_and(|copy| { let merged = merge(&copy, false); drop(copy); !merged });
+    let kept = if failed { locked_sync::keep(&directory) } else { locked_sync::clear(&directory).map(|()| false) };
+    match kept {
+        Ok(true) => activity::diagnostic(Category::Sync, "Deleted the oldest kept sync copy", "too many kept"),
+        Ok(false) => {}
+        Err(error) => activity::diagnostic(Category::Sync, "Could not delete the sync copy", error),
     }
     if let Some(vault) = app.unlocked.as_mut() { let _ = lan_sync::apply_received(vault); }
 }
@@ -4250,7 +4272,7 @@ pub fn run() {
                     None
                 })
             } else {
-                let _ = locked_sync::clear(&directory);
+                let _ = locked_sync::clear_all(&directory);
                 None
             };
             app.manage(Arc::new(Mutex::new(AppState { store, unlocked: None, locked })));

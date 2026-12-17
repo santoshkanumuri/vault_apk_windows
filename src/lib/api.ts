@@ -199,6 +199,8 @@ export type SyncStatus = {
   syncOnOpen?: boolean;
   /** "Keep syncing while Nuvori is locked": Wi-Fi sync keeps running on this PC while it's locked. Off by default; absent on older builds. */
   keepSyncingLocked?: boolean;
+  /** Changes received while locked that couldn't be added to the vault at unlock; kept and tried again at the next unlock. Absent on older builds. */
+  lockedChangesKept?: boolean;
   /** Paired devices whose last session failed: dropped (temporary), a problem on this PC (needsYou), or refused. Absent on older builds. */
   deviceFailures?: DeviceFailure[];
   /** Part of waitingToApply: changes of a kind this version doesn't know, per device that made them. They apply after Nuvori is updated on this PC (M4). Absent on older builds. */

@@ -519,6 +519,7 @@ export const strings = {
   syncWhenNuvoriOpens: "Sync when Nuvori opens",
   eachTimeYouOpenNuvoriIt: "Each time you open Nuvori, it checks paired devices on this Wi-Fi and Google Drive once, also when automatic sync is off.",
   keepSyncingWhileLocked: "Keep syncing while Nuvori is locked",
+  lockedChangesKept: "Some changes received while locked couldn't be added yet. They'll be tried again at the next unlock.",
   keepSyncingWhileLockedDescription: "Your phones can sync with this PC over Wi-Fi while Nuvori is locked. Their changes show here after you unlock. Nuvori keeps its sync keys on this PC, protected by your Windows account, so anyone signed in to your Windows account could sync as this PC. They still can't open your entries.",
   checkDevicesEvery: "Check devices every",
   howOftenThisPcLooksFor: "How often this PC looks for other PCs and phones with Auto sync. Phones from Google Play check in at the times below.",
