@@ -324,12 +324,12 @@ function PhoneInterval({ schedule, busy, onChange }: { schedule: VaultSyncSchedu
   const text = vaultSyncScheduleText;
   if (schedule.canChange) {
     return (
-      <SettingsRow icon={Smartphone} title={text.title} description={text.chooseHere}
+      <SettingsRow icon={Smartphone} title={text.title} description={`${text.chooseHere} ${text.lockedNote}`}
         control={<Segmented label={text.title} size="sm" value={String(schedule.everyWindows)} onChange={(value) => { if (!busy) onChange(value); }}
           options={text.options} />} />
     );
   }
-  const note = !schedule.isManager ? text.managedElsewhere
+  const note = !schedule.isManager ? text.managedElsewhere(schedule.managerName)
     : schedule.devicesNeedingUpdate.length > 0 ? text.needsUpdate(schedule.devicesNeedingUpdate) : text.pairFirst;
-  return <SettingsRow icon={Smartphone} title={text.title} description={note} control={<span className="row-value">{text.every(schedule.everyWindows)}</span>} />;
+  return <SettingsRow icon={Smartphone} title={text.title} description={`${note} ${text.lockedNote}`} control={<span className="row-value">{text.every(schedule.everyWindows)}</span>} />;
 }

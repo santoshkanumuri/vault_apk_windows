@@ -100,7 +100,8 @@ const scheduleWaiting = window.location.search.includes("oldphone");
 function vaultSyncSchedule(): VaultSyncSchedule {
   return {
     shared: state.enrolled, everyWindows: state.scheduleEvery, isManager: state.enrolled && scheduleManaged,
-    canChange: state.enrolled && scheduleManaged && !scheduleWaiting, devicesNeedingUpdate: scheduleWaiting ? ["Pixel 8"] : []
+    canChange: state.enrolled && scheduleManaged && !scheduleWaiting, devicesNeedingUpdate: scheduleWaiting ? ["Pixel 8"] : [],
+    managerName: state.enrolled && !scheduleManaged ? "Pixel 8" : null
   };
 }
 

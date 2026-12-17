@@ -221,6 +221,106 @@
       "name": "empty",
       "plaintext": "",
       "valid": false
+    },
+    {
+      "name": "byte order mark",
+      "plaintext": "\ufeff{\"syncSchedule\":{\"everyWindows\":1,\"setAtMs\":1}}",
+      "valid": false
+    },
+    {
+      "name": "lone leading surrogate under an ignored key",
+      "plaintext": "{\"syncSchedule\":{\"everyWindows\":1,\"setAtMs\":1},\"x\":\"\\ud800\"}",
+      "valid": false
+    },
+    {
+      "name": "lone trailing surrogate in an ignored name",
+      "plaintext": "{\"syncSchedule\":{\"everyWindows\":1,\"setAtMs\":1},\"\\udc00\":1}",
+      "valid": false
+    },
+    {
+      "name": "leading surrogate before another escape",
+      "plaintext": "{\"syncSchedule\":{\"everyWindows\":1,\"setAtMs\":1},\"x\":\"\\ud800\\u0041\"}",
+      "valid": false
+    },
+    {
+      "name": "surrogate pair under an ignored key",
+      "plaintext": "{\"syncSchedule\":{\"everyWindows\":1,\"setAtMs\":1},\"x\":\"\\ud83d\\ude00\"}",
+      "valid": true,
+      "everyWindows": 1,
+      "setAtMs": 1
+    },
+    {
+      "name": "number too large under an ignored key",
+      "plaintext": "{\"syncSchedule\":{\"everyWindows\":1,\"setAtMs\":1},\"x\":1e400}",
+      "valid": false
+    },
+    {
+      "name": "negative number too large under an ignored key",
+      "plaintext": "{\"syncSchedule\":{\"everyWindows\":1,\"setAtMs\":1},\"x\":[-1e400]}",
+      "valid": false
+    },
+    {
+      "name": "400-digit integer under an ignored key",
+      "plaintext": "{\"syncSchedule\":{\"everyWindows\":1,\"setAtMs\":1},\"x\":1111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111}",
+      "valid": false
+    },
+    {
+      "name": "number too small to tell from zero under an ignored key",
+      "plaintext": "{\"syncSchedule\":{\"everyWindows\":1,\"setAtMs\":1},\"x\":1e-400}",
+      "valid": true,
+      "everyWindows": 1,
+      "setAtMs": 1
+    },
+    {
+      "name": "127 levels deep under an ignored key",
+      "plaintext": "{\"syncSchedule\":{\"everyWindows\":1,\"setAtMs\":1},\"x\":[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]}",
+      "valid": true,
+      "everyWindows": 1,
+      "setAtMs": 1
+    },
+    {
+      "name": "128 levels deep under an ignored key",
+      "plaintext": "{\"syncSchedule\":{\"everyWindows\":1,\"setAtMs\":1},\"x\":[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]}",
+      "valid": false
+    }
+  ],
+  "parseBytes": [
+    {
+      "name": "UTF-8 under an ignored key",
+      "plaintextHex": "7b2273796e635363686564756c65223a7b22657665727957696e646f7773223a312c2273657441744d73223a317d2c2278223a22636166c3a920f09f9880227d",
+      "valid": true,
+      "everyWindows": 1,
+      "setAtMs": 1
+    },
+    {
+      "name": "byte order mark",
+      "plaintextHex": "efbbbf7b2273796e635363686564756c65223a7b22657665727957696e646f7773223a312c2273657441744d73223a317d7d",
+      "valid": false
+    },
+    {
+      "name": "invalid byte in an ignored string",
+      "plaintextHex": "7b2273796e635363686564756c65223a7b22657665727957696e646f7773223a312c2273657441744d73223a317d2c2278223a22ff227d",
+      "valid": false
+    },
+    {
+      "name": "encoded surrogate in an ignored string",
+      "plaintextHex": "7b2273796e635363686564756c65223a7b22657665727957696e646f7773223a312c2273657441744d73223a317d2c2278223a22eda080227d",
+      "valid": false
+    },
+    {
+      "name": "overlong encoding in an ignored string",
+      "plaintextHex": "7b2273796e635363686564756c65223a7b22657665727957696e646f7773223a312c2273657441744d73223a317d2c2278223a22c0af227d",
+      "valid": false
+    },
+    {
+      "name": "truncated sequence in an ignored string",
+      "plaintextHex": "7b2273796e635363686564756c65223a7b22657665727957696e646f7773223a312c2273657441744d73223a317d2c2278223a22e282227d",
+      "valid": false
+    },
+    {
+      "name": "truncated sequence at the end",
+      "plaintextHex": "7b2273796e635363686564756c65223a7b22657665727957696e646f7773223a312c2273657441744d73223a317d7de2",
+      "valid": false
     }
   ],
   "read": [

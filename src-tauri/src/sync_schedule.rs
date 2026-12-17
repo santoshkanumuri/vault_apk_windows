@@ -5,12 +5,15 @@
 //!
 //! - Entity type [ENTITY_TYPE], entity id = the vault ID, always an upsert. Plaintext payload
 //!   `{"syncSchedule":{"everyWindows":N,"setAtMs":T}}`, encrypted like every other change. Extra keys
-//!   are ignored; anything else makes the change invalid, and it is set aside.
+//!   are ignored; anything else makes the change invalid. An invalid change is stored and applied
+//!   like a valid one (never set aside, which would hold back its author's later changes), and
+//!   ignored when the value is read.
 //! - Applying it stores nothing: the value is read from the stored changes ([current]), as
 //!   `master_password.rs` reads password checks. Only the current managing device's changes count.
 //! - Written only by the managing device, and only while every other active member announced
-//!   [FEATURE] (`appearance::gate_open_for`): released builds stop a writer's chain at an unknown
-//!   entity type.
+//!   [FEATURE] (`appearance::gate_open_for`): released builds keep a change of an unknown type
+//!   waiting for an update and carry on with the writer's later changes, but they can't show the
+//!   choice, and the change would only count once they update.
 //! - This PC keeps dialing in every window whatever the value (it is the device phones meet); it
 //!   stores, relays and shows the setting, and offers the choice when it is the managing device.
 //!
@@ -121,6 +124,8 @@ pub struct View {
     pub can_change: bool,
     /// The names of the other active devices that haven't announced [FEATURE] yet.
     pub devices_needing_update: Vec<String>,
+    /// The managing device's name, when another device manages and its name is known.
+    pub manager_name: Option<String>,
 }
 
 /// The time a new choice carries: now, but always after the managing device's previous choice, so
@@ -149,9 +154,35 @@ mod tests {
         cases
     }
 
-    /// The plaintext as this PC reads a decrypted payload: strict JSON, then [parse_payload].
-    fn parse_text(plaintext: &str) -> Option<Schedule> {
-        serde_json::from_str::<Value>(plaintext).ok().and_then(|value| parse_payload(&value))
+    /// The plaintext as this PC reads a decrypted payload: strict JSON from the bytes (a byte order
+    /// mark, invalid UTF-8, a lone surrogate, nesting deeper than 128 or a number out of range fail
+    /// here), then [parse_payload].
+    fn parse_bytes(plaintext: &[u8]) -> Option<Schedule> {
+        serde_json::from_slice::<Value>(plaintext).ok().and_then(|value| parse_payload(&value))
+    }
+
+    /// A case's plaintext bytes: `plaintext` as text, or bytes that aren't valid text as
+    /// `plaintextHex` or `plaintextBase64`.
+    fn plaintext(case: &Value) -> Vec<u8> {
+        if let Some(text) = case["plaintext"].as_str() {
+            return text.as_bytes().to_vec();
+        }
+        if let Some(hex) = case["plaintextHex"].as_str() {
+            assert!(hex.len() % 2 == 0, "{}: odd hex", case["name"]);
+            return (0..hex.len()).step_by(2).map(|at| u8::from_str_radix(&hex[at..at + 2], 16).unwrap()).collect();
+        }
+        if let Some(base64) = case["plaintextBase64"].as_str() {
+            const ALPHABET: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+            let (mut bytes, mut bits, mut count) = (Vec::new(), 0u32, 0);
+            for c in base64.bytes().filter(|c| *c != b'=') {
+                let value = ALPHABET.iter().position(|a| *a == c).unwrap_or_else(|| panic!("{}: not base64", case["name"]));
+                bits = (bits << 6) | value as u32;
+                count += 6;
+                if count >= 8 { count -= 8; bytes.push((bits >> count) as u8); }
+            }
+            return bytes;
+        }
+        panic!("{}: no plaintext", case["name"]);
     }
 
     #[test]
@@ -168,9 +199,11 @@ mod tests {
     #[test]
     fn payloads_parse_as_the_vectors_say() {
         let vectors = vectors();
-        for case in cases(&vectors, "parse") {
+        // `parseBytes`: plaintexts that aren't valid text, as hex.
+        let bytes = vectors.get("parseBytes").and_then(Value::as_array).into_iter().flatten();
+        for case in cases(&vectors, "parse").iter().chain(bytes) {
             let name = text(&case["name"]);
-            let parsed = parse_text(text(&case["plaintext"]));
+            let parsed = parse_bytes(&plaintext(case));
             if case["valid"].as_bool().unwrap() {
                 let schedule = parsed.unwrap_or_else(|| panic!("{name}: should be valid"));
                 assert_eq!(Some(schedule.every_windows), case["everyWindows"].as_u64(), "{name}");
@@ -188,7 +221,7 @@ mod tests {
         let vectors = vectors();
         for case in cases(&vectors, "read") {
             // An unreadable plaintext is set aside before `read`, as in `incoming_apply.rs`.
-            let valid = serde_json::from_str::<Value>(text(&case["plaintext"])).ok().is_some_and(|payload| {
+            let valid = serde_json::from_slice::<Value>(&plaintext(case)).ok().is_some_and(|payload| {
                 read(text(&case["vaultId"]), text(&case["entityId"]), case["upsert"].as_bool().unwrap(), &payload).is_some()
             });
             assert_eq!(valid, case["valid"].as_bool().unwrap(), "{}", case["name"]);
@@ -238,6 +271,20 @@ mod tests {
             let expected: Vec<&str> = case["withoutFeature"].as_array().unwrap().iter().map(text).collect();
             assert_eq!(devices_without_feature(&others, announced), expected, "{}", case["name"]);
         }
+    }
+
+    #[test]
+    fn malformed_plaintexts_are_invalid() {
+        let valid = br#"{"syncSchedule":{"everyWindows":2,"setAtMs":5}}"#;
+        assert!(parse_bytes(valid).is_some());
+        let with_bom = [b"\xEF\xBB\xBF".as_slice(), valid].concat();
+        assert_eq!(parse_bytes(&with_bom), None, "a byte order mark");
+        let invalid_utf8 = [br#"{"syncSchedule":{"everyWindows":2,"setAtMs":5},"x":""#.as_slice(), &[0xFF], br#""}"#].concat();
+        assert_eq!(parse_bytes(&invalid_utf8), None, "invalid UTF-8");
+        assert_eq!(parse_bytes(br#"{"syncSchedule":{"everyWindows":2,"setAtMs":5},"x":"\ud800"}"#), None, "a lone surrogate");
+        assert_eq!(parse_bytes(br#"{"syncSchedule":{"everyWindows":2,"setAtMs":5},"x":1e400}"#), None, "a number out of range");
+        let deep = format!(r#"{{"syncSchedule":{{"everyWindows":2,"setAtMs":5}},"x":{}{}}}"#, "[".repeat(130), "]".repeat(130));
+        assert_eq!(parse_bytes(deep.as_bytes()), None, "nesting deeper than 128");
     }
 
     #[test]

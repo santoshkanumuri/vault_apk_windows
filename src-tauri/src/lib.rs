@@ -550,7 +550,10 @@ impl SyncController {
     /// something moved or failed so the activity log is not flooded by idle checks.
     /// `opened`: the pass on opening Nuvori. Like Sync now it waits briefly for devices to show up
     /// on Wi-Fi, but finding none is normal and changes no status message or log.
-    fn exchange(&self, state: &ManagedState, helper: &std::path::Path, address: &str, manual: bool, ways: Ways, opened: bool) -> PassOutcome {
+    /// `window`: a pass for a sync window. Phones that listen only at windows may not be awake yet,
+    /// so reaching none is normal too: no status message, log or retry delay.
+    #[allow(clippy::too_many_arguments)]
+    fn exchange(&self, state: &ManagedState, helper: &std::path::Path, address: &str, manual: bool, ways: Ways, opened: bool, window: bool) -> PassOutcome {
         let Ok(_guard) = self.gate.try_lock() else {
             return PassOutcome::not_run(Err("A sync pass is already running".into()));
         };
@@ -574,7 +577,7 @@ impl SyncController {
                 if !endpoints.is_empty() { break; }
             }
         }
-        let mut outcome = self.pass(state, helper, address, &endpoints, manual, ways, opened);
+        let mut outcome = self.pass(state, helper, address, &endpoints, manual, ways, opened, window);
         // Continuous editing: edits saved on this PC while the pass ran get a prompt follow-up
         // pass (after a short debounce) instead of waiting for the next interval.
         // L1: when the pass ended at its session cap with more to exchange, the next pass starts
@@ -588,7 +591,7 @@ impl SyncController {
             let previous = report.clone();
             if edited && !report.more_remain { thread::sleep(FOLLOW_UP_DEBOUNCE); }
             let endpoints = if ways.wifi { self.endpoints() } else { Vec::new() };
-            let follow_up = self.pass(state, helper, address, &endpoints, false, ways, opened);
+            let follow_up = self.pass(state, helper, address, &endpoints, false, ways, opened, window);
             outcome = PassOutcome {
                 result: follow_up.result.map(|next| lan_sync::SyncReport {
                     sent: previous.sent + next.sent,
@@ -615,9 +618,11 @@ impl SyncController {
 
     /// One pass over `ways`: devices on this Wi-Fi first, then Google Drive when it is connected.
     /// The pass succeeds when either way worked, so a PC away from its phone still syncs.
+    #[allow(clippy::too_many_arguments)]
     fn pass(&self, state: &ManagedState, helper: &std::path::Path, address: &str,
-        endpoints: &[std::net::SocketAddr], manual: bool, ways: Ways, opened: bool) -> PassOutcome {
-        let lan = ways.wifi.then(|| lan_sync::run(state, helper, address, &self.tracker, endpoints, opened && !manual));
+        endpoints: &[std::net::SocketAddr], manual: bool, ways: Ways, opened: bool, window: bool) -> PassOutcome {
+        let quiet_miss = (opened || window) && !manual;
+        let lan = ways.wifi.then(|| lan_sync::run(state, helper, address, &self.tracker, endpoints, quiet_miss));
         let cloud = if ways.drive { self.cloud.pass(state, &self.tracker, manual) } else { None };
         let way = |result: &Option<Result<lan_sync::SyncReport, String>>| {
             result.as_ref().map(|result| result.as_ref().map(|_| ()).map_err(Clone::clone))
@@ -635,8 +640,8 @@ impl SyncController {
                 if !manual && lan.as_ref().is_err_and(|error| error == lan_sync::UNREACHABLE) && CloudController::connected(state) {
                     self.tracker.succeed();
                     quiet = true;
-                } else if opened && !manual && lan.as_ref().is_err_and(|error| error == lan_sync::UNREACHABLE) {
-                    // Opened away from the other devices: nothing to report.
+                } else if quiet_miss && lan.as_ref().is_err_and(|error| error == lan_sync::UNREACHABLE) {
+                    // Opened away from the other devices, or a window no phone woke for: nothing to report.
                     quiet = true;
                 }
                 lan
@@ -832,7 +837,7 @@ async fn sync_now(address: String, state: State<'_, ManagedState>, pairing: Stat
     let helper = pairing.helper_path.clone();
     let sync = sync.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
-        sync.exchange(&state, &helper, &address, true, Ways::ALL, false).result
+        sync.exchange(&state, &helper, &address, true, Ways::ALL, false, false).result
     }).await.map_err(|_| "Sync stopped unexpectedly. Retry to continue.".to_owned())?
 }
 
@@ -1198,7 +1203,7 @@ async fn cloud_connect(state: State<'_, ManagedState>, pairing: State<'_, Arc<Pa
             activity::log(Level::Success, Category::Sync, "Google Drive connected. Changes now also sync through your Drive");
             // First upload right away, so the other devices find this PC's changes.
             let (state, sync) = (state.clone(), sync.clone());
-            thread::spawn(move || { let _ = sync.exchange(&state, &helper, "", false, Ways::DRIVE, false); });
+            thread::spawn(move || { let _ = sync.exchange(&state, &helper, "", false, Ways::DRIVE, false, false); });
         }
         read_cloud_status(&state, &sync)
     })
@@ -1453,7 +1458,7 @@ fn window_pass_due(state: &ManagedState, sync: &SyncController, vault_id: &str, 
         let local = app.store.identity_store().get_or_create().ok()?.device_id;
         lan_sync::active_peers(app.unlocked.as_mut()?, &local)
     })();
-    let reached = peers.is_some_and(|peers| sync.tracker.reached_all_since(&peers, start));
+    let reached = peers.is_some_and(|peers| sync.tracker.reached_all_since(&peers, start, now_ms));
     sync_windows::decide(vault_id, now_ms, progress, reached).pass_for
 }
 
@@ -1546,12 +1551,18 @@ fn start_background_sync(state: ManagedState, pairing: Arc<PairingController>, s
                 let started = sync_windows::wall_now_ms();
                 if let Some(start) = sync_windows::open_window_start_ms(vault_id, started) { window.record(start, started); }
             }
-            let outcome = sync.exchange(&state, &pairing.helper_path, &plan.seen.0, false, ways, opened);
+            // A pass the window asked for. Interval passes can't tell a phone that listens only at
+            // windows from one that is away, so they report a miss as before.
+            let window_pass = window_due.is_some() && !opened;
+            let outcome = sync.exchange(&state, &pairing.helper_path, &plan.seen.0, false, ways, opened, window_pass);
             let finished = Instant::now();
             if let Some(result) = &outcome.drive {
                 drive.finish(result, finished);
             }
-            if let Some(result) = &outcome.wifi {
+            // A window that reached no phone is not a Wi-Fi failure: no retry delay either.
+            let window_miss = window_pass && outcome.wifi.as_ref()
+                .is_some_and(|result| result.as_ref().is_err_and(|error| error == lan_sync::UNREACHABLE));
+            if let Some(result) = outcome.wifi.as_ref().filter(|_| !window_miss) {
                 let delay = wifi.finish(result, finished);
                 // A quiet miss (no device on this Wi-Fi while Drive works) backs off silently.
                 if let (Some(delay), false) = (delay, outcome.quiet) {

@@ -17,9 +17,10 @@ pub const PERIOD_MS: i64 = PERIOD_SECONDS * 1000;
 pub const LISTEN_MS: i64 = LISTEN_SECONDS * 1000;
 /// Hashed in front of the vault id, so the window offset differs from the port.
 pub const PREFIX: &str = "nuvori-sync-windows-v1:";
-/// When this PC dials in a window, after its start: the start itself, then two retries for
-/// devices not reached yet. Every one of them is inside the window.
-pub const PASS_OFFSETS_MS: [i64; 3] = [0, 20_000, 45_000];
+/// When this PC dials in a window, after its start: the start itself, then retries for devices
+/// not reached yet. The last one is for phones whose inexact alarm woke them late in the window.
+/// Every one of them is inside the window (a test checks it).
+pub const PASS_OFFSETS_MS: [i64; 4] = [0, 20_000, 45_000, 75_000];
 /// The wall clock ran ahead of the monotonic clock, or a short sleep took this much longer than
 /// asked: the PC slept or hibernated (or the clock was set forward).
 pub const RESUME_JUMP_MS: i64 = 120_000;
@@ -135,6 +136,13 @@ pub fn decide(vault_id: &str, now_ms: i64, progress: &WindowProgress, all_reache
     }
 }
 
+/// Whether a device last reached at `reached_ms` counts as reached in the window that opened at
+/// `window_start_ms`, at `now_ms` (all wall-clock). A time later than now means the clock was set
+/// back since: it counts as not reached, so the PC still dials in this window.
+pub fn reached_in_window(reached_ms: i64, window_start_ms: i64, now_ms: i64) -> bool {
+    window_start_ms <= reached_ms && reached_ms <= now_ms
+}
+
 /// True when the PC most likely slept or hibernated between two ticks of the automatic loop.
 ///
 /// `asked_sleep_ms` / `slept_mono_ms`: how long the loop asked to sleep and how long the monotonic
@@ -242,7 +250,7 @@ mod tests {
     }
 
     #[test]
-    fn a_window_runs_at_its_start_then_retries_at_twenty_and_forty_five_seconds() {
+    fn a_window_runs_at_its_start_then_retries_at_twenty_forty_five_and_seventy_five_seconds() {
         let mut progress = WindowProgress::default();
         // At the start: a pass, whatever the chosen interval says.
         let first = decide(VAULT, START, &progress, false);
@@ -256,10 +264,22 @@ mod tests {
         assert_eq!(decide(VAULT, START + 30_000, &progress, false).next_at_ms, START + 45_000);
         assert_eq!(decide(VAULT, START + 46_000, &progress, false).pass_for, Some(START));
         progress.record(START, START + 46_000);
+        // A phone on an inexact alarm often wakes late in the window: one more try near the end.
+        assert_eq!(decide(VAULT, START + 60_000, &progress, false), WindowDecision { pass_for: None, next_at_ms: START + 75_000 });
+        assert_eq!(decide(VAULT, START + 75_000, &progress, false).pass_for, Some(START));
+        progress.record(START, START + 75_000);
         // Every pass of the window ran: the next one is in the next window.
-        assert_eq!(decide(VAULT, START + 60_000, &progress, false), WindowDecision { pass_for: None, next_at_ms: START + PERIOD_MS });
+        assert_eq!(decide(VAULT, START + 80_000, &progress, false), WindowDecision { pass_for: None, next_at_ms: START + PERIOD_MS });
         // The next window starts fresh.
         assert_eq!(decide(VAULT, START + PERIOD_MS, &progress, false).pass_for, Some(START + PERIOD_MS));
+    }
+
+    #[test]
+    fn every_pass_starts_inside_the_window() {
+        assert_eq!(PASS_OFFSETS_MS[0], 0);
+        assert!(PASS_OFFSETS_MS.windows(2).all(|pair| pair[0] < pair[1]));
+        // The last pass leaves a little of the window for its session to connect.
+        assert!(PASS_OFFSETS_MS.iter().all(|offset| *offset + 10_000 <= LISTEN_MS));
     }
 
     #[test]
@@ -279,6 +299,12 @@ mod tests {
         progress.record(START, START + 50_000);
         assert_eq!(progress.passes_done, 3);
         assert_eq!(decide(VAULT, START + 52_000, &progress, false).pass_for, None);
+        assert_eq!(decide(VAULT, START + 52_000, &progress, false).next_at_ms, START + 75_000);
+        // Busy until +80 s: that one pass covers the last retry too.
+        let mut progress = WindowProgress::default();
+        progress.record(START, START + 80_000);
+        assert_eq!(progress.passes_done, PASS_OFFSETS_MS.len());
+        assert_eq!(decide(VAULT, START + 82_000, &progress, false).pass_for, None);
         // A pass that started at +25 s covers the start and the first retry, not the second.
         let mut progress = WindowProgress::default();
         progress.record(START, START + 25_000);
@@ -299,12 +325,22 @@ mod tests {
     fn progress_of_an_older_window_does_not_carry_over_and_a_clock_set_back_is_harmless() {
         let mut progress = WindowProgress::default();
         for at in PASS_OFFSETS_MS { progress.record(START, START + at); }
-        assert_eq!(progress.passes_done, 3);
+        assert_eq!(progress.passes_done, PASS_OFFSETS_MS.len());
         // The clock was set back into the previous window: that window's passes run again.
         let previous = START - PERIOD_MS;
         assert_eq!(decide(VAULT, previous + 1_000, &progress, false).pass_for, Some(previous));
         progress.record(previous, previous + 1_000);
         assert_eq!(progress, WindowProgress { window_start_ms: Some(previous), passes_done: 1 });
+    }
+
+    #[test]
+    fn a_device_counts_as_reached_only_between_the_window_start_and_now() {
+        assert!(reached_in_window(START, START, START + 10_000));
+        assert!(reached_in_window(START + 10_000, START, START + 10_000));
+        assert!(!reached_in_window(START - 1, START, START + 10_000), "reached before the window opened");
+        // The clock was set back an hour after the device was reached: the stored time is in the
+        // future, and the PC dials in this window anyway.
+        assert!(!reached_in_window(START + 3_600_000, START, START + 10_000));
     }
 
     #[test]

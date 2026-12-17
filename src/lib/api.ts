@@ -156,6 +156,8 @@ export type VaultSyncSchedule = {
   canChange: boolean;
   /** Other devices that need a newer Nuvori before the managing PC can change it. */
   devicesNeedingUpdate: string[];
+  /** The managing device's name, when another device manages and its name is known. */
+  managerName?: string | null;
 };
 
 export type SyncPhase = "idle" | "connecting" | "sending" | "receiving" | "applying" | "done" | "error";

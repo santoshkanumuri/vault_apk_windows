@@ -82,7 +82,7 @@ impl IncomingApply {
             crate::item_usage_sync::ENTITY_TYPE => true,
             // A delete is readable but invalid: `validate_payload` sets it aside.
             crate::master_password::ENTITY_TYPE => true,
-            // A delete is readable but invalid: `validate_payload` sets it aside.
+            // An invalid choice (a delete too) is stored and ignored, never set aside.
             crate::sync_schedule::ENTITY_TYPE => true,
             _ => false,
         };
@@ -104,7 +104,13 @@ impl IncomingApply {
         let payload =
             serde_json::from_slice::<Value>(&plaintext).map_err(|_| ApplyError::InvalidPayload);
         plaintext.zeroize();
-        let payload = with_fallback_title(operation, payload?);
+        // `sync-schedule-v1`: a choice that isn't even JSON is stored and ignored like any other
+        // invalid one (below), so it never holds back its author's later changes.
+        let payload = match payload {
+            Err(_) if operation.entity_type == crate::sync_schedule::ENTITY_TYPE => Value::Null,
+            payload => payload?,
+        };
+        let payload = with_fallback_title(operation, payload);
         validate_payload(operation, &payload)?;
 
         connection.execute_batch(APPLIED_SCHEMA)?;
@@ -179,7 +185,9 @@ impl IncomingApply {
 
         if operation.entity_type == crate::sync_schedule::ENTITY_TYPE {
             // `sync-schedule-v1`: nothing to materialize either. The value is read from the stored
-            // changes, with the membership (`UnlockedVault::sync_schedule`).
+            // changes, with the membership (`UnlockedVault::sync_schedule`), which skips an invalid
+            // one. So an invalid change is applied too: set aside, it would hold back every later
+            // change of its author.
             mark_applied(&transaction, operation, ApplyOutcome::Applied)?;
             transaction.commit()?;
             return Ok(ApplyOutcome::Applied);
@@ -899,11 +907,10 @@ fn validate_payload(operation: &ChangeRecord, payload: &Value) -> Result<(), App
         return if valid { Ok(()) } else { Err(ApplyError::InvalidPayload) };
     }
     if operation.entity_type == crate::sync_schedule::ENTITY_TYPE {
-        // `sync-schedule-v1`: one choice under the vault ID, always an upsert. Whether its author
-        // was the managing device is decided on read.
-        let valid = crate::sync_schedule::read(&operation.vault_id, &operation.entity_id,
-            operation.kind == ChangeKind::Upsert, payload).is_some();
-        return if valid { Ok(()) } else { Err(ApplyError::InvalidPayload) };
+        // `sync-schedule-v1`: one choice under the vault ID, always an upsert, checked on read
+        // (`sync_schedule::read`), with whether its author was the managing device. An invalid one
+        // is stored and ignored.
+        return Ok(());
     }
     if operation.entity_type == crate::sign_in_sync::ENTITY_TYPE {
         // `sign-in-methods-v1`: an upsert (checked in full, with the id, in `IncomingApply::apply_with_appearance`)
@@ -2791,5 +2798,42 @@ mod tests {
         note["type"] = "PASSWORD".into();
         assert_eq!(apply(&mut connection, "code-2", ChangeKind::Upsert, json!({"entry": note, "groupIds": []})), ApplyOutcome::Applied);
         assert_eq!((linked(&connection, "login-2"), linked(&connection, "login-3")), (String::new(), String::new()));
+    }
+
+    /// `sync-schedule-v1`: an invalid choice is stored and applied like a valid one, so the
+    /// author's later changes still apply; the value is read only from valid ones.
+    #[test]
+    fn an_invalid_sync_schedule_change_is_applied_and_does_not_hold_back_the_next() {
+        let mut connection = connection();
+        let signer = SigningKey::from_bytes(&[33; 32]);
+        let schedule = crate::sync_schedule::ENTITY_TYPE;
+        let bad = [
+            (ChangeKind::Upsert, "vault-a", json!({"syncSchedule": {"everyWindows": 3, "setAtMs": 1}})),
+            (ChangeKind::Upsert, "another-id", json!({"syncSchedule": {"everyWindows": 2, "setAtMs": 1}})),
+            (ChangeKind::Delete, "vault-a", json!({"deleted": true})),
+        ];
+        let mut previous = GENESIS_HASH.to_owned();
+        for (index, (kind, id, payload)) in bad.into_iter().enumerate() {
+            let sequence = index as u64 + 1;
+            let change = typed_operation(&signer, sequence, &previous, &format!("m-bad-{sequence}"), schedule, id, kind, payload);
+            insert_persisted(&connection, &change);
+            assert_eq!(IncomingApply::apply(&mut connection, &change, &CONTENT_KEY).unwrap(), ApplyOutcome::Applied);
+            previous = change.hash;
+        }
+        // A plaintext that isn't JSON at all.
+        let encrypted = payload::encrypt(&CONTENT_KEY, schedule, "vault-a", "m-bad-4", "vault-a", b"\xEF\xBB\xBF{").unwrap();
+        let garbled = ChangeRecord::create_signed_with(
+            "vault-a", "device-b", 4, &previous, "m-bad-4", schedule, "vault-a", ChangeKind::Upsert, 0,
+            RecordVersion::from_entries([("device-b", 4)]), "2026-09-26T12:00:00Z", encrypted.ciphertext, encrypted.nonce,
+            |bytes| Ok::<_, ()>(signer.sign(bytes).to_bytes()),
+        ).unwrap();
+        insert_persisted(&connection, &garbled);
+        assert_eq!(IncomingApply::apply(&mut connection, &garbled, &CONTENT_KEY).unwrap(), ApplyOutcome::Applied);
+        // The author's next change applies as usual.
+        let next = typed_operation(&signer, 5, &garbled.hash, "m-good", schedule, "vault-a", ChangeKind::Upsert,
+            json!({"syncSchedule": {"everyWindows": 2, "setAtMs": 5}}));
+        insert_persisted(&connection, &next);
+        assert_eq!(IncomingApply::apply(&mut connection, &next, &CONTENT_KEY).unwrap(), ApplyOutcome::Applied);
+        assert_eq!(applied_count(&connection), 5);
     }
 }
