@@ -1,0 +1,11 @@
+{
+ "source": "Guest order lookup: order number + billing email + billing ZIP (must not be treated as a sign-in or an address to fill blindly)",
+ "provenance": "synthetic",
+ "url": "https://shop.example/track",
+ "note": "Filling the saved email and ZIP is fine; the order number must stay empty.",
+ "fields": {
+  "#orderNo": null,
+  "#trackEmail": "email",
+  "#trackZip": "postalCode"
+ }
+}

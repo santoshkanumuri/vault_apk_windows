@@ -1,0 +1,10 @@
+{
+ "source": "wellsfargo.com home sign-on box: public markup (j_username / j_password)",
+ "provenance": "reconstructed",
+ "url": "https://www.wellsfargo.com/",
+ "note": "",
+ "fields": {
+  "#userid": "USERNAME",
+  "#password": "PASSWORD"
+ }
+}

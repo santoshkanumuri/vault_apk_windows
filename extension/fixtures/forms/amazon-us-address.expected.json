@@ -1,0 +1,17 @@
+{
+ "source": "amazon.com \"Add an address\" form (address-ui-widgets-* ids, autocomplete set on most fields)",
+ "provenance": "reconstructed",
+ "url": "https://www.amazon.com/a/addresses/add",
+ "note": "The delivery-instructions \"Security code (gate code)\" box must not get a one-time code or a card code.",
+ "fields": {
+  "#address-ui-widgets-countryCode-dropdown-nativeId": "country",
+  "#address-ui-widgets-enterAddressFullName": "name",
+  "#address-ui-widgets-enterAddressPhoneNumber": "phone",
+  "#address-ui-widgets-enterAddressLine1": "address1",
+  "#address-ui-widgets-enterAddressLine2": "address2",
+  "#address-ui-widgets-enterAddressCity": "city",
+  "#address-ui-widgets-enterAddressStateOrRegion-dropdown-nativeId": "state",
+  "#address-ui-widgets-enterAddressPostalCode": "postalCode",
+  "#address-ui-widgets-addr-details-gate-code": null
+ }
+}

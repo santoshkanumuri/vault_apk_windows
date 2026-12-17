@@ -1,0 +1,13 @@
+<!doctype html>
+<!-- otp-six-boxes: synthetic. One-time code as six single-digit boxes (PayPal / bank style), first box carries autocomplete=one-time-code.  -->
+<html><body>
+<form id="otpForm" method="post"><h1>Enter the 6-digit code we sent to your phone</h1>
+<div class="otp" role="group" aria-label="Verification code">
+<input type="text" id="otp-0" maxlength="1" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" aria-label="Digit 1">
+<input type="text" id="otp-1" maxlength="1" inputmode="numeric" pattern="[0-9]*" aria-label="Digit 2">
+<input type="text" id="otp-2" maxlength="1" inputmode="numeric" pattern="[0-9]*" aria-label="Digit 3">
+<input type="text" id="otp-3" maxlength="1" inputmode="numeric" pattern="[0-9]*" aria-label="Digit 4">
+<input type="text" id="otp-4" maxlength="1" inputmode="numeric" pattern="[0-9]*" aria-label="Digit 5">
+<input type="text" id="otp-5" maxlength="1" inputmode="numeric" pattern="[0-9]*" aria-label="Digit 6"></div>
+<button type="submit">Verify</button></form>
+</body></html>

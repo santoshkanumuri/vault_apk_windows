@@ -1,0 +1,18 @@
+<!doctype html>
+<!-- uk-address-postcode-lookup: synthetic. Typical UK retailer delivery form: postcode finder (search) plus manual fields "House name/number", "Address line 1/2", "Town/City", "County (optional)", "Postcode"; no autocomplete. The finder box starts the site’s address search: typing a street there replaces the manual fields. House name/number as "unit" is lenient. -->
+<html><body>
+<form id="delivery-address" method="post">
+<div class="field"><label for="title">Title</label><select id="title" name="title"><option value="">Please select</option><option>Mr</option><option>Mrs</option><option>Ms</option><option>Dr</option></select></div>
+<div class="field"><label for="firstName">First name</label><input type="text" id="firstName" name="firstName"></div>
+<div class="field"><label for="lastName">Last name</label><input type="text" id="lastName" name="lastName"></div>
+<div class="field"><label for="mobile">Mobile number</label><input type="tel" id="mobile" name="mobile"></div>
+<div class="finder"><label for="addressFinder">Find your address</label><input type="text" id="addressFinder" name="addressFinder" placeholder="Start typing a postcode or address" autocomplete="off" role="combobox" aria-autocomplete="list"><button type="button">Find address</button></div>
+<a href="#" class="manual">Enter address manually</a>
+<div class="field"><label for="houseNameNumber">House name/number</label><input type="text" id="houseNameNumber" name="houseNameNumber"></div>
+<div class="field"><label for="line1">Address line 1</label><input type="text" id="line1" name="line1"></div>
+<div class="field"><label for="line2">Address line 2 (optional)</label><input type="text" id="line2" name="line2"></div>
+<div class="field"><label for="town">Town/City</label><input type="text" id="town" name="town"></div>
+<div class="field"><label for="county">County (optional)</label><input type="text" id="county" name="county"></div>
+<div class="field"><label for="postcode">Postcode</label><input type="text" id="postcode" name="postcode" maxlength="8"></div>
+<button type="submit">Continue</button></form>
+</body></html>

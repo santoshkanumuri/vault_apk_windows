@@ -610,20 +610,28 @@ async function fillSelected(choice) {
     const credential = await releaseCredential(choice);
     await sameTabStillOpen();
 
-    const result = await chrome.scripting.executeScript({
-      target: matches[0].documentId
-        ? { tabId, documentIds: [matches[0].documentId] }
-        : { tabId, frameIds: [matches[0].frameId] },
-      func: fillLoginForm,
-      args: [{ username: credential.username, password: credential.password }, origin],
-    });
+    // The page's own Nuvori script fills it, exactly as a login picked in the page's list. A page
+    // opened before Nuvori was installed or updated has no such script: fill it from here instead.
+    let filled = await fillThroughPage(matches[0], credential);
+    if (filled === null) {
+      const result = await chrome.scripting.executeScript({
+        target: matches[0].documentId
+          ? { tabId, documentIds: [matches[0].documentId] }
+          : { tabId, frameIds: [matches[0].frameId] },
+        func: fillLoginForm,
+        args: [{ username: credential.username, password: credential.password }, origin],
+      });
+      filled = result[0]?.result || {};
+    }
     credential.password = "";
-    if (!result[0]?.result?.filled) {
-      if (result[0]?.result?.wrongOrigin) throw new Error("The page changed before filling. Reopen Nuvori and try again.");
-      if (result[0]?.result?.multiplePasswordFields) throw new Error("This page has multiple sign-in forms. Choose a form before filling.");
+    if (filled.wrongOrigin) throw new Error("The page changed before filling. Reopen Nuvori and try again.");
+    const withheld = WITHHELD_REASON[filled.withheld];
+    if (!filled.filled) {
+      if (withheld) throw new Error(`${withheld}, so Nuvori didn't fill it.`);
+      if (filled.multiplePasswordFields) throw new Error("This page has multiple sign-in forms. Choose a form before filling.");
       throw new Error("No visible sign-in form was found on this page.");
     }
-    showMessage("Filled the selected account. Review the form and submit it yourself.");
+    showMessage(withheld ? `${withheld}, so Nuvori filled only the username.` : "Filled the selected account. Review the form and submit it yourself.");
   } catch (error) {
     showMessage(error instanceof Error ? error.message : "Could not fill this account.");
   } finally {
@@ -697,6 +705,40 @@ async function copyUsername(choice) {
   }
 }
 
+const WITHHELD_REASON = {
+  http: "This form would send your password without encryption",
+  text: "This password box shows what is typed",
+};
+
+/**
+ * Asks the frame's Nuvori content script to fill the login (fillTargets and setValue, the same
+ * path as the in-page list). Returns { filled, withheld, multiplePasswordFields, wrongOrigin }, or
+ * null when the frame has no Nuvori script to answer.
+ */
+async function fillThroughPage(frame, credential) {
+  const message = {
+    target: frame.frameId === 0 ? "nuvori-top" : "nuvori-frame", action: "popup_login", origin,
+    username: credential.username || "", password: credential.password || "",
+  };
+  let reply = null;
+  try {
+    reply = await chrome.tabs.sendMessage(tabId, message, frame.documentId ? { documentId: frame.documentId } : { frameId: frame.frameId });
+  } catch {
+    reply = null;
+  } finally {
+    message.password = "";
+  }
+  if (!reply || typeof reply !== "object" || typeof reply.status !== "string") return null;
+  return {
+    filled: reply.status === "ok" && reply.filled > 0,
+    withheld: typeof reply.withheld === "string" ? reply.withheld : "",
+    multiplePasswordFields: reply.multiplePasswordFields === true,
+    wrongOrigin: reply.wrongOrigin === true,
+  };
+}
+
+// The fallback for a page without Nuvori's content script. With `credentials` null it only checks
+// that the frame has one visible password field (every fill first asks each frame this way).
 function fillLoginForm(credentials, expectedOrigin) {
   if (location.origin !== expectedOrigin) return { filled: false, wrongOrigin: true };
   for (let current = window; current !== current.top; current = current.parent) {
@@ -730,22 +772,40 @@ function fillLoginForm(credentials, expectedOrigin) {
   if (!credentials) return { fillable: true };
 
   const form = password.form;
-  const fields = form ? inputs(form) : inputs(password.getRootNode());
-  const username = fields.find((input) =>
-    visible(input) && !input.disabled && !input.readOnly && input !== password &&
-    (input.autocomplete === "username" || input.type === "email")
-  ) || fields.find((input) =>
-    visible(input) && !input.disabled && !input.readOnly && input !== password &&
-    ["text", "email", "tel"].includes(input.type)
-  );
+  const candidate = (input) => visible(input) && !input.disabled && !input.readOnly && input !== password &&
+    ["text", "email", "tel"].includes(input.type);
+  // Only boxes before the password. Outside a form: the nearest block around the password with at
+  // most 3 such boxes, never a box in page chrome (a header search, a footer newsletter) that the
+  // password isn't in.
+  const before = (input) => Boolean(input.compareDocumentPosition(password) & 4); // DOCUMENT_POSITION_FOLLOWING
+  let fields = form ? inputs(form).filter((input) => candidate(input) && before(input)) : [];
+  if (!form) {
+    const chrome = "header, footer, nav, aside, search, [role=banner], [role=contentinfo], [role=navigation], [role=search], [role=complementary]";
+    const chromeOf = (node) => node.parentElement?.closest?.(chrome) || null;
+    for (let node = password.parentElement; node; node = node.parentElement) {
+      const found = inputs(node).filter((input) => candidate(input) && before(input) && chromeOf(input) === chromeOf(password));
+      if (found.length > 3) break;
+      if (found.length) { fields = found; break; }
+    }
+  }
+  // A box marked as the username or email, else the one right before the password.
+  const username = fields.find((input) => input.autocomplete === "username" || input.type === "email") || fields[fields.length - 1];
+  const action = form?.getAttribute("action");
+  let clear = false;
+  try { clear = Boolean(action && new URL(action, document.baseURI).protocol === "http:"); } catch { clear = false; }
 
+  // As the page's own script fills: the native setter, then input and change; nothing when the value is already there.
   const setValue = (input, value) => {
+    if (input.value === value) return;
     const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
     setter.call(input, value);
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-    input.dispatchEvent(new Event("change", { bubbles: true }));
+    input.dispatchEvent(typeof InputEvent === "function"
+      ? new InputEvent("input", { bubbles: true, composed: true, inputType: "insertReplacementText", data: value })
+      : new Event("input", { bubbles: true, composed: true }));
+    input.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
   };
   if (username && credentials.username) setValue(username, credentials.username);
+  if (clear) return username && credentials.username ? { filled: true, withheld: "http" } : { filled: false, withheld: "http" };
   setValue(password, credentials.password);
   password.focus();
   return { filled: true };

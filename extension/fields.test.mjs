@@ -406,3 +406,379 @@ test("detection: a travel search box is not an address part", () => {
   assert.equal(F.profileRoleOf(input("text", { name: "city" })), "city");
   assert.equal(F.profileRoleOf(input("text", { name: "checkout[shipping_address][zip]" })), "postalCode");
 });
+
+// ---------------------------------------------------------------------------
+// Detection fixes (autofill v2 review: F1-F22, FX-01-FX-14).
+
+test("password purposes count only on a password box: new-password on an address box is not a password (F1)", () => {
+  const email = input("email", { name: "email" }, "jane@example.com");
+  const address = input("text", { name: "address", autocomplete: "new-password" }, "12 Main St");
+  const city = input("text", { name: "city", autocomplete: "new-password" }, "Austin");
+  const form = [email, address, city];
+  assert.equal(F.roleOf(address), null);
+  assert.equal(F.roleOf(input("text", { name: "address", autocomplete: "current-password" })), null);
+  assert.equal(F.newPasswordFields(address, form), null, "no strong password on an address box");
+  assert.equal(F.pickCaptureFields(form), null, "the street is never saved as a password");
+  assert.equal(F.pickCaptureFields(form, () => true, { allowPasswordOnly: true }), null);
+  assert.equal(F.profileRoleOf(address), "address1", "its words still make it an address part");
+  assert.equal(F.profileRoleOf(city), "city");
+  // A revealed new password (WordPress's reset page: type=text, autocomplete=new-password) still counts.
+  assert.equal(F.roleOf(input("text", { name: "pass1", autocomplete: "new-password" })), "NEW_PASSWORD");
+  assert.equal(F.roleOf(input("text", { id: "f9", autocomplete: "new-password" }), () => "New password"), "NEW_PASSWORD");
+  assert.equal(F.roleOf(input("password", { autocomplete: "new-password" })), "NEW_PASSWORD");
+});
+
+test("a masked card security code is the card's code, never a sign-in password (F2, FX-03)", () => {
+  const number = input("text", { name: "cardNumber" }, "4111111111111111");
+  const expiry = input("text", { name: "expiry", placeholder: "MM/YY" }, "07/29");
+  const cvv = input("password", { name: "cvv", maxlength: "4" }, "123");
+  const form = [number, expiry, cvv];
+  assert.equal(F.roleOf(cvv), null);
+  assert.equal(F.suggestionKind(cvv, form), null, "no saved logins on the CVV");
+  assert.equal(F.pairFields(cvv, form).username, null, "the expiry box never gets an account name");
+  assert.equal(F.pickCaptureFields(form), null, "the security code is never saved as a password");
+  assert.equal(F.pickCaptureFields(form, () => true, { secret: (field) => field === cvv }), null, "even when it was a password box");
+  assert.equal(F.cardRoleOf(cvv), "cvv");
+  assert.equal(F.detailFields(form).card.cvv, cvv);
+  assert.equal(F.detailKind(cvv, form), "card");
+  assert.equal(F.cardRoleOf(input("password", { name: "password" })), null, "a password box is no other card part");
+  // "Security code" alone on a masked box: the card's code only beside a card number.
+  const holder = input("text", { name: "holder_name" }, "Jane Doe");
+  const security = input("password", { name: "security_code", maxlength: "4" }, "123");
+  const split = [1, 2, 3, 4].map((part) => input("tel", { name: `card_no_${part}`, maxlength: "4" }, "4111"));
+  const card = [...split, holder, security];
+  const labelOf = labels(new Map([[split[0], "Card number"], [holder, "Card holder"], [security, "Security code"]]));
+  assert.equal(F.suggestionKind(security, card, { labelOf }), null);
+  assert.equal(F.suggestionKind(holder, card, { labelOf }), null, "the card holder is never the account");
+  assert.equal(F.detailFields(card, { labelOf }).card.cvv, security);
+  assert.equal(F.detailKind(security, card, { labelOf }), "card");
+  const login = [input("text", { name: "user" }), input("password", { name: "security_code" })];
+  assert.equal(F.roleOf(login[1]), "PASSWORD", "without a card number a masked security code may be a sign-in password");
+});
+
+test("a second card-number box (loyalty, confirm, ID cards) never splits the payment number (F3)", () => {
+  const rewards = input("text", { name: "rewards" });
+  const number = input("text", { name: "cardnumber", autocomplete: "cc-number" });
+  const labelOf = labels(new Map([[rewards, "Rewards card number"], [number, "Card number"]]));
+  assert.deepEqual([...F.detailFields([rewards, number], { labelOf }).card.number], [number]);
+  const main = input("text", { name: "cardnumber" });
+  const confirm = input("text", { name: "cardnumber_confirm" }, "");
+  const twice = labels(new Map([[main, "Card number"], [confirm, "Confirm card number"]]));
+  assert.deepEqual([...F.detailFields([main, confirm], { labelOf: twice }).card.number], [main]);
+  // ...but the fill still puts the whole number in it: it is listed as the number's confirm box.
+  assert.deepEqual([...F.detailFields([main, confirm], { labelOf: twice }).card.confirm], [confirm]);
+  assert.deepEqual([...F.detailFields([main, input("text", { name: "cardnumber2" })]).card.confirm], [], "a second number box is no confirm box");
+  assert.deepEqual([...F.detailFields([confirm, main], { labelOf: twice }).card.confirm], [], "a confirm box counts only after the number");
+  for (const words of ["PAN card number", "Aadhaar card number", "Insurance card number", "Library card number",
+    "ID card number", "Membership card number", "Store card number", "Loyalty card number"]) {
+    assert.equal(F.cardRoleOf(input("text", { name: "f" }), () => words), null, words);
+  }
+  // Two number boxes apart, with no digit-group sizes: one number, the first.
+  const first = input("text", { name: "card_number" });
+  const other = input("text", { name: "card_number_2" });
+  const between = input("text", { name: "expiry" });
+  assert.deepEqual([...F.detailFields([first, between, other]).card.number], [first]);
+  // A real split number still splits: side by side, digit-group sized.
+  const groups = [1, 2, 3, 4].map((part) => input("tel", { name: `card_no_${part}`, maxlength: "4" }));
+  assert.equal(F.detailFields(groups).card.number.length, 4);
+  const amex = [4, 6, 5].map((size, part) => input("tel", { name: `ccnum${part}`, maxlength: String(size) }));
+  assert.equal(F.detailFields(amex).card.number.length, 3);
+});
+
+test("unknown autocomplete values are ignored, as browsers ignore them (F7)", () => {
+  for (const junk of ["nope", "chrome-off", "false", "disabled", "x7f3k", "new-off", "random-string"]) {
+    assert.equal(F.roleOf(input("text", { name: "username", autocomplete: junk })), "USERNAME", junk);
+    assert.equal(F.profileRoleOf(input("text", { name: "f" }), () => "Postal code"), "postalCode");
+    assert.equal(F.profileRoleOf(input("text", { name: "city", autocomplete: junk })), "city", junk);
+    assert.equal(F.cardRoleOf(input("text", { name: "cardnumber", autocomplete: junk })), "number", junk);
+  }
+  const user = input("text", { name: "username", autocomplete: "nope" });
+  const pass = input("password", { autocomplete: "nope" });
+  assert.equal(F.suggestionKind(user, [user, pass]), "username");
+  assert.equal(F.profileRoleOf(input("tel", { autocomplete: "fax tel" })), null, "a fax number is not the contact phone");
+  assert.equal(F.profileRoleOf(input("tel", { autocomplete: "work tel" })), "phone");
+  assert.equal(F.profileRoleOf(input("email", { autocomplete: "home email" })), "email");
+  assert.equal(F.profileRoleOf(input("text", { name: "email", autocomplete: "organization" })), null, "a real purpose still wins");
+});
+
+test("labels with accents and other scripts keep their letters (F8)", () => {
+  assert.equal(F.cardRoleOf(input("text", { name: "f1" }), () => "Número de tarjeta"), "number");
+  assert.equal(F.profileRoleOf(input("text", { name: "f1" }), () => "Teléfono"), "phone");
+  assert.equal(F.profileRoleOf(input("text", { name: "f1" }), () => "Straße"), "address1");
+  assert.equal(F.profileRoleOf(input("text", { name: "strasse" })), "address1");
+  // A label in another script is read (nothing here knows its words yet) and never matches English words by accident.
+  for (const label of ["メールアドレス", "用户名", "ईमेल", "Номер телефона"]) {
+    assert.equal(F.roleOf(input("text", { name: "f1" }), () => label), null, label);
+    assert.equal(F.profileRoleOf(input("text", { name: "f1" }), () => label), null, label);
+  }
+});
+
+test("confirm and current passwords by more names and by their labels (F9)", () => {
+  for (const name of ["cpassword", "repassword", "re_password", "password_check", "pwCheck", "pass_conf", "re_pwd"]) {
+    const form = [input("email"), input("password", { name: "password" }), input("password", { name })];
+    assert.equal(F.classifyForm(form)?.kind, "register", name);
+  }
+  const [current, fresh, again] = ["pw0", "pw1", "pw2"].map((name) => input("password", { name }));
+  const byLabel = labels(new Map([[current, "Current password"], [fresh, "New password"], [again, "Confirm new password"]]));
+  const change = F.classifyForm([current, fresh, again], { labelOf: byLabel });
+  assert.equal(change.kind, "change");
+  assert.equal(change.password, current);
+  const [a, b] = ["pa", "pb"].map((name) => input("password", { name }));
+  const confirmLabels = labels(new Map([[a, "Password"], [b, "Repeat password"]]));
+  assert.equal(F.classifyForm([input("email"), a, b], { labelOf: confirmLabels }).kind, "register");
+  assert.equal(F.classifyForm([input("email"), a, b]), null, "without the labels the shape is unknown");
+  assert.equal(F.classifyForm([a], { labelOf: () => "Confirmar contraseña" }).kind, "login", "a lone box asking again is a sign-in");
+  assert.equal(F.classifyForm([a], { labelOf: () => "Create a password" }).kind, "register");
+  assert.equal(F.classifyForm([a], { labelOf: () => "Enter your password again to continue" }).kind, "login", "a re-sign-in page");
+  assert.equal(F.classifyForm([input("email"), input("password", { name: "checkout_password" })]).kind, "login", "\"check\" only beside a password word");
+});
+
+test("a card security code is never a one-time code; gate and door codes are none either (F13, FX-08)", () => {
+  const number = input("text", { name: "cardNumber" });
+  const expiry = input("text", { name: "expiry" });
+  const security = input("text", { name: "securityCode" });
+  const form = [number, expiry, security];
+  assert.equal(F.detailKind(security, form, { labelOf: labels(new Map([[security, "Security code"]])) }), "card");
+  assert.equal(F.detailKind(security, [security]), "code-weak", "alone it can still be a sign-in code");
+  const gate = input("text", { name: "addr-details-gate-code" });
+  assert.equal(F.isCodeField(gate, () => "Security code (gate code)"), false);
+  assert.equal(F.isCodeField(input("text", { name: "f" }), () => "Door security code"), false);
+  // Microsoft's "otc" box, and a texted code by its wording.
+  assert.equal(F.isCodeField(input("tel", { name: "otc", id: "idTxtBx_SAOTCC_OTC", placeholder: "Code" })), true);
+  assert.equal(F.isCodeField(input("text", { name: "code" }), () => "Enter the code we texted you"), true);
+  assert.equal(F.isCodeField(input("text", { name: "code" }), () => "Enter the code we sent to your email"), true);
+  assert.equal(F.isCodeField(input("text", { name: "promo_code" }), () => "Enter the code you received"), false, "a promo box stays one");
+});
+
+test("a masked SSN or tax ID is never a sign-in password (F18)", () => {
+  const name = input("text", { name: "name" }, "Jane Doe");
+  for (const attrs of [{ name: "ssn" }, { name: "tax_id" }, { name: "f2", placeholder: "Social Security number" }, { name: "national_id" }]) {
+    const ssn = input("password", attrs, "123456789");
+    assert.equal(F.roleOf(ssn), null, JSON.stringify(attrs));
+    assert.equal(F.pickCaptureFields([name, ssn], () => true, { allowPasswordOnly: true }), null, JSON.stringify(attrs));
+    assert.equal(F.pickCaptureFields([name, ssn], () => true, { allowPasswordOnly: true, secret: (field) => field === ssn }), null, "still none once shown");
+  }
+  const masked = input("password", { name: "f3" }, "123-45-6789");
+  assert.equal(F.pickCaptureFields([name, masked], () => true, { allowPasswordOnly: true }), null, "a number shaped like an SSN");
+  const real = input("password", { name: "password" }, "correct horse");
+  assert.deepEqual({ ...F.pickCaptureFields([name, real], () => true, { allowPasswordOnly: true }) }, { username: "", password: "correct horse", kind: "login" });
+  assert.equal(F.roleOf(input("password", { name: "businessname_pw" })), "PASSWORD", "\"ssn\" only as a word");
+});
+
+test("an aside in a label doesn't hide the field or change its part (F19)", () => {
+  const cases = [["phone", "Phone (we may message you about your delivery)", "phone"], ["mobile", "Mobile number - we will text you a code", "phone"],
+    ["contact", "Email (for order updates and our newsletter)", "email"], ["address", "Address (we can't ship to PO boxes; search by postcode)", "address1"]];
+  for (const [name, label, role] of cases) assert.equal(F.profileRoleOf(input("text", { name }), () => label), role, label);
+  assert.equal(F.profileRoleOf(input("text", { name: "nl" }), () => "Newsletter email"), null, "the label's own words still count");
+  assert.equal(F.profileRoleOf(input("text", { name: "newsletter_email" }), () => "Email (optional)"), null, "and so do the name's");
+});
+
+test("a text box whose whole label is Email is an account box, like type=email (F21)", () => {
+  const box = input("text", { name: "j_id0:f:t1" });
+  assert.equal(F.roleOf(box, () => "Email"), "USERNAME");
+  assert.equal(F.suggestionKind(box, [box], { labelOf: () => "E-mail" }), "username-step");
+  assert.equal(F.roleOf(box, () => "Email preferences"), null, "only the whole label");
+  assert.equal(F.pickUsernameStep([input("text", { name: "j_id0" }, "jane@example.com")], () => true, { labelOf: () => "Email" }), "jane@example.com");
+});
+
+test("split code boxes without maxlength: numeric boxes that say digit or are tiny (F22)", () => {
+  const numbers = Array.from({ length: 6 }, (_, index) => input("number", { inputmode: "numeric", "aria-label": `Digit ${index + 1}` }));
+  assert.equal(F.codeBoxes(numbers[0], numbers).length, 6);
+  assert.equal(F.detailKind(numbers[3], numbers), "code-weak");
+  const tiny = Array.from({ length: 4 }, () => input("tel", { inputmode: "numeric", size: "1" }));
+  assert.equal(F.codeBoxes(tiny[1], tiny).length, 4);
+  const plain = Array.from({ length: 6 }, () => input("text", {}));
+  assert.equal(F.codeBoxes(plain[0], plain).length, 0, "plain text boxes are no code");
+  const wide = Array.from({ length: 4 }, () => input("tel", { inputmode: "numeric", maxlength: "4" }));
+  assert.equal(F.codeBoxes(wide[0], wide).length, 0, "digit groups of a card are no code");
+});
+
+test("shipping, Rails names, date of birth, remember-me boxes and small word gaps (FX-01, FX-02, FX-04, FX-09, FX-14)", () => {
+  assert.equal(F.profileRoleOf(input("text", { name: "shipping[street]" })), "address1");
+  assert.equal(F.profileRoleOf(input("text", { name: "shipping_address" })), "address1");
+  assert.equal(F.profileRoleOf(input("text", { id: "order_ship_address_attributes_address1" })), "address1");
+  assert.equal(F.profileRoleOf(input("text", { name: "ip_address" })), null);
+  assert.equal(F.profileRoleOf(input("text", { name: "address_instructions" })), null, "delivery instructions are no street");
+  assert.equal(F.profileRoleOf(input("text", { name: "user[first_name]" })), "given");
+  assert.equal(F.profileRoleOf(input("text", { name: "user[last_name]" })), "family");
+  assert.equal(F.profileRoleOf(input("text", { name: "user_signup[country]" })), "country");
+  assert.equal(F.profileRoleOf(input("text", { name: "username" })), null);
+  assert.equal(F.profileRoleOf(input("text", { name: "houseNameNumber" })), "unit");
+  assert.equal(F.profileRoleOf(input("text", { name: "street[2]" }), () => "Street Address: Line 3"), "unit");
+  assert.equal(F.profileRoleOf(input("text", { name: "addressFinder", placeholder: "Start typing a postcode or address" }), () => "Find your address"), null);
+  // A date of birth before the card never takes the card's expiry.
+  const birthYear = select({ name: "birth_year", "aria-label": "Year" }, [["", "Year"], ["1990", "1990"]]);
+  const number = input("text", { name: "cardnumber", autocomplete: "cc-number" });
+  const month = select({ name: "month", "aria-label": "Month" }, [["", "MM"], ["07", "07"]]);
+  const year = select({ name: "year", "aria-label": "Year" }, [["", "YYYY"], ["2029", "2029"]]);
+  const { card } = F.detailFields([input("email"), birthYear, number, month, year]);
+  assert.deepEqual([card.expMonth, card.expYear], [month, year]);
+  // BofA: a "Save Online ID" checkbox between the account box and the password.
+  const online = input("text", { name: "onlineId1" });
+  const save = input("checkbox", { name: "saveMyID" });
+  const passcode = input("password", { name: "passcode1" });
+  assert.equal(F.pairFields(passcode, [online, save, passcode]).username, online);
+});
+
+test("formless page: one account box after the password is never its username (F5)", () => {
+  const pass = input("password", { name: "password" });
+  const newsletter = input("email", { name: "email", placeholder: "Subscribe" });
+  assert.equal(F.pairFields(pass, [pass, newsletter], { groupOf: () => null }).username, null);
+  const form = {};
+  const inForm = [input("password", { form }), input("email", { form })];
+  assert.equal(F.pairFields(inForm[0], inForm).username, inForm[1], "inside a real form it still pairs");
+});
+
+test("the commonest fields in Spanish, French, German, Portuguese and Italian", () => {
+  const roleBy = (label, type = "text") => {
+    const field = input(type, { name: "f1" });
+    const labelOf = () => label;
+    return F.roleOf(field, labelOf) === "USERNAME" ? "USERNAME" : F.cardRoleOf(field, labelOf) || F.profileRoleOf(field, labelOf);
+  };
+  const cases = {
+    USERNAME: ["Usuario", "Nombre de usuario", "Identifiant", "Nom d'utilisateur", "Benutzername", "Nome de usuário", "Utilizador", "Nome utente",
+      "Correo electrónico", "Courriel", "Adresse e-mail", "E-Mail-Adresse", "Posta elettronica"],
+    phone: ["Teléfono", "Número de móvil", "Téléphone", "Telefonnummer", "Handynummer", "Telefone", "Celular", "Telefono", "Cellulare"],
+    postalCode: ["Código postal", "Code postal", "Postleitzahl", "PLZ", "CEP", "CAP", "Codice postale"],
+    city: ["Ciudad", "Localidad", "Ville", "Stadt", "Ort", "Cidade", "Città", "Comune"],
+    address1: ["Dirección", "Calle", "Adresse", "Rue", "Straße", "Endereço", "Logradouro", "Indirizzo"],
+    number: ["Número de tarjeta", "Numéro de carte", "Kartennummer", "Número do cartão", "Numero della carta"],
+    exp: ["Fecha de vencimiento", "Fecha de caducidad", "Date d'expiration", "Ablaufdatum", "Gültig bis", "Validade", "Data di scadenza"],
+    cvv: ["Cryptogramme visuel", "Kartenprüfnummer", "CVV", "Código CVC"],
+  };
+  for (const [role, words] of Object.entries(cases)) for (const words1 of words) assert.equal(roleBy(words1), role, words1);
+  // A password box's words in these languages never make it an account box.
+  for (const words of ["Contraseña", "Mot de passe", "Passwort", "Kennwort", "Senha"]) assert.equal(F.isUsernameField(input("text", { name: "f" }), () => words), false, words);
+  // "Security code" in these languages counts beside a card number.
+  const number = input("text", { name: "kartennummer" });
+  const code = input("text", { name: "f2" });
+  assert.equal(F.detailFields([number, code], { labelOf: (node) => (node === code ? "Código de seguridad" : "") }).card.cvv, code);
+  // Accented words that only look alike stay apart.
+  assert.equal(roleBy("Estado civil"), null, "marital status is no region");
+  assert.equal(roleBy("Best time to call evenings"), null);
+});
+
+// ---------------------------------------------------------------------------
+// Fitting values to fields (fill)
+
+const profilesContext = vm.createContext({ URL, Intl });
+vm.runInContext(readFileSync(new URL("./profiles.js", import.meta.url), "utf8"), profilesContext);
+const keyOf = profilesContext.NuvoriProfiles.keyOf;
+const selectOf = (options, attrs = {}) => {
+  const node = input("select-one", attrs);
+  node.options = options.map(([value, text]) => ({ value, text }));
+  return node;
+};
+
+test("expiry text takes the shape the field asks for: MM/YY, MMYY, MM/YYYY, MMYYYY, MM / YY and type=month", () => {
+  const cases = [
+    [{}, "07/28"],
+    [{ placeholder: "MM/YY" }, "07/28"],
+    [{ placeholder: "MM / YY", maxlength: "7" }, "07 / 28"],
+    [{ placeholder: "MMYY" }, "0728"],
+    [{ maxlength: "4" }, "0728"],
+    [{ maxlength: "5" }, "07/28"],
+    [{ maxlength: "6" }, "072028"],
+    [{ maxlength: "6", placeholder: "MMYYYY" }, "072028"],
+    [{ maxlength: "7" }, "07/2028"],
+    [{ placeholder: "MM/YYYY" }, "07/2028"],
+    [{ placeholder: "MM/YYYY", maxlength: "5" }, "07/28"],
+    [{ maxlength: "3" }, ""],
+  ];
+  for (const [attrs, expected] of cases) assert.equal(F.expiryText(input("text", attrs), "07/28"), expected, JSON.stringify(attrs));
+  assert.equal(F.expiryText(input("month"), "07/28"), "2028-07");
+});
+
+test("month options are read by name, by the number the text starts with, then by value; a 0-11 list gets one less", () => {
+  const names = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const zeroBased = selectOf([["", "Month"], ...names.map((name, index) => [String(index), name])]);
+  assert.equal(F.monthOption(zeroBased, "07"), "6");
+  const numberedText = selectOf([["", "Month"], ["m7", "07 (Jul)"], ["m8", "08 (Aug)"]]);
+  assert.equal(F.monthOption(numberedText, "07"), "m7");
+  const plain = selectOf([["", "MM"], ...Array.from({ length: 12 }, (_, index) => { const mm = String(index + 1).padStart(2, "0"); return [mm, mm]; })]);
+  assert.equal(F.monthOption(plain, "07"), "07");
+  const zeroBasedNumbers = selectOf([["", "Month"], ...names.map((_, index) => [String(index), String(index + 1)])]);
+  assert.equal(F.monthOption(zeroBasedNumbers, "07"), "6", "the text 7 is July even when its value is 6");
+  assert.equal(F.monthOption(selectOf([["9", "Sept"]]), "09"), "9");
+  assert.equal(F.monthOption(selectOf([["", "Month"]]), "07"), null);
+});
+
+test("an expiry year text field gets YY when it is 2 long or asks for YY, else YYYY", () => {
+  assert.equal(F.yearText(input("text", { maxlength: "2" }), "28"), "28");
+  assert.equal(F.yearText(input("text", { placeholder: "YY" }), "28"), "28");
+  assert.equal(F.yearText(input("text", {}), "28", () => "Year (YY)"), "28");
+  assert.equal(F.yearText(input("text", { placeholder: "YYYY" }), "28"), "2028");
+  assert.equal(F.yearText(input("text", {}), "28"), "2028");
+  assert.equal(F.yearText(input("text", { maxlength: "3" }), "28"), "");
+});
+
+test("country and state options match by name or code through the address keys, only when one option fits", () => {
+  const countries = selectOf([["", "Choose"], ["CA", "Canada"], ["US", "United States of America"]]);
+  assert.equal(F.matchOption(countries, "country", "United States", keyOf), "US");
+  assert.equal(F.matchOption(selectOf([["", "Choose"], ["USA", "USA"]]), "country", "US", keyOf), "USA");
+  assert.equal(F.matchOption(selectOf([["", "Choose"], ["43", "Texas"], ["44", "Utah"]]), "state", "TX", keyOf), "43");
+  assert.equal(F.matchOption(selectOf([["", "Choose"], ["TX", "Texas"]]), "state", "Texas", keyOf), "TX");
+  assert.equal(F.matchOption(selectOf([["1", "Texas"], ["2", "TEXAS"]]), "state", "TX", keyOf), null, "two options fit: none is chosen");
+  assert.equal(F.matchOption(countries, "city", "Canada", keyOf), "CA", "an exact match works for any part");
+  assert.equal(F.matchOption(selectOf([["x", "Austin"]]), "city", "austin tx", keyOf), null);
+});
+
+test("phone and postcode values are fitted to the field, and a value that can't fit is refused", () => {
+  assert.equal(F.fitValue(input("tel", { maxlength: "10" }), "phone", "+1 (512) 555-0100"), "5125550100");
+  assert.equal(F.fitValue(input("number"), "phone", "+1 (512) 555-0100"), "5125550100");
+  assert.equal(F.fitValue(input("tel"), "phone", "+1 (512) 555-0100"), "+1 (512) 555-0100", "a field that holds it keeps the format");
+  assert.equal(F.fitValue(input("tel", { maxlength: "8" }), "phone", "+1 (512) 555-0100"), null);
+  assert.equal(F.fitValue(input("text", { maxlength: "5" }), "postalCode", "78701-1234"), "78701");
+  assert.equal(F.fitValue(input("text", { maxlength: "9" }), "postalCode", "78701-1234"), "787011234");
+  assert.equal(F.fitValue(input("number"), "postalCode", "78701-1234"), "78701");
+  assert.equal(F.fitValue(input("text", { maxlength: "7" }), "postalCode", "SW1A 1AA"), "SW1A1AA");
+  assert.equal(F.fitValue(input("text", { maxlength: "5" }), "postalCode", "SW1A 1AA"), null);
+  assert.equal(F.fitValue(input("number"), "city", "Austin"), null, "never a word in type=number");
+  assert.equal(F.fitValue(input("text", { maxlength: "4" }), "city", "Austin"), null, "never longer than maxlength");
+  assert.equal(F.fitValue(input("text"), "city", "Austin"), "Austin");
+});
+
+test("split boxes take a value when their lengths add up, and stop at a box for another part", () => {
+  const first = input("tel", { maxlength: "3", name: "phone1" });
+  const second = input("tel", { maxlength: "3", name: "phone2" });
+  const third = input("tel", { maxlength: "4", name: "phone3" });
+  const zip = input("text", { maxlength: "5", name: "zip" });
+  assert.deepEqual([...F.splitBoxes(first, [first, second, third, zip], 10, "phone")].map((box) => box.getAttribute("name")), ["phone1", "phone2", "phone3"]);
+  assert.deepEqual([...F.splitDigits("5125550100", [3, 3, 4])], ["512", "555", "0100"]);
+  assert.equal(F.splitDigits("512555010", [3, 3, 4]), null);
+  const zip5 = input("text", { maxlength: "5", autocomplete: "postal-code" });
+  const tel4 = input("tel", { maxlength: "4" });
+  assert.equal(F.splitBoxes(zip5, [zip5, tel4], 9, "postalCode").length, 0, "a phone box is not the ZIP's +4");
+  const plus4 = input("text", { maxlength: "4" });
+  assert.equal(F.splitBoxes(zip5, [zip5, plus4], 9, "postalCode").length, 2);
+});
+
+test("autocomplete sections, cardholder name parts and confirm boxes are told apart", () => {
+  assert.equal(F.sectionToken(input("text", { autocomplete: "billing address-line1" })), "billing");
+  assert.equal(F.sectionToken(input("text", { autocomplete: "section-a shipping postal-code" })), "section-a shipping");
+  assert.equal(F.sectionToken(input("text", { autocomplete: "postal-code" })), "");
+  assert.equal(F.cardNamePart(input("text", { autocomplete: "cc-given-name" })), "given");
+  assert.equal(F.cardNamePart(input("text", { autocomplete: "cc-family-name" })), "family");
+  assert.equal(F.cardNamePart(input("text", { autocomplete: "cc-name" })), "");
+  assert.equal(F.isConfirmField(input("text", { name: "card_number_confirm" })), true);
+  assert.equal(F.isConfirmField(input("text", {}), () => "Re-enter card number"), true);
+  assert.equal(F.isConfirmField(input("text", { name: "cardnumber" })), false);
+});
+
+test("a month picker is the card's expiry by cc-exp or its words, never a birth month", () => {
+  assert.equal(F.cardRoleOf(input("month", { autocomplete: "cc-exp" })), "exp");
+  assert.equal(F.cardRoleOf(input("month", { name: "card_expiry" })), "exp");
+  assert.equal(F.cardRoleOf(input("month", { name: "birth_month" })), null);
+  assert.equal(F.cardRoleOf(input("month", { autocomplete: "bday" })), null);
+  const number = input("text", { autocomplete: "cc-number" }, "4111111111111111");
+  const exp = input("month", { autocomplete: "cc-exp" }, "2029-07");
+  assert.equal(F.pickCardCapture([number, exp]).expiry, "07/29");
+});
+
+test("an address form's Confirm email box is listed after the email, a second plain email is not", () => {
+  const email = input("email", { name: "email" });
+  const again = input("email", { name: "email_confirmation" });
+  const other = input("email", { name: "work_email" });
+  assert.deepEqual([...F.detailFields([input("text", { autocomplete: "name" }), email, again, other]).emailConfirm], [again]);
+  assert.deepEqual([...F.detailFields([again, email]).emailConfirm], [], "only after the email box");
+});

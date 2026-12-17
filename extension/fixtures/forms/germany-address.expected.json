@@ -1,0 +1,21 @@
+{
+ "source": "Typical German shop checkout without autocomplete hints: German names and labels (Vorname, Nachname, Stra\u00dfe, Hausnummer, PLZ, Ort, Land, Telefon)",
+ "provenance": "synthetic",
+ "url": "https://shop.example.de/kasse",
+ "note": "Hausnummer is a separate box in DE; filling it with the unit part is lenient (the house number usually sits in address1).",
+ "fields": {
+  "#anrede": null,
+  "#vorname": "given",
+  "#nachname": "family",
+  "#firma": null,
+  "#strasse": "address1",
+  "#hausnummer": "unit",
+  "#adresszusatz": "address2",
+  "#plz": "postalCode",
+  "#ort": "city",
+  "#land": "country",
+  "#telefon": "phone",
+  "#email": "email",
+  "#geburtsdatum": null
+ }
+}

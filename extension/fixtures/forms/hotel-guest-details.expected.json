@@ -1,0 +1,16 @@
+{
+ "source": "Hotel booking guest-details step (Booking.com style): first/last name, email, confirm email, phone with country, special requests, arrival time",
+ "provenance": "synthetic",
+ "url": "https://secure.hotels.example.com/book",
+ "note": "Confirm email should get the same email.",
+ "fields": {
+  "#firstname": "given",
+  "#lastname": "family",
+  "#email": "email",
+  "#email_confirm": "email",
+  "#cc1": "country",
+  "#phone": "phone",
+  "#remarks": null,
+  "#checkin_eta_hour": null
+ }
+}

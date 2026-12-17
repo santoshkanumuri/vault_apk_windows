@@ -1,0 +1,12 @@
+{
+ "source": "news.ycombinator.com/login: login and create-account forms on one page, table layout, labels as table text",
+ "provenance": "reconstructed",
+ "url": "https://news.ycombinator.com/login",
+ "note": "The second form creates an account; its only signals are the heading, a hidden creating=t and the button text.",
+ "fields": {
+  "form:nth-of-type(1) input[name=acct]": "USERNAME",
+  "form:nth-of-type(1) input[name=pw]": "PASSWORD",
+  "form:nth-of-type(2) input[name=acct]": null,
+  "form:nth-of-type(2) input[name=pw]": "NEW_PASSWORD"
+ }
+}

@@ -1,0 +1,13 @@
+{
+ "source": "Stripe Payment Element (one iframe: card number, expiry, CVC, country select, ZIP; current markup ids Field-numberInput etc.)",
+ "provenance": "reconstructed",
+ "url": "https://shop.example/pay",
+ "note": "",
+ "fields": {
+  "frame:pe #Field-numberInput": "card.number",
+  "frame:pe #Field-expiryInput": "card.exp",
+  "frame:pe #Field-cvcInput": "card.cvv",
+  "frame:pe #Field-countryInput": "country",
+  "frame:pe #Field-postalCodeInput": "postalCode"
+ }
+}

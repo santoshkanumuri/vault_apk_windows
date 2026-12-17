@@ -1,0 +1,13 @@
+<!doctype html>
+<!-- rails-address-form: synthetic. Rails address form with nested names (order[shipping_address_attributes][...]) and labels. Solidus/Spree naming; address1 has no autocomplete and its name holds "ship". -->
+<html><body>
+<form action="/checkout/update/address" method="post" id="checkout_form_address">
+<label for="order_ship_address_attributes_firstname">First Name</label><input type="text" name="order[ship_address_attributes][firstname]" id="order_ship_address_attributes_firstname" autocomplete="shipping given-name">
+<label for="order_ship_address_attributes_lastname">Last Name</label><input type="text" name="order[ship_address_attributes][lastname]" id="order_ship_address_attributes_lastname" autocomplete="shipping family-name">
+<label for="order_ship_address_attributes_address1">Street Address</label><input type="text" name="order[ship_address_attributes][address1]" id="order_ship_address_attributes_address1">
+<label for="order_ship_address_attributes_address2">Street Address (cont'd)</label><input type="text" name="order[ship_address_attributes][address2]" id="order_ship_address_attributes_address2">
+<label for="order_ship_address_attributes_city">City</label><input type="text" name="order[ship_address_attributes][city]" id="order_ship_address_attributes_city">
+<label for="order_ship_address_attributes_zipcode">Zip Code</label><input type="text" name="order[ship_address_attributes][zipcode]" id="order_ship_address_attributes_zipcode">
+<label for="order_ship_address_attributes_phone">Phone</label><input type="tel" name="order[ship_address_attributes][phone]" id="order_ship_address_attributes_phone">
+<input type="submit" value="Save and Continue"></form>
+</body></html>

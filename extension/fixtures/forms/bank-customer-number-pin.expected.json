@@ -1,0 +1,10 @@
+{
+ "source": "Bank sign-in with a customer number and a 6-digit numeric PIN (UK bank style), plus a \"Remember me\" box",
+ "provenance": "synthetic",
+ "url": "https://bank.example.co.uk/login",
+ "note": "",
+ "fields": {
+  "#custno": "USERNAME",
+  "#pin": "PASSWORD"
+ }
+}

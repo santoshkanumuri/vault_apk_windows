@@ -1,0 +1,13 @@
+{
+ "source": "Stripe.js Card Element (one iframe holding number, expiry, CVC and ZIP; markup as served inside the __privateStripeFrame)",
+ "provenance": "reconstructed",
+ "url": "https://shop.example/pay",
+ "note": "The cardholder name is on the merchant page, the rest in Stripe\u2019s frame.",
+ "fields": {
+  "#cardholder-name": "card.name",
+  "frame:card input[name=cardnumber]": "card.number",
+  "frame:card input[name=exp-date]": "card.exp",
+  "frame:card input[name=cvc]": "card.cvv",
+  "frame:card input[name=postal]": "postalCode"
+ }
+}

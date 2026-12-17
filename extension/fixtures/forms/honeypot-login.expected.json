@@ -1,0 +1,13 @@
+{
+ "source": "Login form with honeypot boxes (opacity 0, off-page, zero-size clip) named like account fields",
+ "provenance": "synthetic",
+ "url": "https://forum.example.com/login",
+ "note": "The clip-rect box is only approximated by the harness (no layout in jsdom).",
+ "fields": {
+  "input[name=email]": null,
+  "#website": null,
+  "#user": "USERNAME",
+  "#pw": "PASSWORD",
+  "input[name=password_confirm]": null
+ }
+}

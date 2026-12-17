@@ -1,0 +1,15 @@
+<!doctype html>
+<!-- split-card-4x4: synthetic. Card number split into four 4-digit boxes (common on JP/KR/older EU payment pages), expiry selects, CVV.  -->
+<html><body>
+<form id="cardForm" method="post">
+<fieldset><legend>Card number</legend>
+<input type="tel" name="card_no_1" maxlength="4" size="4" inputmode="numeric" aria-label="Card number, digits 1 to 4" autocomplete="off">
+<input type="tel" name="card_no_2" maxlength="4" size="4" inputmode="numeric" aria-label="Card number, digits 5 to 8" autocomplete="off">
+<input type="tel" name="card_no_3" maxlength="4" size="4" inputmode="numeric" aria-label="Card number, digits 9 to 12" autocomplete="off">
+<input type="tel" name="card_no_4" maxlength="4" size="4" inputmode="numeric" aria-label="Card number, digits 13 to 16" autocomplete="off"></fieldset>
+<label for="exp_m">Expiry month</label><select name="exp_month" id="exp_m"><option value="">--</option><option value="01">01</option><option value="07">07</option><option value="12">12</option></select>
+<label for="exp_y">Expiry year</label><select name="exp_year" id="exp_y"><option value="">--</option><option value="2027">2027</option><option value="2029">2029</option></select>
+<label for="holder">Card holder</label><input type="text" name="holder_name" id="holder">
+<label for="sec">Security code</label><input type="password" name="security_code" id="sec" maxlength="4" inputmode="numeric">
+<button type="submit">Pay</button></form>
+</body></html>

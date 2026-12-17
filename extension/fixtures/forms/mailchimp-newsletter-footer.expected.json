@@ -1,0 +1,10 @@
+{
+ "source": "Mailchimp embedded signup form (mc-embedded-subscribe-form, EMAIL/FNAME, offscreen honeypot) in a site footer",
+ "provenance": "reconstructed",
+ "url": "https://blog.example/",
+ "note": "A lone newsletter email: nothing should pop up unasked.",
+ "fields": {
+  "#mce-EMAIL": null,
+  "input[name=b_x_y]": null
+ }
+}

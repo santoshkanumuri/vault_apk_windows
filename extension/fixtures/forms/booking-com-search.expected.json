@@ -1,0 +1,9 @@
+{
+ "source": "booking.com home search box: rendered labels read 2026-12-17 (\"Search in your own words\", dates button, occupancy button); input attributes from its public markup",
+ "provenance": "rendered+reconstructed",
+ "url": "https://www.booking.com/",
+ "note": "",
+ "fields": {
+  "input[name=ss]": null
+ }
+}

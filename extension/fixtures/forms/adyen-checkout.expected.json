@@ -1,0 +1,12 @@
+{
+ "source": "Adyen Web Drop-in card component: secured-field iframes (encryptedCardNumber, encryptedExpiryDate, encryptedSecurityCode) + holder name on the merchant page",
+ "provenance": "reconstructed",
+ "url": "https://shop.example/pay",
+ "note": "",
+ "fields": {
+  "frame:num input": "card.number",
+  "frame:exp input": "card.exp",
+  "frame:cvc input": "card.cvv",
+  "#adyen-checkout-holderName-1": "card.name"
+ }
+}

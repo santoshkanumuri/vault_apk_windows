@@ -1,0 +1,10 @@
+{
+ "source": "paypal.com/signin (split login, email first; password row present but hidden): public markup",
+ "provenance": "reconstructed",
+ "url": "https://www.paypal.com/signin",
+ "note": "",
+ "fields": {
+  "#email": "USERNAME",
+  "#password": null
+ }
+}

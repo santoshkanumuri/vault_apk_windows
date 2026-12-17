@@ -1,0 +1,10 @@
+{
+ "source": "Web-component login: the username and the password each in their own open shadow root, the submit button in a third; no <form>",
+ "provenance": "synthetic",
+ "url": "https://app.example.com/login",
+ "note": "",
+ "fields": {
+  "input[name=username]": "USERNAME",
+  "input[name=password]": "PASSWORD"
+ }
+}

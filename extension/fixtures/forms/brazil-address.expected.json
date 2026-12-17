@@ -1,0 +1,19 @@
+{
+ "source": "Typical Brazilian checkout: CEP with mask, Endere\u00e7o, N\u00famero, Complemento, Bairro, Cidade, Estado (UF), CPF, Celular, Data de nascimento",
+ "provenance": "synthetic",
+ "url": "https://loja.example.com.br/checkout",
+ "note": "CPF is a national tax ID: it must never be filled from an address.",
+ "fields": {
+  "#nome": "name",
+  "#cpf": null,
+  "#nascimento": null,
+  "#celular": "phone",
+  "#cep": "postalCode",
+  "#endereco": "address1",
+  "#numero": "unit",
+  "#complemento": "address2",
+  "#bairro": null,
+  "#cidade": "city",
+  "#estado": "state"
+ }
+}

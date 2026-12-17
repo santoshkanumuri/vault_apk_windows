@@ -1,0 +1,12 @@
+<!doctype html>
+<!-- rails-devise-signup: synthetic. Rails/Devise sign-up with nested names user[first_name], user[last_name], user[email], user[phone], user[password], user[password_confirmation].  -->
+<html><body>
+<form class="new_user" id="new_user" action="/users" accept-charset="UTF-8" method="post"><input type="hidden" name="authenticity_token" value="x">
+<label for="user_first_name">First name</label><input autofocus="autofocus" type="text" name="user[first_name]" id="user_first_name">
+<label for="user_last_name">Last name</label><input type="text" name="user[last_name]" id="user_last_name">
+<label for="user_email">Email</label><input autocomplete="email" type="email" value="" name="user[email]" id="user_email">
+<label for="user_phone">Phone</label><input type="tel" name="user[phone]" id="user_phone">
+<label for="user_password">Password</label><em>(6 characters minimum)</em><input autocomplete="new-password" type="password" name="user[password]" id="user_password">
+<label for="user_password_confirmation">Password confirmation</label><input autocomplete="new-password" type="password" name="user[password_confirmation]" id="user_password_confirmation">
+<input type="submit" name="commit" value="Sign up"></form>
+</body></html>

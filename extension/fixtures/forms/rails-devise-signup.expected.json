@@ -1,0 +1,14 @@
+{
+ "source": "Rails/Devise sign-up with nested names user[first_name], user[last_name], user[email], user[phone], user[password], user[password_confirmation]",
+ "provenance": "synthetic",
+ "url": "https://app.example.com/users/sign_up",
+ "note": "",
+ "fields": {
+  "#user_first_name": "given",
+  "#user_last_name": "family",
+  "#user_email": "email",
+  "#user_phone": "phone",
+  "#user_password": "NEW_PASSWORD",
+  "#user_password_confirmation": "NEW_PASSWORD"
+ }
+}

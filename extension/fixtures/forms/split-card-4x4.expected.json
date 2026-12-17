@@ -1,0 +1,16 @@
+{
+ "source": "Card number split into four 4-digit boxes (common on JP/KR/older EU payment pages), expiry selects, CVV",
+ "provenance": "synthetic",
+ "url": "https://pay.example.jp/card",
+ "note": "",
+ "fields": {
+  "input[name=card_no_1]": "card.number",
+  "input[name=card_no_2]": "card.number",
+  "input[name=card_no_3]": "card.number",
+  "input[name=card_no_4]": "card.number",
+  "#exp_m": "card.expMonth",
+  "#exp_y": "card.expYear",
+  "#holder": "card.name",
+  "#sec": "card.cvv"
+ }
+}

@@ -1,0 +1,13 @@
+<!doctype html>
+<!-- car-rental-search: synthetic. Car-rental search (Hertz/Enterprise style): Pick-up location, Return to a different location, dates, driver age, country of residence.  -->
+<html><body>
+<form id="reservationWidget" action="/reservation" method="post">
+<label for="pickupLocationTextBox">Pick-up Location</label><input type="text" id="pickupLocationTextBox" name="pickupLocation" placeholder="Enter a city, ZIP code or airport" autocomplete="off" role="combobox">
+<input type="checkbox" id="sameLocation" checked><label for="sameLocation">Return to same location</label>
+<label for="dropoffLocationTextBox" style="display:none">Return Location</label><input type="text" id="dropoffLocationTextBox" name="dropoffLocation" style="display:none">
+<label for="pickupDate">Pick-up Date</label><input type="text" id="pickupDate" name="pickupDate" readonly>
+<label for="age">Driver's age</label><select id="age" name="age"><option>25+</option><option>21</option></select>
+<label for="residence">Country of residence</label><select id="residence" name="residence"><option value="US">United States</option><option value="GB">United Kingdom</option></select>
+<label for="cdp">Discount code (CDP)</label><input type="text" id="cdp" name="cdp">
+<button type="submit">Browse Vehicles</button></form>
+</body></html>

@@ -1,0 +1,10 @@
+{
+ "source": "login.live.com: rendered layout read 2026-12-17 (label \"Email or phone number\", Next); attributes from Microsoft\u2019s long-standing markup (loginfmt)",
+ "provenance": "rendered+reconstructed",
+ "url": "https://login.live.com/",
+ "note": "",
+ "fields": {
+  "#usernameEntry": "USERNAME",
+  "#i0118": null
+ }
+}

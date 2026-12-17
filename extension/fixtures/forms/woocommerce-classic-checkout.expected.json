@@ -1,0 +1,22 @@
+{
+ "source": "WooCommerce [woocommerce_checkout] shortcode checkout (open-source template form-billing.php / WC_Countries::get_default_address_fields)",
+ "provenance": "reconstructed",
+ "url": "https://shop.example/checkout/",
+ "note": "Recent WooCommerce gives billing_email autocomplete=\"email username\". The account password row is hidden until \"Create an account?\" is ticked.",
+ "fields": {
+  "#coupon_code": null,
+  "#billing_first_name": "given",
+  "#billing_last_name": "family",
+  "#billing_company": null,
+  "#billing_country": "country",
+  "#billing_address_1": "address1",
+  "#billing_address_2": "address2",
+  "#billing_city": "city",
+  "#billing_state": "state",
+  "#billing_postcode": "postalCode",
+  "#billing_phone": "phone",
+  "#billing_email": "email",
+  "#account_password": null,
+  "#order_comments": null
+ }
+}

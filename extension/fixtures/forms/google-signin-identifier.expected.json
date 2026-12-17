@@ -1,0 +1,2 @@
+{ "source": "https://accounts.google.com/ServiceLogin (raw HTML via curl)", "provenance": "fetched-raw", "url": "https://accounts.google.com/v3/signin/identifier",
+  "fields": { "#identifierId": "USERNAME", "input[name=hiddenPassword]": null, "#ca": null } }

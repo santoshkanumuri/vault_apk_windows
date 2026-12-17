@@ -1,0 +1,14 @@
+{
+ "source": "One page with a formless sign-in panel and a formless \"New customer\" panel side by side (both visible)",
+ "provenance": "synthetic",
+ "url": "https://shop.example/account",
+ "note": "",
+ "fields": {
+  "#loginEmail": "USERNAME",
+  "#loginPassword": "PASSWORD",
+  "#regName": "name",
+  "#regEmail": "email",
+  "#regPassword": "NEW_PASSWORD",
+  "#regConfirm": "NEW_PASSWORD"
+ }
+}

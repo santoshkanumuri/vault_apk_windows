@@ -1,0 +1,20 @@
+{
+ "source": "BigCommerce Optimized One-Page Checkout (open-source checkout-js markup: *Input ids, shippingAddress.* names)",
+ "provenance": "reconstructed",
+ "url": "https://shop.example/checkout",
+ "note": "The guest email is alone in its own form.",
+ "fields": {
+  "#email": "email",
+  "#countryCodeInput": "country",
+  "#firstNameInput": "given",
+  "#lastNameInput": "family",
+  "#companyInput": null,
+  "#phoneInput": "phone",
+  "#addressLine1Input": "address1",
+  "#addressLine2Input": "address2",
+  "#cityInput": "city",
+  "#provinceCodeInput": "state",
+  "#postCodeInput": "postalCode",
+  "#orderComment": null
+ }
+}

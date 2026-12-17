@@ -1,0 +1,22 @@
+{
+ "source": "Magento 2 Luma checkout shipping step (open-source UI-component markup: random ids, labels in <span>, street[0..2], region_id select, no autocomplete)",
+ "provenance": "reconstructed",
+ "url": "https://shop.example/checkout/#shipping",
+ "note": "The email is name=\"username\" in its own form (Magento checks it for an existing account); the address is a second form. Street line 3 as \"unit\" is lenient: null is also acceptable.",
+ "fields": {
+  "#customer-email": "email",
+  "#customer-password": null,
+  "#K7Q3J1M": "given",
+  "#H2LM0XC": "family",
+  "#P0Z9W2E": null,
+  "#X1STR0": "address1",
+  "#X1STR1": "address2",
+  "#X1STR2": "unit",
+  "#C1TY00": "city",
+  "#R3G10N": "state",
+  "#R3G1TX": null,
+  "#P0STC0": "postalCode",
+  "#C0UNTR": "country",
+  "#T3L3PH": "phone"
+ }
+}

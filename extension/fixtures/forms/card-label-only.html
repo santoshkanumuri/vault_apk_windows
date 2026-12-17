@@ -1,0 +1,10 @@
+<!doctype html>
+<!-- card-label-only: synthetic. Card form with no autocomplete and no telling names (field1..4): only labels and placeholders say what each box is.  -->
+<html><body>
+<form id="pay" method="post">
+<label for="f1">Card number</label><input id="f1" name="field1" type="text" inputmode="numeric" placeholder="1234 5678 9012 3456">
+<label for="f2">Name on card</label><input id="f2" name="field2" type="text">
+<label for="f3">Expiry date</label><input id="f3" name="field3" type="text" placeholder="MM / YY" maxlength="7">
+<label for="f4">CVC</label><input id="f4" name="field4" type="text" maxlength="4" inputmode="numeric">
+<button type="submit">Pay now</button></form>
+</body></html>

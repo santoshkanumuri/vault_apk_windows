@@ -1,0 +1,15 @@
+{
+ "source": "Rails address form with nested names (order[shipping_address_attributes][...]) and labels",
+ "provenance": "synthetic",
+ "url": "https://shop.example/checkout/address",
+ "note": "Solidus/Spree naming; address1 has no autocomplete and its name holds \"ship\".",
+ "fields": {
+  "#order_ship_address_attributes_firstname": "given",
+  "#order_ship_address_attributes_lastname": "family",
+  "#order_ship_address_attributes_address1": "address1",
+  "#order_ship_address_attributes_address2": "address2",
+  "#order_ship_address_attributes_city": "city",
+  "#order_ship_address_attributes_zipcode": "postalCode",
+  "#order_ship_address_attributes_phone": "phone"
+ }
+}

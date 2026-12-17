@@ -1,0 +1,12 @@
+{
+ "source": "Stripe.js split Elements (cardNumber / cardExpiry / cardCvc each in its own iframe)",
+ "provenance": "reconstructed",
+ "url": "https://shop.example/pay",
+ "note": "",
+ "fields": {
+  "frame:num input[name=cardnumber]": "card.number",
+  "frame:exp input[name=exp-date]": "card.exp",
+  "frame:cvc input[name=cvc]": "card.cvv",
+  "#zip": "postalCode"
+ }
+}

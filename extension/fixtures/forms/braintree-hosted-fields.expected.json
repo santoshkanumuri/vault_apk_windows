@@ -1,0 +1,12 @@
+{
+ "source": "Braintree Hosted Fields (each field an iframe from assets.braintreegateway.com; inner input ids credit-card-number / expiration / cvv / postal-code)",
+ "provenance": "reconstructed",
+ "url": "https://shop.example/pay",
+ "note": "",
+ "fields": {
+  "frame:number #credit-card-number": "card.number",
+  "frame:exp #expiration": "card.exp",
+  "frame:cvv #cvv": "card.cvv",
+  "#cc-name": "card.name"
+ }
+}

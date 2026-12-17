@@ -1,0 +1,10 @@
+{
+ "source": "amazon.com/ap/signin step 1 (blocked in this browser; long-standing public markup ap_email)",
+ "provenance": "reconstructed",
+ "url": "https://www.amazon.com/ap/signin",
+ "note": "",
+ "fields": {
+  "#ap_email": "USERNAME",
+  "#ap_password": null
+ }
+}

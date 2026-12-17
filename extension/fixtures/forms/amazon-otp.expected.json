@@ -1,0 +1,9 @@
+{
+ "source": "amazon.com two-step verification page: public markup (auth-mfa-otpcode)",
+ "provenance": "reconstructed",
+ "url": "https://www.amazon.com/ap/mfa",
+ "note": "",
+ "fields": {
+  "#auth-mfa-otpcode": "code"
+ }
+}

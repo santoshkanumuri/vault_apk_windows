@@ -1,0 +1,10 @@
+{
+ "source": "WordPress wp-login.php?action=rp (core markup: pass1 with reveal, pass2 hidden)",
+ "provenance": "reconstructed",
+ "url": "https://blog.example/wp-login.php?action=rp",
+ "note": "pass1 is shown as type=text (revealed) with autocomplete=new-password.",
+ "fields": {
+  "#pass1": "NEW_PASSWORD",
+  "#pass2": null
+ }
+}

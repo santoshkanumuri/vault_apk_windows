@@ -1,0 +1,14 @@
+<!doctype html>
+<!-- hotel-guest-details: synthetic. Hotel booking guest-details step (Booking.com style): first/last name, email, confirm email, phone with country, special requests, arrival time. Confirm email should get the same email. -->
+<html><body>
+<form id="bookForm" method="post">
+<label for="firstname">First name</label><input id="firstname" name="firstname" type="text" autocomplete="given-name">
+<label for="lastname">Last name</label><input id="lastname" name="lastname" type="text" autocomplete="family-name">
+<label for="email">Email address</label><input id="email" name="email" type="email" autocomplete="email">
+<label for="email_confirm">Confirm email address</label><input id="email_confirm" name="email_confirm" type="email" autocomplete="email">
+<label for="cc1">Country/region</label><select id="cc1" name="cc1" autocomplete="country"><option value="us">United States</option><option value="gb">United Kingdom</option></select>
+<label for="phone">Phone number</label><input id="phone" name="phone" type="tel" autocomplete="tel">
+<label for="remarks">Special requests</label><textarea id="remarks" name="remarks"></textarea>
+<label for="checkin_eta_hour">Your arrival time</label><select id="checkin_eta_hour" name="checkin_eta_hour"><option value="-1">Please select</option><option value="15">15:00 – 16:00</option></select>
+<button type="submit">Next: Final details</button></form>
+</body></html>

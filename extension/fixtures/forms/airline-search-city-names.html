@@ -1,0 +1,10 @@
+<!doctype html>
+<!-- airline-search-city-names: synthetic. Flight search whose boxes are named after cities and states (originCity, destinationCity, a "From city or airport" label) as many regional carriers do.  -->
+<html><body>
+<form id="booking" action="/book" method="get">
+<label for="from">From city or airport</label><input type="text" id="from" name="originCity" autocomplete="off">
+<label for="to">To city or airport</label><input type="text" id="to" name="destinationCity" autocomplete="off">
+<label for="depart">Depart date</label><input type="date" id="depart" name="departDate">
+<label for="adults">Adults</label><select id="adults" name="adults"><option>1</option><option>2</option></select>
+<button type="submit">Search</button></form>
+</body></html>

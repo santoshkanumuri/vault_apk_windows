@@ -1,0 +1,19 @@
+{
+ "source": "Typical UK retailer delivery form: postcode finder (search) plus manual fields \"House name/number\", \"Address line 1/2\", \"Town/City\", \"County (optional)\", \"Postcode\"; no autocomplete",
+ "provenance": "synthetic",
+ "url": "https://shop.example.co.uk/checkout/delivery",
+ "note": "The finder box starts the site\u2019s address search: typing a street there replaces the manual fields. House name/number as \"unit\" is lenient.",
+ "fields": {
+  "#title": null,
+  "#firstName": "given",
+  "#lastName": "family",
+  "#mobile": "phone",
+  "#addressFinder": null,
+  "#houseNameNumber": "unit",
+  "#line1": "address1",
+  "#line2": "address2",
+  "#town": "city",
+  "#county": "state",
+  "#postcode": "postalCode"
+ }
+}

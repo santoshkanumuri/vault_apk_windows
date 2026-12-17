@@ -1,0 +1,10 @@
+{
+ "source": "React-style login with no <form>: divs, role=button, email + password, \"Remember me\" checkbox",
+ "provenance": "synthetic",
+ "url": "https://app.example.com/login",
+ "note": "No name, id or autocomplete: only the caption div before each box.",
+ "fields": {
+  "input[type=text]": "USERNAME",
+  "input[type=password]": "PASSWORD"
+ }
+}

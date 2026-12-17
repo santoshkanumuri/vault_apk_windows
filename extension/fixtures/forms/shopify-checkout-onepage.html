@@ -1,0 +1,33 @@
+<!doctype html>
+<!-- shopify-checkout-onepage: reconstructed. Shopify one-page checkout (2024+ markup: TextField/Select ids, "shipping ..." autocomplete sections, discount box); card fields are in PCI iframes. Each card part is in its own cross-origin iframe; the content script in each frame sees one field. -->
+<html><body>
+<form action="" method="POST" id="Form0" novalidate>
+<section aria-label="Contact"><h2>Contact</h2>
+<div><label for="email">Email or mobile phone number</label><input id="email" name="email" type="email" autocomplete="shipping email" placeholder="Email or mobile phone number" required aria-required="true" autocorrect="off" spellcheck="false" autocapitalize="off"></div>
+<div><input type="checkbox" id="marketing_opt_in" name="marketing_opt_in"><label for="marketing_opt_in">Email me with news and offers</label></div></section>
+<section aria-label="Delivery"><h2>Delivery</h2>
+<div><label for="Select0">Country/Region</label><select name="countryCode" id="Select0" required autocomplete="shipping country"><option value="US">United States</option><option value="CA">Canada</option><option value="GB">United Kingdom</option></select></div>
+<div><label for="TextField0">First name (optional)</label><input id="TextField0" name="firstName" placeholder="First name (optional)" type="text" autocomplete="shipping given-name"></div>
+<div><label for="TextField1">Last name</label><input id="TextField1" name="lastName" placeholder="Last name" required type="text" autocomplete="shipping family-name"></div>
+<div><label for="TextField2">Company (optional)</label><input id="TextField2" name="company" placeholder="Company (optional)" type="text" autocomplete="shipping organization"></div>
+<div><label for="shipping-address1">Address</label><input id="shipping-address1" name="address1" placeholder="Address" required type="text" aria-autocomplete="list" aria-controls="shipping-address1-options" aria-expanded="false" role="combobox" autocomplete="shipping address-line1"></div>
+<div><label for="TextField3">Apartment, suite, etc. (optional)</label><input id="TextField3" name="address2" placeholder="Apartment, suite, etc. (optional)" type="text" autocomplete="shipping address-line2"></div>
+<div><label for="TextField4">City</label><input id="TextField4" name="city" placeholder="City" required type="text" autocomplete="shipping address-level2"></div>
+<div><label for="Select1">State</label><select name="zone" id="Select1" required autocomplete="shipping address-level1"><option value="CA">California</option><option value="NY">New York</option><option value="TX">Texas</option></select></div>
+<div><label for="TextField5">ZIP code</label><input id="TextField5" name="postalCode" placeholder="ZIP code" required type="text" inputmode="numeric" autocomplete="shipping postal-code"></div>
+<div><label for="TextField6">Phone (optional)</label><input id="TextField6" name="phone" placeholder="Phone (optional)" type="tel" autocomplete="shipping tel"></div>
+<div><input type="checkbox" id="save_shipping_information" name="save_shipping_information"><label for="save_shipping_information">Save this information for next time</label></div></section>
+<section aria-label="Payment"><h2>Payment</h2>
+<iframe class="card-fields-iframe" title="Field container for: Card number" data-frame="number"></iframe>
+<iframe class="card-fields-iframe" title="Field container for: Expiration date (MM / YY)" data-frame="expiry"></iframe>
+<iframe class="card-fields-iframe" title="Field container for: Security code" data-frame="cvv"></iframe>
+<iframe class="card-fields-iframe" title="Field container for: Name on card" data-frame="name"></iframe>
+<input type="checkbox" id="billingAddress" name="billingAddress" checked><label for="billingAddress">Use shipping address as billing address</label></section>
+<aside><div><label for="ReductionsInput0">Discount code or gift card</label><input id="ReductionsInput0" name="reductions" placeholder="Discount code or gift card" type="text" aria-invalid="false"></div><button type="submit" aria-label="Apply Discount Code">Apply</button></aside>
+<button type="submit" id="checkout-pay-button">Pay now</button>
+</form>
+<template data-frame="number" data-origin="https://checkout.pci.shopifyinc.com"><form><input required autocomplete="cc-number" id="number" name="number" type="text" inputmode="numeric" pattern="[0-9]*" aria-describedby="error-for-number tooltip-for-number" data-current-field="number" placeholder="Card number" aria-label="Card number"></form></template>
+<template data-frame="expiry" data-origin="https://checkout.pci.shopifyinc.com"><form><input required autocomplete="cc-exp" id="expiry" name="expiry" type="text" inputmode="numeric" pattern="[0-9]*" placeholder="Expiration date (MM / YY)" aria-label="Expiration date (MM / YY)"></form></template>
+<template data-frame="cvv" data-origin="https://checkout.pci.shopifyinc.com"><form><input required autocomplete="cc-csc" id="verification_value" name="verification_value" type="text" inputmode="numeric" pattern="[0-9]*" placeholder="Security code" aria-label="Security code"></form></template>
+<template data-frame="name" data-origin="https://checkout.pci.shopifyinc.com"><form><input required autocomplete="cc-name" id="name" name="name" type="text" placeholder="Name on card" aria-label="Name on card"></form></template>
+</body></html>

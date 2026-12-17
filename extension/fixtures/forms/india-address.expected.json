@@ -1,0 +1,17 @@
+{
+ "source": "Typical Indian marketplace address form (Flipkart/Amazon.in style): Pincode, Locality, \"Flat, House no., Building\", \"Area, Street, Sector, Village\", Landmark, Alternate phone",
+ "provenance": "synthetic",
+ "url": "https://shop.example.in/address/new",
+ "note": "Labels are placeholders only; address line 1 is a textarea. Locality as address2 is lenient.",
+ "fields": {
+  "input[name=name]": "name",
+  "input[name=phone]": "phone",
+  "input[name=pincode]": "postalCode",
+  "input[name=addressLine2]": "address2",
+  "textarea[name=addressLine1]": "address1",
+  "input[name=city]": "city",
+  "select[name=state]": "state",
+  "input[name=landmark]": null,
+  "input[name=alternatePhone]": null
+ }
+}

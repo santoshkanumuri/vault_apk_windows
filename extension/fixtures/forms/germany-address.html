@@ -1,0 +1,19 @@
+<!doctype html>
+<!-- germany-address: synthetic. Typical German shop checkout without autocomplete hints: German names and labels (Vorname, Nachname, Straße, Hausnummer, PLZ, Ort, Land, Telefon). Hausnummer is a separate box in DE; filling it with the unit part is lenient (the house number usually sits in address1). -->
+<html><body>
+<form id="rechnungsadresse" method="post">
+<label for="anrede">Anrede</label><select id="anrede" name="anrede"><option value="">Bitte wählen</option><option>Herr</option><option>Frau</option><option>Divers</option></select>
+<label for="vorname">Vorname*</label><input type="text" id="vorname" name="vorname">
+<label for="nachname">Nachname*</label><input type="text" id="nachname" name="nachname">
+<label for="firma">Firma</label><input type="text" id="firma" name="firma">
+<label for="strasse">Straße*</label><input type="text" id="strasse" name="strasse">
+<label for="hausnummer">Hausnummer*</label><input type="text" id="hausnummer" name="hausnummer" maxlength="10">
+<label for="adresszusatz">Adresszusatz</label><input type="text" id="adresszusatz" name="adresszusatz">
+<label for="plz">PLZ*</label><input type="text" id="plz" name="plz" maxlength="5" inputmode="numeric">
+<label for="ort">Ort*</label><input type="text" id="ort" name="ort">
+<label for="land">Land*</label><select id="land" name="land"><option value="DE" selected>Deutschland</option><option value="AT">Österreich</option><option value="CH">Schweiz</option></select>
+<label for="telefon">Telefon</label><input type="tel" id="telefon" name="telefon">
+<label for="email">E-Mail-Adresse*</label><input type="email" id="email" name="email">
+<label for="geburtsdatum">Geburtsdatum</label><input type="text" id="geburtsdatum" name="geburtsdatum" placeholder="TT.MM.JJJJ">
+<button type="submit">Weiter</button></form>
+</body></html>

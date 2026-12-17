@@ -1,0 +1,14 @@
+{
+ "source": "One-time code as six single-digit boxes (PayPal / bank style), first box carries autocomplete=one-time-code",
+ "provenance": "synthetic",
+ "url": "https://bank.example.com/verify",
+ "note": "",
+ "fields": {
+  "#otp-0": "code",
+  "#otp-1": "code",
+  "#otp-2": "code",
+  "#otp-3": "code",
+  "#otp-4": "code",
+  "#otp-5": "code"
+ }
+}

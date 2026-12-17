@@ -927,3 +927,75 @@ test("while the accounts load or a locked vault is retried, only Find waits; the
   await new Promise(setImmediate);
   assert.equal(state.elements["#find"].disabled, false);
 });
+
+// ---------------------------------------------------------------------------
+// The login Fill goes through the page's own Nuvori script (fillTargets and setValue there).
+
+test("Fill sends the login to the page's Nuvori script in the checked frame, and says when only the username went in", async () => {
+  const fillWith = async (answer) => {
+    const sent = [];
+    const state = await popup(
+      [{ frameId: 2, documentId: "login-document", result: { fillable: true } }],
+      (request) => request.action === "fill_credential" ? { status: "ok", credential: { id: "chosen", username: "alice", password: "secret" } } : { status: "ok", credentials: [] },
+      "https://www.seedr.cc/",
+      { chromeExtra: { tabs: { query: async () => [{ id: 1, url: "https://www.seedr.cc/" }], sendMessage: async (tab, message, options) => { sent.push({ tab, message: { ...message }, options }); return answer; } } } },
+    );
+    await state.context.fillSelected({ id: "chosen", selectionToken: "token" });
+    return { ...state, sent, text: state.elements["#message"].textContent };
+  };
+  const filled = await fillWith({ status: "ok", filled: 2 });
+  assert.equal(filled.sent.length, 1);
+  assert.deepEqual(JSON.parse(JSON.stringify(filled.sent[0])), { tab: 1, options: { documentId: "login-document" },
+    message: { target: "nuvori-frame", action: "popup_login", origin: "https://www.seedr.cc", username: "alice", password: "secret" } });
+  assert.equal(filled.injections.length, 1, "only the check for a sign-in form runs in the page; no second fill routine");
+  assert.match(filled.text, /Filled the selected account/);
+  assert.match((await fillWith({ status: "ok", filled: 1, withheld: "http" })).text, /without encryption, so Nuvori filled only the username/);
+  assert.match((await fillWith({ status: "none", withheld: "text" })).text, /shows what is typed, so Nuvori didn't fill it/);
+  assert.match((await fillWith({ status: "error", wrongOrigin: true })).text, /The page changed before filling/);
+  assert.match((await fillWith({ status: "none", multiplePasswordFields: true })).text, /multiple sign-in forms/);
+  // No Nuvori script in the page (opened before Nuvori was installed): the popup fills it itself.
+  const fallback = await fillWith(undefined);
+  assert.equal(fallback.injections.length, 2);
+  assert.equal(fallback.injections[1].args[0].password, "secret");
+});
+
+const popupJsdom = await (async () => {
+  try {
+    const { createRequire } = await import("node:module");
+    return createRequire(import.meta.url)(process.env.NUVORI_JSDOM || "jsdom");
+  } catch {
+    return null;
+  }
+})();
+
+test("a page without Nuvori's script: the fallback fills the box before the password, never a header search box", { skip: popupJsdom ? false : "jsdom is not available" }, () => {
+  const fill = source.slice(source.indexOf("function fillLoginForm("), source.indexOf("\nfunction accountRow("));
+  const run = (html) => {
+    const dom = new popupJsdom.JSDOM(`<!doctype html><body>${html}</body>`, { url: "https://login.example/", runScripts: "outside-only" });
+    const { window } = dom;
+    const order = new Map();
+    window.HTMLElement.prototype.getBoundingClientRect = function () {
+      if (!order.has(this)) order.set(this, order.size);
+      const top = order.get(this) * 30;
+      return { x: 0, y: top, left: 0, top, width: 100, height: 20 };
+    };
+    const fields = [...window.document.querySelectorAll("input")];
+    fields.forEach((field) => field.getBoundingClientRect());
+    window.Document.prototype.elementFromPoint = (_x, y) => fields.find((field) => field.getBoundingClientRect().top + 10 === y) || null;
+    const events = [];
+    window.document.addEventListener("input", (event) => events.push(`${event.constructor.name}:${event.target.id}:${event.composed}`), true);
+    window.eval(fill);
+    const result = window.fillLoginForm({ username: "test@example.com", password: "Dummy-pass-1" }, "https://login.example");
+    const values = Object.fromEntries(fields.map((field) => [field.id, field.value]));
+    window.close();
+    return { result: { ...result }, values, events };
+  };
+  const formless = run(`<header><input id=search placeholder="Search products"></header><div><input id=user><input id=pw type=password></div>`);
+  assert.deepEqual(formless.values, { search: "", user: "test@example.com", pw: "Dummy-pass-1" });
+  assert.deepEqual(formless.events, ["InputEvent:user:true", "InputEvent:pw:true"]);
+  const member = run(`<form><input id=member placeholder="Member number"><input id=login name=login><input id=pw type=password></form>`);
+  assert.deepEqual(member.values, { member: "", login: "test@example.com", pw: "Dummy-pass-1" });
+  const clear = run(`<form action="http://login.example/session"><input id=user><input id=pw type=password></form>`);
+  assert.deepEqual(clear.result, { filled: true, withheld: "http" });
+  assert.deepEqual(clear.values, { user: "test@example.com", pw: "" });
+});

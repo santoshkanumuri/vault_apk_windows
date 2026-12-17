@@ -1,0 +1,11 @@
+<!doctype html>
+<!-- giftcard-beside-card: synthetic. Checkout payment step with a gift-card number + PIN beside the card form.  -->
+<html><body>
+<form id="payment" method="post">
+<div class="giftcard"><label for="gc">Gift card number</label><input id="gc" name="giftCardNumber" type="text" inputmode="numeric" maxlength="19">
+<label for="gcpin">PIN</label><input id="gcpin" name="giftCardPin" type="text" maxlength="8"><button type="button">Apply</button></div>
+<label for="cn">Card number</label><input id="cn" name="cardNumber" type="text" autocomplete="cc-number">
+<label for="ce">Expiration (MM/YY)</label><input id="ce" name="cardExpiry" type="text" autocomplete="cc-exp">
+<label for="cv">Security code</label><input id="cv" name="cardCvv" type="text" autocomplete="cc-csc">
+<button type="submit">Place order</button></form>
+</body></html>
