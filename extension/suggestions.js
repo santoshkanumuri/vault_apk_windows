@@ -2372,13 +2372,16 @@
     card.updateButton = null;
     if (prompt.kind === "save_card" || prompt.kind === "save_profile") {
       const isCard = prompt.kind === "save_card";
-      nodes.push(el("h2", { text: isCard ? "Save this card to Nuvori?" : "Save this address to Nuvori?" }));
-      if (prompt.canTitle) nodes.push(nameField(prompt));
+      // "profile_merge": new values for a saved address: Update it, or Save as new.
+      const updating = !isCard && typeof prompt.updateTitle === "string";
+      nodes.push(el("h2", { text: isCard ? "Save this card to Nuvori?" : updating ? `Update ${prompt.updateTitle}?` : "Save this address to Nuvori?" }));
+      if (prompt.canTitle && !updating) nodes.push(nameField(prompt));
       const rows = (Array.isArray(prompt.summary) ? prompt.summary : []).slice(0, 5);
       if (rows.length) nodes.push(el("dl", { class: "fields" }, ...rows.map(([label, value]) => el("div", {}, el("dt", { text: String(label) }), el("dd", { text: String(value) })))));
       if (isCard) nodes.push(el("p", { class: "desc", text: "The security code is never saved from a page." }));
       if (prompt.locked) nodes.push(stateBox("warning", "Nuvori is locked. Save opens its unlock window."));
-      nodes.push(el("div", { class: "actions" }, cardButton("Save", "save", "primary"), cardButton("Not now", "dismiss"), cardButton("Never for this site", "never", "quiet")));
+      nodes.push(el("div", { class: "actions" }, ...(updating ? [cardButton("Update", "update", "primary"), cardButton("Save as new", "save")]
+        : [cardButton("Save", "save", "primary")]), cardButton("Not now", "dismiss"), cardButton("Never for this site", "never", "quiet")));
     } else if (prompt.kind === "save") {
       nodes.push(el("h2", { text: `Save login for ${prompt.host}?` }));
       if (prompt.canTitle) nodes.push(nameField(prompt));

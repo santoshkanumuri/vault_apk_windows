@@ -73,11 +73,69 @@ pub struct BrowserRequest {
     /// them as update choices. The page's own list never asks for them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub same_site: Option<bool>,
+    /// "profile_merge": `merge_details` only. The update the prompt showed; the app applies it
+    /// only when its own classification of the capture is the same.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub profile_merge: Option<ProfileMergeRequest>,
+}
+
+/// "profile_merge": the update the user chose on the prompt (`merge_details`).
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ProfileMergeRequest {
+    pub result: crate::profile_merge::MergeResult,
+    #[serde(default)]
+    pub add: Vec<String>,
+    #[serde(default)]
+    pub replace: Vec<String>,
+}
+
+/// "profile_merge": what `review_details` found for a captured address.
+#[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct ProfileMergeAnswer {
+    /// "already_saved", "update", "conflict_update" or "new".
+    pub result: String,
+    /// The profile an update applies to, its title, the parts it adds and replaces, and the
+    /// present values of the replaced parts (for the prompt). Absent or empty otherwise.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target_title: Option<String>,
+    #[serde(default)]
+    pub add: Vec<String>,
+    #[serde(default)]
+    pub replace: Vec<String>,
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub current: std::collections::BTreeMap<String, String>,
+}
+
+/// `profile_merge` belongs to `merge_details` only, and that action needs an update of known,
+/// distinct parts.
+pub fn valid_profile_merge_request(request: &BrowserRequest) -> bool {
+    let merging = matches!(request.action, BrowserAction::MergeDetails);
+    match &request.profile_merge {
+        None => !merging,
+        Some(merge) => {
+            let parts_ok = |parts: &[String]| parts.len() <= crate::profile_merge::PARTS.len()
+                && parts.iter().all(|part| crate::profile_merge::PARTS.contains(&part.as_str()))
+                && parts.iter().collect::<std::collections::BTreeSet<_>>().len() == parts.len();
+            merging
+                && matches!(merge.result, crate::profile_merge::MergeResult::Update | crate::profile_merge::MergeResult::ConflictUpdate)
+                && parts_ok(&merge.add) && parts_ok(&merge.replace)
+                && !merge.add.iter().any(|part| merge.replace.contains(part))
+                && !(merge.add.is_empty() && merge.replace.is_empty())
+        }
+    }
 }
 
 /// Feature additions listed after `BROWSER_FEATURES` on `status` responses. "same_site_logins":
 /// the request's `sameSite` (see `BrowserRequest::same_site`).
 pub const LOGIN_MATCH_FEATURES: [&str; 1] = ["same_site_logins"];
+
+/// "profile_merge" (profile_merge.rs): `review_details` for an address answers `profileMerge`
+/// (whether it updates a saved profile, and which parts), and `merge_details` applies it.
+pub const PROFILE_MERGE_FEATURES: [&str; 1] = ["profile_merge"];
 
 /// `same_site` belongs to a site's own login listing and to `review_login` only.
 pub fn valid_same_site_request(request: &BrowserRequest) -> bool {
@@ -118,6 +176,9 @@ pub enum BrowserAction {
     ReviewDetails,
     /// Save a sealed card or address as a new item. Never changes an existing one.
     CommitDetails,
+    /// "profile_merge": add a sealed address's new parts to the saved profile `credentialId`
+    /// (and replace the parts the prompt named), as `profileMerge` says. Never deletes a part.
+    MergeDetails,
     /// "hand_over": the Microsoft Store build asks a running installer-build copy to close so
     /// that it can run instead. Never sent by the extension; the native host rejects it, and
     /// the app accepts it only from a process of the recorded Store package.
@@ -408,6 +469,9 @@ pub struct BrowserResponse {
     /// "sign_in_methods": `query_sign_ins` and `record_sign_in` answers.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sign_ins: Option<SignInsAnswer>,
+    /// "profile_merge": `review_details` of an address. Older extensions ignore it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub profile_merge: Option<ProfileMergeAnswer>,
 }
 
 #[derive(Debug, Deserialize, Serialize, Clone, PartialEq, Eq)]
@@ -426,13 +490,14 @@ impl BrowserResponse {
             credentials: None,
             credential: None,
             sealed_login: None,
-            features: None, appearance: None, item: None, icon_wanted: false, sign_ins: None,
+            features: None, appearance: None, item: None, icon_wanted: false, sign_ins: None, profile_merge: None,
         }
     }
 
     /// Adds the feature list; used on every `status` response.
     pub fn with_features(mut self) -> Self {
-        self.features = Some(BROWSER_FEATURES.iter().chain(&LOGIN_MATCH_FEATURES).map(|feature| (*feature).to_owned()).collect());
+        self.features = Some(BROWSER_FEATURES.iter().chain(&LOGIN_MATCH_FEATURES).chain(&PROFILE_MERGE_FEATURES)
+            .map(|feature| (*feature).to_owned()).collect());
         self
     }
 
@@ -445,7 +510,7 @@ impl BrowserResponse {
             credentials: None,
             credential: None,
             sealed_login: None,
-            features: None, appearance: None, item: None, icon_wanted: false, sign_ins: None,
+            features: None, appearance: None, item: None, icon_wanted: false, sign_ins: None, profile_merge: None,
         }
     }
 }
@@ -956,12 +1021,30 @@ mod protocol_addition_tests {
     }
 
     #[test]
+    fn a_profile_update_belongs_to_merge_details_and_names_known_distinct_parts() {
+        let request = |action: BrowserAction, merge: Option<&str>| BrowserRequest {
+            action, profile_merge: merge.map(|json| serde_json::from_str(json).unwrap()), ..Default::default()
+        };
+        assert!(valid_profile_merge_request(&request(BrowserAction::MergeDetails, Some(r#"{"result":"update","add":["phone","city"]}"#))));
+        assert!(valid_profile_merge_request(&request(BrowserAction::MergeDetails, Some(r#"{"result":"conflict_update","add":["city"],"replace":["phone"]}"#))));
+        assert!(valid_profile_merge_request(&request(BrowserAction::CommitDetails, None)));
+        assert!(!valid_profile_merge_request(&request(BrowserAction::MergeDetails, None)), "an update needs its parts");
+        assert!(!valid_profile_merge_request(&request(BrowserAction::CommitDetails, Some(r#"{"result":"update","add":["phone"]}"#))));
+        assert!(!valid_profile_merge_request(&request(BrowserAction::MergeDetails, Some(r#"{"result":"new","add":["phone"]}"#))));
+        assert!(!valid_profile_merge_request(&request(BrowserAction::MergeDetails, Some(r#"{"result":"update","add":["given"]}"#))));
+        assert!(!valid_profile_merge_request(&request(BrowserAction::MergeDetails, Some(r#"{"result":"update","add":["city","city"]}"#))));
+        assert!(!valid_profile_merge_request(&request(BrowserAction::MergeDetails, Some(r#"{"result":"conflict_update","add":["city"],"replace":["city"]}"#))));
+        assert!(!valid_profile_merge_request(&request(BrowserAction::MergeDetails, Some(r#"{"result":"update"}"#))));
+        assert!(serde_json::from_str::<ProfileMergeRequest>(r#"{"result":"update","add":["city"],"extra":1}"#).is_err());
+    }
+
+    #[test]
     fn status_responses_list_every_feature() {
         let response = BrowserResponse::unavailable("r".into()).with_features();
         let json = serde_json::to_value(&response).unwrap();
         assert_eq!(json["features"], serde_json::json!(["status_no_origin", "login_title", "password_only", "multi_update", "unlock_prompt",
             "cards", "profiles", "codes", "save_details", "login_edit", "related_logins", "all_logins", "startup_browsers", "copy_secret",
-            "same_site_logins"]));
+            "same_site_logins", "profile_merge"]));
         assert!(serde_json::to_value(BrowserResponse::unavailable("r".into())).unwrap().get("features").is_none());
     }
 

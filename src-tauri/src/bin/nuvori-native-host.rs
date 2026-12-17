@@ -142,7 +142,7 @@ fn unlock_prompt(request: BrowserRequest) -> BrowserResponse {
                 credentials: None,
                 credential: None,
                 sealed_login: None,
-                features: None, appearance: None, item: None, icon_wanted: false, sign_ins: None,
+                features: None, appearance: None, item: None, icon_wanted: false, sign_ins: None, profile_merge: None,
             },
             Err(_) => BrowserResponse::unavailable(request_id),
         },
@@ -226,6 +226,8 @@ fn validate(request: &BrowserRequest) -> Result<(), &'static str> {
         || request.sign_in.as_ref().is_some_and(|details| !browser::valid_sign_in_details(details))
         // "same_site_logins": a site's own login listing and `review_login` only.
         || !browser::valid_same_site_request(request)
+        // "profile_merge": an update of known parts, on `merge_details` only.
+        || !browser::valid_profile_merge_request(request)
     {
         return Err("The browser request is incomplete.");
     }
@@ -264,6 +266,13 @@ fn validate(request: &BrowserRequest) -> Result<(), &'static str> {
         }
         Action::ReviewDetails | Action::CommitDetails => {
             request.credential_id.is_none() && request.selection_token.is_none()
+                && request.username.is_none() && request.password.is_none()
+                && sealed_ok(&request.sealed_login)
+        }
+        // "profile_merge": the saved profile to update; the app checks the update itself.
+        Action::MergeDetails => {
+            request.credential_id.as_deref().is_some_and(|id| !id.is_empty() && id.len() <= 256)
+                && request.selection_token.is_none()
                 && request.username.is_none() && request.password.is_none()
                 && sealed_ok(&request.sealed_login)
         }
@@ -346,7 +355,7 @@ fn seal_login(mut request: BrowserRequest) -> Result<BrowserResponse, Box<dyn st
         message: String::new(),
         credentials: None,
         credential: None,
-        sealed_login: Some(sealed), features: None, appearance: None, item: None, icon_wanted: false, sign_ins: None,
+        sealed_login: Some(sealed), features: None, appearance: None, item: None, icon_wanted: false, sign_ins: None, profile_merge: None,
     })
 }
 
@@ -371,7 +380,7 @@ fn seal_details(mut request: BrowserRequest) -> Result<BrowserResponse, Box<dyn 
         message: String::new(),
         credentials: None,
         credential: None,
-        sealed_login: Some(sealed), features: None, appearance: None, item: None, icon_wanted: false, sign_ins: None,
+        sealed_login: Some(sealed), features: None, appearance: None, item: None, icon_wanted: false, sign_ins: None, profile_merge: None,
     })
 }
 
@@ -608,6 +617,20 @@ mod tests {
         assert!(ok(r#"{"version":2,"requestId":"r","action":"query_credentials","origin":"https://a.example","all":true}"#));
         assert!(!ok(r#"{"version":2,"requestId":"r","action":"fill_credential","origin":"https://a.example","credentialId":"i","selectionToken":"t","all":true}"#));
         assert!(!ok(r#"{"version":2,"requestId":"r","action":"query_items","origin":"https://a.example","kind":"profile","all":true}"#));
+    }
+
+    #[test]
+    fn merge_details_names_its_profile_and_an_update_of_known_parts() {
+        let ok = |json: &str| validate(&parse(json)).is_ok();
+        assert!(ok(r#"{"version":2,"requestId":"r","action":"merge_details","origin":"https://a.example","sealedLogin":"x","credentialId":"p","profileMerge":{"result":"update","add":["phone"]}}"#));
+        assert!(ok(r#"{"version":2,"requestId":"r","action":"merge_details","origin":"https://a.example","sealedLogin":"x","credentialId":"p","profileMerge":{"result":"conflict_update","add":[],"replace":["email"]}}"#));
+        assert!(!ok(r#"{"version":2,"requestId":"r","action":"merge_details","origin":"https://a.example","sealedLogin":"x","profileMerge":{"result":"update","add":["phone"]}}"#), "no target");
+        assert!(!ok(r#"{"version":2,"requestId":"r","action":"merge_details","origin":"https://a.example","sealedLogin":"x","credentialId":"p"}"#), "no update");
+        assert!(!ok(r#"{"version":2,"requestId":"r","action":"merge_details","origin":"https://a.example","sealedLogin":"x","credentialId":"p","profileMerge":{"result":"new","add":["phone"]}}"#));
+        assert!(!ok(r#"{"version":2,"requestId":"r","action":"merge_details","origin":"https://a.example","sealedLogin":"x","credentialId":"p","profileMerge":{"result":"update","add":["password"]}}"#));
+        assert!(!ok(r#"{"version":2,"requestId":"r","action":"merge_details","origin":"https://a.example","sealedLogin":"x","credentialId":"p","profileMerge":{"result":"update","add":["phone","phone"]}}"#));
+        assert!(!ok(r#"{"version":2,"requestId":"r","action":"merge_details","origin":"https://a.example","sealedLogin":"x","credentialId":"p","profileMerge":{"result":"update","add":[]}}"#));
+        assert!(!ok(r#"{"version":2,"requestId":"r","action":"commit_details","origin":"https://a.example","sealedLogin":"x","profileMerge":{"result":"update","add":["phone"]}}"#));
     }
 
     #[test]

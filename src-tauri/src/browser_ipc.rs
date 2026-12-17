@@ -50,7 +50,7 @@ use sha2::{Digest, Sha256};
 
 use crate::browser::{
     BROWSER_PROTOCOL_VERSION, BrowserAction, BrowserRequest, BrowserResponse, CardDetails, CodeValue,
-    CredentialChoice, FilledItem, ItemKind, PendingDetails, PendingLogin, ProfileDetails, SelectedCredential,
+    CredentialChoice, FilledItem, ItemKind, PendingDetails, PendingLogin, ProfileDetails, ProfileMergeAnswer, ProfileMergeRequest, SelectedCredential,
     SignInDetails, SignInsAnswer, canonical_https_origin, valid_capture_username, valid_card_capture, valid_login_title,
     valid_profile_capture, valid_sign_in_details,
 };
@@ -233,7 +233,7 @@ pub fn set_user_activity_hook(hook: impl Fn() + Send + Sync + 'static) {
 /// nor does polling for a code.
 fn user_started(action: &BrowserAction) -> bool {
     matches!(action, BrowserAction::FillCredential | BrowserAction::FillItem | BrowserAction::RequestCvv
-        | BrowserAction::CommitLogin | BrowserAction::UpdateLogin | BrowserAction::CommitDetails
+        | BrowserAction::CommitLogin | BrowserAction::UpdateLogin | BrowserAction::CommitDetails | BrowserAction::MergeDetails
         | BrowserAction::CopySecret)
 }
 
@@ -282,6 +282,8 @@ pub fn suggestion_order(candidates: &mut [LoginCandidate], favorites: &BTreeSet<
         rank(a).cmp(&rank(b)).then_with(|| score(b).total_cmp(&score(a)))
     });
 }
+
+pub use crate::profile_merge::MergeOutcome;
 
 pub trait BrowserCredentialProvider: Send + Sync + 'static {
     fn query_credentials(&self, origin: &str) -> Result<Vec<LoginCandidate>, BrowserIpcError>;
@@ -339,6 +341,17 @@ pub trait BrowserCredentialProvider: Send + Sync + 'static {
     }
     /// Saves a captured card or address as a new item; false when already saved.
     fn save_details(&self, _pending: &PendingDetails, _title: Option<&str>) -> Result<bool, BrowserIpcError> {
+        Err(BrowserIpcError::SaveFailed)
+    }
+    /// "profile_merge": what a captured address would do (profile_merge.rs). Without a vault of
+    /// its own, a provider answers from `review_details`: new, or already saved.
+    fn review_profile(&self, pending: &PendingDetails) -> Result<ProfileMergeAnswer, BrowserIpcError> {
+        let result = if self.review_details(pending)? { "new" } else { "already_saved" };
+        Ok(ProfileMergeAnswer { result: result.to_owned(), ..ProfileMergeAnswer::default() })
+    }
+    /// "profile_merge": update the saved profile `target` from a captured address, only when the
+    /// vault's own classification is still `merge`.
+    fn merge_details(&self, _pending: &PendingDetails, _target: &str, _merge: &ProfileMergeRequest) -> Result<MergeOutcome, BrowserIpcError> {
         Err(BrowserIpcError::SaveFailed)
     }
     /// "Most used" (item_usage.rs): the ids of the logins that earn the badge. Empty when unknown.
@@ -709,7 +722,7 @@ impl From<&BrowserAction> for RequestKind {
             BrowserAction::FillItem => Self::ItemFill,
             BrowserAction::RequestCvv | BrowserAction::FillCvv => Self::Cvv,
             BrowserAction::SealDetails | BrowserAction::ReviewDetails => Self::DetailsReview,
-            BrowserAction::CommitDetails => Self::DetailsSave,
+            BrowserAction::CommitDetails | BrowserAction::MergeDetails => Self::DetailsSave,
             BrowserAction::SaveSiteIcon => Self::SiteIcon,
             BrowserAction::QuerySignIns => Self::SignInQuery,
             BrowserAction::RecordSignIn => Self::SignInRecord,
@@ -729,6 +742,7 @@ fn describe(action: RequestKind, host: Option<&str>, status: &str) -> (Level, St
         (RequestKind::Cvv, "ok") => (Level::Success, format!("Filled an approved card security code on {site}")),
         (RequestKind::Cvv, "denied") => (Level::Info, format!("Declined a card security code for {site}")),
         (RequestKind::DetailsSave, "saved") => (Level::Success, format!("Saved details from {site}")),
+        (RequestKind::DetailsSave, "updated") => (Level::Success, format!("Updated saved details from {site}")),
         (RequestKind::DetailsReview, "needs_save") => (Level::Info, format!("Reviewed new details from {site}")),
         (RequestKind::SignInRecord, "saved") => (Level::Success, format!("Remembered a sign-in method for {site}")),
         (RequestKind::SignInRecord, "disabled") => (Level::Info, format!("Did not remember a sign-in method for {site}: the setting is off")),
@@ -1253,6 +1267,10 @@ fn handle_request_with(
     if request.icon.is_some() != matches!(request.action, BrowserAction::SaveSiteIcon) {
         return Ok(BrowserResponse::invalid(request.request_id, "The browser request is incomplete."));
     }
+    // "profile_merge": an update belongs to "merge_details" only, and that action needs one.
+    if !crate::browser::valid_profile_merge_request(&request) {
+        return Ok(BrowserResponse::invalid(request.request_id, "The browser request is incomplete."));
+    }
     // "sign_in_methods": a sign-in body belongs to "record_sign_in" only, and that action needs one.
     if request.sign_in.is_some() != matches!(request.action, BrowserAction::RecordSignIn)
         || request.sign_in.as_ref().is_some_and(|details| !valid_sign_in_details(details))
@@ -1450,7 +1468,7 @@ fn handle_request_with(
                     message: "Choose the account again; this selection expired.".to_owned(),
                     credentials: None,
                     credential: None,
-                    sealed_login: None, features: None, appearance: None, item: None, icon_wanted: false, sign_ins: None,
+                    sealed_login: None, features: None, appearance: None, item: None, icon_wanted: false, sign_ins: None, profile_merge: None,
                 });
             };
             let loaded = match granted {
@@ -1474,7 +1492,7 @@ fn handle_request_with(
                         .to_owned(),
                     credentials: None,
                     credential: None,
-                    sealed_login: None, features: None, appearance: None, item: None, icon_wanted: false, sign_ins: None,
+                    sealed_login: None, features: None, appearance: None, item: None, icon_wanted: false, sign_ins: None, profile_merge: None,
                 });
             };
             if credential.id != record_id {
@@ -1534,7 +1552,7 @@ fn handle_request_with(
             }
             let status_response = |request_id: String, status: &str, message: &str| BrowserResponse {
                 version: BROWSER_PROTOCOL_VERSION, request_id, status: status.to_owned(), message: message.to_owned(),
-                credentials: None, credential: None, sealed_login: None, features: None, appearance: None, item: None, icon_wanted: false, sign_ins: None,
+                credentials: None, credential: None, sealed_login: None, features: None, appearance: None, item: None, icon_wanted: false, sign_ins: None, profile_merge: None,
             };
             let expired = "Choose the item again; this selection expired.";
             match request.action {
@@ -1598,12 +1616,19 @@ fn handle_request_with(
                 }
             }
         }
-        BrowserAction::ReviewDetails | BrowserAction::CommitDetails => {
+        BrowserAction::ReviewDetails | BrowserAction::CommitDetails | BrowserAction::MergeDetails => {
             let committing = matches!(request.action, BrowserAction::CommitDetails);
+            let merging = matches!(request.action, BrowserAction::MergeDetails);
             let Some(sealed) = request.sealed_login else {
                 return Ok(BrowserResponse::invalid(request.request_id, "Missing captured details."));
             };
-            if sealed.len() > 32768 || request.credential_id.is_some() || request.selection_token.is_some()
+            // "profile_merge": an update names its profile; nothing else names one.
+            let target_ok = if merging {
+                request.credential_id.as_deref().is_some_and(|id| !id.is_empty() && id.len() <= 256)
+            } else {
+                request.credential_id.is_none()
+            };
+            if sealed.len() > 32768 || !target_ok || request.selection_token.is_some()
                 || request.username.is_some() || request.password.is_some() {
                 return Ok(BrowserResponse::invalid(request.request_id, "Invalid captured details."));
             }
@@ -1611,7 +1636,7 @@ fn handle_request_with(
                 return Ok(BrowserResponse {
                     version: BROWSER_PROTOCOL_VERSION, request_id: request.request_id,
                     status: "rate_limited".into(), message: "Too many checks for this site. Try again in a minute.".into(),
-                    credentials: None, credential: None, sealed_login: None, features: None, appearance: None, item: None, icon_wanted: false, sign_ins: None,
+                    credentials: None, credential: None, sealed_login: None, features: None, appearance: None, item: None, icon_wanted: false, sign_ins: None, profile_merge: None,
                 });
             }
             let bytes = URL_SAFE_NO_PAD.decode(sealed).map_err(|_| BrowserIpcError::InvalidRequest)?;
@@ -1627,7 +1652,40 @@ fn handle_request_with(
                 || pending.created_at < now - 7 * 24 * 60 * 60 || !shape_ok {
                 return Ok(BrowserResponse::invalid(request.request_id, "These details expired or belong to another site."));
             }
-            let result = if committing { provider.save_details(&pending, request.title.as_deref()) } else { provider.review_details(&pending) };
+            let respond = |request_id: String, status: &str, message: &str, profile_merge: Option<ProfileMergeAnswer>| BrowserResponse {
+                version: BROWSER_PROTOCOL_VERSION, request_id, status: status.to_owned(),
+                message: message.to_owned(), credentials: None, credential: None, sealed_login: None, features: None, appearance: None, item: None, icon_wanted: false, sign_ins: None, profile_merge,
+            };
+            if merging {
+                let (Some(target), Some(merge)) = (request.credential_id.as_deref(), request.profile_merge.as_ref()) else {
+                    return Ok(BrowserResponse::invalid(request.request_id, "Invalid captured details."));
+                };
+                if pending.kind != ItemKind::Profile {
+                    return Ok(BrowserResponse::invalid(request.request_id, "Invalid captured details."));
+                }
+                let (status, message) = match provider.merge_details(&pending, target, merge) {
+                    Ok(MergeOutcome::Updated) => ("updated", "Updated in your Windows vault."),
+                    Ok(MergeOutcome::Changed) => ("changed", "Your saved details changed. Submit the form again to review them."),
+                    Ok(MergeOutcome::AlreadySaved) => ("already_saved", "These details are already saved."),
+                    Err(BrowserIpcError::VaultLocked) => return Ok(locked_response(request.request_id)),
+                    Err(BrowserIpcError::SaveFailed) => ("retry", "Could not save yet."),
+                    Err(error) => return Err(error),
+                };
+                return Ok(respond(request.request_id, status, message, None));
+            }
+            // "profile_merge": reviewing an address also says whether it updates a saved profile.
+            let mut answer = None;
+            let result = if committing {
+                provider.save_details(&pending, request.title.as_deref())
+            } else if pending.kind == ItemKind::Profile {
+                provider.review_profile(&pending).map(|review| {
+                    let needs_save = review.result != "already_saved";
+                    if needs_save { answer = Some(review) }
+                    needs_save
+                })
+            } else {
+                provider.review_details(&pending)
+            };
             let (status, message) = match result {
                 Ok(true) if committing => ("saved", "Saved in your Windows vault."),
                 Ok(true) => ("needs_save", "Review these details before saving them."),
@@ -1636,10 +1694,7 @@ fn handle_request_with(
                 Err(BrowserIpcError::SaveFailed) => ("retry", "Could not save yet."),
                 Err(error) => return Err(error),
             };
-            Ok(BrowserResponse {
-                version: BROWSER_PROTOCOL_VERSION, request_id: request.request_id, status: status.to_owned(),
-                message: message.to_owned(), credentials: None, credential: None, sealed_login: None, features: None, appearance: None, item: None, icon_wanted: false, sign_ins: None,
-            })
+            Ok(respond(request.request_id, status, message, answer))
         }
         BrowserAction::CommitLogin | BrowserAction::UpdateLogin | BrowserAction::ReviewLogin => {
             let updating = matches!(request.action, BrowserAction::UpdateLogin);
@@ -1654,7 +1709,7 @@ fn handle_request_with(
                     version: BROWSER_PROTOCOL_VERSION, request_id: request.request_id,
                     status: "rate_limited".into(),
                     message: "Too many login checks for this site. Try again in a minute.".into(),
-                    credentials: None, credential: None, sealed_login: None, features: None, appearance: None, item: None, icon_wanted: false, sign_ins: None,
+                    credentials: None, credential: None, sealed_login: None, features: None, appearance: None, item: None, icon_wanted: false, sign_ins: None, profile_merge: None,
                 });
             }
             let committing = !updating && !reviewing;
@@ -1689,7 +1744,7 @@ fn handle_request_with(
                 let Some((expected, kind)) = expected else {
                     return Ok(BrowserResponse { version: BROWSER_PROTOCOL_VERSION, request_id: request.request_id,
                         status: "selection_expired".into(), message: "Review this update again; its approval expired.".into(),
-                        credentials: None, credential: None, sealed_login: None, features: None, appearance: None, item: None, icon_wanted: false, sign_ins: None, });
+                        credentials: None, credential: None, sealed_login: None, features: None, appearance: None, item: None, icon_wanted: false, sign_ins: None, profile_merge: None, });
                 };
                 if kind == GrantKind::SameSiteLogin {
                     provider.update_same_site_login(&origin, &id, &pending.username, &pending.password, &expected).map(|_| true)
@@ -1744,7 +1799,7 @@ fn handle_request_with(
             Ok(BrowserResponse {
                 version: BROWSER_PROTOCOL_VERSION, request_id: request.request_id,
                 status: status.to_owned(), message: message.to_owned(),
-                credentials, credential: None, sealed_login: None, features: None, appearance: None, item: None, icon_wanted: false, sign_ins: None,
+                credentials, credential: None, sealed_login: None, features: None, appearance: None, item: None, icon_wanted: false, sign_ins: None, profile_merge: None,
             })
         }
     }
@@ -1849,7 +1904,7 @@ fn locked_response(request_id: String) -> BrowserResponse {
         credentials: None,
         credential: None,
         sealed_login: None,
-        features: None, appearance: None, item: None, icon_wanted: false, sign_ins: None,
+        features: None, appearance: None, item: None, icon_wanted: false, sign_ins: None, profile_merge: None,
     }
 }
 
@@ -1866,7 +1921,7 @@ fn ok_response(
         credentials,
         credential,
         sealed_login: None,
-        features: None, appearance: None, item: None, icon_wanted: false, sign_ins: None,
+        features: None, appearance: None, item: None, icon_wanted: false, sign_ins: None, profile_merge: None,
     }
 }
 
@@ -2407,7 +2462,7 @@ mod tests {
         status.origin = String::new();
         let locked = handle_request(status, &provider, &grants).unwrap();
         assert_eq!(locked.status, "locked");
-        assert_eq!(locked.features.as_ref().unwrap().len(), crate::browser::BROWSER_FEATURES.len() + crate::browser::LOGIN_MATCH_FEATURES.len());
+        assert_eq!(locked.features.as_ref().unwrap().len(), crate::browser::BROWSER_FEATURES.len() + crate::browser::LOGIN_MATCH_FEATURES.len() + crate::browser::PROFILE_MERGE_FEATURES.len());
         *provider.write().unwrap() = Some(Arc::new(ExampleProvider));
         let mut status = request(BrowserAction::Status, None, None);
         status.origin = String::new();
@@ -2855,7 +2910,7 @@ mod tests {
     fn sign_in_methods_are_listed_only_while_the_setting_is_on() {
         let on = live_features(ok_response("r".into(), None, None), true).features.unwrap();
         let off = live_features(ok_response("r".into(), None, None), false).features.unwrap();
-        assert_eq!(on.len(), crate::browser::BROWSER_FEATURES.len() + crate::browser::LOGIN_MATCH_FEATURES.len() + 1);
+        assert_eq!(on.len(), crate::browser::BROWSER_FEATURES.len() + crate::browser::LOGIN_MATCH_FEATURES.len() + crate::browser::PROFILE_MERGE_FEATURES.len() + 1);
         assert!(on.contains(&"sign_in_methods".to_owned()));
         assert!(!off.contains(&"sign_in_methods".to_owned()));
         let parsed: BrowserRequest = serde_json::from_str(

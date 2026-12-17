@@ -1,17 +1,19 @@
-// Comparing saved addresses by their values, so the same value is offered once and details that
-// are already saved aren't saved again. Pure functions: this file never touches the page, the
-// network or storage, and never sees a card.
+// Comparing saved addresses by their values, so the same value is offered once, details that are
+// already saved aren't saved again, and new details can update the address they belong to. Pure
+// functions: this file never touches the page, the network or storage, and never sees a card.
 //
-// Nuvori for Windows keeps each address as its own entry, and a sign-up or checkout that filled
-// in one new value (a work email, say) used to save the whole form as another address. The app's
-// own check counts an address as saved only when one entry holds every value exactly as typed, so
-// a site that reformats a phone number ("(512) 555-0100") or a country ("US") added a near copy
-// each time. Here values are compared the way a person reads them, one part at a time, and the
-// saved entries themselves are never changed.
+// The rule is shared with Nuvori for Windows (src-tauri/src/profile_merge.rs) and Android, and all
+// three test against the same vectors (shared/profile-merge-vectors.json; the spec is
+// nuvori-build/shared/profile-merge/SPEC.md). Change them together.
 // eslint-disable-next-line no-unused-vars
 var NuvoriProfiles = (() => {
-  const PARTS = ["name", "given", "family", "email", "phone", "address1", "address2", "unit", "city", "state", "postalCode", "country"];
+  /** The ten stored parts of an address, in their fixed order. */
+  const STORED = ["name", "email", "phone", "address1", "address2", "unit", "city", "state", "postalCode", "country"];
+  /** The parts a field can ask for: the stored ones plus the name split in two. */
+  const PARTS = ["name", "given", "family", ...STORED.slice(1)];
+  const IDENTITY = ["name", "email", "phone", "address1"];
 
+  // --- Tables (SPEC "tables"; the tests check them against the shared vectors file) ---------------
   const US_STATES = {
     al: "alabama", ak: "alaska", az: "arizona", ar: "arkansas", ca: "california", co: "colorado", ct: "connecticut",
     de: "delaware", dc: "district of columbia", fl: "florida", ga: "georgia", hi: "hawaii", id: "idaho", il: "illinois",
@@ -23,57 +25,202 @@ var NuvoriProfiles = (() => {
     vt: "vermont", va: "virginia", wa: "washington", wv: "west virginia", wi: "wisconsin", wy: "wyoming",
     pr: "puerto rico", gu: "guam", vi: "virgin islands",
   };
-  const COUNTRY_ALIASES = { usa: "us", unitedstatesofamerica: "us", america: "us", uk: "gb", greatbritain: "gb", england: "gb" };
-  let regionNames = null;
-  try { regionNames = new Intl.DisplayNames(["en"], { type: "region" }); } catch { regionNames = null; }
-  const compact = (text) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+  const COUNTRIES = {
+    us: { callingCode: "1", names: ["united states", "united states of america", "usa", "america"] },
+    ca: { callingCode: "1", names: ["canada"] },
+    gb: { callingCode: "44", names: ["united kingdom", "uk", "great britain", "britain", "england", "scotland", "wales", "northern ireland"] },
+    in: { callingCode: "91", names: ["india", "bharat"] },
+    au: { callingCode: "61", names: ["australia"] },
+    nz: { callingCode: "64", names: ["new zealand"] },
+    ie: { callingCode: "353", names: ["ireland"] },
+    de: { callingCode: "49", names: ["germany", "deutschland"] },
+    fr: { callingCode: "33", names: ["france"] },
+    es: { callingCode: "34", names: ["spain", "espana"] },
+    it: { callingCode: "39", names: ["italy", "italia"] },
+    nl: { callingCode: "31", names: ["netherlands", "the netherlands", "holland"] },
+    be: { callingCode: "32", names: ["belgium"] },
+    ch: { callingCode: "41", names: ["switzerland"] },
+    at: { callingCode: "43", names: ["austria"] },
+    se: { callingCode: "46", names: ["sweden"] },
+    no: { callingCode: "47", names: ["norway"] },
+    dk: { callingCode: "45", names: ["denmark"] },
+    fi: { callingCode: "358", names: ["finland"] },
+    pt: { callingCode: "351", names: ["portugal"] },
+    pl: { callingCode: "48", names: ["poland"] },
+    mx: { callingCode: "52", names: ["mexico"] },
+    br: { callingCode: "55", names: ["brazil", "brasil"] },
+    ar: { callingCode: "54", names: ["argentina"] },
+    jp: { callingCode: "81", names: ["japan"] },
+    kr: { callingCode: "82", names: ["south korea", "korea", "republic of korea"] },
+    cn: { callingCode: "86", names: ["china"] },
+    sg: { callingCode: "65", names: ["singapore"] },
+    hk: { callingCode: "852", names: ["hong kong"] },
+    ae: { callingCode: "971", names: ["united arab emirates", "uae"] },
+    za: { callingCode: "27", names: ["south africa"] },
+    ph: { callingCode: "63", names: ["philippines"] },
+    my: { callingCode: "60", names: ["malaysia"] },
+    id: { callingCode: "62", names: ["indonesia"] },
+    th: { callingCode: "66", names: ["thailand"] },
+    vn: { callingCode: "84", names: ["vietnam", "viet nam"] },
+    pk: { callingCode: "92", names: ["pakistan"] },
+    bd: { callingCode: "880", names: ["bangladesh"] },
+    lk: { callingCode: "94", names: ["sri lanka"] },
+    np: { callingCode: "977", names: ["nepal"] },
+    ng: { callingCode: "234", names: ["nigeria"] },
+    ke: { callingCode: "254", names: ["kenya"] },
+    eg: { callingCode: "20", names: ["egypt"] },
+    il: { callingCode: "972", names: ["israel"] },
+    tr: { callingCode: "90", names: ["turkey", "turkiye"] },
+    sa: { callingCode: "966", names: ["saudi arabia"] },
+  };
+  const KEEP_TRUNK_ZERO = ["it"];
+  const STREET_WORDS = { street: "st", avenue: "ave", road: "rd", drive: "dr", lane: "ln", boulevard: "blvd", court: "ct", place: "pl" };
+  const UNIT_WORDS = ["apartment", "apt", "unit", "suite", "flat"];
 
-  /** A country as a two-letter code where it can be told ("US", "USA", "United States" → "us"), else its letters. */
-  function countryKey(text) {
-    const letters = compact(text);
-    if (COUNTRY_ALIASES[letters]) return COUNTRY_ALIASES[letters];
-    if (/^[a-z]{2}$/.test(letters)) return letters;
-    if (regionNames) {
-      // Two-letter codes whose English name matches ("unitedstates" → "us").
-      for (const code of REGION_CODES) {
-        try { if (compact(regionNames.of(code.toUpperCase()) || "") === letters) return code; } catch { /* unknown code */ }
-      }
-    }
-    return letters;
+  // --- Keys ------------------------------------------------------------------------------------------
+  const WHITESPACE = /[\u0009-\u000D\u0020\u0085\u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000\uFEFF]/u;
+  const trim = (value) => {
+    const chars = [...value];
+    let start = 0;
+    let end = chars.length;
+    while (start < end && WHITESPACE.test(chars[start])) start += 1;
+    while (end > start && WHITESPACE.test(chars[end - 1])) end -= 1;
+    return chars.slice(start, end).join("");
+  };
+  const fold = (value) => value.normalize("NFKD").replace(/[\u0300-\u036F]/gu, "").toLowerCase();
+  const SEPARATORS = /[\u0009-\u000D\u0020\u0085\u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000\uFEFF\u0021-\u002F\u003A-\u0040\u005B-\u0060\u007B-\u007E\u00B7\u2010-\u2015\u201C-\u201F\u2026\u3001\u3002]/gu;
+  const tokens = (value) => fold(value).replace(/['\u2018\u2019\u02BC.]/gu, "").replace(SEPARATORS, " ").split(" ").filter(Boolean);
+  const text = (value) => typeof value === "string" ? trim(value) : "";
+
+  const STATE_KEYS = new Map();
+  for (const [code, name] of Object.entries(US_STATES)) { STATE_KEYS.set(code, code); STATE_KEYS.set(tokens(name).join(""), code); }
+  const COUNTRY_KEYS = new Map();
+  for (const [code, { names }] of Object.entries(COUNTRIES)) {
+    COUNTRY_KEYS.set(code, code);
+    for (const name of names) COUNTRY_KEYS.set(tokens(name).join(""), code);
   }
-  const REGION_CODES = ["us", "ca", "gb", "in", "au", "nz", "ie", "de", "fr", "es", "it", "nl", "be", "ch", "at", "se", "no",
-    "dk", "fi", "pt", "pl", "mx", "br", "ar", "jp", "kr", "cn", "sg", "hk", "ae", "za", "ph", "my", "id", "th", "vn", "pk", "bd", "lk", "np", "ng", "ke", "eg", "il", "tr", "sa"];
+
+  function countryKey(value) {
+    const compact = tokens(text(value)).join("");
+    return COUNTRY_KEYS.get(compact) ?? compact;
+  }
+
+  /** A phone's key in a country (SPEC 2.3), or "". */
+  function phoneKey(value, country) {
+    const typed = text(value).normalize("NFKD").replaceAll("(0)", "");
+    let digits = typed.replace(/[^0-9]/g, "");
+    if (!digits) return "";
+    if (typed.startsWith("+")) return `+${digits}`;
+    if (digits.startsWith("00")) return `+${digits.slice(2)}`;
+    const code = countryKey(country);
+    const callingCode = Object.hasOwn(COUNTRIES, code) ? COUNTRIES[code].callingCode : "";
+    if (!callingCode) return `#${digits}`;
+    if (callingCode === "1") { if (digits.length === 11 && digits.startsWith("1")) digits = digits.slice(1); }
+    else if (digits.startsWith("0") && !KEEP_TRUNK_ZERO.includes(code)) digits = digits.slice(1);
+    return `+${callingCode}${digits}`;
+  }
 
   /**
-   * One part of an address as a person reads it: case, spaces and punctuation don't count; a phone
-   * is its last ten digits (with or without the country code); a US ZIP is its first five digits;
-   * a US state and a country are the same by name or by code. "" for an empty value.
+   * One part of an address as a person reads it ("" when empty). `country` is the country part of
+   * the same address; only a phone uses it (a number written without its country code).
    */
-  function keyOf(part, value) {
-    const text = String(value ?? "").normalize("NFKC").trim();
-    if (!text) return "";
+  function keyOf(part, value, country = "") {
+    const typed = text(value);
+    if (!typed) return "";
     switch (part) {
-      case "email": return text.toLowerCase();
-      case "phone": {
-        const digits = text.replace(/\D/g, "");
-        return digits.length > 10 ? digits.slice(-10) : digits;
-      }
+      case "email": return typed.toLowerCase();
+      case "phone": return phoneKey(typed, country);
       case "postalCode": {
-        const zip = /^(\d{5})(-?\d{4})?$/.exec(text.replace(/\s+/g, ""));
-        return zip ? zip[1] : compact(text);
+        const squeezed = [...typed].filter((char) => !WHITESPACE.test(char)).join("");
+        const zip = /^([0-9]{5})(-?[0-9]{4})?$/.exec(squeezed);
+        return zip ? zip[1] : tokens(typed).join("");
       }
       case "state": {
-        const letters = compact(text);
-        return US_STATES[letters] ? compact(US_STATES[letters]) : letters;
+        const compact = tokens(typed).join("");
+        return STATE_KEYS.get(compact) ?? compact;
       }
-      case "country": return countryKey(text);
-      default: return text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+      case "country": return countryKey(typed);
+      case "address1": case "address2": case "unit": {
+        const words = tokens(typed).map((word) => Object.hasOwn(STREET_WORDS, word) ? STREET_WORDS[word] : word);
+        const kept = words.filter((word) => !UNIT_WORDS.includes(word));
+        return (kept.length ? kept : words).join(" ");
+      }
+      default: return tokens(typed).join(" ");
     }
+  }
+
+  const valuesOf = (values) => values && typeof values === "object" ? values : {};
+  /** Whether two addresses hold the same value for `part` (a phone reads each in its own country, or the other's). */
+  function samePart(part, a, b) {
+    const left = valuesOf(a);
+    const right = valuesOf(b);
+    if (part !== "phone") {
+      const key = keyOf(part, left[part]);
+      return key !== "" && key === keyOf(part, right[part]);
+    }
+    const leftCountry = countryKey(left.country) || countryKey(right.country);
+    const rightCountry = countryKey(right.country) || countryKey(left.country);
+    const key = keyOf(part, left.phone, leftCountry);
+    return key !== "" && key === keyOf(part, right.phone, rightCountry);
+  }
+
+  const ownKey = (values, part) => keyOf(part, valuesOf(values)[part], valuesOf(values).country);
+  const filledCount = (values) => STORED.filter((part) => ownKey(values, part)).length;
+
+  /**
+   * SPEC 3: what to do with a captured address. `saved` is [{ id, values }]. Answers
+   * { result: "already_saved" | "update" | "conflict_update" | "new", target, add, replace }.
+   */
+  function classify(captured, saved) {
+    const capture = valuesOf(captured);
+    const profiles = (Array.isArray(saved) ? saved : []).filter((entry) => entry && typeof entry.id === "string");
+    const parts = STORED.filter((part) => ownKey(capture, part));
+    const none = (result) => ({ result, target: null, add: [], replace: [] });
+    if (!parts.length) return none("already_saved");
+    if (parts.every((part) => profiles.some((entry) => samePart(part, capture, entry.values)))) return none("already_saved");
+    const scored = profiles.map((entry) => {
+      const agree = [];
+      const missing = [];
+      const differ = [];
+      for (const part of parts) {
+        if (samePart(part, capture, entry.values)) agree.push(part);
+        else if (!ownKey(entry.values, part)) missing.push(part);
+        else differ.push(part);
+      }
+      return { id: entry.id, agree, missing, differ, filled: filledCount(entry.values) };
+    });
+    const byId = (a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+    const updates = scored.filter((entry) => !entry.differ.length && entry.agree.some((part) => IDENTITY.includes(part)));
+    if (updates.length) {
+      updates.sort((a, b) => b.agree.length - a.agree.length || b.filled - a.filled || byId(a, b));
+      return { result: "update", target: updates[0].id, add: updates[0].missing, replace: [] };
+    }
+    const conflicts = scored.filter((entry) => entry.differ.length && (entry.agree.includes("email") ||
+      (entry.agree.includes("name") && (entry.agree.includes("address1") || entry.agree.includes("phone")))));
+    if (conflicts.length) {
+      conflicts.sort((a, b) => b.agree.length - a.agree.length || a.differ.length - b.differ.length || b.filled - a.filled || byId(a, b));
+      const best = conflicts[0];
+      return { result: "conflict_update", target: best.id, add: best.missing, replace: best.differ };
+    }
+    return none("new");
+  }
+
+  /** SPEC 4: the saved address after an update: listed parts only, nothing cleared, other keys kept. */
+  function merge(savedValues, captured, add, replace) {
+    const result = { ...valuesOf(savedValues) };
+    const capture = valuesOf(captured);
+    for (const part of STORED) {
+      const value = text(capture[part]);
+      if (!value) continue;
+      if ((add || []).includes(part) && !text(result[part])) result[part] = value;
+      else if ((replace || []).includes(part)) result[part] = value;
+    }
+    return result;
   }
 
   /** The address's values with the name also split in two, as the fields that ask for them see it. */
   function partsOf(values) {
-    const source = values && typeof values === "object" ? values : {};
+    const source = valuesOf(values);
     const words = String(source.name || "").trim().split(/\s+/).filter(Boolean);
     return {
       ...source,
@@ -82,24 +229,22 @@ var NuvoriProfiles = (() => {
     };
   }
 
-  const filledCount = (values) => PARTS.filter((part) => keyOf(part, values?.[part])).length;
-
   /**
-   * The saved addresses to list for a field that holds `part` ("email", "city"…): one row for each
-   * different value of that part, from the address that has the most details (the first such
-   * address on a tie, in the app's own order). An address without that part is left out while
-   * another has one. Without a part (or when no address has it), and for an older app that sends
-   * no values, addresses that read the same are listed once. `item.preview` holds the values.
+   * SPEC 5: the saved addresses to list for a field that holds `part` ("email", "city"…; a
+   * first- or last-name field counts as the name): one row for each different value, from the
+   * address with the most details (the first such address on a tie, in the app's own order). An
+   * address without that part is left out while another has one. Without a part (or when no
+   * address has it), addresses that read the same are listed once; for an older app that sends no
+   * values, rows with the same title and subtitle. `item.preview` holds the values.
    */
   function uniqueForPart(items, part) {
     const list = Array.isArray(items) ? items : [];
-    const valued = part ? list.filter((item) => keyOf(part, partsOf(item?.preview)[part])) : [];
+    const field = part === "given" || part === "family" ? "name" : part;
+    const valued = STORED.includes(field) ? list.filter((item) => ownKey(item?.preview, field)) : [];
     const pool = valued.length ? valued : list;
     const keyFor = (item) => {
-      if (valued.length) return `${part}:${keyOf(part, partsOf(item.preview)[part])}`;
-      if (item?.preview && typeof item.preview === "object") {
-        return `all:${PARTS.filter((name) => name !== "given" && name !== "family").map((name) => keyOf(name, item.preview[name])).join("|")}`;
-      }
+      if (valued.length) return `${field}:${ownKey(item.preview, field)}`;
+      if (item?.preview && typeof item.preview === "object") return `all:${STORED.map((name) => ownKey(item.preview, name)).join("|")}`;
       return `row:${String(item?.title || "").trim().toLowerCase()}|${String(item?.subtitle || "").trim().toLowerCase()}`;
     };
     const best = new Map();
@@ -114,28 +259,22 @@ var NuvoriProfiles = (() => {
     return [...best.entries()].sort((a, b) => firstAt.get(a[0]) - firstAt.get(b[0])).map(([, item]) => item);
   }
 
-  /**
-   * Whether every value of a captured address is already saved, each part in some saved address
-   * (not necessarily the same one). `previews` are the saved addresses' values. A captured name
-   * also counts as saved when a saved address has it split as given and family names.
-   */
+  const asSaved = (previews) => (Array.isArray(previews) ? previews : [])
+    .filter((preview) => preview && typeof preview === "object").map((values, index) => ({ id: String(index), values }));
+
+  /** Whether every value of a captured address is already saved, each part in some saved address. */
   function alreadySaved(captured, previews) {
-    const saved = (Array.isArray(previews) ? previews : []).filter((preview) => preview && typeof preview === "object").map(partsOf);
-    if (!saved.length) return false;
-    const parts = PARTS.filter((part) => part !== "given" && part !== "family" && keyOf(part, captured?.[part]));
-    if (!parts.length) return false;
-    return parts.every((part) => {
-      const key = keyOf(part, captured[part]);
-      return saved.some((preview) => keyOf(part, preview[part]) === key);
-    });
+    const saved = asSaved(previews);
+    if (!saved.length || !STORED.some((part) => ownKey(captured, part))) return false;
+    return classify(captured, saved).result === "already_saved";
   }
 
   /** The parts of a captured address that no saved address has yet ("email", "phone"…), for the save card. */
   function newParts(captured, previews) {
-    const saved = (Array.isArray(previews) ? previews : []).filter((preview) => preview && typeof preview === "object");
-    return PARTS.filter((part) => part !== "given" && part !== "family" && keyOf(part, captured?.[part]) &&
-      !saved.some((preview) => keyOf(part, preview[part]) === keyOf(part, captured[part])));
+    const saved = asSaved(previews);
+    return STORED.filter((part) => ownKey(captured, part) && !saved.some((entry) => samePart(part, captured, entry.values)));
   }
 
-  return { keyOf, partsOf, uniqueForPart, alreadySaved, newParts };
+  const TABLES = { usStates: US_STATES, countries: COUNTRIES, keepTrunkZero: KEEP_TRUNK_ZERO, streetWords: STREET_WORDS, unitWords: UNIT_WORDS };
+  return { STORED, PARTS, TABLES, keyOf, samePart, classify, merge, partsOf, uniqueForPart, alreadySaved, newParts };
 })();

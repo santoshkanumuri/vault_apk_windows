@@ -66,6 +66,7 @@ pub mod photo_blobs;
 mod plain_export;
 mod plain_export_save;
 pub mod portable_backup;
+pub mod profile_merge;
 pub mod progress;
 pub mod protocol;
 pub mod pvault;
@@ -389,6 +390,24 @@ impl BrowserCredentialProvider for VaultBrowserProvider {
             activity::log(Level::Success, Category::Browser, if matches!(pending.kind, ItemKind::Card) { "Added a card from the browser" } else { "Added an address from the browser" });
         }
         Ok(saved)
+    }
+
+    fn review_profile(&self, pending: &PendingDetails) -> Result<browser::ProfileMergeAnswer, BrowserIpcError> {
+        let app = self.state.lock().map_err(|_| BrowserIpcError::SaveFailed)?;
+        let vault = app.unlocked.as_ref().ok_or(BrowserIpcError::VaultLocked)?;
+        let profile = pending.profile.as_ref().ok_or(BrowserIpcError::InvalidRequest)?;
+        vault.review_browser_profile(profile).map_err(|_| BrowserIpcError::SaveFailed)
+    }
+
+    fn merge_details(&self, pending: &PendingDetails, target: &str, merge: &browser::ProfileMergeRequest) -> Result<profile_merge::MergeOutcome, BrowserIpcError> {
+        let mut app = self.state.lock().map_err(|_| BrowserIpcError::SaveFailed)?;
+        let vault = app.unlocked.as_mut().ok_or(BrowserIpcError::VaultLocked)?;
+        let profile = pending.profile.as_ref().ok_or(BrowserIpcError::InvalidRequest)?;
+        let outcome = vault.merge_browser_profile(profile, target, merge).map_err(|_| BrowserIpcError::SaveFailed)?;
+        if outcome == profile_merge::MergeOutcome::Updated {
+            activity::log(Level::Success, Category::Browser, "Updated an address from the browser");
+        }
+        Ok(outcome)
     }
 }
 
