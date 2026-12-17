@@ -1160,6 +1160,52 @@ test("details: an address whose every value is already saved, written another wa
   assert.deepEqual([...fresh.prompt.summary[0]], ["New", "Email"]);
 });
 
+test("profile_merge: new values for a saved address offer Update, which sends only the parts the card named", async () => {
+  const saved = [{ id: "p1", title: "Home", username: "Test Person", selectionToken: "t1",
+    preview: { name: "Test Person", email: "test@example.com", phone: "+1 512 555 0199", city: "Austin", country: "US" } }];
+  let mergeReply = { status: "updated" };
+  const state = await worker((request) => request.action === "status" ? { status: "ok", features: [...ALL_FEATURES, "profile_merge"] }
+    : request.action === "query_items" ? { status: "ok", credentials: saved }
+    : request.action === "seal_details" ? { status: "sealed", sealedLogin: "sealed-address" }
+    : request.action === "review_details" ? { status: "needs_save", profileMerge: { result: "conflict_update", targetId: "p1", targetTitle: "Home",
+      add: ["postalCode"], replace: ["phone"], current: { phone: "+1 512 555 0199" } } }
+    : request.action === "merge_details" ? mergeReply : { status: "none" }, { profiles: true });
+  const captured = await state.send({ action: "capture_details", kind: "profile",
+    profile: { name: "Test Person", email: "test@example.com", phone: "(512) 555-0100", postalCode: "78701" } }, page());
+  assert.equal(captured.status, "review");
+  assert.equal(captured.prompt.updateTitle, "Home");
+  assert.deepEqual(plain(captured.prompt.summary), [["Adds", "Postal code"], ["Phone", "+1 512 555 0199 → (512) 555-0100"]]);
+  const updated = await state.send({ action: "inline_approve", id: captured.prompt.id, decision: "update", title: "ignored" }, page());
+  assert.equal(updated.status, "updated");
+  const merge = state.requests.find((request) => request.action === "merge_details");
+  assert.deepEqual(plain({ sealed: merge.sealedLogin, id: merge.credentialId, merge: merge.profileMerge, title: merge.title }),
+    { sealed: "sealed-address", id: "p1", merge: { result: "conflict_update", add: ["postalCode"], replace: ["phone"] } });
+  assert.equal(state.requests.some((request) => request.action === "commit_details"), false);
+  assert.equal((await state.send({ action: "inline_pending" }, page())).status, "none");
+  // The vault changed meanwhile: nothing is applied and the card says so.
+  state.clock.now += 60_000;
+  mergeReply = { status: "changed" };
+  const again = await state.send({ action: "capture_details", kind: "profile", profile: { name: "Test Person", email: "test@example.com", phone: "(512) 555-0100" } }, page());
+  const refused = await state.send({ action: "inline_approve", id: again.prompt.id, decision: "update" }, page());
+  assert.equal(refused.status, "error");
+  // Save as new still saves a new address.
+  state.clock.now += 60_000;
+  const third = await state.send({ action: "capture_details", kind: "profile", profile: { name: "Test Person", email: "test@example.com", phone: "(512) 555-0100" } }, page());
+  await state.send({ action: "inline_approve", id: third.prompt.id, decision: "save" }, page());
+  assert.ok(state.requests.some((request) => request.action === "commit_details"));
+});
+
+test("profile_merge: an older app (no feature) keeps the plain Save, and a details prompt without an update refuses Update", async () => {
+  const state = await worker((request) => request.action === "status" ? { status: "ok", features: ALL_FEATURES }
+    : request.action === "seal_details" ? { status: "sealed", sealedLogin: "s" }
+    : request.action === "review_details" ? { status: "needs_save", profileMerge: { result: "update", targetId: "p1", targetTitle: "Home", add: ["city"] } }
+    : { status: "none" });
+  const captured = await state.send({ action: "capture_details", kind: "profile", profile: { name: "Test Person", city: "Austin" } }, page());
+  assert.equal(captured.prompt.updateTitle, undefined);
+  assert.equal((await state.send({ action: "inline_approve", id: captured.prompt.id, decision: "update" }, page())).status, "error");
+  assert.equal(state.requests.some((request) => request.action === "merge_details"), false);
+});
+
 test("details: without saved values from the app (older app, or locked), the app's own check decides as before", async () => {
   const state = await worker((request) => request.action === "status" ? { status: "ok", features: ALL_FEATURES }
     : request.action === "query_items" ? { status: "locked" }

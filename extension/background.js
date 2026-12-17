@@ -1093,10 +1093,13 @@ async function writeDetailCaptures(items) {
 }
 
 function detailsPromptView(prompt) {
-  return {
+  const view = {
     id: prompt.id, kind: prompt.kind === "card" ? "save_card" : "save_profile", host: hostOf(prompt.origin),
     title: prompt.title, summary: prompt.summary, canTitle: true, locked: Boolean(prompt.locked),
   };
+  // "profile_merge": the card offers "Update <saved address>" first, and "Save as new".
+  if (prompt.update) view.updateTitle = prompt.update.title;
+  return view;
 }
 
 /**
@@ -1116,6 +1119,27 @@ async function profileCheck(page, profile) {
 }
 const PART_NAMES = { name: "name", email: "email", phone: "phone", address1: "street", address2: "address line 2", unit: "apartment",
   city: "city", state: "state", postalCode: "postal code", country: "country" };
+const capitalized = (text) => text.replace(/^./, (letter) => letter.toUpperCase());
+
+/**
+ * "profile_merge": the app's answer to `review_details` when the address updates a saved one:
+ * { targetId, title, result, add, replace } and the card's rows (the parts it adds, then each
+ * replaced part as "old → new"), or null. The app checks the update again when it is applied.
+ */
+function profileUpdate(answer, profile) {
+  const parts = (list) => Array.isArray(list) ? list.filter((part) => typeof part === "string" && PART_NAMES[part]) : [];
+  if (!answer || typeof answer !== "object" || !["update", "conflict_update"].includes(answer.result)) return null;
+  if (typeof answer.targetId !== "string" || !answer.targetId || answer.targetId.length > 256) return null;
+  const add = parts(answer.add);
+  const replace = parts(answer.replace);
+  if (!add.length && !replace.length) return null;
+  const title = cleanField(answer.targetTitle, 200) || cleanField(profile.name, 200) || "saved address";
+  const current = answer.current && typeof answer.current === "object" ? answer.current : {};
+  const summary = [];
+  if (add.length) summary.push(["Adds", capitalized(add.map((part) => PART_NAMES[part]).join(", "))]);
+  for (const part of replace) summary.push([capitalized(PART_NAMES[part]), `${cleanField(current[part], 200) || "(empty)"} → ${profile[part]}`]);
+  return { update: { targetId: answer.targetId, title, result: answer.result, add, replace }, summary };
+}
 
 async function handleDetailsCapture(page, message) {
   const settings = await readSettings();
@@ -1163,12 +1187,17 @@ async function handleDetailsCapture(page, message) {
   if (sealed?.status !== "sealed" || typeof sealed.sealedLogin !== "string") throw new Error("Open Nuvori on Windows to save these details.");
   const review = await native("review_details", page.origin, { sealedLogin: sealed.sealedLogin }).catch(() => ({ status: "offline" }));
   if (review?.status === "already_saved") return { status: "already_saved" };
+  // "profile_merge": new values for a saved address update it instead of saving another copy.
+  const merge = kind === "profile" && review?.status === "needs_save" && (await getFeatures()).includes("profile_merge")
+    ? profileUpdate(review.profileMerge, fields.profile) : null;
+  if (merge) summary = merge.summary;
   const id = crypto.randomUUID();
   const captures = (await readDetailCaptures()).filter((item) => item.tabId !== page.tabId);
   captures.push({ id, origin: page.origin, tabId: page.tabId, kind, sealed: sealed.sealedLogin, createdAt: Date.now() });
   await writeDetailCaptures(captures);
   const prompts = await readPrompts();
   prompts[page.tabId] = { id, origin: page.origin, details: true, kind, title, summary, createdAt: Date.now(), locked: review?.status !== "needs_save" };
+  if (merge) prompts[page.tabId].update = merge.update;
   await writePrompts(prompts);
   return { status: "review", prompt: detailsPromptView(prompts[page.tabId]), theme: settings.theme };
 }
@@ -1189,14 +1218,25 @@ async function handleDetailsApprove(page, message, prompts, prompt) {
     void logEvent(`details_${decision}`, "ok", page.origin);
     return { status: decision === "never" ? "never" : "dismissed" };
   }
-  if (decision !== "save") return { status: "error", message: "Unknown choice." };
+  const updating = decision === "update" && Boolean(prompt.update);
+  if (decision !== "save" && !updating) return { status: "error", message: "Unknown choice." };
   const details = { sealedLogin: item.sealed };
   const title = cleanTitle(message.title);
-  if (title) details.title = title;
+  if (title && !updating) details.title = title;
+  if (updating) {
+    // "profile_merge": the parts the card named, for the address it named; the app checks both again.
+    details.credentialId = prompt.update.targetId;
+    details.profileMerge = { result: prompt.update.result, add: prompt.update.add, replace: prompt.update.replace };
+  }
   let response;
-  try { response = await native("commit_details", page.origin, details); }
+  try { response = await native(updating ? "merge_details" : "commit_details", page.origin, details); }
   catch { response = { status: "desktop_unavailable" }; }
-  void logEvent("details_save", response?.status || "empty", page.origin);
+  void logEvent(updating ? "details_update" : "details_save", response?.status || "empty", page.origin);
+  if (response?.status === "updated") { await finish(captures); return { status: "updated" }; }
+  if (updating && response?.status === "changed") {
+    await finish(captures);
+    return { status: "error", message: "Your saved addresses changed. Submit the form again to review it." };
+  }
   if (response?.status === "saved" || response?.status === "already_saved") { await finish(captures); return { status: "saved" }; }
   if (["locked", "desktop_unavailable", "retry"].includes(response?.status)) {
     // Keep the prompt and bring up Nuvori's unlock window; Save works again once it is open.
