@@ -858,6 +858,17 @@ export const vaultSyncScheduleText = {
   failed: "Couldn't change how often phones check in",
 } as const;
 
+/** Sync windows on the Sync page, worded as Nuvori for Android words them (`SyncWindowStatusText.kt`). */
+export const syncWindowText = {
+  nextCheck: (time: string) => `Phones check in next at ${time}. Keep Nuvori unlocked here to sync with them.`,
+  /** One name, two joined with "and", or the first and how many others. */
+  joinNames: (names: string[]) => names.length <= 1 ? names[0] ?? "" : names.length === 2 ? `${names[0]} and ${names[1]}` : `${names[0]} and ${names.length - 1} other devices`,
+  lastCheck: (time: string, phones: string[]) => `Last background check ${time}, ${phones.length === 0 ? "no phone answered" : `reached ${syncWindowText.joinNames(phones)}`}.`,
+  clockWarning: "Turn on Set time automatically in Windows settings so your phones' background checks find this PC.",
+  clockAction: "Open Date & time",
+  clockFailed: "Couldn't open Windows Settings",
+};
+
 /**
  * Text chosen or built in code: labels passed to components, notices, and sentences that
  * fill in values. Each value is exactly what the screen showed before it moved here.

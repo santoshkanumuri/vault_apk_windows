@@ -343,6 +343,8 @@ struct TrackerState {
     /// Sync windows: when each device last finished a session with this PC, either way, in
     /// wall-clock UTC milliseconds (`sync_windows::wall_now_ms`).
     reached_at: BTreeMap<String, i64>,
+    /// The last sync window this PC dialed in, for the Sync page (`sync_window_status`).
+    last_window: Option<crate::sync_windows::LastWindow>,
 }
 
 impl TrackerState {
@@ -494,7 +496,28 @@ impl SyncTracker {
         self.update(|state| {
             state.device_failures.retain(|peer, _| active.contains(peer));
             state.reached_at.retain(|peer, _| active.contains(peer));
+            if let Some(window) = state.last_window.as_mut() { window.reached.retain(|peer| active.contains(peer)); }
         });
+    }
+
+    /// A pass for the sync window that opened at `start_ms` ended: the devices that finished a
+    /// session with this PC since then become the last window's, for the Sync page.
+    pub(crate) fn window_pass_ended(&self, start_ms: i64) {
+        self.window_pass_ended_at(start_ms, crate::sync_windows::wall_now_ms());
+    }
+
+    fn window_pass_ended_at(&self, start_ms: i64, now_ms: i64) {
+        self.update(|state| {
+            let reached: Vec<String> = state.reached_at.iter()
+                .filter(|(_, at)| crate::sync_windows::reached_in_window(**at, start_ms, now_ms))
+                .map(|(peer, _)| peer.clone()).collect();
+            state.last_window = Some(crate::sync_windows::LastWindow::after_pass(state.last_window.as_ref(), start_ms, reached));
+        });
+    }
+
+    /// The last sync window this PC dialed in, while Nuvori has run.
+    pub(crate) fn last_window(&self) -> Option<crate::sync_windows::LastWindow> {
+        self.state.lock().ok().and_then(|state| state.last_window.clone())
     }
 
     pub fn fail(&self, message: &str) {
@@ -5288,5 +5311,27 @@ mod tests {
         // A device that left the group is forgotten.
         tracker.keep_devices(&std::collections::BTreeSet::from(["pixel".to_owned()]));
         assert!(!tracker.reached_all_since(&peers, 1_000, now));
+    }
+
+    /// The Sync page's last window: the devices reached since it opened, over all its passes.
+    #[test]
+    fn the_last_window_names_the_devices_reached_in_it() {
+        let tracker = SyncTracker::default();
+        assert_eq!(tracker.last_window(), None);
+        tracker.device_succeeded_at("pixel", 900);
+        tracker.window_pass_ended_at(1_000, 1_100);
+        assert_eq!(tracker.last_window(), Some(crate::sync_windows::LastWindow { start_ms: 1_000, reached: vec![] }),
+            "reached before the window opened");
+        tracker.device_succeeded_at("tablet", 1_150);
+        tracker.window_pass_ended_at(1_000, 1_200);
+        tracker.device_succeeded_at("pixel", 1_250);
+        tracker.window_pass_ended_at(1_000, 1_300);
+        assert_eq!(tracker.last_window().unwrap().reached, ["tablet", "pixel"]);
+        // A device that left the group is forgotten here too.
+        tracker.keep_devices(&std::collections::BTreeSet::from(["pixel".to_owned()]));
+        assert_eq!(tracker.last_window().unwrap().reached, ["pixel"]);
+        // The next window starts over.
+        tracker.window_pass_ended_at(1_900, 1_950);
+        assert_eq!(tracker.last_window(), Some(crate::sync_windows::LastWindow { start_ms: 1_900, reached: vec![] }));
     }
 }

@@ -142,6 +142,16 @@ export type EntryPhoto = { id: string; mimeType: string; dataUrl: string; isCove
  */
 export type PasskeyRequest = { at: number; create: boolean; site: string; offered: boolean; reason: string };
 
+/** What the Sync page says about sync windows: when phones next check in, the last window, the clock. */
+export type SyncWindowStatus = {
+  /** Unix ms when phones next wake to check in, at the interval asked for; null while not in a sync group. */
+  nextPhoneWindowMs: number | null;
+  /** The last window this PC dialed in since Nuvori started, with the device IDs it reached. */
+  lastWindow: { startMs: number; reached: string[] } | null;
+  /** "Set time automatically" is off in Windows. */
+  automaticTimeOff: boolean;
+};
+
 /**
  * How often phones check in on Wi-Fi in the background, for the whole vault (protocol
  * `sync-schedule-v1`): every 1, 2 or 4 sync windows of 15 minutes. Only the managing device sets
@@ -564,6 +574,8 @@ export const api = {
   vaultSyncSchedule: () => call<VaultSyncSchedule>("vault_sync_schedule"),
   /** On the managing PC: a new background interval for every phone, in 15-minute windows. */
   setVaultSyncSchedule: (everyWindows: 1 | 2 | 4) => call<VaultSyncSchedule>("set_vault_sync_schedule", { everyWindows }),
+  /** When phones next check in at `everyWindows`, the last window this PC dialed in, and the clock setting. Read-only. */
+  syncWindowStatus: (everyWindows: number) => call<SyncWindowStatus>("sync_window_status", { everyWindows }),
   syncNow: (address: string) => call<SyncReport>("sync_now", { address }),
   /** Turns "Sync when Nuvori opens" on or off on this PC. */
   setSyncOnOpen: (enabled: boolean) => call<void>("set_sync_on_open", { enabled }),
@@ -589,7 +601,7 @@ export const api = {
   cloudConnect: () => call<CloudStatus>("cloud_connect"),
   cloudCancelConnect: () => call<void>("cloud_cancel_connect"),
   cloudDisconnect: () => call<CloudStatus>("cloud_disconnect"),
-  openWindowsSettings: (page: "passkeys" | "apps") => call<void>("open_windows_settings", { page }),
+  openWindowsSettings: (page: "passkeys" | "apps" | "dateandtime") => call<void>("open_windows_settings", { page }),
   /** Opens a web or mail link from a note, after the person confirmed it. */
   openNoteLink: (link: string) => call<void>("open_note_link", { link }),
   /** "Open website" on a login: an http or https address, in the default browser (website_links.rs). */

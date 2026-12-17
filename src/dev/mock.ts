@@ -552,6 +552,16 @@ export async function mockInvoke(command: string, args: Record<string, unknown> 
       return null;
     case "set_sync_on_open": state.sync.syncOnOpen = Boolean(args.enabled); return null;
     case "vault_sync_schedule": requireUnlocked(); return vaultSyncSchedule();
+    case "sync_window_status": {
+      requireUnlocked();
+      // A window every 15 minutes, 7 minutes past; phones on their interval.
+      const every = [1, 2, 4].includes(Number(args.everyWindows)) ? Number(args.everyWindows) : 1;
+      const period = 15 * 60 * 1000, offset = 7 * 60 * 1000;
+      const index = Math.floor((Date.now() - offset) / period) + 1;
+      const joined = index + ((every - (index % every)) % every);
+      return { nextPhoneWindowMs: joined * period + offset,
+        lastWindow: { startMs: (index - 1) * period + offset, reached: ["dev-pixel"] }, automaticTimeOff: false };
+    }
     case "set_vault_sync_schedule": {
       requireUnlocked();
       const every = Number(args.everyWindows);

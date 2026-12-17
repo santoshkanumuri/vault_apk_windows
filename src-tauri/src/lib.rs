@@ -15,6 +15,7 @@ mod drive_account_rules;
 mod drive_backup;
 mod backup_restore;
 mod clipboard;
+mod clock_setting;
 pub mod change_store;
 pub mod checkpoint;
 mod card_code;
@@ -1068,6 +1069,8 @@ fn windows_settings_uri(page: &str) -> Option<&'static str> {
         "apps" => Some("ms-settings:appsfeatures"),
         // Settings > Network & internet > Wi-Fi, to join the phone's hotspot when pairing can't reach it.
         "wifi" => Some("ms-settings:network-wifi"),
+        // Settings > Time & language > Date & time, to turn Set time automatically back on.
+        "dateandtime" => Some("ms-settings:dateandtime"),
         _ => None,
     }
 }
@@ -1555,6 +1558,7 @@ fn start_background_sync(state: ManagedState, pairing: Arc<PairingController>, s
             // windows from one that is away, so they report a miss as before.
             let window_pass = window_due.is_some() && !opened;
             let outcome = sync.exchange(&state, &pairing.helper_path, &plan.seen.0, false, ways, opened, window_pass);
+            if let Some(start) = window_due.filter(|_| window_pass) { sync.tracker.window_pass_ended(start); }
             let finished = Instant::now();
             if let Some(result) = &outcome.drive {
                 drive.finish(result, finished);
@@ -3920,6 +3924,35 @@ fn set_vault_sync_schedule(every_windows: u64, state: State<'_, ManagedState>) -
     Ok(view)
 }
 
+/// Sync page: what it says about sync windows (`sync_windows.rs`). Read-only.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct SyncWindowStatus {
+    /// When phones next wake to check in, at `every_windows` (the vault's interval as the page
+    /// read it); `None` while this PC isn't in a sync group.
+    next_phone_window_ms: Option<i64>,
+    /// The last window this PC dialed in since Nuvori started, with the devices reached in it.
+    last_window: Option<sync_windows::LastWindow>,
+    /// Windows doesn't set the clock automatically (`clock_setting.rs`).
+    automatic_time_off: bool,
+}
+
+#[tauri::command]
+fn sync_window_status(every_windows: u64, state: State<'_, ManagedState>, sync: State<'_, Arc<SyncController>>)
+    -> Result<SyncWindowStatus, String> {
+    let vault_id = {
+        let mut app = state.lock().map_err(|_| "Vault state is unavailable")?;
+        let vault = app.unlocked.as_mut().ok_or("Unlock the vault first")?;
+        vault.connection().query_row("SELECT vault_id FROM sync_group_state", [], |row| row.get::<_, String>(0)).ok()
+    };
+    Ok(SyncWindowStatus {
+        next_phone_window_ms: vault_id.map(|vault_id|
+            sync_windows::next_phone_window_ms(&vault_id, sync_windows::wall_now_ms(), every_windows)),
+        last_window: sync.tracker.last_window(),
+        automatic_time_off: clock_setting::automatic_time_off(),
+    })
+}
+
 // Synced appearance commands. The rules live in `appearance.rs`.
 
 /// Works while the vault is locked: the unlock screen uses it.
@@ -4254,6 +4287,7 @@ pub fn run() {
             set_sync_schedule,
             vault_sync_schedule,
             set_vault_sync_schedule,
+            sync_window_status,
             set_sync_on_open,
             pairing_status,
             start_pairing,
@@ -4579,6 +4613,7 @@ mod activity_tests {
         assert_eq!(windows_settings_uri("passkeys"), Some("ms-settings:passkeys-advancedoptions"));
         assert_eq!(windows_settings_uri("apps"), Some("ms-settings:appsfeatures"));
         assert_eq!(windows_settings_uri("wifi"), Some("ms-settings:network-wifi"));
+        assert_eq!(windows_settings_uri("dateandtime"), Some("ms-settings:dateandtime"));
         for page in ["", "ms-settings:privacy", "file:///C:/Windows", "https://example.com"] {
             assert_eq!(windows_settings_uri(page), None, "{page}");
         }

@@ -63,6 +63,43 @@ pub fn open_window_start_ms(vault_id: &str, now_ms: i64) -> Option<i64> {
     (phase_ms(vault_id, now_ms) < LISTEN_MS).then(|| latest_start_ms(vault_id, now_ms))
 }
 
+/// The first window start strictly after `now_ms` that phones checking every `every_windows`
+/// windows wake for (`sync_schedule.rs`): those whose window index is a multiple of it, as Android
+/// works it out (`SyncWindows.nextJoinedStartMs`, before a phone that reached nobody for a while
+/// backs off to hourly windows). A value other than 1, 2 or 4 counts as 1. For display only.
+pub fn next_phone_window_ms(vault_id: &str, now_ms: i64, every_windows: u64) -> i64 {
+    let every = i128::from(if crate::sync_schedule::valid_every(every_windows) { every_windows } else { 1 });
+    let offset = i128::from(offset_seconds(vault_id)) * 1000;
+    let period = i128::from(PERIOD_MS);
+    let index = (i128::from(now_ms) - offset).div_euclid(period) + 1;
+    let joined = index + (every - index.rem_euclid(every)) % every;
+    i64::try_from(joined * period + offset).unwrap_or(i64::MAX)
+}
+
+/// The last sync window this PC dialed in (Sync page): when it opened, and the devices that
+/// finished a session with this PC since then, by device id, in the order first seen.
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LastWindow {
+    pub start_ms: i64,
+    pub reached: Vec<String>,
+}
+
+impl LastWindow {
+    /// A pass for the window opening at `start_ms` ended, with `reached` the devices reached in
+    /// it so far. The retries of one window add up; a different window starts over.
+    pub fn after_pass(previous: Option<&LastWindow>, start_ms: i64, reached: impl IntoIterator<Item = String>) -> LastWindow {
+        let mut window = match previous {
+            Some(previous) if previous.start_ms == start_ms => previous.clone(),
+            _ => LastWindow { start_ms, reached: Vec::new() },
+        };
+        for device in reached {
+            if !window.reached.contains(&device) { window.reached.push(device); }
+        }
+        window
+    }
+}
+
 /// The wall clock now, in UTC epoch milliseconds (negative before 1970).
 pub fn wall_now_ms() -> i64 {
     match std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH) {
@@ -341,6 +378,53 @@ mod tests {
         // The clock was set back an hour after the device was reached: the stored time is in the
         // future, and the PC dials in this window anyway.
         assert!(!reached_in_window(START + 3_600_000, START, START + 10_000));
+    }
+
+    #[test]
+    fn phones_next_window_is_the_next_start_on_their_interval() {
+        // START is a window start; its index decides which intervals it belongs to.
+        let index = (START - offset_seconds(VAULT) * 1000).div_euclid(PERIOD_MS);
+        for every in [1_u64, 2, 4] {
+            for now in [START - 1, START, START + 1, START + LISTEN_MS, START + PERIOD_MS * 3 + 5] {
+                let next = next_phone_window_ms(VAULT, now, every);
+                assert!(next > now, "after now: every {every} at {now}");
+                let next_index = (next - offset_seconds(VAULT) * 1000).div_euclid(PERIOD_MS);
+                assert_eq!(next, next_start_ms(VAULT, next - 1), "a window start");
+                assert_eq!(next_index.rem_euclid(every as i64), 0, "on the interval");
+                // No start in between is on the interval.
+                assert!(next - now <= PERIOD_MS * every as i64, "within one interval");
+                let mut start = next_start_ms(VAULT, now);
+                while start < next {
+                    let i = (start - offset_seconds(VAULT) * 1000).div_euclid(PERIOD_MS);
+                    assert_ne!(i.rem_euclid(every as i64), 0, "skipped a window on the interval");
+                    start += PERIOD_MS;
+                }
+            }
+        }
+        // Every window: the same as the next start.
+        assert_eq!(next_phone_window_ms(VAULT, START - 1, 1), START);
+        assert_eq!(next_phone_window_ms(VAULT, START, 1), START + PERIOD_MS);
+        // Not a choice: every window.
+        assert_eq!(next_phone_window_ms(VAULT, START, 3), START + PERIOD_MS);
+        assert_eq!(next_phone_window_ms(VAULT, START, 0), START + PERIOD_MS);
+        // An hour: the next window whose index is a multiple of 4.
+        let hourly = next_phone_window_ms(VAULT, START, 4);
+        assert_eq!(hourly, START + PERIOD_MS * (4 - index.rem_euclid(4)));
+        // No overflow panic at the ends of the range.
+        let _ = next_phone_window_ms(VAULT, i64::MAX, 4);
+        let _ = next_phone_window_ms(VAULT, i64::MIN, 4);
+    }
+
+    #[test]
+    fn the_last_window_adds_up_its_retries() {
+        let first = LastWindow::after_pass(None, START, Vec::new());
+        assert_eq!(first, LastWindow { start_ms: START, reached: vec![] });
+        let retry = LastWindow::after_pass(Some(&first), START, vec!["pixel".to_owned()]);
+        let again = LastWindow::after_pass(Some(&retry), START, vec!["office".to_owned(), "pixel".to_owned()]);
+        assert_eq!(again.reached, ["pixel", "office"]);
+        // The next window starts over.
+        let next = LastWindow::after_pass(Some(&again), START + PERIOD_MS, Vec::new());
+        assert_eq!(next, LastWindow { start_ms: START + PERIOD_MS, reached: vec![] });
     }
 
     #[test]

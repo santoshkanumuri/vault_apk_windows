@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { History, Image, Laptop, Pencil, RefreshCw, Smartphone, Timer, Wifi, Zap } from "lucide-react";
 import { Button, IconButton } from "../../components/Button";
 import { Card, SettingsGroup, SettingsRow } from "../../components/Display";
@@ -12,7 +12,7 @@ import { DevicesGroup, PendingLeaveChip, RemovedNoticeBanner } from "./Membershi
 import { useRouter } from "../../app/router";
 import { useToast } from "../../app/toast";
 import { useVault } from "../../app/vault";
-import { api, type ActivityEvent, type SyncStatus, type VaultSyncSchedule } from "../../lib/api";
+import { api, type ActivityEvent, type MemberDevice, type SyncStatus, type SyncWindowStatus, type VaultSyncSchedule } from "../../lib/api";
 import { formatDateTime, plural, relativeTime } from "../../lib/format";
 import { isSyncing, phaseLabel } from "../../lib/syncState";
 import { waitingToApplyHere } from "../../lib/syncOverview";
@@ -21,7 +21,8 @@ import { useSyncNow } from "../Home";
 import { PairedNotice, PairingCard } from "./Pairing";
 import { CloudCard, DriveAccountNote } from "./Cloud";
 import { MasterPasswordSwitchBanner } from "./MasterPasswordSwitch";
-import { codeText, driveBackupText, strings, syncStatusText, vaultSyncScheduleText } from "../../strings";
+import { localDayAndTime, localTime, pairedPhones, syncWindowLines } from "../../lib/syncWindowStatus";
+import { codeText, driveBackupText, strings, syncStatusText, syncWindowText, vaultSyncScheduleText } from "../../strings";
 
 export function SyncPage() {
   const { snapshot } = useVault();
@@ -94,7 +95,7 @@ export function SyncPage() {
         </SettingsGroup>
       )}
 
-      {snapshot.enrolled && sync.data && <PhoneConnection status={sync.data} reload={sync.reload} />}
+      {snapshot.enrolled && sync.data && <PhoneConnection status={sync.data} reload={sync.reload} devices={membershipShown ? membership.data!.devices : []} />}
 
       <section className="section" aria-labelledby="sync-activity-title">
         <div className="section-header">
@@ -202,7 +203,7 @@ function ConnectionCard({ status, error, reload, overview }: { status: SyncStatu
 const WIFI_CHECK_LABELS: Record<string, string> = { "30": "30 seconds", "60": "minute", "300": "5 minutes", "900": "15 minutes" };
 const WIFI_CHECK_OPTIONS = [{ value: "30", label: "30 s" }, { value: "60", label: codeText.t1Min }, { value: "300", label: codeText.t5Min }, { value: "900", label: codeText.t15Min }];
 
-function PhoneConnection({ status, reload }: { status: SyncStatus; reload: () => Promise<void> }) {
+function PhoneConnection({ status, reload, devices }: { status: SyncStatus; reload: () => Promise<void>; devices: MemberDevice[] }) {
   const toast = useToast();
   const [editing, setEditing] = useState(false);
   const [address, setAddress] = useState(status.phoneAddress);
@@ -314,22 +315,61 @@ function PhoneConnection({ status, reload }: { status: SyncStatus; reload: () =>
           control={<Segmented label={strings.checkDevicesEvery} size="sm" value={String(status.wifiCheckSeconds)} onChange={(value) => void changeInterval(value)}
             options={WIFI_CHECK_OPTIONS} />} />
       )}
-      {schedule.data?.shared && <PhoneInterval schedule={schedule.data} busy={busy} onChange={(value) => void changePhoneInterval(value)} />}
+      {schedule.data?.shared && <PhoneInterval schedule={schedule.data} busy={busy} onChange={(value) => void changePhoneInterval(value)}>
+        <SyncWindowNote everyWindows={schedule.data.everyWindows} devices={devices} automatic={status.automatic} />
+      </PhoneInterval>}
     </SettingsGroup>
   );
 }
 
 /** The managing PC chooses how often phones check in; every other PC shows the choice. */
-function PhoneInterval({ schedule, busy, onChange }: { schedule: VaultSyncSchedule; busy: boolean; onChange: (value: string) => void }) {
+function PhoneInterval({ schedule, busy, onChange, children }: { schedule: VaultSyncSchedule; busy: boolean; onChange: (value: string) => void; children?: ReactNode }) {
   const text = vaultSyncScheduleText;
   if (schedule.canChange) {
     return (
       <SettingsRow icon={Smartphone} title={text.title} description={`${text.chooseHere} ${text.lockedNote}`}
         control={<Segmented label={text.title} size="sm" value={String(schedule.everyWindows)} onChange={(value) => { if (!busy) onChange(value); }}
-          options={text.options} />} />
+          options={text.options} />}>{children}</SettingsRow>
     );
   }
   const note = !schedule.isManager ? text.managedElsewhere(schedule.managerName)
     : schedule.devicesNeedingUpdate.length > 0 ? text.needsUpdate(schedule.devicesNeedingUpdate) : text.pairFirst;
-  return <SettingsRow icon={Smartphone} title={text.title} description={`${note} ${text.lockedNote}`} control={<span className="row-value">{text.every(schedule.everyWindows)}</span>} />;
+  return <SettingsRow icon={Smartphone} title={text.title} description={`${note} ${text.lockedNote}`} control={<span className="row-value">{text.every(schedule.everyWindows)}</span>}>{children}</SettingsRow>;
+}
+
+/**
+ * Under the phones' interval, while this PC syncs automatically and is paired with a phone: when
+ * phones next check in, how the last window this PC dialed in went, and a note when Windows
+ * doesn't set its clock automatically. Read again every 30 seconds and just after each window.
+ */
+function SyncWindowNote({ everyWindows, devices, automatic }: { everyWindows: number; devices: MemberDevice[]; automatic: boolean }) {
+  const toast = useToast();
+  const shown = automatic && pairedPhones(devices).length > 0;
+  const status = usePolling<SyncWindowStatus>(() => api.syncWindowStatus(everyWindows), 30000, shown);
+  const [now, setNow] = useState(() => Date.now());
+  const { reload } = status;
+  const next = status.data?.nextPhoneWindowMs ?? null;
+  useEffect(() => { if (shown) void reload(); }, [everyWindows, shown, reload]);
+  useEffect(() => {
+    const tick = window.setInterval(() => setNow(Date.now()), 30000);
+    const after = next === null ? undefined : window.setTimeout(() => { setNow(Date.now()); void reload(); }, Math.max(1000, next - Date.now() + 2000));
+    return () => { window.clearInterval(tick); if (after !== undefined) window.clearTimeout(after); };
+  }, [next, reload]);
+  if (!shown) return null;
+  const lines = syncWindowLines(status.data, devices, automatic, now, localTime, localDayAndTime);
+  const openClock = async () => {
+    try {
+      await api.openWindowsSettings("dateandtime");
+    } catch (failure) {
+      toast.error(failure, syncWindowText.clockFailed);
+    }
+  };
+  if (!lines.next && !lines.last && !lines.clockWarning) return null;
+  return (
+    <div className="small muted">
+      {lines.next && <p>{lines.next}</p>}
+      {lines.last && <p>{lines.last}</p>}
+      {lines.clockWarning && <p>{lines.clockWarning} <Button variant="ghost" size="sm" onClick={() => void openClock()}>{syncWindowText.clockAction}</Button></p>}
+    </div>
+  );
 }
