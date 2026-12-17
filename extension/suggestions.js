@@ -666,16 +666,26 @@
     return F.boxIsUsable(rect, view) && x >= 0 && x <= view.width && y >= 0 && y <= view.height;
   };
 
-  /** Visible, on screen and hit-testable. Off-screen fields are scrolled into view first when `scroll` is set. */
-  function fillable(input, { scroll = false } = {}) {
-    if (!input?.isConnected || !usable(input) || input.readOnly) return false;
+  /**
+   * Visible, on screen and hit-testable. Off-screen fields are scrolled into view first when `scroll` is set.
+   * `strict` (cards and addresses, which a page could collect through a box the user doesn't see):
+   * also no box under 8 px, no compound opacity under 0.5 and no ancestor clipped to nothing.
+   */
+  function fillable(input, { scroll = false, strict = false } = {}) {
+    if (!input?.isConnected || !usable(input) || input.readOnly || disabledInFieldset(input)) return false;
     // Reject fields hidden by transparency on the field or its ancestors.
+    let shown = 1;
     for (let node = input, depth = 0; node && depth < 32; node = DOM.parentElement.call(node), depth++) {
-      const opacity = Number.parseFloat(getComputedStyle(node).opacity);
+      const style = getComputedStyle(node);
+      const opacity = Number.parseFloat(style.opacity);
       if (Number.isFinite(opacity) && opacity < 0.1) return false;
+      if (!strict) continue;
+      if (Number.isFinite(opacity)) shown *= opacity;
+      if (shown < 0.5 || clippedAway(style)) return false;
     }
     const view = viewport();
     let rect = input.getBoundingClientRect();
+    if (strict && (rect.width < 8 || rect.height < 8)) return false;
     if (!onScreen(rect, view)) {
       if (!scroll) return false;
       input.scrollIntoView({ block: "nearest", inline: "nearest" });
@@ -684,6 +694,19 @@
     }
     const hit = elementAt(rootOf(input), rect.left + rect.width / 2, rect.top + rect.height / 2);
     return hit === input || (hit instanceof HTMLLabelElement && hit.control === input);
+  }
+
+  /** A control that a disabled <fieldset> turns off (its own `disabled` stays false). */
+  const disabledInFieldset = (input) => { try { return DOM.matches.call(input, ":disabled"); } catch { return false; } };
+
+  /** CSS that clips an element to nothing: clip: rect(0 0 0 0), clip-path: inset(50%) and the like. */
+  function clippedAway(style) {
+    const clip = String(style.clip || "");
+    const box = /rect\(\s*(-?[\d.]+)px[\s,]+(-?[\d.]+)px[\s,]+(-?[\d.]+)px[\s,]+(-?[\d.]+)px/.exec(clip);
+    if (box && (Number(box[2]) - Number(box[4]) <= 2 || Number(box[3]) - Number(box[1]) <= 2)) return true;
+    const path = String(style.clipPath || "").toLowerCase();
+    if (/inset\(/.test(path) && (path.match(/(\d+(?:\.\d+)?)%/g) || []).some((part) => Number.parseFloat(part) >= 50)) return true;
+    return /(circle|ellipse)\(\s*0(px|%)?[\s)]/.test(path);
   }
 
   const MAX_DEEP_NODES = 20000;
@@ -754,17 +777,113 @@
   }
   const DETAILS = { labelOf, live: (input) => usable(input) };
 
-  /** The field's form controls, or the formless controls around it. */
+  /**
+   * The controls a card, address or code fill may touch for `field`: its form's, or the formless
+   * controls around it, cut down to the part of the form the field is in (shipping or billing).
+   * A search box (role=search, a form that posts to a search page) stands alone.
+   */
   function controlsFor(field) {
+    if (inSearch(field)) return [field];
     const form = field.form;
-    if (form instanceof HTMLFormElement) {
-      const list = controlsIn(form);
-      return list.includes(field) ? list : [...list, field];
+    let list;
+    if (form instanceof HTMLFormElement) list = controlsIn(form);
+    else {
+      // Outside a form, a field in a dialog ("Sign in", "Add an address") belongs with that dialog
+      // only: the page behind it (a booking search, a newsletter box) is never filled along with it.
+      // Page chrome (header, footer, nav, a search box) the field isn't in is left out, and so is
+      // the rest of the page beyond the field's own block.
+      const own = chromeOf(field);
+      list = controlsIn(dialogOf(field) || rootOf(field)).filter((control) => !control.form && chromeOf(control) === own && !inSearch(control));
+      list = blockOf(field, list);
     }
-    // Outside a form, a field in a dialog ("Sign in", "Add an address") belongs with that dialog
-    // only: the page behind it (a booking search, a newsletter box) is never filled along with it.
-    const list = controlsIn(dialogOf(field) || rootOf(field)).filter((control) => !control.form);
-    return list.includes(field) ? list : [...list, field];
+    return sectionOf(field, list.includes(field) ? list : [...list, field]);
+  }
+  const CHROME_SELECTOR = "header, footer, nav, aside, search, [role=banner], [role=contentinfo], [role=navigation], [role=search], [role=complementary]";
+  const SEARCH_SELECTOR = "search, [role=search], form[action*=search i]";
+  const ancestorMatching = (node, selector) => {
+    for (let current = DOM.parentElement.call(node); current; current = DOM.parentElement.call(current)) {
+      if (signInApi.matches(current, selector)) return current;
+    }
+    return null;
+  };
+  const chromeOf = (node) => ancestorMatching(node, CHROME_SELECTOR);
+  const inSearch = (node) => Boolean(ancestorMatching(node, SEARCH_SELECTOR));
+
+  // Address parts that a page has once per address: two of them mean two addresses.
+  const ADDRESS_PARTS = ["address1", "city", "postalCode", "state", "country"];
+
+  /** Each control's address part, for scoping a fill (card fields have none). */
+  function scopeParts(controls) {
+    const { cardInputs } = F.detailFields(controls, DETAILS);
+    const parts = new Map();
+    for (const control of controls) {
+      const role = !cardInputs.has(control) && usable(control) ? F.profileRoleOf(control, labelOf) : null;
+      if (role) parts.set(control, role);
+    }
+    return parts;
+  }
+
+  /**
+   * Outside a form: the controls of the largest block around the field that holds one address
+   * (no address part twice), so a store finder or a second address elsewhere on the page is left
+   * out. The smallest block with more than the field when even that holds two.
+   */
+  function blockOf(field, list) {
+    const parts = scopeParts(list);
+    const holdsTwice = (controls) => {
+      const seen = new Set();
+      return controls.some((control) => {
+        const role = parts.get(control);
+        if (!ADDRESS_PARTS.includes(role)) return false;
+        if (seen.has(role)) return true;
+        seen.add(role);
+        return false;
+      });
+    };
+    const within = (node, control) => {
+      for (let current = control; current; current = DOM.parentElement.call(current)) if (current === node) return true;
+      return false;
+    };
+    let best = null;
+    for (let node = DOM.parentElement.call(field); ; node = DOM.parentElement.call(node)) {
+      const inside = node ? list.filter((control) => within(node, control)) : list;
+      if (inside.length > (best?.length || 1)) {
+        if (holdsTwice(inside)) return best || inside;
+        best = inside;
+      }
+      if (!node) return best || list;
+    }
+  }
+
+  /**
+   * The part of `controls` that holds the field: the controls with the field's autocomplete
+   * section (shipping, billing, section-*) plus those with none, else the run of controls up to
+   * where an address part repeats. A run without an address of its own (a confirm-email box, a
+   * second phone) belongs with the run next to it.
+   */
+  function sectionOf(field, controls) {
+    const own = F.sectionToken(field);
+    if (own) return controls.filter((control) => control === field || [own, ""].includes(F.sectionToken(control)));
+    const parts = scopeParts(controls);
+    const runs = [[]];
+    let seen = new Set();
+    let last = null;
+    for (const control of controls) {
+      const role = parts.get(control);
+      // A part right after the same part (split phone boxes, a confirm box) is not a second address.
+      if (role && seen.has(role) && role !== last) { runs.push([]); seen = new Set(); }
+      if (role) { seen.add(role); last = role; }
+      runs[runs.length - 1].push(control);
+    }
+    if (runs.length === 1) return controls;
+    const addressed = (run) => run.some((control) => ADDRESS_PARTS.includes(parts.get(control)));
+    const merged = [];
+    let carry = [];
+    for (const run of runs) {
+      if (addressed(run)) { merged.push([...carry, ...run]); carry = []; } else carry.push(...run);
+    }
+    if (carry.length) { if (merged.length) merged[merged.length - 1].push(...carry); else merged.push(carry); }
+    return merged.find((run) => run.includes(field)) || controls;
   }
   const DIALOG_SELECTOR = "dialog, [role=dialog], [role=alertdialog], [aria-modal=true]";
   function dialogOf(field) {
@@ -774,13 +893,42 @@
     return null;
   }
 
+  /**
+   * The sign-in form's username and password fields that a login may go into: visible and
+   * hit-testable. A username box in page chrome (a header search, a footer newsletter) that the
+   * password isn't in is never one. The password is held back (`withheld`) when the form would
+   * send it over plain http ("http"), or when its field shows text and was never a password
+   * field ("text"); the username still fills.
+   */
   function fillTargets(field) {
     const pair = F.pairFields(field, scopeInputs(field), CLASSIFY);
-    return {
-      username: pair.username && fillable(pair.username, { scroll: true }) ? pair.username : null,
-      password: pair.password && fillable(pair.password, { scroll: true }) ? pair.password : null,
-    };
+    let username = pair.username && fillable(pair.username, { scroll: true }) ? pair.username : null;
+    let password = pair.password && fillable(pair.password, { scroll: true }) ? pair.password : null;
+    if (username && password && !username.form && chromeOf(username) && chromeOf(username) !== chromeOf(password)) username = null;
+    const withheld = password ? passwordWithheld(password) : "";
+    if (withheld) password = null;
+    return { username, password, withheld };
   }
+
+  /** Why a password must not go into this field: "http" (the form posts in the clear), "text" (shown as text), or "". */
+  function passwordWithheld(input) {
+    if (String(input.type).toLowerCase() !== "password" && !wasPassword.has(input)) return "text";
+    const form = input.form instanceof HTMLFormElement ? input.form : null;
+    if (!form) return "";
+    const actions = [DOM.getAttribute.call(form, "action")];
+    for (const button of queryIn(form, "button, input")) {
+      const kind = String(DOM.getAttribute.call(button, "type") || (tagOf(button) === "BUTTON" ? "submit" : "")).toLowerCase();
+      if (["submit", "image"].includes(kind)) actions.push(DOM.getAttribute.call(button, "formaction"));
+    }
+    // An http: address, or a relative one under an http: <base>.
+    const base = String(doc.baseURI || "");
+    return actions.some((action) => typeof action === "string" && action.trim() &&
+      (/^\s*http:/i.test(action) || (!/^\s*[a-z][a-z\d+.-]*:/i.test(action) && /^http:/i.test(base)))) ? "http" : "";
+  }
+  const WITHHELD_REASON = {
+    http: "This form would send your password without encryption",
+    text: "This password box shows what is typed",
+  };
 
   const setterOf = (type) => {
     try { return typeof type === "function" ? Object.getOwnPropertyDescriptor(type.prototype, "value")?.set : undefined; } catch { return undefined; }
@@ -790,22 +938,35 @@
   const areaSetter = setterOf(globalThis.HTMLTextAreaElement);
 
   // Works with React/Vue-controlled inputs: use the native setter, then announce the change.
+  // fillCount counts fields whose value changed.
   let fillCount = 0;
   /**
    * Puts `value` in a field as typing would, with the input and change events a page listens for.
    * A field that already holds the value gets no events: a page that sends its form or reloads on
    * "change" (a drop-down that posts back, a search box) must not do so for a value it already has.
+   * A value the field can't hold (no such option, longer than its maxlength, not a number for
+   * type=number) is never written, and a field that reads back something else gets its old value
+   * back with no events. `focus: false` leaves focus where it is (a recheck in the background).
    * Returns whether the value changed.
    */
-  function setValue(input, value) {
-    fillCount++;
+  function setValue(input, value, { focus = true } = {}) {
     const text = String(value);
-    if (String(input.value ?? "") === text) return false;
-    input.focus?.({ preventScroll: true });
-    const setter = typeof HTMLSelectElement === "function" && input instanceof HTMLSelectElement ? selectSetter
+    const before = String(input.value ?? "");
+    if (before === text) return false;
+    if (input.disabled || disabledInFieldset(input)) return false;
+    if (isSelect(input) ? ![...input.options].some((option) => option.value === text)
+      : (input.maxLength > 0 && text.length > input.maxLength) ||
+        (String(input.type).toLowerCase() === "number" && !/^-?\d+(\.\d+)?$/.test(text))) return false;
+    if (focus) input.focus?.({ preventScroll: true });
+    const setter = isSelect(input) ? selectSetter
       : typeof HTMLTextAreaElement === "function" && input instanceof HTMLTextAreaElement ? areaSetter : valueSetter;
-    if (setter) setter.call(input, text);
-    else input.value = text;
+    const write = (next) => { if (setter) setter.call(input, next); else input.value = next; };
+    write(text);
+    if (String(input.value ?? "") !== text) {
+      write(before);
+      return false;
+    }
+    fillCount++;
     const typed = typeof InputEvent === "function" && !isSelect(input)
       ? new InputEvent("input", { bubbles: true, composed: true, inputType: "insertReplacementText", data: text })
       : new Event("input", { bubbles: true, composed: true });
@@ -813,6 +974,9 @@
     input.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
     return true;
   }
+
+  /** Puts `value` in a field; true when the field holds it afterwards (changed now, or already). */
+  const put = (input, value, options) => setValue(input, value, options) || String(input?.value ?? "") === String(value);
 
   function deepActive() {
     let active = DOM.activeElement.call(doc);
@@ -1327,50 +1491,109 @@
     if (codeField) void fillCardCode(item.id, codeField);
   }
 
-  const fillableControl = (control) => control && fillable(control, { scroll: true }) ? control : null;
   const isSelect = (control) => typeof HTMLSelectElement === "function" && control instanceof HTMLSelectElement;
+  // The field the user chose a card or address from: the one field that fill may change although
+  // it already holds something (the user asked for it there). Every other field must be empty.
+  let fillOrigin = null;
+  /** No text, or a drop-down still on its default or placeholder choice. */
+  function blank(control) {
+    if (!isSelect(control)) return String(control.value ?? "") === "";
+    const options = [...control.options];
+    const chosen = options[control.selectedIndex];
+    return !chosen || String(control.value ?? "") === "" || chosen.defaultSelected ||
+      (control.selectedIndex === 0 && !options.some((option) => option.defaultSelected));
+  }
+  // Codes: visible, on screen and hit-testable.
+  const codeControl = (control) => control && fillable(control, { scroll: true }) ? control : null;
+  // Cards and addresses: also not tiny, faded or clipped away.
+  const fillableControl = (control) => control && fillable(control, { scroll: true, strict: true }) ? control : null;
+  // ...and empty, unless it is the field the user chose from.
+  const emptyControl = (control) => control && (control === fillOrigin || blank(control)) ? fillableControl(control) : null;
+
+  // When the user last typed in a field (trusted input): a recheck after a fill never touches it.
+  const typedAt = new WeakMap();
+  listen(doc, "input", (event) => {
+    if (event.isTrusted && !filling) { const target = eventTarget(event); if (target) typedAt.set(target, now()); }
+  }, true);
+  const typedSince = (control, since) => (typedAt.get(control) ?? -Infinity) >= since;
 
   /** Choose a drop-down option by any of `choices`, or type the first choice into a text field. Returns whether it changed. */
-  function setChoice(control, choices) {
+  function setChoice(control, choices, options) {
     if (!control) return false;
     if (isSelect(control)) {
       const value = F.optionValue(control, choices);
-      return value !== null ? setValue(control, value) : false;
+      return value !== null ? setValue(control, value, options) : false;
     }
-    return choices[0] ? setValue(control, choices[0]) : false;
+    return choices[0] ? setValue(control, choices[0], options) : false;
   }
 
   /** Fills number, name and expiry. Returns the security-code field when the card has a saved code. */
   function fillCard(field, card) {
-    return fillCardInto(controlsFor(field), card);
+    fillOrigin = field;
+    try {
+      return fillCardInto(controlsFor(field), card);
+    } finally {
+      fillOrigin = null;
+      // Leave the user in the field they chose from, as an address fill does.
+      if (field.isConnected && deepActive() !== field) field.focus?.({ preventScroll: true });
+    }
   }
 
   function fillCardInto(controls, card) {
     const { card: parts } = F.detailFields(controls, DETAILS);
-    const numbers = parts.number.map(fillableControl).filter(Boolean);
-    if (numbers.length > 1) {
-      // A number split across boxes: give each box as many digits as it takes (4 by default).
-      let rest = card.number;
-      for (const box of numbers) {
-        const size = box.maxLength > 0 ? box.maxLength : 4;
-        setValue(box, rest.slice(0, size));
-        rest = rest.slice(size);
-      }
-    } else if (numbers[0]) setValue(numbers[0], card.number);
-    const name = fillableControl(parts.name);
-    if (name && card.name) setValue(name, card.name);
+    fillCardNumber(parts.number, String(card.number || ""));
+    if (card.name) fillCardName(parts.name, controls, String(card.name));
     const [month, year] = String(card.expiry || "").split("/");
     if (month && year) {
-      const exp = fillableControl(parts.exp);
-      if (exp) setValue(exp, F.expiryText(exp, card.expiry));
-      const monthField = fillableControl(parts.expMonth);
-      setChoice(monthField, F.monthChoices(month));
-      const yearField = fillableControl(parts.expYear);
-      if (yearField && !isSelect(yearField) && (yearField.maxLength === 2)) setValue(yearField, year);
-      else setChoice(yearField, F.yearChoices(year));
+      const exp = emptyControl(parts.exp);
+      if (exp && isSelect(exp)) setChoice(exp, [`${month}/${year}`, `${month}/20${year}`, `${month}${year}`, `${month}20${year}`, `${month} / ${year}`, `${month} / 20${year}`, `${month}-${year}`, `${month}-20${year}`]);
+      else if (exp) { const text = F.expiryText(exp, card.expiry); if (text) setValue(exp, text); }
+      const monthField = emptyControl(parts.expMonth);
+      if (monthField && isSelect(monthField)) { const value = F.monthOption(monthField, month); if (value !== null) setValue(monthField, value); }
+      else if (monthField) setValue(monthField, month);
+      const yearField = emptyControl(parts.expYear);
+      if (yearField && isSelect(yearField)) setChoice(yearField, F.yearChoices(year));
+      else if (yearField) { const text = F.yearText(yearField, year, labelOf); if (text) setValue(yearField, text); }
     }
     card.number = "";
-    return card.hasCode ? fillableControl(parts.cvv) : null;
+    return card.hasCode ? emptyControl(parts.cvv) : null;
+  }
+
+  /**
+   * The number goes into one box, or across short boxes (each with a maxlength of 6 or less) when
+   * the form splits it, and then into every box it needs or none, so digits never shift into the
+   * wrong box. A second full-size box gets it only when it asks for the number again.
+   */
+  function fillCardNumber(boxes, number) {
+    if (!boxes.length || !number) return;
+    if (boxes.length >= 2 && boxes.length <= 8 && boxes.every((box) => box.maxLength >= 1 && box.maxLength <= 6)) {
+      const used = [];
+      let room = 0;
+      for (const box of boxes) { if (room >= number.length) break; used.push(box); room += box.maxLength; }
+      const targets = used.map(emptyControl);
+      if (room < number.length || !targets.every(Boolean)) return;
+      let rest = number;
+      for (const box of targets) { setValue(box, rest.slice(0, box.maxLength)); rest = rest.slice(box.maxLength); }
+      return;
+    }
+    const [first, ...others] = boxes;
+    for (const box of [first, ...others.filter((other) => F.isConfirmField(other, labelOf))]) {
+      const target = emptyControl(box);
+      if (target) setValue(target, number);
+    }
+  }
+
+  /** The cardholder's name, split into given and family name for boxes marked cc-given-name and cc-family-name. */
+  function fillCardName(field, controls, name) {
+    if (!field) return;
+    const part = F.cardNamePart(field);
+    const split = profileValues({ name });
+    const target = emptyControl(field);
+    if (target) setValue(target, part ? split[part] : name);
+    if (!part) return;
+    const other = controls.find((control) => control !== field && usable(control) && ["given", "family"].includes(F.cardNamePart(control)) && F.cardNamePart(control) !== part);
+    const otherTarget = emptyControl(other);
+    if (otherTarget && split[F.cardNamePart(other)]) setValue(otherTarget, split[F.cardNamePart(other)]);
   }
 
   /** The address part the field holds ("email", "postalCode"…), as filling sees it, or undefined. */
@@ -1383,7 +1606,8 @@
     const form = field.form instanceof HTMLFormElement ? field.form : null;
     // The form's fields as they are now: a page may have drawn them again since the fill began.
     const again = () => field.isConnected ? controlsFor(field) : form?.isConnected ? controlsIn(form) : [];
-    fillProfileInto(controlsFor(field), profile, again);
+    fillOrigin = field;
+    try { fillProfileInto(controlsFor(field), profile, again); } finally { fillOrigin = null; }
     // Leave the user in the field they chose from, not in the last field filled (which may open
     // that field's own suggestions, or send the form when the user presses Enter next).
     if (field.isConnected) field.focus?.({ preventScroll: true });
@@ -1394,40 +1618,70 @@
   const PROFILE_FIRST = ["country", "state"];
   // After the fill, look again this long after (ms) for parts that a page's redraw emptied.
   const PROFILE_RECHECK_MS = [150, 600];
+  // Countries and states compared as a person reads them ("US", "USA", "United States").
+  const PROFILE_KEY = typeof NuvoriProfiles === "object" && typeof NuvoriProfiles?.keyOf === "function" ? NuvoriProfiles.keyOf : null;
 
-  function fillProfilePart(parts, role, values) {
+  /**
+   * One address part into its field, fitted to it: a drop-down's matching option (none: left as
+   * it is), a phone or postcode cut into split boxes or shaped to the field's type and maxlength
+   * (doesn't fit: left empty), all address lines in a lone street text area.
+   */
+  function fillProfilePart(parts, role, values, controls = [], options = {}) {
     const value = String(values[role] || "");
-    const target = value && fillableControl(parts[role]);
+    const target = value && emptyControl(parts[role]);
     if (!target) return false;
-    return isSelect(target) ? setChoice(target, [value]) : setValue(target, value);
+    if (isSelect(target)) {
+      const choice = F.matchOption(target, role, value, PROFILE_KEY);
+      return choice !== null ? setValue(target, choice, options) : false;
+    }
+    if (role === "address1" && tagOf(target) === "TEXTAREA" && !parts.address2 && !parts.unit) {
+      return setValue(target, [values.address1, values.address2, values.unit].map((line) => String(line || "").trim()).filter(Boolean).join("\n"), options);
+    }
+    if ((role === "phone" || role === "postalCode") && target.maxLength > 0) {
+      const digits = role === "phone" ? F.nationalDigits(value) : /^[\d\s-]+$/.test(value) ? value.replace(/\D/g, "") : "";
+      const boxes = digits && digits.length > target.maxLength ? F.splitBoxes(target, controls.filter((control) => usable(control)), digits.length, role, labelOf) : [];
+      if (boxes.length) {
+        const pieces = F.splitDigits(digits, boxes.map((box) => box.maxLength));
+        const targets = boxes.map((box) => box === target ? target : emptyControl(box));
+        if (!pieces || !targets.every(Boolean)) return false;
+        let changed = false;
+        targets.forEach((box, index) => { changed = setValue(box, pieces[index], options) || changed; });
+        return changed;
+      }
+    }
+    const fitted = F.fitValue(target, role, value);
+    return fitted !== null && fitted !== "" ? setValue(target, fitted, options) : false;
   }
 
   /**
    * Fills an address into `controls`. With `again` (the form's controls as they are now), a
    * country or region change that redraws the form is followed: the other parts go into the new
    * fields, and a part that a redraw empties within a moment is filled once more. A part the user
-   * has typed into since is never touched.
+   * is in, or has typed into since, is never touched again, and a recheck never moves focus.
    */
   function fillProfileInto(controls, profile, again) {
     const values = profileValues(profile);
-    let parts = F.detailFields(controls, DETAILS).profile;
+    const started = now();
+    let scope = controls;
+    let parts = F.detailFields(scope, DETAILS).profile;
     let redrawn = false;
-    for (const role of PROFILE_FIRST) redrawn = fillProfilePart(parts, role, values) || redrawn;
-    if (redrawn && again) parts = F.detailFields(again(), DETAILS).profile;
-    for (const role of Object.keys(parts)) if (!PROFILE_FIRST.includes(role)) fillProfilePart(parts, role, values);
-    if (redrawn && again) for (const role of PROFILE_FIRST) fillProfilePart(parts, role, values);
+    for (const role of PROFILE_FIRST) redrawn = fillProfilePart(parts, role, values, scope) || redrawn;
+    if (redrawn && again) { scope = again(); parts = F.detailFields(scope, DETAILS).profile; }
+    for (const role of Object.keys(parts)) if (!PROFILE_FIRST.includes(role)) fillProfilePart(parts, role, values, scope);
+    if (redrawn && again) for (const role of PROFILE_FIRST) fillProfilePart(parts, role, values, scope);
     if (!again) return;
     for (const delay of PROFILE_RECHECK_MS) {
       setTimeout(() => {
         const user = deepActive();
         filling = true;
         try {
-          const now = F.detailFields(again(), DETAILS).profile;
-          // Only a part left empty (a select back on its first, empty choice) is filled again.
-          for (const role of [...PROFILE_FIRST, ...Object.keys(now).filter((key) => !PROFILE_FIRST.includes(key))]) {
-            const control = now[role];
-            if (!control || String(control.value ?? "") !== "") continue;
-            fillProfilePart(now, role, values);
+          const current = again();
+          const found = F.detailFields(current, DETAILS).profile;
+          // Only a part left empty (a select back on its default choice) is filled again.
+          for (const role of [...PROFILE_FIRST, ...Object.keys(found).filter((key) => !PROFILE_FIRST.includes(key))]) {
+            const control = found[role];
+            if (!control || control === user || !blank(control) || typedSince(control, started)) continue;
+            fillProfilePart(found, role, values, current, { focus: false });
           }
           if (user?.isConnected && user !== deepActive()) user.focus?.({ preventScroll: true });
         } finally {
@@ -1438,11 +1692,11 @@
   }
 
   function fillCode(field, code) {
-    const boxes = F.codeBoxes(field, controlsFor(field), (control) => usable(control)).map(fillableControl);
+    const boxes = F.codeBoxes(field, controlsFor(field), (control) => usable(control)).map(codeControl);
     if (boxes.length && boxes.every(Boolean) && boxes.length === code.value.length) {
       boxes.forEach((box, index) => setValue(box, code.value[index]));
     } else {
-      const target = fillableControl(field);
+      const target = codeControl(field);
       if (target) setValue(target, code.value);
     }
     const left = Number(code.secondsLeft) || 0;
@@ -1455,10 +1709,17 @@
     const result = await send({ action: "inline_card_code", id });
     if (result?.status === "ok" && typeof result.code === "string") {
       hideCard(); // Remove our notice before checking what is visible on the page.
-      const target = fillableControl(codeField);
+      // A code the user typed meanwhile stays; the user stays in the field they are in.
+      const typed = Boolean(codeField?.isConnected && !blank(codeField));
+      const target = typed ? null : emptyControl(codeField);
+      const user = deepActive();
       filling = true;
-      try { if (target) setValue(target, result.code); } finally { result.code = ""; filling = false; }
-      notice(target ? "success" : "neutral", target ? "Security code filled." : "Couldn't find the security code field. Enter it yourself.");
+      try {
+        if (target) setValue(target, result.code);
+        if (user?.isConnected && user !== deepActive()) user.focus?.({ preventScroll: true });
+      } finally { result.code = ""; filling = false; }
+      notice(target ? "success" : "neutral", target ? "Security code filled."
+        : typed ? "The security code field isn't empty, so Nuvori left it as it is." : "Couldn't find the security code field. Enter it yourself.");
     } else if (result?.status === "denied") {
       notice("neutral", "Security code not filled.");
     } else if (result?.status === "locked") {
@@ -1481,7 +1742,7 @@
     }
     const before = fillTargets(field);
     if (!before.username && !before.password) {
-      showDropdown(field, () => renderState("error", "No visible sign-in field to fill."));
+      showDropdown(field, () => renderState("error", before.withheld ? `${WITHHELD_REASON[before.withheld]}, so Nuvori didn't fill it.` : "No visible sign-in field to fill."));
       return;
     }
     const want = before.password ? "both" : "username";
@@ -1499,6 +1760,7 @@
       if (after.password && password) setValue(after.password, password);
       (after.password || after.username)?.focus?.({ preventScroll: true });
       dismissedField = focusedField;
+      if (after.withheld && after.username) notice("info", `${WITHHELD_REASON[after.withheld]}, so Nuvori filled only the username.`);
     } finally {
       password = "";
       filling = false;
@@ -1518,12 +1780,18 @@
     note: "Strong password filled. Nuvori couldn't follow all of this site's password rules, so check that the site accepts it.",
     noField: "No visible password field to fill.",
     lost: "The password field went away, so nothing was filled. The new password waits in Pending.",
+    partial: "One of the new password fields is covered or hidden, so nothing was filled. The new password waits in Pending.",
   };
 
-  /** The form's new-password fields that are visible and hit-testable (scrolled into view), or null. */
+  /**
+   * The form's new-password fields that are visible and hit-testable (scrolled into view), or null.
+   * `complete` is false when one of them (the confirm box, say) can't be filled: then none is.
+   */
   function generateTargets(field) {
     const found = F.newPasswordFields(field, scopeInputs(field), CLASSIFY);
-    return found ? { ...found, fresh: found.fresh.filter((input) => fillable(input, { scroll: true })) } : null;
+    if (!found) return null;
+    const fresh = found.fresh.filter((input) => fillable(input, { scroll: true }));
+    return { ...found, fresh, complete: fresh.length === found.fresh.length };
   }
 
   async function openGenerate(field, { force = false } = {}) {
@@ -1567,7 +1835,7 @@
     if (!field?.isConnected) return;
     closeDropdown(); // Remove our UI before checking what is visible on the page.
     const before = generateTargets(field);
-    if (!before?.fresh.length) {
+    if (!before?.fresh.length || !before.complete) {
       dropdown.kind = "generate";
       showDropdown(field, () => renderState("error", GENERATE_TEXT.noField));
       return;
@@ -1584,17 +1852,20 @@
     let password = response.password;
     response.password = undefined;
     let filled = 0;
+    let partial = false;
     filling = true;
     try {
-      // Only the new-password fields of the same form, still visible after the wait.
-      for (const input of generateTargets(field)?.fresh || []) { setValue(input, password); filled++; }
+      // Only the new-password fields of the same form, still visible after the wait: all of them or none.
+      const targets = generateTargets(field);
+      partial = Boolean(targets?.fresh.length && !targets.complete);
+      for (const input of partial ? [] : targets?.fresh || []) if (put(input, password)) filled++;
       if (field.isConnected) field.focus?.({ preventScroll: true });
       dismissedField = focusedField;
     } finally {
       password = "";
       filling = false;
     }
-    notice(filled && !response.note ? "success" : "info", !filled ? GENERATE_TEXT.lost : response.note ? GENERATE_TEXT.note : GENERATE_TEXT.filled);
+    notice(filled && !response.note ? "success" : "info", !filled ? (partial ? GENERATE_TEXT.partial : GENERATE_TEXT.lost) : response.note ? GENERATE_TEXT.note : GENERATE_TEXT.filled);
     // Longer than other notices: it says where the copy is, or what to check.
     if (!card.prompt) { clearTimeout(card.hideTimer); card.hideTimer = setTimeout(hideCard, 6000); }
   }
@@ -2260,28 +2531,35 @@
     }, true);
     // Only the extension's background sends this; a page cannot message a content script.
     chrome.runtime.onMessage?.addListener((message, sender, sendResponse) => {
-      if (message?.target !== "nuvori-frame" || !["fill_item", "fill_login"].includes(message.action) || sender?.id !== chrome.runtime.id) return false;
+      if (message?.target !== "nuvori-frame" || !["fill_item", "fill_login", "popup_login"].includes(message.action) || sender?.id !== chrome.runtime.id) return false;
+      if (message.action === "popup_login") { sendResponse(popupLogin(message)); return false; }
       const field = frameField?.isConnected ? frameField : null;
       const before = fillCount;
+      let filled = 0;
       filling = true;
       try {
         if (message.action === "fill_login") {
           // Only the focused sign-in form: its visible, hit-testable username and password fields.
           const targets = field ? fillTargets(field) : { username: null, password: null };
-          if (targets.username && typeof message.username === "string" && message.username) setValue(targets.username, message.username);
-          if (targets.password && typeof message.password === "string" && message.password) setValue(targets.password, message.password);
+          if (targets.username && typeof message.username === "string" && message.username && put(targets.username, message.username)) filled++;
+          if (targets.password && typeof message.password === "string" && message.password && put(targets.password, message.password)) filled++;
           (targets.password || targets.username)?.focus?.({ preventScroll: true });
         } else {
           const controls = field ? controlsFor(field) : controlsIn(doc);
-          if (message.kind === "card" && message.card) fillCardInto(controls, { ...message.card, hasCode: false });
-          else if (message.kind === "profile" && message.profile) fillProfileInto(controls, message.profile);
-          else if (message.kind === "code" && message.code && field) fillCode(field, message.code);
+          fillOrigin = field;
+          try {
+            if (message.kind === "card" && message.card) fillCardInto(controls, { ...message.card, hasCode: false });
+            else if (message.kind === "profile" && message.profile) fillProfileInto(controls, message.profile, field ? () => (field.isConnected ? controlsFor(field) : []) : undefined);
+            else if (message.kind === "code" && message.code && field) fillCode(field, message.code);
+          } finally { fillOrigin = null; }
+          if (field?.isConnected && message.kind !== "code") field.focus?.({ preventScroll: true });
+          filled = fillCount - before;
         }
       } finally {
         filling = false;
         for (const key of Object.keys(message)) message[key] = undefined;
       }
-      sendResponse({ status: "ok", filled: fillCount - before });
+      sendResponse({ status: "ok", filled });
       return false;
     });
     // A login submitted here is saved for this frame's site; the save card shows on the top page.
@@ -2348,6 +2626,10 @@
       sendResponse(popupFill(message));
       return false;
     }
+    if (message.action === "popup_login") {
+      sendResponse(popupLogin(message));
+      return false;
+    }
     if (message.action === "frame_blur") {
       if (dropdown.open && dropdown.frameTarget?.frameId === message.frameId && !dropdown.search) closeDropdown();
       sendResponse({ status: "ok" });
@@ -2386,7 +2668,45 @@
     }
     const filled = fillCount - before;
     if (codeField && filled) void fillCardCode(message.id, codeField);
-    return { status: "ok", filled, codeAsked: Boolean(codeField && filled) };
+    // `found`: the form was there, and `filled` 0 means every field already held something.
+    return { status: "ok", filled, found: true, codeAsked: Boolean(codeField && filled) };
+  }
+
+  /**
+   * A login chosen in the toolbar popup, filled the way the in-page list fills one: the focused
+   * sign-in form, else the page's one visible password field's form, through fillTargets and
+   * setValue. Only for the origin the popup checked.
+   */
+  function popupLogin(message) {
+    const username = typeof message.username === "string" ? message.username : "";
+    let password = typeof message.password === "string" ? message.password : "";
+    message.password = undefined;
+    try {
+      if (message.origin !== ownOrigin) return { status: "error", wrongOrigin: true };
+      const login = (input) => input?.isConnected && isInput(input) && usable(input) && Boolean(F.suggestionKind(input, scopeInputs(input), CLASSIFY));
+      let field = [focusedField, deepActive()].find(login) || null;
+      if (!field) {
+        const passwords = deepInputs().filter((input) => String(input.type).toLowerCase() === "password" && fillable(input));
+        if (passwords.length > 1) return { status: "none", multiplePasswordFields: true };
+        field = passwords[0] || null;
+      }
+      if (!field) return { status: "none" };
+      const targets = fillTargets(field);
+      let filled = 0;
+      filling = true;
+      try {
+        if (targets.username && username && put(targets.username, username)) filled++;
+        if (targets.password && password && put(targets.password, password)) filled++;
+        (targets.password || targets.username)?.focus?.({ preventScroll: true });
+        dismissedField = deepActive();
+      } finally {
+        filling = false;
+      }
+      return filled ? { status: "ok", filled, ...(targets.withheld ? { withheld: targets.withheld } : {}) }
+        : { status: "none", ...(targets.withheld ? { withheld: targets.withheld } : {}) };
+    } finally {
+      password = "";
+    }
   }
 
   /** The frame's announcement may arrive just after the background's message: wait for it briefly. */
