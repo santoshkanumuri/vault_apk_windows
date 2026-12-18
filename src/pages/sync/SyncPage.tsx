@@ -1,14 +1,15 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { History, Image, Laptop, LockKeyhole, Pencil, RefreshCw, Smartphone, Timer, Wifi, Zap } from "lucide-react";
 import { Button, IconButton } from "../../components/Button";
-import { Card, SettingsGroup, SettingsRow } from "../../components/Display";
-import { DangerZone } from "../SettingsPage";
-import { Segmented, TextField, Toggle } from "../../components/Field";
+import { SettingsGroup, SettingsRow } from "../../components/Display";
+import { TextField } from "../../components/Field";
+import { InfoButton } from "../../components/InfoButton";
+import { RowWarning, SelectRow, ToggleRow } from "../../components/SettingsKit";
 import { ProgressBar } from "../../components/Spinner";
 import { StatusBanner, StatusChip } from "../../components/Status";
 import { useConflicts, useMembership, usePhotoSyncStatus, usePolling, useSyncStatus } from "../../app/hooks";
 import { useSyncOverview, type SyncOverviewState } from "../../app/useSyncOverview";
-import { DevicesGroup, PendingLeaveChip, RemovedNoticeBanner } from "./Membership";
+import { DevicesGroup, LeaveGroupSection, ManagingGroup, PendingLeaveChip, RemovedNoticeBanner } from "./Membership";
 import { useRouter } from "../../app/router";
 import { useToast } from "../../app/toast";
 import { useVault } from "../../app/vault";
@@ -20,10 +21,19 @@ import { ActivityList } from "../ActivityPage";
 import { useSyncNow } from "../Home";
 import { PairedNotice, PairingCard } from "./Pairing";
 import { CloudCard, DriveAccountNote } from "./Cloud";
+import { settingsPagesText } from "../../text/settings-pages";
+import { pagesCleanupText as t } from "../../text/pages-cleanup";
+import { p2SyncText as p2 } from "../../text/p2-sync";
+import "../pages-cleanup.css";
 import { MasterPasswordSwitchBanner } from "./MasterPasswordSwitch";
 import { localDayAndTime, localTime, pairedPhones, syncWindowLines } from "../../lib/syncWindowStatus";
 import { codeText, driveBackupText, strings, syncStatusText, syncWindowText, vaultSyncScheduleText } from "../../strings";
 
+/**
+ * Devices & sync, in the order of the phone's page: the status with Sync now, what needs a look,
+ * the devices, the sync options, Google Drive sync, the managing device, recent activity, and the
+ * red Leave group last. Before pairing: the pairing card.
+ */
 export function SyncPage() {
   const { snapshot } = useVault();
   const router = useRouter();
@@ -37,30 +47,24 @@ export function SyncPage() {
   const updateFrom = (sync.data?.needsUpdate ?? []).map((device) => ({
     ...device, name: membership.data?.devices.find((known) => known.deviceId === device.deviceId)?.name || device.name }));
   const updateCount = updateFrom.reduce((sum, device) => sum + device.count, 0);
+  const setAside = sync.data?.setAside ?? 0;
+  const waitingHere = sync.data ? waitingToApplyHere(sync.data) : 0;
   const recent = (activity.data ?? []).filter((event) => event.category === "sync" || event.category === "pairing").slice(0, 6);
   // One status over Wi-Fi and Google Drive: a success on either counts.
   const overview = useSyncOverview(sync.data, membershipShown ? membership.data : null, conflictCount);
+  const self = membershipShown ? membership.data!.devices.find((device) => device.isThisDevice) : undefined;
 
   return (
-    <div className="page page-narrow">
+    <div className="page page-narrow settings">
       <RemovedNoticeBanner membership={membership.data} reload={membership.reload} />
       {snapshot.enrolled && <MasterPasswordSwitchBanner />}
       {snapshot.enrolled && <PairedNotice />}
       {!snapshot.enrolled && membership.data?.pendingLeave && (
         <StatusBanner kind="info" title={strings.youLeftTheSyncGroup} action={<PendingLeaveChip membership={membership.data} />}>{strings.thisPcKeepsItsItemsYour}</StatusBanner>
       )}
-      {!snapshot.enrolled && (
-        <Card title={strings.addThisPcToYourVault} id="how-pairing">
-          <ol className="how-list">
-            <li><strong>{strings.connect}</strong> Scan the QR from your phone, or show a QR for your phone to scan. Both must be on the same Wi-Fi.</li>
-            <li><strong>{strings.confirmTheCode}</strong> Make sure both screens show the same code. Same Wi-Fi never grants trust on its own.</li>
-            <li><strong>{strings.import2}</strong> This PC receives an encrypted copy and keeps any items it already has. Items already on your phone are not added twice.</li>
-          </ol>
-        </Card>
-      )}
       {snapshot.enrolled ? <ConnectionCard status={sync.data} error={sync.error} reload={sync.reload} overview={overview} /> : <PairingCard />}
-      {snapshot.enrolled && <CloudCard />}
 
+      {/* What needs a look, right under the status. */}
       {snapshot.enrolled && conflictCount > 0 && (
         <StatusBanner kind="warning" title={`${plural(conflictCount, "change")} need${conflictCount === 1 ? "s" : ""} review`}
           action={conflicts.data ? <Button size="sm" onClick={() => void router.navigate({ page: "conflicts" })}>{strings.review}</Button> : undefined}>
@@ -68,41 +72,45 @@ export function SyncPage() {
         </StatusBanner>
       )}
       {snapshot.enrolled && sync.data?.waitingForKeys && (
-        <StatusBanner kind="info" title={strings.waitingForNewSyncKeysFrom}>{strings.aDeviceWasRemovedSoThe}</StatusBanner>
+        <StatusBanner kind="info" title={strings.waitingForNewSyncKeysFrom}>
+          <span className="row-inline">{t.waitingForKeysLine}<InfoButton topic={strings.waitingForNewSyncKeysFrom} title={strings.waitingForNewSyncKeysFrom}>{strings.aDeviceWasRemovedSoThe}</InfoButton></span>
+        </StatusBanner>
       )}
       {snapshot.enrolled && sync.data?.lockedChangesKept && (
         <StatusBanner kind="info">{strings.lockedChangesKept}</StatusBanner>
       )}
-      {snapshot.enrolled && sync.data && waitingToApplyHere(sync.data) > 0 && (
-        <StatusBanner kind="info" title={`${plural(waitingToApplyHere(sync.data), "change")} waiting to apply`}>{strings.theyLlBeAppliedOnA}</StatusBanner>
+      {snapshot.enrolled && waitingHere > 0 && (
+        <StatusBanner kind="info" title={`${plural(waitingHere, "change")} waiting to apply`}>{strings.theyLlBeAppliedOnA}</StatusBanner>
       )}
       {snapshot.enrolled && updateCount > 0 && (
-        <StatusBanner kind="warning" title={`${plural(updateCount, "change")} from ${updateFrom.length === 1 ? updateFrom[0].name : `${updateFrom.length} devices`} ${updateCount === 1 ? "needs" : "need"} a newer Nuvori`}>
-          Update Nuvori on this PC to apply {updateCount === 1 ? codeText.it : codeText.them}. Other changes still sync.
+        <StatusBanner kind="warning" title={t.needsUpdateTitle(plural(updateCount, "change"), updateFrom.length === 1 ? updateFrom[0].name : t.needsUpdateDevices(updateFrom.length), updateCount === 1)}>
+          {t.needsUpdateBody(updateCount === 1)}
         </StatusBanner>
       )}
-      {snapshot.enrolled && sync.data && (sync.data.setAside ?? 0) > 0 && (
-        <StatusBanner kind="warning" title={`${plural(sync.data.setAside ?? 0, "change")} couldn't be read`}>
-          Nuvori set {sync.data.setAside === 1 ? codeText.it : codeText.them} aside and tries again on each sync. Other changes still sync. Update Nuvori on this PC and on your phone.
+      {snapshot.enrolled && setAside > 0 && (
+        <StatusBanner kind="warning" title={t.setAsideTitle(plural(setAside, "change"))}>
+          <span className="row-inline">{t.setAsideBody}<InfoButton topic={t.setAsideTitle(plural(setAside, "change"))} title={t.setAsideTitle(plural(setAside, "change"))}>{t.setAsideInfo(setAside === 1)}</InfoButton></span>
         </StatusBanner>
       )}
       {snapshot.enrolled && <PhotoTransfer />}
 
       {snapshot.enrolled && membershipShown && <DevicesGroup membership={membership.data!} reload={membership.reload} overview={overview} />}
-      {snapshot.enrolled && membership.data?.managerLost && <PairingCard />}
       {snapshot.enrolled && !membershipShown && (
         <SettingsGroup title={strings.devices}>
-          <SettingsRow icon={Laptop} title={strings.thisPc} description={strings.keepsItsOwnEncryptedCopyAnd} control={<StatusChip kind="success" label={strings.paired} />} />
-          <SettingsRow icon={Smartphone} title={strings.pairedDevices} description={strings.devicesSharingThisVaultIncludingYour} control={<span className="row-value">{snapshot.pairedDevices}</span>} />
-          <SettingsRow icon={History} title={strings.localChangesRecorded} description={strings.signedChangesKeptInTheEncrypted} control={<span className="row-value">{snapshot.pendingChanges}</span>} />
+          <SettingsRow icon={Laptop} title={strings.thisPc} control={<StatusChip kind="success" label={strings.paired} />} />
+          <SettingsRow icon={Smartphone} title={strings.pairedDevices} control={<span className="row-value">{snapshot.pairedDevices}</span>} />
+          <SettingsRow icon={History} title={strings.localChangesRecorded} control={<span className="row-value">{snapshot.pendingChanges}</span>} />
         </SettingsGroup>
       )}
 
       {snapshot.enrolled && sync.data && <PhoneConnection status={sync.data} reload={sync.reload} devices={membershipShown ? membership.data!.devices : []} />}
+      {snapshot.enrolled && <CloudCard />}
+      {snapshot.enrolled && membershipShown && <ManagingGroup membership={membership.data!} reload={membership.reload} />}
+      {snapshot.enrolled && membership.data?.managerLost && <PairingCard />}
 
-      <section className="section" aria-labelledby="sync-activity-title">
-        <div className="section-header">
-          <h2 id="sync-activity-title">{strings.recentSyncActivity}</h2>
+      <section className="settings-group" aria-labelledby="sync-activity-title">
+        <div className="group-caption-line has-action">
+          <h2 className="group-caption" id="sync-activity-title">{strings.recentSyncActivity}</h2>
           <Button variant="ghost" size="sm" onClick={() => void router.navigate({ page: "activity" })}>{strings.viewAll}</Button>
         </div>
         {activity.error ? <div className="card card-padded muted small">{strings.activityLogUnavailable2}</div>
@@ -110,7 +118,7 @@ export function SyncPage() {
           : <ActivityList events={recent} />}
       </section>
 
-      {snapshot.enrolled && !membershipShown && <DangerZone stopOnly />}
+      {snapshot.enrolled && <LeaveGroupSection managerName={membership.data?.managerName} isManager={self?.isManager} reload={membership.reload} />}
     </div>
   );
 }
@@ -306,8 +314,9 @@ function PhoneConnection({ status, reload, devices }: { status: SyncStatus; relo
   };
 
   return (
-    <SettingsGroup title={strings.connection}>
-      <SettingsRow icon={Wifi} title={strings.optionalDeviceAddress} description={editing ? codeText.leaveBlankForDiscoveryIfNeeded : status.phoneAddress || codeText.findPairedDevicesAutomatically}
+    <SettingsGroup title={t.groupOptions}>
+      <SettingsRow icon={Wifi} title={strings.optionalDeviceAddress} description={editing ? p2.addressBlank : status.phoneAddress || codeText.findPairedDevicesAutomatically}
+        info={{ title: strings.optionalDeviceAddress, text: codeText.leaveBlankForDiscoveryIfNeeded }}
         control={!editing && <IconButton label={strings.editOptionalDeviceAddress} icon={Pencil} onClick={() => setEditing(true)} disabled={running} />}>
         {editing && (
           <form className="inline-form" onSubmit={(event) => void save(event)}>
@@ -320,20 +329,22 @@ function PhoneConnection({ status, reload, devices }: { status: SyncStatus; relo
           </form>
         )}
       </SettingsRow>
-      <SettingsRow icon={RefreshCw} title={strings.syncAutomatically} description={strings.findsPairedPhonesAndPcsOn}
-        control={<Toggle label={strings.syncAutomatically} checked={status.automatic} disabled={busy || running} onChange={(value) => void toggleAuto(value)} />} />
+      <ToggleRow icon={RefreshCw} title={strings.syncAutomatically} info={{ title: strings.syncAutomatically, text: strings.findsPairedPhonesAndPcsOn }}
+        checked={status.automatic} disabled={busy || running} onChange={(value) => void toggleAuto(value)} />
       {status.syncOnOpen !== undefined && (
-        <SettingsRow icon={Zap} title={strings.syncWhenNuvoriOpens} description={strings.eachTimeYouOpenNuvoriIt}
-          control={<Toggle label={strings.syncWhenNuvoriOpens} checked={status.syncOnOpen} disabled={busy || running} onChange={(value) => void toggleOnOpen(value)} />} />
+        <ToggleRow icon={Zap} title={strings.syncWhenNuvoriOpens} info={{ title: strings.syncWhenNuvoriOpens, text: strings.eachTimeYouOpenNuvoriIt }}
+          checked={status.syncOnOpen} disabled={busy || running} onChange={(value) => void toggleOnOpen(value)} />
       )}
       {status.keepSyncingLocked !== undefined && (
-        <SettingsRow icon={LockKeyhole} title={strings.keepSyncingWhileLocked} description={strings.keepSyncingWhileLockedDescription}
-          control={<Toggle label={strings.keepSyncingWhileLocked} checked={status.keepSyncingLocked} disabled={busy} onChange={(value) => void toggleLocked(value)} />} />
+        // A security trade-off: its warning stays in view while it's on, as on Settings > Lock & unlock.
+        <ToggleRow icon={LockKeyhole} title={strings.keepSyncingWhileLocked}
+          description={status.keepSyncingLocked ? <RowWarning>{settingsPagesText.keepSyncingWarning}</RowWarning> : undefined}
+          info={{ title: strings.keepSyncingWhileLocked, text: strings.keepSyncingWhileLockedDescription }}
+          checked={status.keepSyncingLocked} disabled={busy} onChange={(value) => void toggleLocked(value)} />
       )}
       {status.automatic && status.wifiCheckSeconds !== undefined && (
-        <SettingsRow icon={Timer} title={strings.checkDevicesEvery} description={strings.howOftenThisPcLooksFor}
-          control={<Segmented label={strings.checkDevicesEvery} size="sm" value={String(status.wifiCheckSeconds)} onChange={(value) => void changeInterval(value)}
-            options={WIFI_CHECK_OPTIONS} />} />
+        <SelectRow icon={Timer} title={strings.checkDevicesEvery} value={String(status.wifiCheckSeconds)} options={WIFI_CHECK_OPTIONS}
+          info={{ title: strings.checkDevicesEvery, text: strings.howOftenThisPcLooksFor }} onChange={(value) => void changeInterval(value)} />
       )}
       {schedule.data?.shared && <PhoneInterval schedule={schedule.data} busy={busy} syncsWhileLocked={status.keepSyncingLocked === true} onChange={(value) => void changePhoneInterval(value)}>
         <SyncWindowNote everyWindows={schedule.data.everyWindows} devices={devices} automatic={status.automatic} syncsWhileLocked={status.keepSyncingLocked === true} />
@@ -348,17 +359,18 @@ function PhoneConnection({ status, reload, devices }: { status: SyncStatus; relo
  */
 function PhoneInterval({ schedule, busy, syncsWhileLocked, onChange, children }: { schedule: VaultSyncSchedule; busy: boolean; syncsWhileLocked: boolean; onChange: (value: string) => void; children?: ReactNode }) {
   const text = vaultSyncScheduleText;
-  const locked = syncsWhileLocked ? "" : ` ${text.lockedNote}`;
+  // That a locked PC doesn't sync limits what the choice does, so it stays in view.
+  const locked = syncsWhileLocked ? undefined : text.lockedNote;
   if (schedule.canChange) {
     return (
-      <SettingsRow icon={Smartphone} title={text.title} description={`${text.chooseHere}${locked}`}
-        control={<Segmented label={text.title} size="sm" value={String(schedule.everyWindows)} onChange={(value) => { if (!busy) onChange(value); }}
-          options={text.options} />}>{children}</SettingsRow>
+      <SelectRow icon={Smartphone} title={text.title} description={locked} info={{ title: text.title, text: text.chooseHere }}
+        value={String(schedule.everyWindows)} options={text.options} onChange={(value) => { if (!busy) onChange(value); }}>{children}</SelectRow>
     );
   }
+  // Why it can't be changed here stays in view.
   const note = !schedule.isManager ? text.managedElsewhere(schedule.managerName)
     : schedule.devicesNeedingUpdate.length > 0 ? text.needsUpdate(schedule.devicesNeedingUpdate) : text.pairFirst;
-  return <SettingsRow icon={Smartphone} title={text.title} description={`${note}${locked}`} control={<span className="row-value">{text.every(schedule.everyWindows)}</span>}>{children}</SettingsRow>;
+  return <SettingsRow icon={Smartphone} title={text.title} description={locked ? `${note} ${locked}` : note} value={text.every(schedule.everyWindows)}>{children}</SettingsRow>;
 }
 
 /**
@@ -390,7 +402,7 @@ function SyncWindowNote({ everyWindows, devices, automatic, syncsWhileLocked }: 
   };
   if (!lines.next && !lines.last && !lines.clockWarning) return null;
   return (
-    <div className="small muted">
+    <div className="small muted sync-window-note">
       {lines.next && <p>{lines.next}</p>}
       {lines.last && <p>{lines.last}</p>}
       {lines.clockWarning && <p>{lines.clockWarning} <Button variant="ghost" size="sm" onClick={() => void openClock()}>{syncWindowText.clockAction}</Button></p>}

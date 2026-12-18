@@ -1,6 +1,7 @@
 // Remembers where the main window was (routes and item ids only, never titles or secrets), so that
 // unlocking, or opening the window again from the tray, brings back that page instead of Home.
 import type { Route } from "../app/router";
+import { restorableSettingsSection } from "./settingsSections.ts";
 
 export const LAST_SCREEN_KEY = "nuvori.lastScreen";
 /** Home plus this many pages above it at most. */
@@ -16,6 +17,15 @@ function isId(value: unknown): value is string {
 
 function isSection(value: unknown): value is string {
   return typeof value === "string" && /^[a-z0-9-]{1,40}$/.test(value);
+}
+
+/**
+ * A Settings page comes back as the page alone (lib/settingsSections.ts): an old section name as the
+ * page that holds it now, and never with its one-time request (Change master password, a new kit).
+ */
+function settingsRoute(section: unknown): Route {
+  const page = isSection(section) ? restorableSettingsSection(section) : undefined;
+  return page ? { page: "settings", section: page } : { page: "settings" };
 }
 
 /**
@@ -38,7 +48,7 @@ export function restorableRoute(value: unknown): Route | null {
     case "edit": return isId(route.id) && typeof route.category === "string" && EDIT_CATEGORIES.has(route.category) ? { page: "item", id: route.id } : null;
     case "note": return isId(route.id) ? { page: "note", id: route.id } : null;
     case "note-edit": return isId(route.id) ? { page: "note", id: route.id } : null;
-    case "settings": return isSection(route.section) ? { page: "settings", section: route.section } : { page: "settings" };
+    case "settings": return settingsRoute(route.section);
     default: return null;
   }
 }
@@ -55,6 +65,8 @@ export function restorableStack(value: unknown): Route[] | null {
     const route = restorableRoute(item);
     if (!route || route.page === "home") continue;
     if (above.length && sameRoute(above[above.length - 1], route)) continue;
+    // A Settings page has the list under it, as router.tsx's rootStack gives it.
+    if (route.page === "settings" && route.section && !(above.length && sameRoute(above[above.length - 1], { page: "settings" }))) above.push({ page: "settings" });
     above.push(route);
   }
   if (!above.length) return null;

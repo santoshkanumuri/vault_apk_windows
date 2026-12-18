@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from "react";
 import type { Category } from "../lib/entries";
+import { opensSettingsPage } from "../lib/settingsSections";
 
 export type Route =
   | { page: "home" }
@@ -25,6 +26,16 @@ export type Route =
   | { page: "help" }
   | { page: "more" };
 
+/**
+ * The history a top-level move starts: Home, then the route. A Settings page (a deep link from Help,
+ * search or a notice) has the Settings list under it, so Back goes up to the list.
+ */
+export function rootStack(route: Route): Route[] {
+  if (route.page === "home") return [route];
+  if (route.page === "settings" && opensSettingsPage(route.section)) return [{ page: "home" }, { page: "settings" }, route];
+  return [{ page: "home" }, route];
+}
+
 export function routeKey(route: Route): string {
   switch (route.page) {
     case "list": return `list:${route.category}`;
@@ -32,6 +43,7 @@ export function routeKey(route: Route): string {
     case "edit": return `edit:${route.id ?? `new-${route.category}`}`;
     case "note": return `note:${route.id}`;
     case "note-edit": return `note-edit:${route.id ?? "new"}`;
+    case "settings": return route.section ? `settings:${route.section}` : "settings";
     default: return route.page;
   }
 }
@@ -129,7 +141,7 @@ export function RouterProvider({ children }: { children: ReactNode }) {
     const current = stackRef.current[stackRef.current.length - 1];
     direction.current = current && routeKey(current) === routeKey(route) && stackRef.current.length === 1 ? "forward" : "root";
     flash(null);
-    setStack(route.page === "home" ? [route] : [{ page: "home" }, route]);
+    setStack(rootStack(route));
     return true;
   }, [allow, saveScroll, flash]);
 

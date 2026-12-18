@@ -31,7 +31,7 @@ export function CodesPage() {
       </TopbarTools>
 
       {codes.length === 0 ? (
-        <div className="card"><EmptyState icon={Clock3} title={strings.noCodesYet} body={codeText.addTheSetupKeyFromA} action={<Button variant="primary" icon={Plus} onClick={add}>{strings.addCode}</Button>} /></div>
+        <div className="card"><EmptyState icon={Clock3} title={strings.noCodesYet} action={<Button variant="primary" icon={Plus} onClick={add}>{strings.addCode}</Button>} /></div>
       ) : (
         <ul className="code-grid" aria-label={strings.authenticatorCodes}>
           {codes.map((entry) => <CodeTile key={entry.id} entry={entry} hints={iconHints(entry, entries)} code={live.get(entry.id)} highlighted={router.highlight === entry.id} onOpen={() => void router.navigate({ page: "item", id: entry.id })} />)}

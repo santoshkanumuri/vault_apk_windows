@@ -5,6 +5,8 @@ import { Camera, CameraOff, Check, ImageUp, QrCode, ScanLine, X } from "lucide-r
 import { Button } from "../../components/Button";
 import { PasswordField, Segmented } from "../../components/Field";
 import { ProgressBar, Spinner } from "../../components/Spinner";
+import { InfoButton } from "../../components/InfoButton";
+import { StepList } from "../../components/StepList";
 import { StatusBanner } from "../../components/Status";
 import { useToast } from "../../app/toast";
 import { useRouter } from "../../app/router";
@@ -16,6 +18,9 @@ import { PairingNetworkHint } from "./PairingNetworkHint";
 import { humanError } from "../../lib/errors";
 import { cx } from "../../lib/format";
 import { authenticatorImportText, codeText, strings } from "../../strings";
+import { pagesCleanupText } from "../../text/pages-cleanup";
+import { p2SyncText as p2 } from "../../text/p2-sync";
+import "../pages-cleanup.css";
 
 const idle: PairingStatus = { stage: "", confirmation: "", message: "", invitation: "" };
 
@@ -285,7 +290,15 @@ export function PairingCard() {
     <section className="card card-padded pairing" aria-labelledby="pairing-title">
       <header className="card-header compact">
         <div className="card-heading">
-          <h2 id="pairing-title">{strings.pairWithYourPhone}</h2>
+          <div className="connection-title-line">
+            <h2 id="pairing-title">{strings.pairWithYourPhone}</h2>
+            <InfoButton topic={strings.pairWithYourPhone} title={pagesCleanupText.pairingInfoTitle}>
+              <p><strong>{strings.connect}</strong> {pagesCleanupText.pairingConnect}</p>
+              <p><strong>{strings.confirmTheCode}</strong> {pagesCleanupText.pairingConfirm}</p>
+              <p><strong>{strings.import2}</strong> {pagesCleanupText.pairingImport}</p>
+            </InfoButton>
+          </div>
+          {/* Why pairing is safe: kept in view. */}
           <p>{strings.bothDevicesConfirmTheSameCode}</p>
         </div>
       </header>
@@ -309,7 +322,7 @@ export function PairingCard() {
         <div className="pairing-offer">
           <div className="qr-frame"><QRCodeSVG value={pairing.invitation} size={240} marginSize={2} role="img" aria-label={strings.pairingQrForYourPhoneTo} /></div>
           <div className="pairing-offer-text">
-            <p><strong>{strings.onYourPhone}</strong> open Devices &amp; sync, tap <em>{strings.scanWindowsQr}</em>, and point it at this code.</p>
+            <p>{p2.offering(strings.scanWindowsQr)}</p>
             <p className="muted small">{pairing.message}</p>
             <Button onClick={() => void action("cancel")} icon={X}>{strings.cancel}</Button>
           </div>
@@ -332,7 +345,7 @@ export function PairingCard() {
             options={[{ value: "scan", label: codeText.scanPhoneSQr, icon: ScanLine }, { value: "show", label: codeText.showQrToPhone, icon: QrCode }]} />
           {mode === "scan" ? (
             <form className="form-stack" onSubmit={(event) => void start(event)} noValidate>
-              <p className="muted small">On your phone, open <strong>Devices &amp; sync</strong> and choose <strong>{strings.createQr}</strong>. Scan it with this PC's camera, or copy the link and paste it below.</p>
+              <StepList steps={p2.scanSteps(strings.createQr)} info={{ title: p2.scanInfoTitle, text: p2.scanInfo }} />
               <div className="button-row">
                 <Button icon={scanning ? CameraOff : Camera} onClick={() => { setScanNotice(""); setScanning((value) => !value); }}>{scanning ? authenticatorImportText.stopCamera : authenticatorImportText.useCamera}</Button>
                 <Button icon={ImageUp} onClick={() => qrImageInput.current?.click()}>{strings.readQrImage}</Button>
@@ -341,15 +354,15 @@ export function PairingCard() {
               {scanning && <video ref={camera} className="pairing-camera" autoPlay muted playsInline aria-label={strings.cameraPreviewForThePhoneS} />}
               {scanNotice && <p className="muted small" role="status">{scanNotice}</p>}
               <PasswordField ref={linkInput} label={strings.setupLink} value={setupLink} onValue={(value) => { setSetupLink(value); setFieldError((current) => ({ ...current, link: undefined })); }} autoComplete="off" hint={strings.startsWithNuvoriPairV3It} error={fieldError.link} />
-              <PasswordField ref={passwordInput} label={strings.phoneSMasterPassword} hint={prefilled && masterPassword ? firstRunText.pairingPasswordFilled : strings.pairingSamePasswordHint} value={masterPassword} onValue={(value) => { setMasterPassword(value); setPrefilled(false); setFieldError((current) => ({ ...current, password: undefined })); }} autoComplete="current-password" capsLockWarning error={fieldError.password} />
+              <PasswordField ref={passwordInput} label={strings.phoneSMasterPassword} hint={prefilled && masterPassword ? firstRunText.pairingPasswordFilled : p2.phonePasswordHint} value={masterPassword} onValue={(value) => { setMasterPassword(value); setPrefilled(false); setFieldError((current) => ({ ...current, password: undefined })); }} autoComplete="current-password" capsLockWarning error={fieldError.password} />
               <div className="form-actions start">
                 <Button variant="primary" type="submit" busy={busy}>{strings.continue}</Button>
               </div>
             </form>
           ) : (
             <form className="form-stack" onSubmit={(event) => void startReverse(event)} noValidate>
-              <p className="muted small">Use this if your phone can't reach this PC. This PC shows a QR; your phone scans it with <strong>{strings.scanWindowsQr}</strong>.</p>
-              <PasswordField ref={passwordInput} label={strings.phoneSMasterPassword} hint={prefilled && masterPassword ? firstRunText.pairingPasswordFilled : strings.pairingSamePasswordHint} value={masterPassword} onValue={(value) => { setMasterPassword(value); setPrefilled(false); setFieldError({}); }} autoComplete="current-password" capsLockWarning error={fieldError.password} />
+              <StepList steps={p2.showSteps(strings.showQr, strings.scanWindowsQr)} info={{ title: p2.showInfoTitle, text: p2.showInfo(strings.scanWindowsQr) }} />
+              <PasswordField ref={passwordInput} label={strings.phoneSMasterPassword} hint={prefilled && masterPassword ? firstRunText.pairingPasswordFilled : p2.phonePasswordHint} value={masterPassword} onValue={(value) => { setMasterPassword(value); setPrefilled(false); setFieldError({}); }} autoComplete="current-password" capsLockWarning error={fieldError.password} />
               <div className="form-actions start">
                 <Button variant="primary" type="submit" icon={QrCode} busy={busy}>{strings.showQr}</Button>
               </div>

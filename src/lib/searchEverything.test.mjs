@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import {
   arrange, entryResultType, field, helpPlaces, pageScope, passkeyPlaces, recentlyOpened, scoreFields, settingsPlaces, signInPlaces,
 } from "./searchEverything.ts";
+import { SETTINGS_SECTIONS, resolveSettingsSection } from "./settingsSections.ts";
 import { tokenize } from "./text.ts";
 
 const types = { a: "PASSWORD", c: "CARD", q: "QUESTION" };
@@ -76,8 +77,8 @@ test("sign-in methods are one result per site, most recent first, naming provide
   assert.equal(scoreFields(places[0].fields, tokenize("github"), places[0].title), 0);
 });
 
-test("settings places open a section the Settings page has, Recently deleted or Check for updates", () => {
-  const sections = new Set(["security", "browser", "devices", "appearance", "colors", "data", "about", "danger"]);
+test("settings places open a Settings page or a place on one, Recently deleted or Check for updates", () => {
+  const sections = new Set(SETTINGS_SECTIONS);
   const places = settingsPlaces();
   assert.ok(places.length >= 10);
   for (const place of places) {
@@ -93,6 +94,10 @@ test("settings places open a section the Settings page has, Recently deleted or 
   assert.ok(find("restore").includes("settings:trash"));
   assert.ok(find("update").includes("settings:updates"));
   assert.ok(find("recovery kit").includes("settings:recoveryKit"));
+  assert.ok(find("duplicate").includes("settings:duplicates"));
+  assert.ok(find("autofill").includes("settings:browser"));
+  // Each place opens a page, never the bare list.
+  for (const place of places) if (place.target.page === "settings") assert.ok(resolveSettingsSection(place.target.section).page, place.key);
 });
 
 test("help answers are found by their question, section or answer", () => {

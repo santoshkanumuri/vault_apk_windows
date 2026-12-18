@@ -1,0 +1,15 @@
+/* UI cleanup, phase 2: the screens outside Settings (src/text/p2-screens.ts). Theme tokens only. */
+
+/* A list of keys in an (i) card: the search palette's copy keys, a card's copy keys. */
+.p2-keys { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.p2-keys li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+
+/* The search palette's footer: "Copy keys (i)" at its end. */
+.palette-footer .palette-keys-more { margin-left: auto; }
+.palette-keys-more .info-button { margin: -4px 0; }
+
+/* An (i) button at the end of a line of text: a prompt's lead, an empty state, a banner. */
+.info-button.p2-inline-info { margin: -4px 0 -4px 2px; }
+
+/* A title with its (i) beside it, where an empty state keeps only its title (Cards' empty wallet). */
+.p2-title-info { display: flex; align-items: center; gap: 4px; }

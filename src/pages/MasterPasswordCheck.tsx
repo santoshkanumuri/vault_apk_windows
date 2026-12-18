@@ -6,6 +6,9 @@ import { call } from "../lib/api";
 import { cx } from "../lib/format";
 import { CHANGE_PASSWORD_SECTION, meterView, refusalText, type MasterPasswordVerdict } from "../lib/masterPasswordCheck";
 import { masterPasswordCheckText as text } from "../text/master-password-check";
+import { p2ScreensText as p2 } from "../text/p2-screens";
+import { InfoButton } from "../components/InfoButton";
+import "./p2-screens.css";
 
 /**
  * SEC-4 (master_password_check.rs): every new master password must pass the master password rule,
@@ -99,8 +102,11 @@ export function WeakMasterPasswordPrompt() {
         <Button variant="ghost" onClick={() => setOpen(false)}>{text.notNow}</Button>
         <Button variant="primary" onClick={change}>{text.changePassword}</Button>
       </>}>
-      <p>{text.promptBody}</p>
-      <p className="muted">{text.promptNote}</p>
+      {/* The risk stays in view; how the check works is behind (i). */}
+      <p>
+        {p2.weakBody}
+        <InfoButton topic={p2.weakInfoTitle} title={p2.weakInfoTitle} className="p2-inline-info">{text.promptNote}</InfoButton>
+      </p>
     </Dialog>
   );
 }

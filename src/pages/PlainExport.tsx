@@ -11,6 +11,7 @@ import { localDate } from "../lib/backupFile";
 import { humanError } from "../lib/errors";
 import { exportResult, type PlainExportKind, type PlainExportSaved } from "../lib/plainExport";
 import { plainExportText as text, strings } from "../strings";
+import { settingsPagesText } from "../text/settings-pages";
 
 /** Builds and saves the file in Rust; `null` when the user cancels the Save dialog. */
 const plainExport = (kind: PlainExportKind, password: string, includeCodes: boolean) => kind === "logins"
@@ -59,8 +60,8 @@ export function PlainExportRows() {
 
   return (
     <>
-      <SettingsRow icon={FileSpreadsheet} title={text.loginsTitle} description={text.loginsRow} onClick={() => show("logins")} />
-      <SettingsRow icon={FileKey2} title={text.codesTitle} description={text.codesRow} onClick={() => show("codes")} />
+      <SettingsRow icon={FileSpreadsheet} title={text.loginsTitle} description={settingsPagesText.exportLoginsRow} trailing="none" onClick={() => show("logins")} />
+      <SettingsRow icon={FileKey2} title={text.codesTitle} description={settingsPagesText.exportCodesRow} trailing="none" onClick={() => show("codes")} />
       <Dialog open={open} onClose={close} title={logins ? text.loginsTitle : text.codesTitle} locked={busy}
         footer={<>
           <Button variant="ghost" onClick={close} disabled={busy}>{strings.cancel}</Button>
@@ -74,7 +75,7 @@ export function PlainExportRows() {
             <p className="field-hint">{text.includeCodesHint}</p>
           </>}
           {error && <StatusBanner kind="error">{error}</StatusBanner>}
-          <PasswordField label={text.password} hint={text.passwordHint} value={password} onValue={setPassword}
+          <PasswordField label={text.password} value={password} onValue={setPassword}
             autoComplete="current-password" capsLockWarning disabled={busy} data-autofocus />
         </form>
       </Dialog>

@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { CopyPlus, Folder, History, ImagePlus, Pencil, Star, Trash2, X } from "lucide-react";
+import { CopyPlus, Ellipsis, Folder, History, ImagePlus, Pencil, Star, Trash2, X } from "lucide-react";
 import { Button, IconButton } from "../../components/Button";
 import { Avatar, CountdownRing, EmptyState } from "../../components/Display";
 import { CardFace } from "../../components/CardFace";
 import { CopyButton, DetailField } from "../../components/DetailField";
 import { CardSecurityCodeField } from "./CardSecurityCode";
+import { InfoButton } from "../../components/InfoButton";
+import { Menu, type MenuItem } from "../../components/Menu";
 import { Spinner } from "../../components/Spinner";
 import { useConfirm } from "../../app/confirm";
 import { useNow } from "../../app/hooks";
@@ -27,6 +29,8 @@ import { LoginSignIns } from "../signins/SignInsPage";
 import { codeText, strings } from "../../strings";
 import { StatusBanner } from "../../components/Status";
 import { cardExpiryKind } from "../../lib/cardExpiry";
+import { p2EntryText } from "../../text/p2-entry";
+import "./p2-entry.css";
 
 export function ItemDetailPage({ id }: { id: string }) {
   const { entries, groups, loaded, upsertEntry, removeEntry, refresh } = useVault();
@@ -35,10 +39,12 @@ export function ItemDetailPage({ id }: { id: string }) {
   const confirm = useConfirm();
   const entry = entries.find((item) => item.id === id);
   const [busy, setBusy] = useState(false);
+  // The More actions button: an action picked in its menu starts from it, so a dialog closed with Cancel gives focus back to it.
+  const moreButton = useRef<HTMLButtonElement | null>(null);
   useEffect(() => { if (entry) markUsed(entry.id); }, [entry?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!entry) {
-    return <div className="page page-narrow">{loaded ? <div className="card"><EmptyState icon={X} title={strings.thisItemIsnTHereAnymore} body={strings.itMayHaveBeenDeletedOn} action={<Button onClick={() => void router.back()}>{strings.goBack}</Button>} /></div> : <div className="card card-padded center"><Spinner label={strings.loading} /></div>}</div>;
+    return <div className="page page-narrow">{loaded ? <div className="card"><EmptyState icon={X} title={strings.thisItemIsnTHereAnymore} action={<Button onClick={() => void router.back()}>{strings.goBack}</Button>} /></div> : <div className="card card-padded center"><Spinner label={strings.loading} /></div>}</div>;
   }
 
   const category = categoryForType(entry.type);
@@ -110,6 +116,12 @@ export function ItemDetailPage({ id }: { id: string }) {
     }
   };
 
+  // Edit stays a button; the rarer actions sit in one menu beside it, Delete last and red.
+  const moreItems: MenuItem[] = [
+    ...(entry.type !== "AUTHENTICATOR" ? [{ key: "duplicate", label: strings.duplicate, icon: CopyPlus, onSelect: () => { moreButton.current?.focus(); void duplicate(); } }] : []),
+    { key: "delete", label: strings.delete, icon: Trash2, danger: true, onSelect: () => { moreButton.current?.focus(); void remove(); } }
+  ];
+
   return (
     <div className="page page-narrow">
       {entry.type === "CARD" && <div className="detail-card"><CardFace entry={entry} size="lg" /></div>}
@@ -123,8 +135,9 @@ export function ItemDetailPage({ id }: { id: string }) {
         <div className="detail-hero-actions">
           <IconButton label={entry.favorite ? codeText.removeFromFavorites : codeText.addToFavorites} icon={Star} className={entry.favorite ? "is-favorite" : undefined} aria-pressed={entry.favorite} onClick={() => void toggleFavorite()} disabled={busy} />
           <Button icon={Pencil} onClick={() => void router.navigate({ page: "edit", id: entry.id, category })}>{strings.edit}</Button>
-          {entry.type !== "AUTHENTICATOR" && <IconButton label={strings.duplicate} icon={CopyPlus} variant="ghost" onClick={() => void duplicate()} disabled={busy} />}
-          <IconButton label={strings.delete} icon={Trash2} variant="ghost" className="btn-danger-text" onClick={() => void remove()} disabled={busy} />
+          <Menu label={p2EntryText.moreActions} items={moreItems}
+            trigger={(props) => <IconButton {...props} ref={(element) => { props.ref(element); moreButton.current = element; }}
+              label={p2EntryText.moreActions} icon={Ellipsis} disabled={busy} />} />
         </div>
       </section>
 
@@ -155,7 +168,7 @@ export function ItemDetailPage({ id }: { id: string }) {
       {entry.type === "PASSWORD" && <LoginSignIns loginId={entry.id} />}
       {entry.type === "PASSWORD" && <PreviousPasswords entryId={entry.id} updatedAt={entry.updatedAt} />}
 
-      <Photos entryId={entry.id} entryType={entry.type} />
+      <Photos entryId={entry.id} />
 
       {entry.type === "PASSWORD" && <UseCountLine id={entry.id} />}
       <p className="detail-meta">{codeText.updatedCreated(formatDateTime(entry.updatedAt), formatDateTime(entry.createdAt))}</p>
@@ -216,7 +229,7 @@ function PreviousPasswords({ entryId, updatedAt }: { entryId: string; updatedAt:
         ))}
         <div className="previous-passwords-footer">
           <span className="detail-meta">{strings.previousPasswordsNote}</span>
-          <Button variant="ghost" size="sm" icon={Trash2} onClick={() => void clear()}>{strings.clear}</Button>
+          <Button variant="ghost" size="sm" icon={Trash2} className="btn-danger-text" onClick={() => void clear()}>{strings.clear}</Button>
         </div>
       </>}
     </div>
@@ -284,7 +297,7 @@ function LiveCodeField({ entry, label, note }: { entry: VaultEntry; label?: stri
   );
 }
 
-function Photos({ entryId, entryType }: { entryId: string; entryType: string }) {
+function Photos({ entryId }: { entryId: string }) {
   const { snapshot } = useVault();
   const toast = useToast();
   const confirm = useConfirm();
@@ -357,13 +370,13 @@ function Photos({ entryId, entryType }: { entryId: string; entryType: string }) 
   return (
     <section className="card card-padded" aria-labelledby="photos-title">
       <header className="card-header compact">
-        <div className="card-heading"><h2 id="photos-title">{strings.photos}</h2></div>
+        <div className="card-heading p2-heading-info"><h2 id="photos-title">{strings.photos}</h2><InfoButton topic={strings.photos} title={strings.photos}>{p2EntryText.photosInfo}</InfoButton></div>
         <div className="card-actions">
           <input ref={input} type="file" accept="image/jpeg,image/png,image/webp,image/gif" className="sr-only" tabIndex={-1} aria-hidden="true" onChange={(event) => void add(event.target.files?.[0])} />
           <Button size="sm" icon={ImagePlus} busy={busy} disabled={photos === null || photos.length >= 20} onClick={() => input.current?.click()}>{strings.addPhoto}</Button>
         </div>
       </header>
-      {photos === null ? <Spinner label={strings.loadingPhotos} /> : photos.length === 0 ? <p className="muted small">No photos. {entryType === "CARD" ? codeText.addACardScanOrReceipt : codeText.addAPhotoOrScreenshot}, up to 10 MB each.</p> : (
+      {photos === null ? <Spinner label={strings.loadingPhotos} /> : photos.length === 0 ? <p className="muted small">{p2EntryText.noPhotos}</p> : (
         <div className="photo-grid">
           {photos.map((photo) => (
             <figure key={photo.id} className="photo">

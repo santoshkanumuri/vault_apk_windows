@@ -171,7 +171,6 @@
 .cw-empty-copy { flex: 1 1 260px; display: grid; gap: 8px; }
 .cw-empty-copy h2 { font-size: 18px; font-weight: 600; }
 .cw-empty-copy p { color: var(--muted); max-width: 52ch; }
-.cw-empty-copy .cw-empty-note { font-size: 13px; }
 
 /* ---------- Stacked: each group of two or more cards is one column, like a wallet held in the hand ---------- */
 .cw-stack { grid-template-columns: minmax(0, 1fr); gap: 0; max-width: 400px; }
@@ -234,9 +233,7 @@
 .wf-flip > .wf-back { transform: rotateY(180deg); }
 .wf-flip.is-back { transform: rotateY(180deg); }
 .cw-moment { min-height: 1.45em; margin-top: -6px; text-align: center; color: var(--muted); font-size: 13px; }
-.cw-keys { color: var(--muted); font-size: 12px; line-height: 2; }
-.cw-keys .kbd { margin: 0 1px; }
-.cw-more { display: flex; justify-content: center; }
+.cw-more { display: flex; justify-content: center; align-items: center; gap: 4px; }
 .cw-value-row { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .cw-code-wait { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: 13px; }
 .cw-code-wait svg { width: 16px; height: 16px; color: var(--primary); animation: cw-breathe 1.8s ease-in-out infinite; }

@@ -1,15 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
-import { CalendarClock, ExternalLink, RefreshCw } from "lucide-react";
+import { CalendarClock, ExternalLink, RefreshCw, Sparkles } from "lucide-react";
 import { Button } from "../components/Button";
 import { SettingsRow } from "../components/Display";
-import { Toggle } from "../components/Field";
+import { ActionRow, ToggleRow } from "../components/SettingsKit";
 import { useToast } from "../app/toast";
 import { call, usingDevMock } from "../lib/api";
 import { humanError } from "../lib/errors";
 import { relativeTime } from "../lib/format";
 import { updateLine, type UpdateCheckStatus } from "../lib/updateCheck";
 import { updateCheckText as text } from "../text/update-check";
+import { updateRemindersText } from "../text/update-reminders";
+import { pagesCleanupText as t } from "../text/pages-cleanup";
 
 const updateCheckStatus = () => call<UpdateCheckStatus>("update_check_status");
 const checkForUpdates = () => call<UpdateCheckStatus>("check_for_updates");
@@ -20,8 +22,9 @@ const openReleasePage = () => call<void>("open_release_page");
 const UPDATE_EVENT = "update-available";
 
 /**
- * WIN-5, first part: Settings > About > Check for updates in the installer build. One check on
- * request, and an opt-in daily check. Nothing is downloaded. The Store build asks the Store
+ * WIN-5, first part: Settings > About > Check for updates in the installer build. The latest
+ * version (with the release page when there is a newer one), one check on request, and an opt-in
+ * daily check. Nothing is downloaded. The Store build asks the Store
  * instead (store_update.rs), so this backend refuses there and these rows don't show.
  */
 export function UpdateCheckRows() {
@@ -67,19 +70,21 @@ export function UpdateCheckRows() {
   };
 
   const line = updateLine(status, error);
-  const description = line.kind === "error" ? line.message
-    : line.kind === "available" ? text.available(line.version, line.current)
-    : line.kind === "upToDate" ? text.upToDate(line.version, relativeTime(line.checkedAt).toLowerCase())
-    : text.never;
+  const latest = line.kind === "error" ? line.message
+    : line.kind === "available" ? t.githubAvailable(line.version, line.current)
+    : line.kind === "upToDate" ? updateRemindersText.latestThis
+    : updateRemindersText.latestNever;
   return (
     <>
-      <SettingsRow icon={RefreshCw} title={text.title} description={<span aria-live="polite">{description}</span>}
-        control={<span className="row-inline">
-          {line.kind === "available" && <Button size="sm" variant="ghost" icon={ExternalLink} onClick={() => void open()}>{text.releasePage}</Button>}
-          <Button size="sm" busy={checking} onClick={() => void check()}>{text.checkNow}</Button>
-        </span>} />
-      <SettingsRow icon={CalendarClock} title={text.dailyTitle} description={status.daily ? text.dailyOn : text.dailyOff}
-        control={<Toggle label={text.dailyTitle} checked={status.daily} disabled={busy} onChange={(value) => void changeDaily(value)} />} />
+      {/* The newest version and, when there is one, the way to it: the page's main action. */}
+      <SettingsRow icon={Sparkles} title={updateRemindersText.latest} description={<span aria-live="polite">{latest}</span>}
+        info={line.kind === "available" ? { title: text.releasePage, text: t.githubReleaseInfo } : undefined}
+        control={line.kind === "available" && <Button size="sm" variant="primary" icon={ExternalLink} onClick={() => void open()}>{text.releasePage}</Button>} />
+      <ActionRow icon={RefreshCw} title={updateRemindersText.checkNow} busy={checking} onClick={() => void check()}
+        description={status.checkedAt > 0 ? <span aria-live="polite">{t.checked(relativeTime(status.checkedAt).toLowerCase())}</span> : undefined}
+        info={{ title: updateRemindersText.checkNow, text: text.never }} />
+      <ToggleRow icon={CalendarClock} title={text.dailyTitle} description={t.githubDailyRow} info={{ title: text.dailyTitle, text: t.githubDailyInfo }}
+        checked={status.daily} disabled={busy} onChange={(value) => void changeDaily(value)} />
     </>
   );
 }

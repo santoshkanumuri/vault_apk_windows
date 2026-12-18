@@ -1,7 +1,9 @@
 import { useId, useRef, useState, type FormEvent } from "react";
-import { FileKey, FolderOpen, Upload, X } from "lucide-react";
+import { Clock3, FileKey, FileText, FolderOpen, KeyRound, Upload, X } from "lucide-react";
 import { Button, IconButton } from "../components/Button";
 import { Dialog } from "../components/Dialog";
+import { SettingsRow } from "../components/Display";
+import { InfoButton } from "../components/InfoButton";
 import { PasswordField } from "../components/Field";
 import { StatusBanner } from "../components/Status";
 import { useToast } from "../app/toast";
@@ -9,6 +11,9 @@ import { useVault } from "../app/vault";
 import { api, type KeepassSummary } from "../lib/api";
 import { cx, plural } from "../lib/format";
 import { codeText, strings } from "../strings";
+import { importEverythingText as extraText } from "../text/import-everything";
+import { p2SyncText as p2 } from "../text/p2-sync";
+import "./p2-sync.css";
 
 /** The largest KeePass file the import reads (keepass_import.rs MAX_FILE_BYTES). */
 const MAX_BYTES = 32 * 1024 * 1024;
@@ -104,7 +109,10 @@ export function KeepassImportDialog({ open, onClose }: { open: boolean; onClose:
 
   return (
     <Dialog open={open} onClose={close} locked={busy !== ""} size="md" title={strings.importFromKeepass}
-      description={strings.keepassxcKeepass2KeepassdxAndStrongbox}
+      description={<span className="p2-line">{p2.keepassLine}<InfoButton topic={strings.importFromKeepass} title={p2.keepassInfoTitle}>
+        <p>{p2.keepassPrivate}</p>
+        <p>{strings.openingTheFileCanTakeA}</p>
+      </InfoButton></span>}
       footer={preview ? <>
         <Button variant="ghost" onClick={() => setPreview(null)} disabled={busy !== ""}>{strings.back}</Button>
         <Button variant="primary" icon={Upload} busy={busy === "import"} onClick={() => void runImport()} disabled={preview.logins + preview.codes + preview.notes === 0}>{strings.import}</Button>
@@ -118,19 +126,22 @@ export function KeepassImportDialog({ open, onClose }: { open: boolean; onClose:
           <FilePicker label={strings.keepassDatabase} hint={strings.aKdbxFile} accept=".kdbx" file={file} onFile={(next) => { setFile(next); setError(""); }} />
           <PasswordField label={strings.keepassMasterPassword} value={password} onValue={setPassword} autoComplete="off" hint={strings.thePasswordOfTheKeepassFile} />
           <FilePicker label={strings.keyFileOptional} hint={strings.onlyIfTheDatabaseUsesA} accept=".key,.keyx,*" file={keyFile} onFile={setKeyFile} />
-          <p className="field-hint">{strings.openingTheFileCanTakeA}</p>
+          <p className="field-hint">{p2.keepassSlow}</p>
         </form>
       ) : (
         <div className="form-stack keepass-preview">
-          <p><strong>{file?.name}</strong> holds:</p>
-          <ul className="keepass-counts">
-            <li><strong>{preview.logins}</strong> {preview.logins === 1 ? codeText.login : codeText.logins}</li>
-            <li><strong>{preview.codes}</strong> authenticator {preview.codes === 1 ? codeText.code : codeText.codes}, linked to their logins</li>
-            <li><strong>{preview.notes}</strong> {preview.notes === 1 ? codeText.note : codeText.notes} (entries without a password)</li>
-          </ul>
-          {preview.groups.length > 0 && <p className="field-hint">{codeText.eachItemGetsItsKeepassGroup(preview.groups[0])}</p>}
-          <p className="field-hint">{strings.loginsAlreadyInNuvoriWithThe}</p>
-          {skipped.length > 0 && <p className="field-hint">Not imported: {skipped.join(", ")}.</p>}
+          <span className="p2-line"><span><strong>{file?.name}</strong> holds:</span>
+            <InfoButton topic={p2.keepassHoldsInfoTitle} title={p2.keepassHoldsInfoTitle}>
+              <p>{strings.loginsAlreadyInNuvoriWithThe}</p>
+              {preview.groups.length > 0 && <p>{codeText.eachItemGetsItsKeepassGroup(preview.groups[0])}</p>}
+            </InfoButton>
+          </span>
+          <div className="card rows">
+            <SettingsRow icon={KeyRound} title={p2.keepassLogins} value={preview.logins} />
+            <SettingsRow icon={Clock3} title={p2.keepassCodes} info={{ title: p2.keepassCodes, text: p2.keepassCodesInfo }} value={preview.codes} />
+            <SettingsRow icon={FileText} title={p2.keepassNotes} info={{ title: p2.keepassNotes, text: p2.keepassNotesInfo }} value={preview.notes} />
+          </div>
+          {skipped.length > 0 && <p className="field-hint">{extraText.notImported(skipped)}</p>}
         </div>
       )}
     </Dialog>

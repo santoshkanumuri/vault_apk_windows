@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type SyntheticEvent } from "react";
 import { SearchContext, type SearchApi, type SearchScope } from "./search";
-import { Activity, ArchiveRestore, ArrowLeft, Clock3, CircleHelp, CreditCard, Ellipsis, FileText, Fingerprint, House, KeyRound, LockKeyhole, LogIn, MonitorSmartphone, Moon, Search, Settings, Sun, UserRound, type LucideIcon } from "lucide-react";
+import { Activity, ArchiveRestore, ArrowLeft, BookOpen, Clock3, CircleHelp, CreditCard, Ellipsis, FileText, Fingerprint, House, KeyRound, LockKeyhole, LogIn, MonitorSmartphone, Moon, Search, Settings, Sun, UserRound, type LucideIcon } from "lucide-react";
 import { IconButton } from "../components/Button";
 import { api, onQuickSearch } from "../lib/api";
 import { Kbd } from "../components/Display";
@@ -40,6 +40,7 @@ import { cx } from "../lib/format";
 import { useLock } from "./hooks";
 import { saveLastScreen } from "../lib/lastScreen";
 import { isTransient, routeKey, useRouter, type Route } from "./router";
+import { settingsTitle } from "../lib/settingsSections";
 import { usePreferences } from "./settings";
 import { useTheme } from "./theme";
 import { useToast } from "./toast";
@@ -65,7 +66,8 @@ const secondaryNav: NavItem[] = [
   { id: "sync", label: codeText.devicesSync, icon: MonitorSmartphone, route: { page: "sync" } },
   { id: "activity", label: strings.activity, icon: Activity, route: { page: "activity" } },
   { id: "trash", label: strings.recentlyDeleted, icon: ArchiveRestore, route: { page: "trash" } },
-  { id: "settings", label: strings.settings, icon: Settings, route: { page: "settings" } }
+  { id: "settings", label: strings.settings, icon: Settings, route: { page: "settings" } },
+  { id: "help", label: helpText.title, icon: BookOpen, route: { page: "help" } }
 ];
 const bottomNav: NavItem[] = [
   primaryNav[0], primaryNav[1], primaryNav[2], primaryNav.find((item) => item.id === "codes") ?? primaryNav[3],
@@ -356,7 +358,7 @@ function useRouteTitle(route: Route): string {
     case "sync": return codeText.devicesSync;
     case "conflicts": return strings.needsReview;
     case "backups": return driveBackupText.pageTitle;
-    case "settings": return "Settings";
+    case "settings": return settingsTitle(route.section);
     case "activity": return "Activity";
     case "trash": return strings.recentlyDeleted;
     case "help": return helpText.title;

@@ -56,8 +56,8 @@ export function NotesListPage() {
         <AddButton label={strings.addNote} onClick={add} />
       </TopbarTools>
       {!loaded ? <div className="card card-padded center"><Spinner label={strings.loading} /></div>
-        : notes.length === 0 ? <div className="card"><EmptyState icon={FileText} title={strings.noNotesYet} body={codeText.keepPrivateNotesLikeWiFi} action={<Button variant="primary" icon={Plus} onClick={add}>{strings.addNote}</Button>} /></div>
-        : visible.length === 0 ? <div className="card"><EmptyState icon={SearchX} title={strings.noMatches} body={searchText.noneMatch} action={<Button onClick={() => setFolderId("")}>{strings.clearFilters}</Button>} /></div>
+        : notes.length === 0 ? <div className="card"><EmptyState icon={FileText} title={strings.noNotesYet} action={<Button variant="primary" icon={Plus} onClick={add}>{strings.addNote}</Button>} /></div>
+        : visible.length === 0 ? <div className="card"><EmptyState icon={SearchX} title={strings.noMatches} action={<Button onClick={() => setFolderId("")}>{strings.clearFilters}</Button>} /></div>
         : <>
           <ul className="card list" aria-label={strings.notes}>
             {visible.map((note) => (

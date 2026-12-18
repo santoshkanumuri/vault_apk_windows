@@ -107,7 +107,7 @@ function AttentionStrip() {
   } else if (snapshot.enrolled && !overview && (phone.kind === "warning" || phone.kind === "error") && phone.label !== "Needs review") items.push({ key: "phone", kind: phone.kind, label: phone.label, detail: phone.detail, onClick: () => void router.root({ page: "sync" }) });
   if (sync.data && (sync.data.setAside ?? 0) > 0) items.push({ key: "set-aside", kind: "warning", label: `${plural(sync.data.setAside ?? 0, "change")} couldn't be read`, detail: codeText.setAsideAndTriedAgainOn, onClick: () => void router.root({ page: "sync" }) });
   if (sync.data && waitingToApplyHere(sync.data) > 0) items.push({ key: "waiting", kind: "info", label: `${plural(waitingToApplyHere(sync.data), "change")} waiting`, detail: codeText.appliedOnALaterSync, onClick: () => void router.root({ page: "sync" }) });
-  if (browser.data && extension.label === "Not listening") items.push({ key: "browser", kind: "warning", label: codeText.browserFillingIsOff, detail: codeText.nuvoriIsnTListeningForThe, onClick: () => void router.root({ page: "settings", section: "browser" }) });
+  if (browser.data && extension.label === "Not listening") items.push({ key: "browser", kind: "warning", label: codeText.browserFillingIsOff, detail: codeText.nuvoriIsnTListeningForThe, onClick: () => void router.root({ page: "settings", section: "autofill" }) });
   // Cards that have expired or expire within 90 days, the first three as on Android's Home.
   entries.filter((entry) => entry.type === "CARD" && cardExpiryKind(entry.tertiaryValue, now) && !isKeptForRecords(entry)).slice(0, 3).forEach((entry) => {
     const kind = cardExpiryKind(entry.tertiaryValue, now) ?? "warning";
@@ -117,7 +117,7 @@ function AttentionStrip() {
       detail: lastFour ? strings.cardEnding(lastFour) : undefined, onClick: () => void router.navigate({ page: "list", category: "cards", card: entry.id }) });
   });
   if (!snapshot.enrolled) items.push({ key: "pair", kind: "info", label: strings.pairWithYourPhone, detail: codeText.keepBothDevicesInSync, onClick: () => void router.root({ page: "sync" }), dismissible: true });
-  if (hello && !snapshot.helloEnabled) items.push({ key: "hello", kind: "info", label: strings.turnOnWindowsHello, detail: codeText.unlockWithYourFaceFingerprintOr, onClick: () => void router.root({ page: "settings", section: "security" }), dismissible: true });
+  if (hello && !snapshot.helloEnabled) items.push({ key: "hello", kind: "info", label: strings.turnOnWindowsHello, detail: codeText.unlockWithYourFaceFingerprintOr, onClick: () => void router.root({ page: "settings", section: "lock" }), dismissible: true });
   const visible = items.filter((item) => !item.dismissible || !dismissed.includes(item.key));
 
   if (!visible.length) {
@@ -261,15 +261,12 @@ function QuickActions() {
   const sync = useSyncStatus(4000);
   const lastSync = useLastSync(sync.data);
   const syncNow = useSyncNow(sync.data?.phoneAddress ?? "", sync.reload);
-  const addItems = useAddItems();
   const running = syncNow.busy || isSyncing(sync.data);
   return (
     <section className="section" aria-labelledby="actions-title">
       <div className="section-header"><h2 id="actions-title">{strings.quickActions}</h2></div>
       <div className="card rows quick-actions">
-        <Menu label={strings.addNew} align="start" items={addItems} trigger={(props) => (
-          <button type="button" {...props} className="action-row"><span className="row-icon"><Plus aria-hidden="true" /></span><span className="row-text"><span className="row-title">{strings.addAnItem}</span><span className="row-description">{strings.passwordCardCodeNote}</span></span><ChevronRight aria-hidden="true" className="row-chevron" /></button>
-        )} />
+        {/* Adding an item is the page's one main action, the Add button at the top. */}
         {snapshot.enrolled ? (
           <button type="button" className="action-row" disabled={running || !sync.data} onClick={() => void syncNow.run()}>
             <span className="row-icon"><RefreshCw aria-hidden="true" className={running ? "spin" : undefined} /></span>

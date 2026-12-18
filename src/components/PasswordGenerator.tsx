@@ -9,7 +9,7 @@ import { Button, IconButton } from "./Button";
 import { GeneratorRuleOptions } from "./GeneratorRuleOptions";
 import { spacedSymbols } from "../lib/generatorRules";
 import { Dialog } from "./Dialog";
-import { Segmented, Toggle } from "./Field";
+import { Segmented, SelectField, Toggle } from "./Field";
 import { StatusBanner } from "./Status";
 import { codeText, strings } from "../strings";
 
@@ -86,14 +86,15 @@ export function PasswordGeneratorDialog({ open, onClose, onUse }: { open: boolea
         <Button variant="primary" disabled={!value} onClick={() => { saveGeneratorSettings(settings); onUse(value); }}>{codeText.use(noun)}</Button>
       </>}>
       <div className="form-stack">
-        <Segmented label={strings.type} value={settings.mode} onChange={(mode) => change({ mode })}
-          options={[{ value: "password", label: strings.password }, { value: "passphrase", label: codeText.passphrase }]} />
+        {/* The result first, then what shapes it. */}
         <div className="generator-preview">
           <output className="mono" aria-live="polite" aria-label={codeText.generated(noun)}>{value ? <Breakable value={value} settings={settings} /> : "…"}</output>
           <IconButton label={codeText.new(noun)} icon={RefreshCw} onClick={regenerate} disabled={!value} />
         </div>
         <p className="field-hint">{codeText.aboutBitsOfRandomness(strengthLabel(bits), bits)}</p>
         {error && <StatusBanner kind="error">{error}</StatusBanner>}
+        <Segmented label={strings.type} value={settings.mode} onChange={(mode) => change({ mode })}
+          options={[{ value: "password", label: strings.password }, { value: "passphrase", label: codeText.passphrase }]} />
         {settings.mode === "password" ? <>
           <Range label={strings.length} value={settings.length} min={LENGTH_RANGE.min} max={LENGTH_RANGE.max} onChange={(length) => change({ length })} />
           <div className="generator-options">
@@ -106,13 +107,11 @@ export function PasswordGeneratorDialog({ open, onClose, onUse }: { open: boolea
           <GeneratorRuleOptions settings={settings} onChange={change} />
         </> : <>
           <Range label={strings.words} value={settings.words} min={WORDS_RANGE.min} max={WORDS_RANGE.max} onChange={(count) => change({ words: count })} />
-          <div className="field">
-            <span className="generator-label">{strings.separator}</span>
-            <Segmented label={strings.separator} size="sm" value={settings.separator} onChange={(separator) => change({ separator })} options={separatorOptions} />
-          </div>
+          <SelectField label={strings.separator} value={settings.separator} options={separatorOptions}
+            onValue={(picked) => { const separator = separatorOptions.find((option) => option.value === picked)?.value; if (separator !== undefined) change({ separator }); }} />
           <div className="generator-options">
             <Option label={strings.capitalizeWords} checked={settings.capitalize} onChange={(capitalize) => change({ capitalize })} />
-            <Option label={strings.includeANumber} detail={codeText.manyWebsitesAskForOne} checked={settings.includeNumber} onChange={(includeNumber) => change({ includeNumber })} />
+            <Option label={strings.includeANumber} checked={settings.includeNumber} onChange={(includeNumber) => change({ includeNumber })} />
           </div>
         </>}
       </div>

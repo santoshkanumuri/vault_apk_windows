@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { KeyRound, LogIn, Pencil, SearchX, Trash2 } from "lucide-react";
 import { Button, IconButton } from "../../components/Button";
-import { Avatar, EmptyState, SettingsRow } from "../../components/Display";
+import { Avatar, EmptyState } from "../../components/Display";
 import { Dialog } from "../../components/Dialog";
-import { TextField, Toggle } from "../../components/Field";
+import { TextField } from "../../components/Field";
 import { Spinner } from "../../components/Spinner";
 import { StatusBanner } from "../../components/Status";
 import { useConfirm } from "../../app/confirm";
@@ -20,6 +20,12 @@ import { revealFromSearch, useSearchTarget } from "../../app/searchTarget";
 import { searchText } from "../../text/search";
 import marks from "../../lib/sign-in-marks.json";
 import "./signins.css";
+import { ToggleRow } from "../../components/SettingsKit";
+import { InfoButton } from "../../components/InfoButton";
+import { settingsPagesText } from "../../text/settings-pages";
+import { pagesCleanupText } from "../../text/pages-cleanup";
+import "../pages-cleanup.css";
+import { p2ScreensText as p2 } from "../../text/p2-screens";
 import { codeText, strings } from "../../strings";
 
 type Mark = { title: string; hex: string; path?: string; letter?: string; squares?: string[] };
@@ -129,10 +135,16 @@ export function SignInsPage() {
 
   return (
     <div className="page page-narrow signins-page">
-      <p className="toolbar-text">{strings.whenYouSignInToA}</p>
+      <p className="toolbar-text page-intro">
+        {pagesCleanupText.signInsLine}
+        <InfoButton topic={pagesCleanupText.signInsInfoTitle} title={pagesCleanupText.signInsInfoTitle}>
+          <p>{strings.whenYouSignInToA}</p>
+          <p>{strings.keptInYourEncryptedVaultOn}</p>
+        </InfoButton>
+      </p>
       {state && !state.enabled && (
         <StatusBanner kind="info" title={strings.rememberingSignInMethodsIsOff}
-          action={<Button size="sm" busy={busy} onClick={() => void apply(() => api.setSignIns(true), codeText.signInMethodsOn)}>{strings.turnOn}</Button>}>{strings.theExtensionDoesnTWatchSign}</StatusBanner>
+          action={<Button size="sm" busy={busy} onClick={() => void apply(() => api.setSignIns(true), codeText.signInMethodsOn)}>{strings.turnOn}</Button>}>{p2.signInsOffBody}</StatusBanner>
       )}
       {items.length > 0 && (
         <TopbarTools count={searchText.count(shown, items.length)}>
@@ -147,13 +159,12 @@ export function SignInsPage() {
 
       {loading && !state ? <div className="card card-padded center"><Spinner label={strings.loadingSignInMethods} /></div>
         : error && !state ? (
-          <div className="card"><EmptyState icon={LogIn} title={strings.signInMethodsUnavailable} body="Nuvori couldn't read them from your vault. Try again; if it keeps failing, restart Nuvori."
+          <div className="card"><EmptyState icon={LogIn} title={strings.signInMethodsUnavailable}
             action={<Button onClick={() => void reload()}>{strings.tryAgain}</Button>} /></div>
         ) : items.length === 0 ? (
-          <div className="card"><EmptyState icon={LogIn} title={strings.noSignInMethodsYet}
-            body={codeText.signInToASiteWith} /></div>
+          <div className="card"><EmptyState icon={LogIn} title={strings.noSignInMethodsYet} /></div>
         ) : groups.length === 0 ? (
-          <div className="card"><EmptyState icon={SearchX} title={strings.noMatches} body={searchText.noneMatch}
+          <div className="card"><EmptyState icon={SearchX} title={strings.noMatches}
             action={filtered ? <Button onClick={() => { setProvider(""); setAccount(""); }}>{strings.clearFilters}</Button> : undefined} /></div>
         ) : (
           <>
@@ -198,7 +209,6 @@ export function SignInsPage() {
             </ul>
           </>
         )}
-      <p className="detail-meta">{strings.keptInYourEncryptedVaultOn}</p>
       <AccountDialog item={editing} busy={busy} onClose={() => setEditing(null)}
         onSave={async (value) => { if (editing && (await apply(() => api.editSignIn(editing.id, value), codeText.accountSaved, codeText.couldnTSaveTheAccount))) setEditing(null); }} />
     </div>
@@ -217,7 +227,7 @@ function AccountDialog({ item, busy, onClose, onSave }: { item: SignIn | null; b
       </>}>
       <form onSubmit={(event) => { event.preventDefault(); if (!problem) void onSave(value); }}>
         <TextField label={strings.account} value={value} onValue={setValue} maxLength={256} autoComplete="off" spellCheck={false} error={problem ?? undefined}
-          hint={strings.theEmailAddressOrUserName} autoFocus />
+          hint={p2.accountHint} autoFocus />
       </form>
     </Dialog>
   );
@@ -261,10 +271,8 @@ export function SignInsSettingRow() {
     finally { setBusy(false); }
   };
   return (
-    <SettingsRow icon={LogIn} title={strings.rememberSignInMethods}
-      description={state.enabled
-        ? codeText.theExtensionAsksToRememberWhen
-        : codeText.offTheExtensionDoesnTWatch}
-      control={<Toggle label={strings.rememberSignInMethods} checked={state.enabled} disabled={busy} onChange={(value) => void change(value)} />} />
+    <ToggleRow icon={LogIn} title={strings.rememberSignInMethods} description={settingsPagesText.signInsRow}
+      info={{ title: strings.rememberSignInMethods, text: settingsPagesText.signInsInfo }}
+      checked={state.enabled} disabled={busy} onChange={(value) => void change(value)} />
   );
 }

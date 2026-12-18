@@ -2,10 +2,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { helpSections, helpTopics, searchHelp } from "./help.ts";
+import { SETTINGS_SECTIONS, resolveSettingsSection } from "./settingsSections.ts";
 
 /** Every page a help shortcut may open. A typo here would be a button that goes nowhere. */
 const PAGES = ["home", "codes", "signins", "notes", "sync", "backups", "settings", "activity", "trash", "more"];
-const SETTINGS_SECTIONS = ["security", "browser", "devices", "appearance", "colors", "data", "about", "danger"];
 
 test("every answer is a question with an answer and a section", () => {
   assert.ok(helpTopics.length > 10, "the page is worth opening");
@@ -25,7 +25,7 @@ test("a shortcut points at a screen this app has", () => {
     assert.ok(go.label.trim(), `a label for the shortcut: ${question}`);
     assert.ok(PAGES.includes(go.route.page), `${go.route.page} is a page (${question})`);
     if (go.route.page === "settings" && go.route.section)
-      assert.ok(SETTINGS_SECTIONS.includes(go.route.section), `settings-${go.route.section} exists (${question})`);
+      assert.ok(SETTINGS_SECTIONS.includes(go.route.section) && resolveSettingsSection(go.route.section).page, `settings ${go.route.section} is a page (${question})`);
   }
   assert.ok(helpTopics.filter((topic) => topic.go).length > helpTopics.length / 2, "most answers end somewhere useful");
 });

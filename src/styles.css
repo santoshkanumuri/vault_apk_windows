@@ -449,7 +449,7 @@ mark { background: transparent; color: var(--primary); font-weight: 650; }
 /* ---------- Settings rows ---------- */
 .settings { gap: var(--s5); }
 .settings-group { display: grid; gap: var(--s2); min-width: 0; scroll-margin-top: var(--s4); }
-.group-caption { padding-left: 4px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.group-caption { padding-left: 4px; font-size: 13px; font-weight: 600; color: var(--primary); }
 .group-description { padding-left: 4px; color: var(--muted); font-size: 13px; }
 .rows { overflow: hidden; }
 .settings-row-wrap ~ .settings-row-wrap, .rows > .settings-detail, .rows > .about-text { border-top: 1px solid var(--hairline); }
@@ -578,7 +578,7 @@ mark { background: transparent; color: var(--primary); font-weight: 650; }
 .connection-icon { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 10px; background: var(--primary-container); color: var(--on-primary-container); }
 .connection-icon svg { width: 20px; height: 20px; }
 .connection-text { flex: 1 1 auto; min-width: 0; }
-.connection-text h2 { font-size: 16px; font-weight: 600; }
+.connection-text h2 { font-size: 15px; font-weight: 600; }
 .connection-progress { display: grid; gap: 6px; }
 .connection-progress-label { display: flex; justify-content: space-between; gap: var(--s2); font-size: 13px; font-weight: 600; }
 .stepper { list-style: none; margin: 0 0 var(--s4); padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s2); }
