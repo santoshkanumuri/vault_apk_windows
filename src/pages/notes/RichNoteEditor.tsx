@@ -643,7 +643,7 @@ function LinkDialog({ state, onClose, onSave, onRemove }: {
   return (
     <Dialog open={state !== null} title={state?.existing ? codeText.editLink : codeText.addLink} onClose={onClose}
       footer={<>
-        {state?.existing && <Button variant="ghost" icon={Unlink} onClick={onRemove}>{strings.removeLink}</Button>}
+        {state?.existing && <Button variant="ghost" className="btn-danger-text push-start" icon={Unlink} onClick={onRemove}>{strings.removeLink}</Button>}
         <Button variant="ghost" onClick={onClose}>{strings.cancel}</Button>
         <Button variant="primary" onClick={save}>{strings.save}</Button>
       </>}>

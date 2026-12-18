@@ -59,7 +59,7 @@ export function PasskeyRequestsSection() {
               {strings.notOffered}<span className="filter-chip-count">{refusals}</span>
             </button>
           )}
-          <Button size="sm" variant="ghost" icon={Trash2} onClick={() => void clear()} disabled={all.length === 0}>{strings.clear}</Button>
+          <Button size="sm" variant="ghost" className="btn-danger-text" icon={Trash2} onClick={() => void clear()} disabled={all.length === 0}>{strings.clear}</Button>
         </div>
       </header>
       {requests.loading && !requests.data ? <Spinner label={strings.loadingPasskeyRequests} />

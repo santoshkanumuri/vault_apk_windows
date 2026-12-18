@@ -200,7 +200,7 @@ function DriveBackupSection() {
   };
 
   const turnOff = async () => {
-    const agreed = await confirm({ title: text.turnOffTitle, message: text.turnOffMessage, confirmLabel: text.turnOffConfirm });
+    const agreed = await confirm({ title: text.turnOffTitle, message: text.turnOffMessage, confirmLabel: text.turnOffConfirm, danger: true });
     if (!agreed) return;
     setBusy(true);
     try {

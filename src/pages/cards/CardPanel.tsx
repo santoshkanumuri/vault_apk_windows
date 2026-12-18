@@ -144,7 +144,7 @@ export function CardPanel({ entry, now, renewal, kept, access, code, helloAvaila
         <div className="cw-head-tools">
           <IconButton label={entry.favorite ? text.removeFromFavorites : text.addToFavorites} icon={Star} className={entry.favorite ? "is-favorite" : undefined} aria-pressed={entry.favorite} onClick={() => void toggleFavorite()} disabled={busy} />
           <IconButton label={text.editCard} icon={Pencil} onClick={() => void router.navigate({ page: "edit", id: entry.id, category: "cards" })} />
-          <IconButton label={text.deleteCard} icon={Trash2} onClick={() => void remove()} disabled={busy} />
+          <IconButton label={text.deleteCard} icon={Trash2} className="btn-danger-text" onClick={() => void remove()} disabled={busy} />
           <IconButton label={text.closeDetails} icon={X} onClick={onClose} />
         </div>
       </header>
