@@ -75,7 +75,7 @@ export function PlainExportRows() {
             <p className="field-hint">{text.includeCodesHint}</p>
           </>}
           {error && <StatusBanner kind="error">{error}</StatusBanner>}
-          <PasswordField label={text.password} hint={text.passwordHint} value={password} onValue={setPassword}
+          <PasswordField label={text.password} value={password} onValue={setPassword}
             autoComplete="current-password" capsLockWarning disabled={busy} data-autofocus />
         </form>
       </Dialog>

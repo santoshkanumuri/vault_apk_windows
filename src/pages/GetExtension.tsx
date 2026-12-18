@@ -6,6 +6,8 @@ import { useToast } from "../app/toast";
 import { api, type Browser } from "../lib/api";
 import { asksForOtherStores, EXTENSION_STORE_URLS, offerExtension, type ExtensionStore } from "../lib/extensionStores";
 import { browserExtensionText as text } from "../text/browser-extension";
+import { p2ScreensText as p2 } from "../text/p2-screens";
+import "./p2-screens.css";
 
 const STORE_NAMES: Record<ExtensionStore, string> = { chrome: text.chromeWebStore, firefox: text.firefoxAddOns };
 
@@ -56,17 +58,24 @@ export function GetExtensionRow() {
   return <SettingsRow icon={Download} title={text.getTheExtension} control={<ExtensionStoreButtons />} />;
 }
 
-/** "Set up the extension", step 1: install it, with both stores as buttons. */
+/**
+ * "Set up the extension", step 1: install it, with both stores as buttons. Which store each browser
+ * uses, Edge's extra step and "Load unpacked" for development builds are behind (i).
+ */
 export function InstallExtensionStep() {
   return (
     <li>
-      {text.installStep}
+      {p2.installStep}
+      <InfoButton topic={p2.installInfoTitle} title={p2.installInfoTitle} className="p2-inline-info">
+        <p>{text.installStep}</p>
+        <p>{text.developerNote}</p>
+      </InfoButton>
       <div className="guide-stores"><ExtensionStoreButtons /></div>
     </li>
   );
 }
 
-/** "Load unpacked" is for development builds; store users get the buttons above. */
+/** The developer note now sits behind the install step's (i), so this draws nothing; Settings still places it. */
 export function ExtensionDeveloperNote() {
-  return <p className="guide-dev-note muted">{text.developerNote}</p>;
+  return null;
 }

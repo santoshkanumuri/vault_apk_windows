@@ -14,6 +14,7 @@ import { formatDateTime, relativeTime } from "../lib/format";
 import { backupCheckText as words } from "../text/backup-check";
 import { strings } from "../strings";
 import { pagesCleanupText } from "../text/pages-cleanup";
+import { p2ScreensText as p2 } from "../text/p2-screens";
 
 const loadCheck = () => call<BackupCheckStatus>("drive_backup_check_status");
 
@@ -75,14 +76,14 @@ function CheckDialog({ open, onClose, onChecked }: { open: boolean; onClose: () 
       <Dialog open={open} onClose={close} title={words.dialogTitle}
         footer={<Button variant="primary" onClick={close}>{words.done}</Button>}>
         <StatusBanner kind="success" title={words.openedTitle}>
-          {words.opened(opened.items, opened.photos, formatDateTime(opened.madeAt))}
+          {p2.checkOpened(opened.items, opened.photos, formatDateTime(opened.madeAt))}
         </StatusBanner>
       </Dialog>
     );
   }
 
   return (
-    <Dialog open={open} onClose={close} locked={busy} title={words.dialogTitle} description={pagesCleanupText.checkDialog}
+    <Dialog open={open} onClose={close} locked={busy} title={words.dialogTitle} description={p2.checkLead}
       footer={<>
         <Button variant="ghost" onClick={cancel}>{strings.cancel}</Button>
         <Button variant="primary" type="submit" form="backup-check-form" icon={ShieldCheck} busy={busy}>
@@ -92,7 +93,7 @@ function CheckDialog({ open, onClose, onChecked }: { open: boolean; onClose: () 
       <form id="backup-check-form" className="form-stack" onSubmit={(event) => void submit(event)}>
         {error && <StatusBanner kind="error" title={words.notCheckedTitle}>{error}</StatusBanner>}
         {wrong > 0 && <StatusBanner kind="warning" title={words.wrongPasswordTitle}>{words.wrongPassword(formatDateTime(wrong))}</StatusBanner>}
-        <PasswordField label={words.password} hint={words.passwordHint} value={password} onValue={setPassword}
+        <PasswordField label={words.password} hint={p2.checkPasswordHint} value={password} onValue={setPassword}
           autoComplete="current-password" capsLockWarning disabled={busy} data-autofocus />
         {busy && <p className="muted small"><Spinner size={14} /> {words.checking}</p>}
       </form>
