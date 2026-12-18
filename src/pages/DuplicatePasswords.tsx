@@ -13,6 +13,9 @@ import { entrySubtitle } from "../lib/entries";
 import { plural, relativeTime } from "../lib/format";
 import { codeText, strings } from "../strings";
 import { settingsPagesText as pagesText } from "../text/settings-pages";
+import { p2ScreensText as p2 } from "../text/p2-screens";
+import { InfoButton } from "../components/InfoButton";
+import "./p2-screens.css";
 
 /**
  * Settings > Password tools > Find duplicate logins: find logins saved twice over and delete the
@@ -81,7 +84,10 @@ export function DuplicateLoginsRow() {
         info={{ title: pagesText.duplicatesTitle, text: pagesText.duplicatesInfo }} busy={busy && sets === null} onClick={() => void check()} />
 
       <Dialog open={sets !== null} onClose={close} title={strings.reviewExactDuplicates} size="md" locked={busy}
-        description={`Found ${plural(removable.length, "removable copy", "removable copies")} in ${plural((sets ?? []).length, "set")}. ${strings.nothingIsSelectedUntilYou}`}
+        description={<>
+          {p2.duplicatesFound(removable.length, (sets ?? []).length)}
+          <InfoButton topic={p2.duplicatesInfoTitle} title={p2.duplicatesInfoTitle} className="p2-inline-info">{p2.duplicatesInfo}</InfoButton>
+        </>}
         footer={<>
           <Button variant="ghost" onClick={close} disabled={busy}>{strings.cancel}</Button>
           <Button variant="danger" busy={busy} disabled={chosenIds.length === 0} onClick={() => void remove()}>
@@ -115,7 +121,6 @@ function DuplicateCard({ set, known, chosen, onPick }: {
   return (
     <Card title={keeper?.title || codeText.untitled} description={keeper ? entrySubtitle(keeper) : undefined}>
       <div className="form-stack">
-        <p className="field-hint">{strings.theOldestCopyStaysEvery}</p>
         {set.remove.map((id, index) => (
           <Checkbox key={id} checked={chosen.has(id)} onChange={(selected) => onPick(id, selected)}
             label={`${strings.deleteCopy} ${index + 2}${saved(known.get(id))}`} />

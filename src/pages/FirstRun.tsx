@@ -10,6 +10,7 @@ import { api, type AppSnapshot } from "../lib/api";
 import { humanError } from "../lib/errors";
 import { holdPairingPassword, phonePasswordProblem, type FirstRunPath } from "../lib/firstRun";
 import { firstRunText } from "../text/first-run";
+import { p2ScreensText as p2 } from "../text/p2-screens";
 
 /**
  * The first screens on a PC with no vault (lib/firstRun.ts): "I use Nuvori on my phone" or "I'm new
@@ -26,17 +27,17 @@ function SetupChoice({ onPick }: { onPick: (path: FirstRunPath) => void }) {
     <>
       <div className="auth-heading">
         <h1 id="auth-title">{firstRunText.title}</h1>
-        <p>{firstRunText.intro}</p>
+        <p>{p2.firstRunIntro}</p>
       </div>
       <div className="locked-choices" role="group" aria-label={firstRunText.choicesLabel}>
         <button ref={firstRef} type="button" className="locked-choice" onClick={() => onPick("phone")}>
           <span className="row-icon"><Smartphone aria-hidden="true" /></span>
-          <span className="row-text"><span className="row-title">{firstRunText.phoneTitle}</span><span className="row-description">{firstRunText.phoneDescription}</span></span>
+          <span className="row-text"><span className="row-title">{firstRunText.phoneTitle}</span><span className="row-description">{p2.phoneChoice}</span></span>
           <ChevronRight aria-hidden="true" className="row-chevron" />
         </button>
         <button type="button" className="locked-choice" onClick={() => onPick("new")}>
           <span className="row-icon"><ShieldPlus aria-hidden="true" /></span>
-          <span className="row-text"><span className="row-title">{firstRunText.newTitle}</span><span className="row-description">{firstRunText.newDescription}</span></span>
+          <span className="row-text"><span className="row-title">{firstRunText.newTitle}</span><span className="row-description">{p2.newChoice}</span></span>
           <ChevronRight aria-hidden="true" className="row-chevron" />
         </button>
       </div>
@@ -92,7 +93,7 @@ function PhoneSetup({ onBack }: { onBack: () => void }) {
     <>
       <div className="auth-heading">
         <h1 id="auth-title">{firstRunText.phoneHeading}</h1>
-        <p>{firstRunText.phoneIntro}</p>
+        <p>{p2.phoneLead}</p>
       </div>
       {error && <StatusBanner kind="error">{error}</StatusBanner>}
       <form className="auth-form" onSubmit={(event) => void submit(event)} noValidate>
@@ -101,7 +102,6 @@ function PhoneSetup({ onBack }: { onBack: () => void }) {
           label={firstRunText.phonePasswordLabel}
           name="masterPassword"
           autoComplete="current-password"
-          hint={firstRunText.phonePasswordHint}
           value={password}
           onValue={(value) => { setPassword(value); if (error) setError(""); }}
           disabled={busy}

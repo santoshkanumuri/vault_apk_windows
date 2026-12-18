@@ -261,15 +261,12 @@ function QuickActions() {
   const sync = useSyncStatus(4000);
   const lastSync = useLastSync(sync.data);
   const syncNow = useSyncNow(sync.data?.phoneAddress ?? "", sync.reload);
-  const addItems = useAddItems();
   const running = syncNow.busy || isSyncing(sync.data);
   return (
     <section className="section" aria-labelledby="actions-title">
       <div className="section-header"><h2 id="actions-title">{strings.quickActions}</h2></div>
       <div className="card rows quick-actions">
-        <Menu label={strings.addNew} align="start" items={addItems} trigger={(props) => (
-          <button type="button" {...props} className="action-row"><span className="row-icon"><Plus aria-hidden="true" /></span><span className="row-text"><span className="row-title">{strings.addAnItem}</span><span className="row-description">{strings.passwordCardCodeNote}</span></span><ChevronRight aria-hidden="true" className="row-chevron" /></button>
-        )} />
+        {/* Adding an item is the page's one main action, the Add button at the top. */}
         {snapshot.enrolled ? (
           <button type="button" className="action-row" disabled={running || !sync.data} onClick={() => void syncNow.run()}>
             <span className="row-icon"><RefreshCw aria-hidden="true" className={running ? "spin" : undefined} /></span>

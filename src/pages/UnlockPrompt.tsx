@@ -125,9 +125,9 @@ export function UnlockPrompt() {
 
       <div className="prompt-actions">
         <Button variant="ghost" size="sm" disabled={busy !== ""} onClick={() => void api.closeUnlockPrompt()}>{strings.notNow}</Button>
-        <Button variant="ghost" size="sm" icon={AppWindow} disabled={busy !== ""} onClick={openApp}>{strings.openNuvori}</Button>
+        {/* Without a vault, Open Nuvori is already the main button above. */}
+        {configured && <Button variant="ghost" size="sm" icon={AppWindow} disabled={busy !== ""} onClick={openApp}>{strings.openNuvori}</Button>}
       </div>
-      <p className="auth-footnote">{strings.nuvoriKeepsRunningInTheTray}</p>
     </main>
   );
 }

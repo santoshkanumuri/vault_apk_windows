@@ -16,6 +16,8 @@ import { paletteCopyFor, paletteCopyTarget } from "../lib/paletteKeys";
 import { providerName } from "../lib/signIns";
 import { useToast } from "../app/toast";
 import { quickSearchKeysText } from "../text/quick-search-keys";
+import { p2ScreensText as p2 } from "../text/p2-screens";
+import { InfoButton } from "../components/InfoButton";
 import { searchText } from "../text/search";
 import { cx } from "../lib/format";
 import { buildIndex, fold, highlight, scoreDoc, tokenize, type SearchDoc } from "../lib/search";
@@ -27,6 +29,7 @@ import { useMostUsedLogins } from "../app/mostUsed";
 import { MostUsedMark } from "../components/MostUsedMark";
 import { passwordHealthCommand } from "./PasswordHealth";
 import "./SearchPalette.css";
+import "./p2-screens.css";
 
 type Command = { id: string; title: string; hint: string; icon: LucideIcon; keywords: string; run: () => void };
 type Result =
@@ -342,15 +345,23 @@ export function SearchPalette({ open, onClose, hideAfterCopy = false }: { open: 
         </div>
         <div className="sr-only" role="status" aria-live="polite">{announcement}</div>
         <div className="palette-footer">
-          <span><Kbd>↑</Kbd><Kbd>↓</Kbd> move</span>
-          <span><Kbd>{strings.enter}</Kbd> open</span>
+          <span><Kbd>↑</Kbd><Kbd>↓</Kbd> {p2.keyMove}</span>
+          <span><Kbd>{strings.enter}</Kbd> {p2.keyOpen}</span>
           {page && (scope
             ? <span><Kbd>{strings.ctrl}</Kbd><Kbd>{strings.k}</Kbd> {searchText.keyEverything}</span>
             : <span><Kbd>{strings.ctrl}</Kbd><Kbd>F</Kbd> {searchText.keyThisPage}</span>)}
-          <span><Kbd>{strings.ctrl}</Kbd><Kbd>{strings.enter}</Kbd> copy secret</span>
-          <span><Kbd>{strings.ctrl}</Kbd><Kbd>C</Kbd> {quickSearchKeysText.username}</span>
-          <span><Kbd>{strings.ctrl}</Kbd><Kbd>{quickSearchKeysText.shift}</Kbd><Kbd>C</Kbd> {quickSearchKeysText.password}</span>
-          <span><Kbd>{strings.ctrl}</Kbd><Kbd>T</Kbd> {quickSearchKeysText.code}</span>
+          {/* The copy keys are behind (i), so the footer stays one short line. */}
+          <span className="palette-keys-more">
+            {p2.keysTitle}
+            <InfoButton topic={p2.keysTitle} title={p2.keysTitle}>
+              <ul className="p2-keys">
+                <li><Kbd>{strings.ctrl}</Kbd><Kbd>{strings.enter}</Kbd> {p2.keyCopySecret}</li>
+                <li><Kbd>{strings.ctrl}</Kbd><Kbd>C</Kbd> {p2.keyCopyUsername}</li>
+                <li><Kbd>{strings.ctrl}</Kbd><Kbd>{quickSearchKeysText.shift}</Kbd><Kbd>C</Kbd> {p2.keyCopyPassword}</li>
+                <li><Kbd>{strings.ctrl}</Kbd><Kbd>T</Kbd> {p2.keyCopyCode}</li>
+              </ul>
+            </InfoButton>
+          </span>
         </div>
       </div>}
     </dialog>

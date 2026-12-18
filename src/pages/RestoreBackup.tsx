@@ -163,7 +163,6 @@ export function RestoreBackupRow() {
               onClick={() => { setError(""); setBackupPassword(""); if (withKit) forgetKitField(); else setWithKit(true); }}>
               {withKit ? kitText.usePasswordInstead : kitText.useKitInstead}
             </button>
-            <p className="field-hint">{strings.openingTheBackupChecksAllOf}</p>
           </form>
         ) : (
           <form id="restore-replace-form" className="form-stack" onSubmit={(event) => void replace(event)}>

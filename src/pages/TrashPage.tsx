@@ -19,6 +19,8 @@ import { TrashPasskeyRow } from "./TrashPasskeyRow";
 import { codeText, strings } from "../strings";
 import { pagesCleanupText as t } from "../text/pages-cleanup";
 import "./pages-cleanup.css";
+import { p2ScreensText as p2 } from "../text/p2-screens";
+import "./p2-screens.css";
 
 function label(item: TrashedItem): string {
   return item.itemType === "NOTE" ? "Note" : item.itemType === "PASSKEY" ? passkeyTrashText.passkey : typeLabel(item.itemType);
@@ -93,7 +95,10 @@ export function TrashPage() {
       <div className="toolbar">
         <p className="toolbar-text page-intro">
           {t.trashLine(TRASH_DAYS)}
-          <InfoButton topic={t.trashInfoTitle} title={t.trashInfoTitle}>{codeText.itemsDeletedOnThisPcOr(TRASH_DAYS)}</InfoButton>
+          <InfoButton topic={t.trashInfoTitle} title={t.trashInfoTitle}>
+            <p>{codeText.itemsDeletedOnThisPcOr(TRASH_DAYS)}</p>
+            <p>{p2.trashInfoMore}</p>
+          </InfoButton>
         </p>
         <div className="toolbar-group">
           <Button variant="ghost" className="btn-danger-text" icon={Trash2} onClick={() => void empty()} disabled={items.length === 0}>{strings.empty}</Button>
@@ -101,11 +106,12 @@ export function TrashPage() {
       </div>
       {joinCopies > 0 && (
         <StatusBanner kind="info" title={joinCopies === 1 ? codeText.t1ItemNeedsReview : codeText.itemsNeedReview(joinCopies)}>
-          When this PC joined your phone's vault, your phone had another version of {joinCopies === 1 ? codeText.thisItem : codeText.theseItems}. Your phone's version is kept. Compare, then restore this PC's version as a new item, or delete it. {joinCopies === 1 ? codeText.itStays : codeText.theyStay} here until you choose.
+          {p2.joinBody(joinCopies === 1)}
+          <InfoButton topic={p2.joinInfoTitle} title={p2.joinInfoTitle} className="p2-inline-info">{p2.joinInfo(joinCopies === 1)}</InfoButton>
         </StatusBanner>
       )}
       {trash.loading && !trash.data ? <div className="card card-padded center"><Spinner label={strings.loading} /></div>
-        : items.length === 0 ? <div className="card"><EmptyState icon={ArchiveRestore} title={strings.nothingDeletedRecently} body={passkeyTrashText.emptyBody(TRASH_DAYS)} /></div>
+        : items.length === 0 ? <div className="card"><EmptyState icon={ArchiveRestore} title={strings.nothingDeletedRecently} /></div>
         : (
           <ul className="card list trash-list">
             {items.map((item) => isKeptPasskey(item) ? <TrashPasskeyRow key={item.id} item={item} now={now} onRestore={() => void restore(item)} onForgotten={trash.reload} /> : (
@@ -128,8 +134,8 @@ export function TrashPage() {
             ))}
           </ul>
         )}
-      {/* That photos aren't kept is a data-loss notice, so it stays in view. */}
-      <p className="detail-meta">{passkeyTrashText.footnote}</p>
+      {/* That photos aren't kept is a data-loss notice, so it stays in view; the rest is behind the intro's (i). */}
+      <p className="detail-meta">{p2.trashFootnote}</p>
     </div>
   );
 }

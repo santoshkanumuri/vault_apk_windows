@@ -17,16 +17,16 @@ export function MorePage() {
         <SettingsRow icon={FileText} title={strings.notes} description={plural(snapshot.counts.notes, "private note")} onClick={() => void router.navigate({ page: "notes" })} />
         <SettingsRow icon={CircleHelp} title={strings.securityQuestions} description={plural(snapshot.counts.questions, "saved question")} onClick={() => void router.navigate({ page: "list", category: "questions" })} />
         <SettingsRow icon={UserRound} title={strings.autofillDetails} description={plural(snapshot.counts.autofill, "saved profile")} onClick={() => void router.navigate({ page: "list", category: "autofill" })} />
-        <SettingsRow icon={LogIn} title={strings.signIns} description={strings.whichContinueWithAccountYouUsed} onClick={() => void router.navigate({ page: "signins" })} />
-        <SettingsRow icon={Fingerprint} title={strings.passkeys} description={strings.signInWithoutPasswords} onClick={() => void router.navigate({ page: "passkeys" })} />
+        <SettingsRow icon={LogIn} title={strings.signIns} onClick={() => void router.navigate({ page: "signins" })} />
+        <SettingsRow icon={Fingerprint} title={strings.passkeys} onClick={() => void router.navigate({ page: "passkeys" })} />
       </SettingsGroup>
       <SettingsGroup title={strings.manageNuvori}>
-        <SettingsRow icon={MonitorSmartphone} title="Devices & sync" description={snapshot.enrolled ? codeText.phoneSyncAndStatus : strings.pairWithYourPhone} onClick={() => void router.navigate({ page: "sync" })} />
-        <SettingsRow icon={Activity} title={strings.activity} description={strings.recentUnlocksSavesAndSyncs} onClick={() => void router.navigate({ page: "activity" })} />
-        <SettingsRow icon={ArchiveRestore} title={strings.recentlyDeleted} description={strings.restoreItemsDeletedInTheLast} onClick={() => void router.navigate({ page: "trash" })} />
-        <SettingsRow icon={Settings} title={strings.settings} description={strings.themeSecurityBrowserExtension} onClick={() => void router.navigate({ page: "settings" })} />
-        <SettingsRow icon={CircleHelp} title={helpText.title} description={helpText.row} onClick={() => void router.navigate({ page: "help" })} />
-        <SettingsRow icon={LockKeyhole} title={strings.lockVault} description={strings.ctrlL} onClick={() => void lock()} />
+        <SettingsRow icon={MonitorSmartphone} title={codeText.devicesSync} description={snapshot.enrolled ? undefined : strings.pairWithYourPhone} onClick={() => void router.navigate({ page: "sync" })} />
+        <SettingsRow icon={Activity} title={strings.activity} onClick={() => void router.navigate({ page: "activity" })} />
+        <SettingsRow icon={ArchiveRestore} title={strings.recentlyDeleted} onClick={() => void router.navigate({ page: "trash" })} />
+        <SettingsRow icon={Settings} title={strings.settings} onClick={() => void router.navigate({ page: "settings" })} />
+        <SettingsRow icon={CircleHelp} title={helpText.title} onClick={() => void router.navigate({ page: "help" })} />
+        <SettingsRow icon={LockKeyhole} title={strings.lockVault} value={strings.ctrlL} trailing="none" onClick={() => void lock()} />
       </SettingsGroup>
     </div>
   );
