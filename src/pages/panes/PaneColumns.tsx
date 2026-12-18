@@ -118,8 +118,8 @@ export function EntriesColumn({ category, listKey, controller, apiRef }: ColumnP
   return (
     <PaneColumn listKey={listKey} title={info.label} count={loaded && ofType.length ? searchText.count(rows.length, ofType.length) : undefined} toolbar={toolbar} editing={controller.editing}>
       {!loaded ? <div className="card card-padded center"><Spinner label={strings.loading} /></div>
-        : ofType.length === 0 ? <div className="card"><EmptyState icon={info.icon} title={codeText.noYet(info.label.toLowerCase())} body={codeText.addYourFirstToKeepIt(info.singular)} action={<Button variant="primary" icon={Plus} onClick={add}>{codeText.add(info.singular)}</Button>} /></div>
-        : rows.length === 0 ? <div className="card"><EmptyState icon={SearchX} title={strings.noMatches} body={searchText.noneMatch} action={<Button onClick={() => { setFolderId(""); setSource("all"); }}>{strings.clearFilters}</Button>} /></div>
+        : ofType.length === 0 ? <div className="card"><EmptyState icon={info.icon} title={codeText.noYet(info.label.toLowerCase())} action={<Button variant="primary" icon={Plus} onClick={add}>{codeText.add(info.singular)}</Button>} /></div>
+        : rows.length === 0 ? <div className="card"><EmptyState icon={SearchX} title={strings.noMatches} action={<Button onClick={() => { setFolderId(""); setSource("all"); }}>{strings.clearFilters}</Button>} /></div>
         : <PaneListbox rows={rows} label={info.label} listKey={listKey} controller={controller} apiRef={apiRef} />}
       <FolderDialog open={folderDialog !== null} folder={folderDialog?.folder} onClose={() => setFolderDialog(null)} scope={info.type} scopeLabel={info.label}
         onSaved={(folder) => { if (!folderDialog?.folder) setFolderId(folder.id); }}
@@ -155,8 +155,8 @@ export function NotesColumn({ listKey, controller, apiRef }: ColumnProps) {
   return (
     <PaneColumn listKey={listKey} title={strings.notes} count={loaded && notes.length ? searchText.count(rows.length, notes.length) : undefined} toolbar={toolbar} editing={controller.editing}>
       {!loaded ? <div className="card card-padded center"><Spinner label={strings.loading} /></div>
-        : notes.length === 0 ? <div className="card"><EmptyState icon={FileText} title={strings.noNotesYet} body={codeText.keepPrivateNotesLikeWiFi} action={<Button variant="primary" icon={Plus} onClick={add}>{strings.addNote}</Button>} /></div>
-        : rows.length === 0 ? <div className="card"><EmptyState icon={SearchX} title={strings.noMatches} body={searchText.noneMatch} action={<Button onClick={() => setFolderId("")}>{strings.clearFilters}</Button>} /></div>
+        : notes.length === 0 ? <div className="card"><EmptyState icon={FileText} title={strings.noNotesYet} action={<Button variant="primary" icon={Plus} onClick={add}>{strings.addNote}</Button>} /></div>
+        : rows.length === 0 ? <div className="card"><EmptyState icon={SearchX} title={strings.noMatches} action={<Button onClick={() => setFolderId("")}>{strings.clearFilters}</Button>} /></div>
         : <PaneListbox rows={rows} label={strings.notes} listKey={listKey} controller={controller} apiRef={apiRef} />}
       <FolderDialog open={folderDialog !== null} folder={folderDialog?.folder} onClose={() => setFolderDialog(null)} scope="NOTE" scopeLabel={strings.notes}
         onSaved={(folder) => { if (!folderDialog?.folder) setFolderId(folder.id); }} onDeleted={(id) => { if (folderId === id) setFolderId(""); }} />
@@ -186,7 +186,7 @@ export function CodesColumn({ listKey, controller, apiRef }: ColumnProps) {
 
   return (
     <PaneColumn listKey={listKey} title={strings.codes} count={codes.length ? `${codes.length}` : undefined} toolbar={<AddButton label={strings.addCode} onClick={add} />} editing={controller.editing}>
-      {codes.length === 0 ? <div className="card"><EmptyState icon={Clock3} title={strings.noCodesYet} body={codeText.addTheSetupKeyFromA} action={<Button variant="primary" icon={Plus} onClick={add}>{strings.addCode}</Button>} /></div>
+      {codes.length === 0 ? <div className="card"><EmptyState icon={Clock3} title={strings.noCodesYet} action={<Button variant="primary" icon={Plus} onClick={add}>{strings.addCode}</Button>} /></div>
         : <PaneListbox rows={rows} label={strings.authenticatorCodes} listKey={listKey} controller={controller} apiRef={apiRef} />}
     </PaneColumn>
   );

@@ -4,6 +4,7 @@ import { Button } from "./Button";
 import { Dialog } from "./Dialog";
 import { TextField } from "./Field";
 import { Avatar } from "./Display";
+import { InfoButton } from "./InfoButton";
 import { iconHints } from "../lib/siteIcons";
 import { useToast } from "../app/toast";
 import { useVault } from "../app/vault";
@@ -11,6 +12,7 @@ import { api, onAutoType, type AutoTypeTarget } from "../lib/api";
 import { rankForWindow } from "../lib/autoType";
 import { hostFromUrl } from "../lib/format";
 import { codeText, strings } from "../strings";
+import { p2EntryText } from "../text/p2-entry";
 
 /**
  * The auto-type picker. The shortcut in another app records that window (auto_type.rs) and
@@ -59,7 +61,7 @@ export function AutoTypePicker() {
   const matches = ranked.filter((item) => item.score > 0).length;
   return (
     <Dialog open={target !== null} onClose={close} locked={busy !== ""} size="md" title={strings.autoTypeALogin}
-      description={target ? <>Into <strong>{target.app}</strong>: {target.title || codeText.untitledWindow}. Nuvori switches to that window, then types the username, Tab and the password.</> : null}
+      description={target ? <>{p2EntryText.autoTypeInto} <strong>{target.app}</strong>: {target.title || codeText.untitledWindow} <InfoButton topic={p2EntryText.autoTypeHowTitle} title={p2EntryText.autoTypeHowTitle}>{p2EntryText.autoTypeHow}</InfoButton></> : null}
       footer={<Button variant="ghost" onClick={close} disabled={busy !== ""}>{strings.cancel}</Button>}>
       <div className="form-stack">
         <TextField label={strings.searchLogins} value={filter} onValue={setFilter} placeholder={strings.nameUsernameOrWebsite} autoComplete="off" spellCheck={false} data-autofocus />

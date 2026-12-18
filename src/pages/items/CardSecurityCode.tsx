@@ -13,6 +13,7 @@ import { humanError } from "../../lib/errors";
 import { cx } from "../../lib/format";
 import { strings } from "../../strings";
 import { cardCodeText as text } from "../../text/card-code";
+import { p2EntryText } from "../../text/p2-entry";
 
 // CARD-1: a card's security code is shown or copied only after Windows Hello or the master
 // password, with a one-minute grace that the backend keeps (card_code.rs). The item list carries
@@ -232,7 +233,7 @@ export function CardSecurityCodeInput({ id, saved, draft, set }: { id?: string; 
 
   return (
     <PasswordField label={strings.securityCode} value={keeping ? "" : draft.fourthValue} onValue={change} inputMode="numeric" autoComplete="off"
-      placeholder={keeping ? "•••" : undefined} hint={keeping ? text.savedHint : undefined}
+      placeholder={keeping ? "•••" : undefined} hint={keeping ? p2EntryText.savedCodeHint : undefined}
       trailing={keeping && id ? <button type="button" className="link-button" disabled={busy} onClick={() => void showSaved()}>{text.showSaved}</button> : undefined} />
   );
 }

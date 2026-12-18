@@ -4,6 +4,7 @@ import { Button, IconButton } from "./Button";
 import { DetailField } from "./DetailField";
 import { Dialog } from "./Dialog";
 import { TextField } from "./Field";
+import { InfoButton } from "./InfoButton";
 import { useToast } from "../app/toast";
 import { useVault } from "../app/vault";
 import { api, type VaultEntry } from "../lib/api";
@@ -12,6 +13,7 @@ import { MAX_LINKED_WEBSITES, addLinkedWebsite, linkedWebsites, openableUrl, ori
 import { strings } from "../strings";
 import { appLoginsText } from "../text/app-logins";
 import { linkedWebsitesText as text } from "../text/linked-websites";
+import { p2EntryText } from "../text/p2-entry";
 import "./LinkedWebsites.css";
 
 /**
@@ -100,8 +102,8 @@ export function LinkedWebsitesField({ value, website, onChange }: { value: strin
     addButton.current?.focus();
   };
   return <>
-    <fieldset className="fieldset linked-websites" aria-describedby={hintId}>
-      <legend>{text.alsoFillsOn}</legend>
+    <fieldset className="fieldset linked-websites" aria-describedby={sites.length === 0 ? hintId : undefined}>
+      <legend className="p2-heading-info">{text.alsoFillsOn}<InfoButton topic={text.alsoFillsOn} title={text.alsoFillsOn}>{text.hint}</InfoButton></legend>
       {sites.length > 0 && (
         <ul className="linked-websites-list">
           {sites.map((site, index) => (
@@ -112,7 +114,7 @@ export function LinkedWebsitesField({ value, website, onChange }: { value: strin
           ))}
         </ul>
       )}
-      <p className="field-hint" id={hintId}>{sites.length > 0 ? text.hint : text.none}</p>
+      {sites.length === 0 && <p className="field-hint" id={hintId}>{p2EntryText.noOtherWebsites}</p>}
       <Button ref={addButton} size="sm" variant="ghost" icon={Plus} className="linked-websites-add" onClick={() => setAdding(true)}>{text.addWebsite}</Button>
     </fieldset>
     <AddWebsiteDialog open={adding} value={value} website={website} onClose={() => setAdding(false)}
