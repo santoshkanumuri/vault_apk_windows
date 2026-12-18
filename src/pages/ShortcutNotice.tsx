@@ -1,7 +1,9 @@
 import { useEffect, useRef } from "react";
 import { Info } from "lucide-react";
+import { InfoButton } from "../components/InfoButton";
 import { StatusChip } from "../components/Status";
 import { strings } from "../strings";
+import { settingsPagesText } from "../text/settings-pages";
 import { shortcutPresetsText } from "../text/shortcut-presets";
 
 /**
@@ -23,7 +25,12 @@ export function ShortcutMovedNotice({ from, to, onShown }: { from: string; to: s
     observer.observe(element);
     return () => observer.disconnect();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  return <p className="shortcut-moved-notice" ref={line}><Info aria-hidden="true" /><span>{shortcutPresetsText.movedOffCtrlAlt(from, to)}</span></p>;
+  return (
+    <p className="shortcut-moved-notice" ref={line}>
+      <Info aria-hidden="true" /><span>{settingsPagesText.shortcutMoved(to)}</span>
+      <InfoButton topic={settingsPagesText.shortcutMovedInfoTitle} title={settingsPagesText.shortcutMovedInfoTitle}>{shortcutPresetsText.movedOffCtrlAlt(from, to)}</InfoButton>
+    </p>
+  );
 }
 
 /** The "in use" description for a shortcut row that has no other key to pick. */

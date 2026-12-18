@@ -68,7 +68,8 @@ test("the reminder opens in place of Home after unlock, never over a page in use
   const page = readFileSync(new URL("../pages/UpdateReminders.tsx", import.meta.url), "utf8");
   assert.match(page, /if \(live && reminder && !shown\.current && headedHome\(\)\) await routerRef\.current\.navigate\(reminderRoute\(reminder\), \{ replace: true \}\)/);
   assert.match(page, /if \(!asked\.current && !headedHome\(\)\) \{\s+show\(\);/, "an unlock that opened a task asks nothing");
-  const settings = readFileSync(new URL("../pages/SettingsPage.tsx", import.meta.url), "utf8");
+  // The Settings list (its first screen) carries the update card.
+  const settings = readFileSync(new URL("../pages/SettingsHome.tsx", import.meta.url), "utf8");
   assert.match(settings, /<UpdateSettingsCard storeBuild=\{build\.storeBuild\} \/>/);
   const home = readFileSync(new URL("../pages/Home.tsx", import.meta.url), "utf8");
   assert.doesNotMatch(home, /UpdateReminders|update-reminders|UpdateSettingsCard/, "Home stays clean");

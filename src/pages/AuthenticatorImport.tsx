@@ -18,12 +18,12 @@ import { authenticatorImportText as text, codeText, strings } from "../strings";
 const message = (failure: unknown, fallback: string) =>
   typeof failure === "string" ? failure : failure instanceof Error && failure.message ? failure.message : fallback;
 
-/** Settings > Your data > Import authenticator codes. */
+/** Settings > Import > Import authenticator codes. */
 export function AuthenticatorImportRow() {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <SettingsRow icon={Clock3} title={text.title} description={text.row} onClick={() => setOpen(true)} />
+      <SettingsRow icon={Clock3} title={text.title} description={text.row} trailing="none" onClick={() => setOpen(true)} />
       <AuthenticatorImportDialog open={open} onClose={() => setOpen(false)} />
     </>
   );

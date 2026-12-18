@@ -1,6 +1,7 @@
 import { Download, ExternalLink } from "lucide-react";
 import { Button } from "../components/Button";
 import { SettingsRow } from "../components/Display";
+import { InfoButton } from "../components/InfoButton";
 import { useToast } from "../app/toast";
 import { api, type Browser } from "../lib/api";
 import { asksForOtherStores, EXTENSION_STORE_URLS, offerExtension, type ExtensionStore } from "../lib/extensionStores";
@@ -24,24 +25,19 @@ function useOpenStore() {
   };
 }
 
-/** Under a connected browser that hasn't used the extension yet: get it from the right store. */
+/** Under a connected browser that hasn't used the extension yet: a button to get it from the right store. */
 export function GetExtensionLine({ browser }: { browser: Browser }) {
   const open = useOpenStore();
   const store = offerExtension(browser);
   if (!store) return null;
+  // The button names the store; Edge's extra step is behind (i).
   return (
-    <div className="browser-ask">
-      <span>{text.addItTo(browser.name)}{asksForOtherStores(browser) ? ` ${text.edgeAllowOtherStores}` : ""}</span>
-      <Button size="sm" variant="ghost" icon={ExternalLink} aria-label={text.getButtonLabel(browser.name)} title={STORE_NAMES[store]}
+    <div className="row-sub-actions">
+      <Button size="sm" icon={ExternalLink} aria-label={text.getButtonLabel(browser.name)} title={STORE_NAMES[store]}
         onClick={() => void open(store)}>{text.getTheExtension}</Button>
+      {asksForOtherStores(browser) && <InfoButton topic={text.getButtonLabel(browser.name)} title={text.getTheExtension}>{text.edgeAllowOtherStores}</InfoButton>}
     </div>
   );
-}
-
-/** Under the browser list, once, when a row offers the extension. */
-export function GetExtensionNote({ browsers }: { browsers: Browser[] }) {
-  if (!browsers.some((browser) => offerExtension(browser))) return null;
-  return <p className="browser-hint muted">{text.opensInDefaultBrowser}</p>;
 }
 
 /** Both stores, as buttons. */
@@ -57,7 +53,7 @@ export function ExtensionStoreButtons() {
 
 /** When Nuvori has no list of this PC's browsers (an older backend, or none found): both stores. */
 export function GetExtensionRow() {
-  return <SettingsRow icon={Download} title={text.getTheExtension} description={text.getTheExtensionDescription} control={<ExtensionStoreButtons />} />;
+  return <SettingsRow icon={Download} title={text.getTheExtension} control={<ExtensionStoreButtons />} />;
 }
 
 /** "Set up the extension", step 1: install it, with both stores as buttons. */

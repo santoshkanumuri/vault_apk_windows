@@ -14,9 +14,25 @@ beforeEach(() => store.clear());
 test("pages, lists, items and notes come back as they were", () => {
   for (const route of [{ page: "codes" }, { page: "sync" }, { page: "trash" }, { page: "help" }, { page: "list", category: "logins" },
     { page: "list", category: "cards", card: "c1" }, { page: "item", id: "a1b2" }, { page: "note", id: "n1" },
-    { page: "settings" }, { page: "settings", section: "security" }]) {
+    { page: "settings" }, { page: "settings", section: "lock" }, { page: "settings", section: "general" }]) {
     assert.deepEqual(restorableRoute(route), route);
   }
+});
+
+test("a Settings page comes back as the page that holds it now, without its one-time request", () => {
+  assert.deepEqual(restorableRoute({ page: "settings", section: "security" }), { page: "settings", section: "lock" });
+  assert.deepEqual(restorableRoute({ page: "settings", section: "colors" }), { page: "settings", section: "appearance" });
+  assert.deepEqual(restorableRoute({ page: "settings", section: "forgot-password" }), { page: "settings", section: "lock" });
+  assert.deepEqual(restorableRoute({ page: "settings", section: "recovery-kit" }), { page: "settings", section: "kit" });
+  assert.deepEqual(restorableRoute({ page: "settings", section: "devices" }), { page: "settings" });
+  assert.deepEqual(restorableRoute({ page: "settings", section: "unknown-page" }), { page: "settings" });
+});
+
+test("a Settings page comes back with the list under it", () => {
+  assert.deepEqual(restorableStack([{ page: "home" }, { page: "settings", section: "security" }]),
+    [{ page: "home" }, { page: "settings" }, { page: "settings", section: "lock" }]);
+  assert.deepEqual(restorableStack([{ page: "home" }, { page: "settings" }, { page: "settings", section: "kit" }]),
+    [{ page: "home" }, { page: "settings" }, { page: "settings", section: "kit" }], "not twice");
 });
 
 test("an editor comes back as its item, and a new item's editor or the update reminder not at all", () => {
@@ -52,8 +68,8 @@ test("the history starts at Home, keeps the latest pages, and Home alone is noth
 });
 
 test("saving and reading back", () => {
-  saveLastScreen([{ page: "home" }, { page: "settings", section: "security" }]);
-  assert.deepEqual(readLastScreen(), [{ page: "home" }, { page: "settings", section: "security" }]);
+  saveLastScreen([{ page: "home" }, { page: "settings" }, { page: "settings", section: "lock" }]);
+  assert.deepEqual(readLastScreen(), [{ page: "home" }, { page: "settings" }, { page: "settings", section: "lock" }]);
   assert.ok(hasLastScreen());
   saveLastScreen([{ page: "home" }]);
   assert.equal(store.has(LAST_SCREEN_KEY), false, "back on Home forgets it");

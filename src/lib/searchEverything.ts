@@ -7,7 +7,8 @@
 // by its site, provider and account, and the vault's items by what lib/search.ts indexes (titles,
 // usernames, websites, folders and a card's last 4, never a password, code or full card number).
 import { fold } from "./text.ts";
-import { searchText, settingsPlacesText } from "../text/search.ts";
+import { searchText } from "../text/search.ts";
+import { settingsPlacesText } from "../text/settings-search.ts";
 
 /** A group of results. "goto" is the palette's own commands (open a list, add an item, lock). */
 export type ResultType = "passwords" | "cards" | "codes" | "questions" | "autofill" | "notes" | "passkeys" | "signins" | "settings" | "help" | "goto";
@@ -134,25 +135,31 @@ export function signInPlaces(items: readonly SignInLike[], providerName: (id: st
     });
 }
 
-/** Settings' sections (SettingsPage.tsx ids "settings-<section>") and the pages Settings opens (Recently deleted, Check for updates). */
+/**
+ * Settings' pages and places (lib/settingsSections.ts, a page or an alias that scrolls to a row) and
+ * the pages Settings opens (Recently deleted, Check for updates).
+ */
 const SETTINGS_PLACES: ReadonlyArray<[keyof typeof settingsPlacesText, PlaceTarget]> = [
-  ["security", { kind: "settings", page: "settings", section: "security" }],
-  ["hello", { kind: "settings", page: "settings", section: "security" }],
-  ["masterPassword", { kind: "settings", page: "settings", section: "security" }],
-  ["recoveryKit", { kind: "settings", page: "settings", section: "security" }],
-  ["autoLock", { kind: "settings", page: "settings", section: "security" }],
-  ["clipboard", { kind: "settings", page: "settings", section: "security" }],
-  ["quickSearch", { kind: "settings", page: "settings", section: "security" }],
-  ["autoType", { kind: "settings", page: "settings", section: "security" }],
-  ["passkeyProvider", { kind: "settings", page: "settings", section: "security" }],
-  ["screenCapture", { kind: "settings", page: "settings", section: "security" }],
-  ["browser", { kind: "settings", page: "settings", section: "browser" }],
+  ["security", { kind: "settings", page: "settings", section: "lock" }],
+  ["hello", { kind: "settings", page: "settings", section: "lock" }],
+  ["masterPassword", { kind: "settings", page: "settings", section: "lock" }],
+  ["recoveryKit", { kind: "settings", page: "settings", section: "kit" }],
+  ["autoLock", { kind: "settings", page: "settings", section: "lock" }],
+  ["clipboard", { kind: "settings", page: "settings", section: "lock" }],
+  ["quickSearch", { kind: "settings", page: "settings", section: "general" }],
+  ["autoType", { kind: "settings", page: "settings", section: "autofill" }],
+  ["passkeyProvider", { kind: "settings", page: "settings", section: "passkeys" }],
+  ["screenCapture", { kind: "settings", page: "settings", section: "lock" }],
+  ["browser", { kind: "settings", page: "settings", section: "autofill" }],
   ["theme", { kind: "settings", page: "settings", section: "appearance" }],
   ["colors", { kind: "settings", page: "settings", section: "colors" }],
   ["siteIcons", { kind: "settings", page: "settings", section: "appearance" }],
-  ["startAtSignIn", { kind: "settings", page: "settings", section: "appearance" }],
-  ["importPasswords", { kind: "settings", page: "settings", section: "data" }],
-  ["export", { kind: "settings", page: "settings", section: "data" }],
+  ["startAtSignIn", { kind: "settings", page: "settings", section: "general" }],
+  ["importPasswords", { kind: "settings", page: "settings", section: "import" }],
+  ["export", { kind: "settings", page: "settings", section: "backup" }],
+  ["restore", { kind: "settings", page: "settings", section: "backup" }],
+  ["exportPlain", { kind: "settings", page: "settings", section: "export" }],
+  ["duplicates", { kind: "settings", page: "settings", section: "duplicates" }],
   ["trash", { kind: "settings", page: "trash" }],
   ["about", { kind: "settings", page: "settings", section: "about" }],
   ["updates", { kind: "settings", page: "updates" }],

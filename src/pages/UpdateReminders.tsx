@@ -253,7 +253,7 @@ function UpdateCardBanner({ card, skipping, onSkip }: { card: UpdateCard; skippi
 export function CheckForUpdatesRow({ storeBuild }: { storeBuild: boolean }) {
   const router = useRouter();
   return (
-    <SettingsRow icon={RefreshCw} title={text.rowTitle} description={storeBuild ? text.rowStore : text.rowGithub}
+    <SettingsRow icon={RefreshCw} title={text.rowTitle} info={{ title: text.rowTitle, text: storeBuild ? text.rowStore : text.rowGithub }}
       onClick={() => void router.navigate({ page: "updates" })} />
   );
 }

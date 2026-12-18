@@ -1,29 +1,28 @@
-import { useEffect, useState, type FormEvent } from "react";
-import { Activity, ArchiveRestore, Clipboard, CornerDownLeft, Globe, FileKey, FileUp, Keyboard, ExternalLink, Info, KeyRound, MonitorSmartphone, LockKeyhole, LogOut, Monitor, Moon, Package, Palette, Puzzle, RotateCcw, ShieldCheck, Sun, Timer, Unplug, PlugZap } from "lucide-react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { Activity, Clipboard, CloudUpload, CornerDownLeft, DatabaseBackup, FileKey, FileUp, Fingerprint, Flame, Globe, Info, Keyboard, KeyRound, LogOut, Monitor, Moon, Package, Palette, PlugZap, Puzzle, RefreshCw, RotateCcw, ShieldCheck, Sun, Timer, Trash2, Unplug } from "lucide-react";
 import { KeepassImportDialog } from "./KeepassImport";
 import { PasswordImportDialog } from "./PasswordImport";
-import { codeText, passwordImportText } from "../strings";
+import { accountText, codeText, driveBackupText, passwordImportText, strings } from "../strings";
 import { Button } from "../components/Button";
-import { Kbd, SettingsGroup, SettingsRow } from "../components/Display";
+import { SettingsGroup, SettingsRow } from "../components/Display";
 import { Dialog } from "../components/Dialog";
-import { ExtensionDeveloperNote, GetExtensionLine, GetExtensionNote, GetExtensionRow, InstallExtensionStep } from "./GetExtension";
-import { CloudUpload, DatabaseBackup, Flame } from "lucide-react";
+import { ActionRow, ChoiceSelect, DangerRow, RowWarning, SelectRow, ToggleRow } from "../components/SettingsKit";
+import { ExtensionDeveloperNote, GetExtensionLine, GetExtensionRow, InstallExtensionStep } from "./GetExtension";
 import { resetUseCounts, setShowUseCounts, useShowUseCounts } from "../app/mostUsed";
 import { mostUsedText } from "../text/most-used";
-import { driveBackupText } from "../strings";
-import { CheckForUpdatesRow, UpdateSettingsCard } from "./UpdateReminders";
+import { CheckForUpdatesRow } from "./UpdateReminders";
 import { PasswordField, Segmented, TextField, Toggle } from "../components/Field";
 import { StatusBanner, StatusChip, type StatusKind } from "../components/Status";
 import { useConfirm } from "../app/confirm";
-import { useBrowserStatus, useBuildStatus, useCloudStatus, useLastSync, useLock, useMembership, useSyncStatus } from "../app/hooks";
+import { useBrowserStatus, useBuildStatus, useMembership, useSyncStatus } from "../app/hooks";
 import { PendingLeaveChip, useLeaveGroup } from "./sync/Membership";
 import { StartAtSignInRow } from "./StartAtSignInRow";
-import { DuplicatePasswordsSection } from "./DuplicatePasswords";
+import { DuplicateLoginsRow } from "./DuplicatePasswords";
 import { useRouter } from "../app/router";
 import { ScreenCaptureRow } from "./ScreenCaptureRow";
-import { RECOVERY_KIT_SECTION, RecoveryKitRow } from "./RecoveryKit";
+import { RecoveryKitRows } from "./RecoveryKit";
 import { clipboardChoices, usePreferences } from "../app/settings";
-import { AUTO_LOCK_CHOICES, choiceFor, settingFor } from "../lib/autoLock";
+import { AUTO_LOCK_CHOICES, choiceFor, settingFor, type AutoLockChoice } from "../lib/autoLock";
 import { autoLockText } from "../text/auto-lock";
 import { AccentPicker, AppearancePreview, SurfacePicker } from "../components/AppearancePicker";
 import { capInterval, confirmsFirst, DAY_MS, WEEK_MS } from "../lib/helloWindow";
@@ -36,141 +35,116 @@ import { AuthenticatorImportRow } from "./AuthenticatorImport";
 import { PlainExportRows } from "./PlainExport";
 import { RestoreBackupRow } from "./RestoreBackup";
 import { useVault } from "../app/vault";
-import { api, type Browser, type BrowserFamily, type BrowserStatus, type BuildStatus, type PasskeyProviderState, type AutoTypeStatus, type QuickSearchStatus } from "../lib/api";
+import { api, type Browser, type BrowserFamily, type BrowserStatus, type DriveBackupStatus, type PasskeyProviderState, type AutoTypeStatus, type QuickSearchStatus } from "../lib/api";
 import { localDate } from "../lib/backupFile";
+import { driveBackupIndicator } from "../lib/driveBackup";
 import { humanError } from "../lib/errors";
 import { relativeTime } from "../lib/format";
 import { managerLabel } from "../lib/deviceList";
-import { browserIndicator, syncIndicator } from "../lib/syncState";
-import { accountText, strings } from "../strings";
+import { offerExtension } from "../lib/extensionStores";
+import { resolveSettingsSection, type SettingsRequest } from "../lib/settingsSections";
+import { browserIndicator } from "../lib/syncState";
 import { FORGOT_SECTION } from "../lib/forgotPassword";
 import { ForgotPasswordDialog, useForgotPasswordDialog } from "./ForgotPassword";
 import { forgotPasswordText } from "../text/forgot-password";
-import { CHANGE_PASSWORD_SECTION } from "../lib/masterPasswordCheck";
 import { MasterPasswordMeter, masterPasswordRefusal, useChangePasswordRequest, useMasterPasswordVerdict } from "./MasterPasswordCheck";
-import { uninstallText } from "../text/uninstall";
-import { PasswordHealthSettingsGroup } from "./PasswordHealth";
+import { PasswordHealthSettingsRow } from "./PasswordHealth";
+import { SettingsHome } from "./SettingsHome";
+import { browserExtensionText } from "../text/browser-extension";
+import { settingsPagesText as t } from "../text/settings-pages";
 
-
+/**
+ * Settings: a list of pages (SettingsHome.tsx), each opened by its `section` name
+ * (lib/settingsSections.ts). An old section name opens the page that holds its rows now, scrolled
+ * to the row, and carries out its one-time request (Change master password, Make a new kit).
+ */
 export function SettingsPage({ section }: { section?: string }) {
-  const { preference, setPreference, resolved, accent, surface, pendingSync, setAppearance } = useTheme();
-  const { autoLock, setAutoLock, clipboardSeconds, setClipboardSeconds } = usePreferences();
-  const autoLockChoice = choiceFor(autoLock);
-  const { snapshot } = useVault();
-  const router = useRouter();
-  const toast = useToast();
-  const lock = useLock();
-  const [keepass, setKeepass] = useState(false);
-  const [passwordImport, setPasswordImport] = useState(false);
-  const sync = useSyncStatus(10000);
-  const lastSync = useLastSync(sync.data);
-  const cloud = useCloudStatus();
-  const phone = syncIndicator(snapshot, sync.data, Boolean(sync.error), lastSync, cloud.data);
-  const build = useBuildStatus(4000).data;
+  const target = resolveSettingsSection(section);
 
   useEffect(() => {
-    if (!section) return;
-    const timer = window.setTimeout(() => document.getElementById(`settings-${section}`)?.scrollIntoView({ block: "start" }), 50);
+    if (!target.anchor) return;
+    const timer = window.setTimeout(() => document.getElementById(`settings-${target.anchor}`)?.scrollIntoView({ block: "start" }), 50);
     return () => window.clearTimeout(timer);
-  }, [section]);
+  }, [target.anchor]);
 
-  const changeTheme = (value: ThemePreference) => {
-    setPreference(value);
-    toast.success(value === "system" ? codeText.themeFollowsWindows : `${value === "dark" ? "Dark" : "Light"} theme on`);
+  switch (target.page) {
+    case null: return <SettingsHome />;
+    case "lock": return <LockSettings request={target.request} />;
+    case "kit": return <Subpage><RecoveryKitRows request={target.request === "recovery-kit"} /></Subpage>;
+    case "autofill": return <Subpage><BrowserSection><AutoTypeGroup /></BrowserSection></Subpage>;
+    case "passkeys": return <PasskeysSettings />;
+    case "backup": return <Subpage><SettingsGroup><DriveBackupRow /><BackupRow /><RestoreBackupRow /></SettingsGroup></Subpage>;
+    case "import": return <ImportSettings />;
+    case "export": return <Subpage><SettingsGroup><PlainExportRows /></SettingsGroup></Subpage>;
+    case "tools": return <Subpage><SettingsGroup><PasswordHealthSettingsRow /><DuplicateLoginsRow /></SettingsGroup></Subpage>;
+    case "appearance": return <AppearanceSettings />;
+    case "general": return <GeneralSettings />;
+    case "about": return <AboutSettings />;
+  }
+}
+
+function Subpage({ children }: { children: ReactNode }) {
+  return <div className="page page-narrow settings">{children}</div>;
+}
+
+/** Security > Lock & unlock: how the vault opens, when it locks, and what may leave it. */
+function LockSettings({ request }: { request?: SettingsRequest }) {
+  const { autoLock, setAutoLock, clipboardSeconds, setClipboardSeconds } = usePreferences();
+  const toast = useToast();
+  const autoLockChoice = choiceFor(autoLock);
+  const autoLockOptions = AUTO_LOCK_CHOICES.map((choice) => ({
+    value: choice,
+    label: choice === "never" ? autoLockText.choiceNever : choice === "windows" ? autoLockText.choiceWindows : autoLockText.choiceDelay(Number(choice)),
+  }));
+  const clipboardOptions = clipboardChoices.map((value) => ({ value: value as number, label: value === 0 ? codeText.never : `${value} s` }));
+
+  const changeAutoLock = (choice: AutoLockChoice) => {
+    const value = settingFor(choice);
+    if (!value) return;
+    setAutoLock(value);
+    toast.success(value.minutes ? autoLockText.toastDelay(value.minutes) : value.withWindows ? autoLockText.toastWindows : autoLockText.toastNever);
   };
 
-  const changeAppearance = (nextAccent: string, nextSurface: string) => {
-    setAppearance(nextAccent, nextSurface).catch((failure) => toast.error(failure, codeText.couldnTSaveTheColors));
+  const changeClipboard = (value: number) => {
+    setClipboardSeconds(value);
+    toast.success(value ? codeText.clipboardClearsAfterSWhileNuvori(value) : codeText.clipboardClearingOff);
   };
 
   return (
-    <div className="page page-narrow settings">
-      {build && <UpdateSettingsCard storeBuild={build.storeBuild} />}
-      <SettingsGroup title={strings.security} id="settings-security">
-        <SettingsRow icon={LockKeyhole} title={strings.lockNow} description={strings.shortcutCtrlL} control={<Button size="sm" icon={LockKeyhole} onClick={() => void lock()}>{strings.lock}</Button>} />
+    <Subpage>
+      <SettingsGroup title={t.groupUnlock}>
         <HelloRow />
-        <ChangePasswordRow forgot={section === FORGOT_SECTION} change={section === CHANGE_PASSWORD_SECTION} />
-        <RecoveryKitRow request={section === RECOVERY_KIT_SECTION} />
-        <QuickSearchRow />
-        <AutoTypeRow />
-        {build && <PasskeyProviderRow state={build.passkeyProvider} />}
-        <SettingsRow icon={Timer} title={strings.autoLock}
-          description={autoLockChoice === "never" ? autoLockText.descriptionNever : autoLockChoice === "windows" ? autoLockText.descriptionWindows : autoLockText.description}
-          control={<select className="input select select-compact" aria-label={strings.autoLock} value={autoLockChoice} onChange={(event) => {
-            const value = settingFor(event.target.value);
-            if (!value) return;
-            setAutoLock(value);
-            toast.success(value.minutes ? autoLockText.toastDelay(value.minutes) : value.withWindows ? autoLockText.toastWindows : autoLockText.toastNever);
-          }}>
-            {AUTO_LOCK_CHOICES.map((choice) => <option key={choice} value={choice}>{choice === "never" ? autoLockText.choiceNever : choice === "windows" ? autoLockText.choiceWindows : autoLockText.choiceDelay(Number(choice))}</option>)}
-          </select>} />
-        <SettingsRow icon={Clipboard} title={strings.clearCopiedSecrets}
-          description={clipboardSeconds ? codeText.clearTheClipboardSAfterCopying(clipboardSeconds) : codeText.copiedSecretsStayOnTheClipboard}
-          control={<select className="input select select-compact" aria-label={strings.clearCopiedSecrets} value={clipboardSeconds} onChange={(event) => { const value = Number(event.target.value); setClipboardSeconds(value); toast.success(value ? codeText.clipboardClearsAfterSWhileNuvori(value) : codeText.clipboardClearingOff); }}>
-            {clipboardChoices.map((value) => <option key={value} value={value}>{value === 0 ? codeText.never : `${value} s`}</option>)}
-          </select>} />
+        <ChangePasswordRow forgot={request === "forgot-password"} change={request === "change-master-password"} />
+        <KeepSyncingWhileLockedRow />
+      </SettingsGroup>
+      <SettingsGroup title={t.groupLocking}>
+        {/* Never keeps a short warning in view. */}
+        <SelectRow icon={Timer} title={strings.autoLock} value={autoLockChoice} options={autoLockOptions} onChange={changeAutoLock}
+          description={autoLockChoice === "never" ? <RowWarning>{t.autoLockNever}</RowWarning> : undefined}
+          info={{ title: strings.autoLock, text: t.autoLockInfo }} />
+      </SettingsGroup>
+      <SettingsGroup title={t.groupPrivacy}>
+        <SelectRow icon={Clipboard} title={strings.clearCopiedSecrets} value={clipboardSeconds} options={clipboardOptions} onChange={changeClipboard}
+          info={{ title: strings.clearCopiedSecrets, text: t.clipboardInfo }} />
         <ScreenCaptureRow />
       </SettingsGroup>
+    </Subpage>
+  );
+}
 
-      <BrowserSection />
-
-      <SettingsGroup title={strings.sync} id="settings-devices">
-        <SettingsRow icon={MonitorSmartphone} title="Devices & sync" description={<span className="row-inline"><StatusChip kind={phone.kind} label={phone.label} />{lastSync ? <span className="muted">{codeText.lastSync(relativeTime(lastSync).toLowerCase())}</span> : null}</span>} onClick={() => void router.navigate({ page: "sync" })} />
-      </SettingsGroup>
-
-      <SettingsGroup title={strings.app} id="settings-appearance">
-        <SettingsRow icon={Palette} title={strings.theme} description={strings.followWindowsOrPickLightOr}
-          control={<Segmented label={strings.theme} size="sm" value={preference} onChange={changeTheme} options={[{ value: "system", label: codeText.system, icon: Monitor }, { value: "light", label: codeText.light, icon: Sun }, { value: "dark", label: codeText.dark, icon: Moon }]} />} />
-        <div className="appearance-picker" id="settings-colors">
-          <div>
-            <div className="appearance-label">{strings.accentColor}</div>
-            <AccentPicker value={accent} onSelect={(id) => changeAppearance(id, surface)} />
-          </div>
-          <div>
-            <div className="appearance-label">{strings.background}</div>
-            <SurfacePicker value={surface} accent={accent} mode={resolved} onSelect={(id) => changeAppearance(accent, id)} />
-          </div>
-          <AppearancePreview />
-          {pendingSync && snapshot.enrolled && <p className="appearance-note">{strings.savedOnThisPcYourOther}</p>}
-          {(accent !== DEFAULT_ACCENT || surface !== DEFAULT_SURFACE) && (
-            <div className="appearance-actions"><Button size="sm" icon={RotateCcw} onClick={() => changeAppearance(DEFAULT_ACCENT, DEFAULT_SURFACE)}>{strings.resetToNuvoriGreen}</Button></div>
-          )}
-        </div>
-        <SiteIconsRow />
-        <UseCountsRows />
-        <StartAtSignInRow />
-        <SettingsRow icon={Activity} title={strings.activityLog} description={strings.recentUnlocksSavesSyncsAndBrowser} onClick={() => void router.navigate({ page: "activity" })} />
-      </SettingsGroup>
-
-      <SettingsGroup title={strings.yourData} id="settings-data">
-        <SettingsRow icon={FileUp} title={passwordImportText.title} description={passwordImportText.row} onClick={() => setPasswordImport(true)} />
-        <SettingsRow icon={FileKey} title={strings.importFromKeepass} description={strings.loginsCodesAndNotesFromA} onClick={() => setKeepass(true)} />
-        <AuthenticatorImportRow />
-        <SettingsRow icon={ArchiveRestore} title={strings.recentlyDeleted} description={strings.restoreItemsDeletedInTheLast2} onClick={() => void router.navigate({ page: "trash" })} />
-        <BackupRow />
-        <PlainExportRows />
-        <SettingsRow icon={CloudUpload} title={driveBackupText.cardTitle} description={driveBackupText.pageRow}
-          onClick={() => void router.navigate({ page: "backups" })} />
-        <RestoreBackupRow />
-      </SettingsGroup>
-      <KeepassImportDialog open={keepass} onClose={() => setKeepass(false)} />
-      <PasswordImportDialog open={passwordImport} onClose={() => setPasswordImport(false)} />
-
-      <SettingsGroup title={strings.about} id="settings-about">
-        <SettingsRow icon={Info} title={strings.nuvoriForWindows} description={build ? `Version ${build.version} · ${build.storeBuild ? "Microsoft Store build" : "Installer build"}` : strings.nuvoriForWindows} />
-        {build?.storeBuild && build.installerBuildInstalled && <InstallerBuildRow />}
-        {build && <CheckForUpdatesRow storeBuild={build.storeBuild} />}
-        <div className="about-text">
-          <p>{strings.yourVaultIsEncryptedWithA}</p>
-          <p>{strings.theBrowserExtensionNeverSeesYour}</p>
-        </div>
-      </SettingsGroup>
-
-      <PasswordHealthSettingsGroup />
-      <DuplicatePasswordsSection />
-
-      <DangerZone />
-    </div>
+/** Data > Backup & restore. */
+function DriveBackupRow() {
+  const router = useRouter();
+  const [status, setStatus] = useState<DriveBackupStatus | null>(null);
+  useEffect(() => {
+    let live = true;
+    api.driveBackupStatus().then((next) => { if (live) setStatus(next); }).catch(() => {});
+    return () => { live = false; };
+  }, []);
+  const indicator = status ? driveBackupIndicator(status) : null;
+  return (
+    <SettingsRow icon={CloudUpload} title={driveBackupText.cardTitle} value={indicator ? <StatusChip kind={indicator.kind} label={indicator.label} /> : undefined}
+      onClick={() => void router.navigate({ page: "backups" })} />
   );
 }
 
@@ -204,7 +178,8 @@ function BackupRow() {
 
   return (
     <>
-      <SettingsRow icon={DatabaseBackup} title={strings.exportEncryptedBackup} description={strings.saveYourVaultToAPvault} onClick={() => { setError(""); setDialog(true); }} />
+      <ActionRow icon={DatabaseBackup} title={strings.exportEncryptedBackup} description={t.exportBackupRow}
+        info={{ title: strings.exportEncryptedBackup, text: t.exportBackupInfo }} onClick={() => { setError(""); setDialog(true); }} />
       <Dialog open={dialog} onClose={close} title={strings.protectBackup} locked={busy}
         description={strings.thisBackupWillAlwaysRequireThe}
         footer={<>
@@ -218,6 +193,117 @@ function BackupRow() {
         </form>
       </Dialog>
     </>
+  );
+}
+
+/** Data > Import: rows that open the import dialogs. */
+function ImportSettings() {
+  const [keepass, setKeepass] = useState(false);
+  const [passwordImport, setPasswordImport] = useState(false);
+  return (
+    <Subpage>
+      <SettingsGroup>
+        <ActionRow icon={FileUp} title={passwordImportText.title} description={passwordImportText.row} onClick={() => setPasswordImport(true)} />
+        <ActionRow icon={FileKey} title={strings.importFromKeepass} description={t.keepassRow} onClick={() => setKeepass(true)} />
+        <AuthenticatorImportRow />
+      </SettingsGroup>
+      <KeepassImportDialog open={keepass} onClose={() => setKeepass(false)} />
+      <PasswordImportDialog open={passwordImport} onClose={() => setPasswordImport(false)} />
+    </Subpage>
+  );
+}
+
+/** Autofill & passkeys > Passkeys: whether Windows offers Nuvori's passkeys, and the list of them. */
+function PasskeysSettings() {
+  const router = useRouter();
+  const build = useBuildStatus(4000).data;
+  return (
+    <Subpage>
+      <SettingsGroup>
+        {build && <PasskeyProviderRow state={build.passkeyProvider} />}
+        <SettingsRow icon={Fingerprint} title={t.savedPasskeys} onClick={() => void router.navigate({ page: "passkeys" })} />
+      </SettingsGroup>
+    </Subpage>
+  );
+}
+
+/** App > Appearance: theme, colors and website icons. */
+function AppearanceSettings() {
+  const { preference, setPreference, resolved, accent, surface, pendingSync, setAppearance } = useTheme();
+  const { snapshot } = useVault();
+  const toast = useToast();
+
+  const changeTheme = (value: ThemePreference) => {
+    setPreference(value);
+    toast.success(value === "system" ? codeText.themeFollowsWindows : `${value === "dark" ? "Dark" : "Light"} theme on`);
+  };
+
+  const changeAppearance = (nextAccent: string, nextSurface: string) => {
+    setAppearance(nextAccent, nextSurface).catch((failure) => toast.error(failure, codeText.couldnTSaveTheColors));
+  };
+
+  return (
+    <Subpage>
+      <SettingsGroup>
+        <SettingsRow icon={Palette} title={strings.theme}
+          control={<Segmented label={strings.theme} size="sm" value={preference} onChange={changeTheme} options={[{ value: "system", label: codeText.system, icon: Monitor }, { value: "light", label: codeText.light, icon: Sun }, { value: "dark", label: codeText.dark, icon: Moon }]} />} />
+      </SettingsGroup>
+      {/* Colors are saved on this PC first; until the other devices have them, (i) says when they will. */}
+      <SettingsGroup title={t.colorsInfoTitle} info={pendingSync && snapshot.enrolled ? { title: t.colorsInfoTitle, text: strings.savedOnThisPcYourOther } : undefined}>
+        <div className="appearance-picker" id="settings-colors">
+          <div>
+            <div className="appearance-label">{strings.accentColor}</div>
+            <AccentPicker value={accent} onSelect={(id) => changeAppearance(id, surface)} />
+          </div>
+          <div>
+            <div className="appearance-label">{strings.background}</div>
+            <SurfacePicker value={surface} accent={accent} mode={resolved} onSelect={(id) => changeAppearance(accent, id)} />
+          </div>
+          <AppearancePreview />
+        </div>
+        {(accent !== DEFAULT_ACCENT || surface !== DEFAULT_SURFACE) && (
+          <ActionRow icon={RotateCcw} title={strings.resetToNuvoriGreen} onClick={() => changeAppearance(DEFAULT_ACCENT, DEFAULT_SURFACE)} />
+        )}
+      </SettingsGroup>
+      <SettingsGroup>
+        <SiteIconsRows />
+      </SettingsGroup>
+    </Subpage>
+  );
+}
+
+/** App > General: starting with Windows, the search shortcut, the activity log and use counts; the resets last, in red. */
+function GeneralSettings() {
+  const router = useRouter();
+  return (
+    <Subpage>
+      <SettingsGroup>
+        <StartAtSignInRow />
+        <QuickSearchRow />
+        <SettingsRow icon={Activity} title={strings.activityLog} onClick={() => void router.navigate({ page: "activity" })} />
+        <ShowUseCountsRow />
+      </SettingsGroup>
+      <SettingsGroup title={t.groupReset} id="settings-danger">
+        <ResetUseCountsRow />
+        <ResetVaultRow />
+      </SettingsGroup>
+    </Subpage>
+  );
+}
+
+/** App > About: version, updates and how the vault is protected. */
+function AboutSettings() {
+  const build = useBuildStatus(4000).data;
+  const protects = <><p>{strings.yourVaultIsEncryptedWithA}</p><p>{strings.theBrowserExtensionNeverSeesYour}</p></>;
+  return (
+    <Subpage>
+      <SettingsGroup>
+        <SettingsRow icon={Info} title={strings.nuvoriForWindows} description={build ? t.buildLine(build.version, build.storeBuild) : undefined} />
+        {build?.storeBuild && build.installerBuildInstalled && <InstallerBuildRow />}
+        {build && <CheckForUpdatesRow storeBuild={build.storeBuild} />}
+        <SettingsRow icon={ShieldCheck} title={t.protects} info={{ title: t.protects, text: protects }} />
+      </SettingsGroup>
+    </Subpage>
   );
 }
 
@@ -262,12 +348,14 @@ function HelloRow() {
     }
   };
 
-  const description = available === false && !snapshot.helloEnabled ? codeText.setUpAPinFaceOr : codeText.unlockWithYourPinFaceOr;
+  // Why the switch can't turn on stays in view.
+  const description = available === false && !snapshot.helloEnabled ? codeText.setUpAPinFaceOr : t.hello;
 
   return (
     <>
-      <SettingsRow icon={ShieldCheck} title={strings.windowsHello} description={description}
-        control={<Toggle label={strings.windowsHello} checked={snapshot.helloEnabled} disabled={busy || (!snapshot.helloEnabled && !available)} onChange={(on) => { if (on) { setError(""); setDialog(true); } else void disable(); }} />} />
+      <ToggleRow icon={ShieldCheck} title={strings.windowsHello} description={description} info={{ title: strings.windowsHello, text: t.helloInfo }}
+        checked={snapshot.helloEnabled} disabled={busy || (!snapshot.helloEnabled && !available)}
+        onChange={(on) => { if (on) { setError(""); setDialog(true); } else void disable(); }} />
       {snapshot.helloEnabled && <MasterPasswordAgainRow />}
       <Dialog open={dialog} onClose={() => { setDialog(false); setPassword(""); }} title={strings.turnOnWindowsHello} locked={busy}
         description={strings.confirmYourMasterPasswordWindowsWill}
@@ -329,13 +417,14 @@ function ChangePasswordRow({ forgot = false, change = false }: { forgot?: boolea
     }
   };
 
+  const phone = managerLabel(membership.data?.managerName);
   return (
     <>
-      <SettingsRow icon={KeyRound} title={accountText.changeMasterPassword} id={`settings-${FORGOT_SECTION}`}
-        description={snapshot.enrolled ? accountText.pairedChangeOnPhone(managerLabel(membership.data?.managerName)) : accountText.changeMasterPasswordRow}
-        control={snapshot.enrolled ? undefined : <Button size="sm" onClick={() => setOpen(true)}>{accountText.changePassword}</Button>}>
-        {snapshot.enrolled && <p className="settings-detail muted small">{accountText.pairedOrLeaveGroup} {forgotPasswordText.pairedRow}</p>}
-      </SettingsRow>
+      {/* A paired PC's password changes on the phone: the row says where, (i) says the rest. */}
+      {snapshot.enrolled
+        ? <SettingsRow icon={KeyRound} title={accountText.changeMasterPassword} id={`settings-${FORGOT_SECTION}`} description={t.changePaired(phone)}
+            info={{ title: accountText.changeMasterPassword, text: t.changePairedInfo(phone) }} />
+        : <SettingsRow icon={KeyRound} title={accountText.changeMasterPassword} id={`settings-${FORGOT_SECTION}`} trailing="none" onClick={() => setOpen(true)} />}
       <Dialog open={open} onClose={close} title={accountText.changeMasterPassword} locked={busy}
         footer={<>
           <Button variant="ghost" onClick={close} disabled={busy}>{strings.cancel}</Button>
@@ -362,51 +451,40 @@ function ChangePasswordRow({ forgot = false, change = false }: { forgot?: boolea
   );
 }
 
-/** Auto-type (auto_type.rs): off until turned on here. */
-function AutoTypeRow() {
+/**
+ * "Keep syncing while Nuvori is locked", the same setting as on the Devices & sync page. A security
+ * trade-off, so its warning stays in view while it's on. Only on a paired PC whose app has it.
+ */
+function KeepSyncingWhileLockedRow() {
+  const { snapshot } = useVault();
   const toast = useToast();
-  const [status, setStatus] = useState<AutoTypeStatus | null>(null);
+  const sync = useSyncStatus(10000);
   const [busy, setBusy] = useState(false);
-  useEffect(() => { api.autoTypeStatus().then(setStatus).catch(() => setStatus(null)); }, []);
-  if (!status) return null;
+  const on = sync.data?.keepSyncingLocked;
+  if (!snapshot.enrolled || on === undefined) return null;
 
-  const change = async (enabled: boolean, preset?: string, pressEnter?: boolean) => {
+  const change = async (enabled: boolean) => {
     setBusy(true);
     try {
-      const next = await api.setAutoType(enabled, preset, pressEnter);
-      setStatus(next);
-      if (next.state === "inUse") toast.error(codeText.isInUseByAnotherApp(next.shortcut));
-      else if (pressEnter === undefined) toast.success(next.enabled ? `Auto-type: ${next.shortcut}` : codeText.autoTypeOff);
-    } catch (error) {
-      toast.error(humanError(error));
+      await api.setKeepSyncingLocked(enabled);
+      toast.success(enabled ? codeText.syncsWhileLocked : codeText.stopsSyncingWhileLocked);
+      await sync.reload();
+    } catch (failure) {
+      toast.error(failure, codeText.couldnTChangeThisSetting);
     } finally {
       setBusy(false);
     }
   };
 
-  const description = status.state === "inUse"
-    ? <span className="row-inline"><StatusChip kind="warning" label={strings.inUseByAnotherApp} /><span className="muted">{codeText.pickAnotherShortcutOrCloseThe(status.shortcut)}</span></span>
-    : status.enabled ? <span>In an app's sign-in window, press <Kbd>{status.shortcut}</Kbd> and pick a login. Nuvori types it into that window only.</span>
-    : codeText.offTurnOnToFillLogins;
   return (
-    <>
-      <SettingsRow icon={Keyboard} title={strings.autoType} description={status.state === "inUse" && status.presets.length < 2 ? <OnlyShortcutInUse shortcut={status.shortcut} /> : description}
-        control={<span className="row-inline">
-          {status.enabled && status.presets.length > 1 && <select className="input select select-compact" aria-label={strings.autoTypeShortcut} value={status.preset} disabled={busy} onChange={(event) => void change(true, event.target.value)}>
-            {status.presets.map((preset) => <option key={preset.id} value={preset.id}>{preset.label}</option>)}
-          </select>}
-          <Toggle label={strings.autoType} checked={status.enabled} disabled={busy} onChange={(on) => void change(on)} />
-        </span>}>
-        {status.movedFrom && <ShortcutMovedNotice from={status.movedFrom} to={status.shortcut} onShown={api.autoTypeNoticeSeen} />}
-      </SettingsRow>
-      {status.enabled && <SettingsRow icon={CornerDownLeft} title={strings.pressEnterAfterTyping} description={strings.signsInRightAwayTurnOff}
-        control={<Toggle label={strings.pressEnterAfterTyping} checked={status.pressEnter} disabled={busy} onChange={(on) => void change(true, undefined, on)} />} />}
-    </>
+    <ToggleRow icon={RefreshCw} title={strings.keepSyncingWhileLocked} description={on ? <RowWarning>{t.keepSyncingWarning}</RowWarning> : undefined}
+      info={{ title: strings.keepSyncingWhileLocked, text: strings.keepSyncingWhileLockedDescription }}
+      checked={on} disabled={busy} onChange={(value) => void change(value)} />
   );
 }
 
 /**
- * "Require the master password again" (hello_window.rs, Android Settings > Security): how long
+ * "Ask for the master password" (hello_window.rs, Android Settings > Security): how long
  * Windows Hello may open the vault after the master password. Only while Windows Hello is on.
  */
 function MasterPasswordAgainRow() {
@@ -433,35 +511,79 @@ function MasterPasswordAgainRow() {
   };
 
   return (
-    <SettingsRow icon={KeyRound} title={strings.requireTheMasterPasswordAgain} description={strings.howOftenNuvoriAsksForYour}
-      control={<select className="input select select-compact" aria-label={strings.requireTheMasterPasswordAgain} value={current} disabled={busy} onChange={(event) => void change(Number(event.target.value))}>
-        {choices.map((choice) => <option key={choice.value} value={choice.value}>{choice.label}</option>)}
-      </select>} />
+    <SelectRow icon={KeyRound} title={t.askAgainTitle} value={current} options={choices} disabled={busy} onChange={(value) => void change(value)}
+      info={{ title: t.askAgainTitle, text: t.askAgainInfo }} />
   );
 }
 
-/** "Show use counts" (this PC only) and "Reset use counts" (every device, src/app/mostUsed.ts). */
-function UseCountsRows() {
+/** A shortcut another app owns, with another one to pick: stays in view. */
+function ShortcutInUse({ shortcut }: { shortcut: string }) {
+  return <span className="row-inline"><StatusChip kind="warning" label={strings.inUseByAnotherApp} /><span className="muted">{codeText.pickAnotherShortcutOrCloseThe(shortcut)}</span></span>;
+}
+
+/** Auto-type (auto_type.rs): off until turned on here. Its own group on Autofill & browser. */
+function AutoTypeGroup() {
+  const toast = useToast();
+  const [status, setStatus] = useState<AutoTypeStatus | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { api.autoTypeStatus().then(setStatus).catch(() => setStatus(null)); }, []);
+  if (!status) return null;
+
+  const change = async (enabled: boolean, preset?: string, pressEnter?: boolean) => {
+    setBusy(true);
+    try {
+      const next = await api.setAutoType(enabled, preset, pressEnter);
+      setStatus(next);
+      if (next.state === "inUse") toast.error(codeText.isInUseByAnotherApp(next.shortcut));
+      else if (pressEnter === undefined) toast.success(next.enabled ? `Auto-type: ${next.shortcut}` : codeText.autoTypeOff);
+    } catch (error) {
+      toast.error(humanError(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const description = status.state !== "inUse" ? t.autoTypeRow
+    : status.presets.length < 2 ? <OnlyShortcutInUse shortcut={status.shortcut} />
+    : <ShortcutInUse shortcut={status.shortcut} />;
+  const presets = status.presets.map((preset) => ({ value: preset.id, label: preset.label }));
+  return (
+    <SettingsGroup title={t.groupDesktopApps}>
+      <ToggleRow icon={Keyboard} title={strings.autoType} description={description} info={{ title: strings.autoType, text: t.autoTypeInfo(status.shortcut) }}
+        checked={status.enabled} disabled={busy} onChange={(on) => void change(on)}
+        extra={status.enabled && status.presets.length > 1 && <ChoiceSelect label={strings.autoTypeShortcut} value={status.preset} disabled={busy} options={presets} onChange={(preset) => void change(true, preset)} />}>
+        {status.movedFrom && <ShortcutMovedNotice from={status.movedFrom} to={status.shortcut} onShown={api.autoTypeNoticeSeen} />}
+      </ToggleRow>
+      {status.enabled && <ToggleRow icon={CornerDownLeft} title={strings.pressEnterAfterTyping} description={t.pressEnterRow}
+        info={{ title: strings.pressEnterAfterTyping, text: t.pressEnterInfo }}
+        checked={status.pressEnter} disabled={busy} onChange={(on) => void change(true, undefined, on)} />}
+    </SettingsGroup>
+  );
+}
+
+/** "Show use counts" (this PC only, src/app/mostUsed.ts). */
+function ShowUseCountsRow() {
+  const show = useShowUseCounts();
+  return (
+    <ToggleRow icon={Flame} title={mostUsedText.showUseCounts} description={t.useCountsRow} info={{ title: mostUsedText.showUseCounts, text: t.useCountsInfo }}
+      checked={show} onChange={setShowUseCounts} />
+  );
+}
+
+/** "Reset use counts" (every device, src/app/mostUsed.ts), after the confirm dialog. */
+function ResetUseCountsRow() {
   const toast = useToast();
   const confirm = useConfirm();
-  const show = useShowUseCounts();
   const [busy, setBusy] = useState(false);
   const reset = async () => {
     if (!(await confirm({ title: mostUsedText.resetConfirmTitle, message: mostUsedText.resetConfirmMessage, confirmLabel: mostUsedText.reset, danger: true }))) return;
     setBusy(true);
     try { await resetUseCounts(); toast.success(mostUsedText.resetDone); } catch (failure) { toast.error(failure, mostUsedText.couldNotReset); } finally { setBusy(false); }
   };
-  return (
-    <>
-      <SettingsRow icon={Flame} title={mostUsedText.showUseCounts} description={show ? mostUsedText.showUseCountsOn : mostUsedText.showUseCountsOff}
-        control={<Toggle label={mostUsedText.showUseCounts} checked={show} onChange={setShowUseCounts} />} />
-      <SettingsRow icon={RotateCcw} title={mostUsedText.resetUseCounts} description={mostUsedText.resetUseCountsRow}
-        control={<Button size="sm" disabled={busy} onClick={() => void reset()}>{mostUsedText.reset}</Button>} />
-    </>
-  );
+  return <DangerRow icon={RotateCcw} title={mostUsedText.resetUseCounts} description={t.resetUseCountsRow} busy={busy} onClick={() => void reset()} />;
 }
 
-function SiteIconsRow() {
+function SiteIconsRows() {
   const toast = useToast();
   const { enabled, apply } = useSiteIconsSetting();
   const [busy, setBusy] = useState(false);
@@ -470,11 +592,11 @@ function SiteIconsRow() {
     try { apply(await task()); toast.success(done); } catch (failure) { toast.error(failure, codeText.couldnTChangeWebsiteIcons); } finally { setBusy(false); }
   };
   return (
-    <SettingsRow icon={Globe} title={strings.websiteIcons}
-      description={enabled ? codeText.logosForPopularSitesAreBuilt : codeText.offItemsShowTheirFirstLetter}
-      control={<Toggle label={strings.websiteIcons} checked={enabled} disabled={busy} onChange={(value) => void run(() => api.setSiteIcons(value), value ? codeText.websiteIconsOn : codeText.websiteIconsOff)} />}>
-      {enabled && <div className="site-icons-extra"><Button size="sm" disabled={busy} onClick={() => void run(() => api.clearSiteIcons(), codeText.savedIconsRemoved)}>{strings.removeSavedIcons}</Button></div>}
-    </SettingsRow>
+    <>
+      <ToggleRow icon={Globe} title={strings.websiteIcons} info={{ title: t.websiteIconsInfoTitle, text: codeText.logosForPopularSitesAreBuilt }}
+        checked={enabled} disabled={busy} onChange={(value) => void run(() => api.setSiteIcons(value), value ? codeText.websiteIconsOn : codeText.websiteIconsOff)} />
+      {enabled && <ActionRow icon={Trash2} title={strings.removeSavedIcons} disabled={busy} onClick={() => void run(() => api.clearSiteIcons(), codeText.savedIconsRemoved)} />}
+    </>
   );
 }
 
@@ -499,29 +621,24 @@ function QuickSearchRow() {
     }
   };
 
-  const description = status.state === "inUse"
-    ? <span className="row-inline"><StatusChip kind="warning" label={strings.inUseByAnotherApp} /><span className="muted">{codeText.pickAnotherShortcutOrCloseThe(status.shortcut)}</span></span>
-    : status.enabled ? <span>Press <Kbd>{status.shortcut}</Kbd> in any app to open Nuvori's search. A locked vault asks for your password first.</span>
-    : codeText.offNuvoriSSearchOpensOnly;
+  const presets = status.presets.map((preset) => ({ value: preset.id, label: preset.label }));
   return (
-    <SettingsRow icon={Keyboard} title={strings.quickSearchShortcut} description={description}
-      control={<span className="row-inline">
-        {status.enabled && <select className="input select select-compact" aria-label={strings.quickSearchShortcut} value={status.preset} disabled={busy} onChange={(event) => void change(true, event.target.value)}>
-          {status.presets.map((preset) => <option key={preset.id} value={preset.id}>{preset.label}</option>)}
-        </select>}
-        <Toggle label={strings.quickSearchShortcut} checked={status.enabled} disabled={busy} onChange={(on) => void change(on)} />
-      </span>}>
+    <ToggleRow icon={Keyboard} title={strings.quickSearchShortcut} description={status.state === "inUse" ? <ShortcutInUse shortcut={status.shortcut} /> : t.quickSearchRow}
+      info={{ title: strings.quickSearchShortcut, text: t.quickSearchInfo(status.shortcut) }}
+      checked={status.enabled} disabled={busy} onChange={(on) => void change(on)}
+      extra={status.enabled && <ChoiceSelect label={strings.quickSearchShortcut} value={status.preset} disabled={busy} options={presets} onChange={(preset) => void change(true, preset)} />}>
       {status.movedFrom && <ShortcutMovedNotice from={status.movedFrom} to={status.shortcut} onShown={api.quickSearchNoticeSeen} />}
-    </SettingsRow>
+    </ToggleRow>
   );
 }
 
-const PROVIDER_TEXT: Record<PasskeyProviderState, { description: string; chip?: [StatusKind, string] }> = {
-  on: { description: codeText.windowsOffersYourNuvoriPasskeysIn, chip: ["success", "On"] },
-  off: { description: codeText.turnOnNuvoriUnderPasskeyManagers },
-  notRegistered: { description: codeText.windowsDidnTAcceptNuvoriAs, chip: ["error", codeText.notAvailable] },
-  unsupported: { description: codeText.thisVersionOfWindowsCanT, chip: ["neutral", codeText.notAvailable] },
-  installerBuild: { description: codeText.signingInWithPasskeysOnThis, chip: ["neutral", codeText.storeBuildOnly] },
+/** One short line per state (none when the chip says it); the status chip stays, and (i) holds the rest. */
+const PROVIDER_TEXT: Record<PasskeyProviderState, { description?: string; info: string; chip?: [StatusKind, string] }> = {
+  on: { info: t.passkeysInfo, chip: ["success", t.on] },
+  off: { description: t.passkeysOff, info: t.passkeysInfo },
+  notRegistered: { description: t.passkeysNotRegistered, info: t.passkeysNotRegisteredInfo, chip: ["error", codeText.notAvailable] },
+  unsupported: { description: t.passkeysUnsupported, info: codeText.thisVersionOfWindowsCanT, chip: ["neutral", codeText.notAvailable] },
+  installerBuild: { description: t.passkeysInstallerBuild, info: t.passkeysInstallerBuildInfo, chip: ["neutral", codeText.storeBuildOnly] },
 };
 
 function PasskeyProviderRow({ state }: { state: PasskeyProviderState }) {
@@ -535,13 +652,13 @@ function PasskeyProviderRow({ state }: { state: PasskeyProviderState }) {
       toast.error(failure, codeText.couldnTOpenWindowsSettings);
     }
   };
-  const control = state === "off"
-    ? <Button size="sm" icon={ExternalLink} onClick={() => void open()}>{strings.turnOn}</Button>
-    : text.chip && <StatusChip kind={text.chip[0]} label={text.chip[1]} />;
-  return <SettingsRow icon={KeyRound} title={strings.passkeysInWindows} description={text.description} control={control || undefined} />;
+  const info = { title: strings.passkeysInWindows, text: text.info };
+  // Off: the row opens Windows Settings, where Nuvori is turned on.
+  if (state === "off") return <SettingsRow icon={KeyRound} title={strings.passkeysInWindows} description={text.description} info={info} value={t.off} trailing="external" onClick={() => void open()} />;
+  return <SettingsRow icon={KeyRound} title={strings.passkeysInWindows} description={text.description} info={info} control={text.chip && <StatusChip kind={text.chip[0]} label={text.chip[1]} />} />;
 }
 
-/** Store build only: the MSI or setup EXE build is installed too. */
+/** Store build only: the MSI or setup EXE build is installed too. Its data-loss warning stays in view. */
 function InstallerBuildRow() {
   const toast = useToast();
   const open = async () => {
@@ -552,9 +669,8 @@ function InstallerBuildRow() {
     }
   };
   return (
-    <SettingsRow icon={Package} title={strings.installerBuildAlsoInstalled}
-      description={uninstallText.installerBuildRow}
-      control={<Button size="sm" variant="ghost" icon={ExternalLink} onClick={() => void open()}>{strings.installedApps}</Button>} />
+    <SettingsRow icon={Package} title={strings.installerBuildAlsoInstalled} description={<RowWarning>{t.installerBuildWarning}</RowWarning>}
+      info={{ title: strings.installerBuildAlsoInstalled, text: t.installerBuildInfo }} value={strings.installedApps} trailing="external" onClick={() => void open()} />
   );
 }
 
@@ -586,22 +702,22 @@ function BrowsersList({ reloadKey, onAvailable }: { reloadKey: number; onAvailab
     }
   };
 
+  const families = [{ value: "", label: strings.builtOn }, { value: "chromium", label: strings.builtOnChromium }, { value: "firefox", label: strings.builtOnFirefox }];
+  const offers = browsers.some((browser) => offerExtension(browser));
+  const info = { title: t.browsersInfoTitle, text: <><p>{strings.restartABrowserAfterYouConnect}</p>{offers && <p>{browserExtensionText.opensInDefaultBrowser}</p>}</> };
   return (
-    <div className="browser-list" role="group" aria-label={strings.browsers}>
-      <div className="browser-list-title">{strings.browsers}</div>
+    <SettingsGroup title={t.groupBrowsers} info={info}>
       {browsers.map((browser) => {
         const unknown = browser.family === "unknown";
         const status = !browser.connected ? codeText.notConnected : browser.lastSeen ? `Used ${relativeTime(browser.lastSeen).toLowerCase()}` : codeText.connectedNotUsedYet;
         const off = busy === browser.id;
+        // A browser Nuvori doesn't know yet is connected only once its kind is picked.
         return (
           <SettingsRow key={browser.id} icon={Globe} title={browser.name} description={status}
+            onRowClick={unknown || off ? undefined : () => void change(browser, { connected: !browser.connected })}
             control={<span className="row-inline">
-              {unknown && <select className="input select select-compact" aria-label={codeText.isBuiltOn(browser.name)} value="" disabled={off}
-                onChange={(event) => { if (event.target.value) void change(browser, { family: event.target.value as BrowserFamily }); }}>
-                <option value="">{strings.builtOn}</option>
-                <option value="chromium">{strings.builtOnChromium}</option>
-                <option value="firefox">{strings.builtOnFirefox}</option>
-              </select>}
+              {unknown && <ChoiceSelect label={codeText.isBuiltOn(browser.name)} value="" options={families} disabled={off}
+                onChange={(value) => { if (value) void change(browser, { family: value as BrowserFamily }); }} />}
               <Toggle label={codeText.connect(browser.name)} checked={browser.connected} disabled={off || unknown} onChange={(on) => void change(browser, { connected: on })} />
             </span>}>
             {browser.connected && <div className="browser-ask">
@@ -612,15 +728,17 @@ function BrowsersList({ reloadKey, onAvailable }: { reloadKey: number; onAvailab
           </SettingsRow>
         );
       })}
-      <p className="browser-hint muted">{strings.restartABrowserAfterYouConnect}</p>
-      <GetExtensionNote browsers={browsers} />
-    </div>
+    </SettingsGroup>
   );
 }
 
 const BROWSER_NAMES: Record<string, string> = { chrome: "Chrome", edge: "Edge", brave: "Brave" };
 
-function BrowserSection() {
+/**
+ * Autofill & browser: the extension's connection and sign-in memory, the browsers, `children`
+ * (auto-type), then what helps when filling doesn't work.
+ */
+function BrowserSection({ children }: { children?: ReactNode }) {
   const { snapshot } = useVault();
   const toast = useToast();
   const [connecting, setConnecting] = useState(false);
@@ -649,51 +767,55 @@ function BrowserSection() {
   };
 
   return (
-    <SettingsGroup title={strings.browserExtension} id="settings-browser">
-      <SettingsRow icon={Puzzle} title={strings.connection} description={browser.error ? codeText.statusIsUnavailableInThisVersion : status?.listening ? codeText.nuvoriIsListeningForTheExtension : codeText.nuvoriIsnTListeningForThe2}
-        control={<StatusChip kind={indicator.kind} label={indicator.label} />} />
-      <SettingsRow icon={PlugZap} title={strings.connectBrowsers} description={strings.letsTheNuvoriExtensionReachThis}
-        control={<Button size="sm" busy={connecting} onClick={() => void connect()}>{strings.reconnectAll}</Button>} />
+    <>
+      <SettingsGroup title={t.groupExtension} id="settings-browser">
+        {/* The chip says whether Nuvori listens; a line only when the status can't be read. */}
+        <SettingsRow icon={Puzzle} title={strings.connection} description={browser.error ? codeText.statusIsUnavailableInThisVersion : undefined}
+          control={<StatusChip kind={indicator.kind} label={indicator.label} />} />
+        {!browserListShown && <GetExtensionRow />}
+        <SignInsSettingRow />
+      </SettingsGroup>
       <BrowsersList reloadKey={reloadKey} onAvailable={setBrowserListShown} />
-      {!browserListShown && <GetExtensionRow />}
-      <SignInsSettingRow />
-      {status && (
-        <div className="settings-detail">
-          {!browserListShown && <div className="chip-row" aria-label={strings.registeredBrowsers}>
-            {hosts.map(([key, label]) => <StatusChip key={key} kind={status.hosts[key] ? "success" : "neutral"} label={`${label}${status.hosts[key] ? "" : " · not set up"}`} />)}
-          </div>}
-          <dl className="facts">
-            <div><dt>{strings.lastContact}</dt><dd>{status.lastRequestAt ? relativeTime(status.lastRequestAt) : codeText.never}</dd></div>
-            {status.lastAction && <div><dt>{strings.lastAction}</dt><dd>{status.lastAction}</dd></div>}
-            <div><dt>{strings.requestsSinceUnlock}</dt><dd>{status.requestsSinceUnlock}</dd></div>
-          </dl>
-        </div>
-      )}
-      <details className="settings-detail guide">
-        <summary>{strings.setUpTheExtension}</summary>
-        <ol className="how-list">
-          <InstallExtensionStep />
-          <li>Nuvori connects the browsers when it starts. If a browser above shows <strong>{strings.notSetUp}</strong>, choose <strong>{strings.reconnectAll}</strong>.</li>
-          <li>{strings.restartTheBrowserKeepNuvoriOpen}</li>
-        </ol>
-        <ExtensionDeveloperNote />
-      </details>
-    </SettingsGroup>
+      {children}
+      <SettingsGroup title={t.groupTroubleshooting}>
+        <ActionRow icon={PlugZap} title={t.reconnectTitle} info={{ title: t.reconnectTitle, text: strings.letsTheNuvoriExtensionReachThis }}
+          busy={connecting} onClick={() => void connect()} />
+        {status && (
+          <div className="settings-detail">
+            {!browserListShown && <div className="chip-row" aria-label={strings.registeredBrowsers}>
+              {hosts.map(([key, label]) => <StatusChip key={key} kind={status.hosts[key] ? "success" : "neutral"} label={`${label}${status.hosts[key] ? "" : " · not set up"}`} />)}
+            </div>}
+            <dl className="facts">
+              <div><dt>{strings.lastContact}</dt><dd>{status.lastRequestAt ? relativeTime(status.lastRequestAt) : codeText.never}</dd></div>
+              {status.lastAction && <div><dt>{strings.lastAction}</dt><dd>{status.lastAction}</dd></div>}
+              <div><dt>{strings.requestsSinceUnlock}</dt><dd>{status.requestsSinceUnlock}</dd></div>
+            </dl>
+          </div>
+        )}
+        <details className="settings-detail guide">
+          <summary>{strings.setUpTheExtension}</summary>
+          <ol className="how-list">
+            <InstallExtensionStep />
+            <li>Nuvori connects the browsers when it starts. If a browser above shows <strong>{strings.notSetUp}</strong>, choose <strong>{t.reconnectTitle}</strong>.</li>
+            <li>{strings.restartTheBrowserKeepNuvoriOpen}</li>
+          </ol>
+          <ExtensionDeveloperNote />
+        </details>
+      </SettingsGroup>
+    </>
   );
 }
 
-export function DangerZone({ resetOnly, stopOnly }: { resetOnly?: boolean; stopOnly?: boolean } = {}) {
-  const { snapshot, setSnapshot } = useVault();
+/** Deletes this PC's vault after the master password and typing RESET. Last on General, in red. */
+function ResetVaultRow() {
+  const { setSnapshot } = useVault();
   const router = useRouter();
   const toast = useToast();
-  const confirm = useConfirm();
   const [busy, setBusy] = useState(false);
   const [resetOpen, setResetOpen] = useState(false);
   const [password, setPassword] = useState("");
   const [typed, setTyped] = useState("");
   const [error, setError] = useState("");
-  const membership = useMembership();
-  const leave = useLeaveGroup(membership.data?.managerName);
 
   const closeReset = () => { setResetOpen(false); setPassword(""); setTyped(""); setError(""); };
 
@@ -717,11 +839,8 @@ export function DangerZone({ resetOnly, stopOnly }: { resetOnly?: boolean; stopO
   };
 
   return (
-    <SettingsGroup title={strings.dangerZone} id={stopOnly ? undefined : "settings-danger"}>
-      {snapshot.enrolled && !resetOnly && <SettingsRow icon={Unplug} title={strings.leaveGroup} description={strings.stopSyncingKeepThisPcS} danger control={<Button size="sm" variant="ghost" className="btn-danger-text" onClick={() => void leave.run(() => membership.reload())} busy={leave.busy}>{strings.leaveGroup}</Button>} />}
-      {!snapshot.enrolled && !resetOnly && membership.data?.pendingLeave && <SettingsRow icon={Unplug} title={strings.leftTheSyncGroup} description={strings.yourPhoneIsToldTheNext} control={<PendingLeaveChip membership={membership.data} />} />}
-      {!stopOnly && <SettingsRow icon={RotateCcw} title={strings.resetThisPcSVault} description={strings.deleteThisPcSVaultItems} danger
-        control={<Button size="sm" variant="danger" onClick={() => setResetOpen(true)}>{strings.reset}</Button>} />}
+    <>
+      <DangerRow icon={RotateCcw} title={strings.resetThisPcSVault} description={t.resetVaultRow} onClick={() => setResetOpen(true)} />
       <Dialog open={resetOpen} onClose={closeReset} title={strings.resetThisPcSVault2} locked={busy} size="sm"
         description={strings.thisCanTBeUndoneOn}
         footer={<>
@@ -734,6 +853,24 @@ export function DangerZone({ resetOnly, stopOnly }: { resetOnly?: boolean; stopO
           <TextField label={strings.typeResetToConfirm} value={typed} onValue={setTyped} autoComplete="off" spellCheck={false} disabled={busy} />
         </form>
       </Dialog>
+    </>
+  );
+}
+
+/**
+ * The Danger zone. The Devices & sync page shows it with `stopOnly` (leave the sync group);
+ * without it, it also holds Reset this PC's vault, which Settings shows under General > Reset.
+ */
+export function DangerZone({ resetOnly, stopOnly }: { resetOnly?: boolean; stopOnly?: boolean } = {}) {
+  const { snapshot } = useVault();
+  const membership = useMembership();
+  const leave = useLeaveGroup(membership.data?.managerName);
+
+  return (
+    <SettingsGroup title={strings.dangerZone} id={stopOnly ? undefined : "settings-danger"}>
+      {snapshot.enrolled && !resetOnly && <SettingsRow icon={Unplug} title={strings.leaveGroup} description={strings.stopSyncingKeepThisPcS} danger control={<Button size="sm" variant="ghost" className="btn-danger-text" onClick={() => void leave.run(() => membership.reload())} busy={leave.busy}>{strings.leaveGroup}</Button>} />}
+      {!snapshot.enrolled && !resetOnly && membership.data?.pendingLeave && <SettingsRow icon={Unplug} title={strings.leftTheSyncGroup} description={strings.yourPhoneIsToldTheNext} control={<PendingLeaveChip membership={membership.data} />} />}
+      {!stopOnly && <ResetVaultRow />}
       {leave.dialog}
     </SettingsGroup>
   );

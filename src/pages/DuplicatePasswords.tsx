@@ -3,7 +3,8 @@ import { Copy } from "lucide-react";
 import { Button } from "../components/Button";
 import { Checkbox } from "../components/Field";
 import { Dialog } from "../components/Dialog";
-import { Card, SettingsGroup, SettingsRow } from "../components/Display";
+import { Card } from "../components/Display";
+import { ActionRow } from "../components/SettingsKit";
 import { useConfirm } from "../app/confirm";
 import { useToast } from "../app/toast";
 import { useVault } from "../app/vault";
@@ -11,14 +12,15 @@ import { api, type DuplicateSet, type VaultEntry } from "../lib/api";
 import { entrySubtitle } from "../lib/entries";
 import { plural, relativeTime } from "../lib/format";
 import { codeText, strings } from "../strings";
+import { settingsPagesText as pagesText } from "../text/settings-pages";
 
 /**
- * Settings: find logins saved twice over and delete the copies the person picks, as on Android
- * ("Exact duplicate passwords"). The vault decides what counts as a copy and checks the picked
+ * Settings > Password tools > Find duplicate logins: find logins saved twice over and delete the
+ * copies the person picks, as on Android ("Exact duplicate passwords", which finds whole logins). The vault decides what counts as a copy and checks the picked
  * IDs again before it deletes anything, so a review left open while the vault changed deletes
  * nothing. Each copy goes to Recently deleted, as any deleted item does.
  */
-export function DuplicatePasswordsSection() {
+export function DuplicateLoginsRow() {
   const { entries, refresh } = useVault();
   const toast = useToast();
   const confirm = useConfirm();
@@ -75,10 +77,8 @@ export function DuplicatePasswordsSection() {
 
   return (
     <>
-      <SettingsGroup title={strings.exactDuplicatePasswords} id="settings-duplicates">
-        <SettingsRow icon={Copy} title={strings.checkForDuplicates} description={strings.findLoginsWhoseSavedFields}
-          control={<Button size="sm" busy={busy && sets === null} onClick={() => void check()}>{strings.check}</Button>} />
-      </SettingsGroup>
+      <ActionRow icon={Copy} title={pagesText.duplicatesTitle} description={pagesText.duplicatesRow} id="settings-duplicates"
+        info={{ title: pagesText.duplicatesTitle, text: pagesText.duplicatesInfo }} busy={busy && sets === null} onClick={() => void check()} />
 
       <Dialog open={sets !== null} onClose={close} title={strings.reviewExactDuplicates} size="md" locked={busy}
         description={`Found ${plural(removable.length, "removable copy", "removable copies")} in ${plural((sets ?? []).length, "set")}. ${strings.nothingIsSelectedUntilYou}`}

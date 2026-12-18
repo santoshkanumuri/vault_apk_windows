@@ -14,6 +14,7 @@ import { restoreText, strings } from "../strings";
 import { recoveryKitApi as kitApi } from "../lib/recoveryKitApi";
 import { recoveryKitText as kitText } from "../text/recovery-kit";
 import { AddRestoredKitDialog, KitKeyField, kitReady, useKitScreenProtection } from "./RecoveryKit";
+import { settingsPagesText } from "../text/settings-pages";
 
 /**
  * Restore from backup (backup_restore.rs), as Nuvori for Android restores: choose a .pvault file,
@@ -136,7 +137,7 @@ export function RestoreBackupRow() {
   const working = busy !== "";
   return (
     <>
-      <SettingsRow icon={FolderInput} title={strings.restoreFromBackup} description={strings.replaceThisVaultWithAPvault} onClick={() => void choose()} />
+      <SettingsRow icon={FolderInput} title={strings.restoreFromBackup} description={settingsPagesText.restoreRow} trailing="none" onClick={() => void choose()} />
       <Dialog open={fileName !== null} onClose={close} locked={working} size="md"
         title={review ? strings.replaceThisVaultWithTheBackup : strings.restoreFromBackup}
         description={fileName}

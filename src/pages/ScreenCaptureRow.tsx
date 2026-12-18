@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
 import { ScreenShareOff } from "lucide-react";
-import { SettingsRow } from "../components/Display";
-import { Toggle } from "../components/Field";
+import { RowWarning, ToggleRow } from "../components/SettingsKit";
 import { useConfirm } from "../app/confirm";
 import { useToast } from "../app/toast";
 import { call } from "../lib/api";
 import { screenCaptureText as text } from "../text/screen-capture";
+import { settingsPagesText as pagesText } from "../text/settings-pages";
 
 /** `allowed`: capture is allowed now. `thisRunOnly`: only because of the start-up switch (screen_capture.rs). */
 type ScreenCaptureStatus = { allowed: boolean; thisRunOnly?: boolean };
@@ -41,8 +41,11 @@ export function ScreenCaptureRow() {
     }
   };
 
+  // Hidden is the default and needs no line; allowed keeps its warning in view.
+  const description = status.thisRunOnly ? <RowWarning>{pagesText.screenshotsThisRun}</RowWarning>
+    : status.allowed ? <RowWarning>{pagesText.screenshotsAllowed}</RowWarning> : undefined;
   return (
-    <SettingsRow icon={ScreenShareOff} title={text.title} description={status.thisRunOnly ? text.thisRunOnly : status.allowed ? text.allowed : text.hidden}
-      control={<Toggle label={text.title} checked={status.allowed} disabled={busy} onChange={(value) => void change(value)} />} />
+    <ToggleRow icon={ScreenShareOff} title={text.title} description={description} info={{ title: text.title, text: pagesText.screenshotsInfo }}
+      checked={status.allowed} disabled={busy} onChange={(value) => void change(value)} />
   );
 }

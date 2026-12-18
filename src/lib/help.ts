@@ -25,7 +25,12 @@ export const helpText = {
 } as const;
 
 const SYNC: Route = { page: "sync" };
-const SECURITY: Route = { page: "settings", section: "security" };
+/** Settings pages (lib/settingsSections.ts). */
+const LOCK: Route = { page: "settings", section: "lock" };
+const KIT: Route = { page: "settings", section: "kit" };
+const AUTOFILL: Route = { page: "settings", section: "autofill" };
+const PASSKEYS: Route = { page: "settings", section: "passkeys" };
+const GENERAL: Route = { page: "settings", section: "general" };
 
 export const helpTopics: HelpTopic[] = [
   {
@@ -57,22 +62,22 @@ export const helpTopics: HelpTopic[] = [
     section: "Finding and filling",
     question: "How do I find an item quickly?",
     answer:
-      "Press Ctrl+K inside Nuvori to search every item and note by name, website, username or card digits. To reach the same search from any other app, turn on the quick search shortcut in Settings under Security and pick the key combination you want. A locked vault asks for your password first.",
-    go: { label: "Open Security settings", route: SECURITY },
+      "Press Ctrl+K inside Nuvori to search every item and note by name, website, username or card digits. To reach the same search from any other app, turn on the quick search shortcut in Settings under General and pick the key combination you want. A locked vault asks for your password first.",
+    go: { label: "Open General settings", route: GENERAL },
   },
   {
     section: "Finding and filling",
     question: "How do I fill a login in my browser?",
     answer:
-      "Install the Nuvori Password Fill extension, then open Settings and choose Reconnect all under Browser extension. Restart the browser afterwards and keep Nuvori open and unlocked. The extension never sees your master password or the whole vault: it receives one login at a time, and only after you pick it.",
-    go: { label: "Open extension settings", route: { page: "settings", section: "browser" } },
+      "Install the Nuvori Password Fill extension, then open Settings, choose Autofill & browser, and choose Reconnect all browsers. Restart the browser afterwards and keep Nuvori open and unlocked. The extension never sees your master password or the whole vault: it receives one login at a time, and only after you pick it.",
+    go: { label: "Open extension settings", route: AUTOFILL },
   },
   {
     section: "Finding and filling",
     question: "Can Nuvori fill a login in a desktop app?",
     answer:
-      "Yes, with auto-type. Turn it on in Settings under Security and choose a shortcut. Put the cursor in the app's sign-in box, press that shortcut, and pick a login: Nuvori types it into that window only. Turn on Press Enter after typing if you want it to sign in straight away.",
-    go: { label: "Open Security settings", route: SECURITY },
+      "Yes, with auto-type. Turn it on in Settings under Autofill & browser and choose a shortcut. Put the cursor in the app's sign-in box, press that shortcut, and pick a login: Nuvori types it into that window only. Turn on Press Enter after typing if you want it to sign in straight away.",
+    go: { label: "Open autofill settings", route: AUTOFILL },
   },
   {
     section: "Finding and filling",
@@ -91,60 +96,60 @@ export const helpTopics: HelpTopic[] = [
   {
     section: "Locking and unlocking",
     question: "How do I lock Nuvori right now?",
-    answer: "Press Ctrl+L, or choose Lock vault on the More page. Locking clears the vault from this PC's memory; nothing is lost.",
+    answer: "Press Ctrl+L, or choose Lock vault at the bottom of the sidebar, or on the More page in a narrow window. Locking clears the vault from this PC's memory; nothing is lost.",
   },
   {
     section: "Locking and unlocking",
     question: "Can I unlock with my PIN, face or fingerprint?",
     answer:
-      "Yes, if Windows Hello is set up in Windows Settings. Turn on Windows Hello in Settings under Security and confirm your master password once. After that the unlock screen offers Hello, and your master password still works and is still needed whenever Windows can't check it's you. Nuvori asks for your master password again after the time set in Settings, 1 day unless you change it. Nuvori never stores the password: Windows Hello releases the vault's key only after your PIN, face or fingerprint, and only on this Windows account.",
-    go: { label: "Open Security settings", route: SECURITY },
+      "Yes, if Windows Hello is set up in Windows Settings. Turn on Windows Hello in Settings under Lock & unlock and confirm your master password once. After that the unlock screen offers Hello, and your master password still works and is still needed whenever Windows can't check it's you. Nuvori asks for your master password again after the time set under Ask for the master password, 1 day unless you change it. Nuvori never stores the password: Windows Hello releases the vault's key only after your PIN, face or fingerprint, and only on this Windows account.",
+    go: { label: "Open Lock & unlock", route: LOCK },
   },
   {
     section: "Locking and unlocking",
     question: "When does Nuvori lock itself?",
     answer:
       "After the time you choose for auto-lock, from 1 minute to 8 hours, measured from your last mouse or keyboard activity, and also whenever Windows locks or the PC goes to sleep. Choose When Windows locks to lock only then. Choose Never to leave it unlocked, also when Windows locks or sleeps, until you lock it yourself, quit Nuvori or restart the PC. Closing the window doesn't lock it: Nuvori keeps running in the tray, and opens again on the page you left.",
-    go: { label: "Open Security settings", route: SECURITY },
+    go: { label: "Open Lock & unlock", route: LOCK },
   },
   {
     section: "Locking and unlocking",
     question: "Can a screenshot or screen share show my passwords?",
     answer:
-      "Not by default. Nuvori's windows show as blank in screenshots, screen recordings, screen sharing in apps like Teams or Zoom, and Windows Recall, so a revealed password or card stays off them. The browser extension's popup is part of your browser, so it isn't hidden. To take a screenshot for yourself or let someone help you remotely, turn on Allow screenshots of Nuvori in Settings under Security, and turn it off again when you're done. If you reach this PC only through a remote-access app that shows Nuvori blank, quit Nuvori from the tray and start nuvori.exe again with --allow-screencapture after it: capture is allowed until Nuvori closes, and nothing is saved. This works in the installer build, not the Microsoft Store build. Someone looking at your screen, or a camera pointed at it, can still see what you show.",
-    go: { label: "Open Security settings", route: SECURITY },
+      "Not by default. Nuvori's windows show as blank in screenshots, screen recordings, screen sharing in apps like Teams or Zoom, and Windows Recall, so a revealed password or card stays off them. The browser extension's popup is part of your browser, so it isn't hidden. To take a screenshot for yourself or let someone help you remotely, turn on Allow screenshots of Nuvori in Settings under Lock & unlock, and turn it off again when you're done. If you reach this PC only through a remote-access app that shows Nuvori blank, quit Nuvori from the tray and start nuvori.exe again with --allow-screencapture after it: capture is allowed until Nuvori closes, and nothing is saved. This works in the installer build, not the Microsoft Store build. Someone looking at your screen, or a camera pointed at it, can still see what you show.",
+    go: { label: "Open Lock & unlock", route: LOCK },
   },
   {
     section: "Locking and unlocking",
     question: "Does a copied password stay on the clipboard?",
     answer:
-      "Only as long as you allow. Clear copied secrets in Settings under Security clears a copied password, code or card number after the seconds you choose, while Nuvori is open. With it off, what you copied stays until you copy something else.",
-    go: { label: "Open Security settings", route: SECURITY },
+      "Only as long as you allow. Clear copied secrets in Settings under Lock & unlock clears a copied password, code or card number after the seconds you choose, while Nuvori is open. With it off, what you copied stays until you copy something else.",
+    go: { label: "Open Lock & unlock", route: LOCK },
   },
   {
     section: "Locking and unlocking",
     question: "I forgot my master password. What now?",
     answer:
-      "Nuvori can't recover it: the vault's key comes from that password and nobody else holds it. You may still be able to set a new one: if Windows Hello is on, it unlocks this PC without the password until Nuvori asks for it again, 1 day after you last typed it unless you changed that in Settings. If this PC isn't paired, choose Forgot the password or starting over? on the unlock screen, then Unlock with Windows Hello, and set a new master password. If it's already unlocked, open Change master password under Security in Settings and choose Don't remember it? there. If this PC is paired, your devices share one master password and only your managing phone or tablet can set a new one: choose Forgot it? on its lock screen while fingerprint or face unlock still works there. Unlock this PC with Windows Hello while it still can, and it asks for the new password at the next sync. A backup opens only with the master password it was made with. If none of this works, choose Forgot the password or starting over? on the unlock screen, then Start fresh on this PC and type RESET. That deletes this PC's vault without its password, and items that are only on this PC are lost. Pairing again asks for your phone's master password.",
-    go: { label: "Open Security settings", route: SECURITY },
+      "Nuvori can't recover it: the vault's key comes from that password and nobody else holds it. You may still be able to set a new one: if Windows Hello is on, it unlocks this PC without the password until Nuvori asks for it again, 1 day after you last typed it unless you changed that in Settings. If this PC isn't paired, choose Forgot the password or starting over? on the unlock screen, then Unlock with Windows Hello, and set a new master password. If it's already unlocked, open Change master password under Lock & unlock in Settings and choose Don't remember it? there. If this PC is paired, your devices share one master password and only your managing phone or tablet can set a new one: choose Forgot it? on its lock screen while fingerprint or face unlock still works there. Unlock this PC with Windows Hello while it still can, and it asks for the new password at the next sync. A backup opens only with the master password it was made with. If none of this works, choose Forgot the password or starting over? on the unlock screen, then Start fresh on this PC and type RESET. That deletes this PC's vault without its password, and items that are only on this PC are lost. Pairing again asks for your phone's master password.",
+    go: { label: "Open Lock & unlock", route: LOCK },
   },
-  { section: kit.section, question: kit.whatQuestion, answer: kit.whatAnswer, go: { label: kit.goLabel, route: SECURITY } },
+  { section: kit.section, question: kit.whatQuestion, answer: kit.whatAnswer, go: { label: "Open Recovery Kit", route: KIT } },
   { section: kit.section, question: kit.forgotQuestion, answer: kit.forgotAnswer },
   { section: kit.section, question: kit.backupQuestion, answer: kit.backupAnswer, go: { label: kit.backupsLabel, route: { page: "backups" } } },
-  { section: kit.section, question: kit.phishingQuestion, answer: kit.phishingAnswer, go: { label: kit.goLabel, route: SECURITY } },
+  { section: kit.section, question: kit.phishingQuestion, answer: kit.phishingAnswer, go: { label: "Open Recovery Kit", route: KIT } },
   {
     section: "Passkeys",
     question: "How do I sign in with a passkey saved in Nuvori?",
     answer:
-      "On Windows 11, open Settings in Nuvori and look at Passkeys in Windows under Security. If it offers to turn on, choose it: Windows asks once, under Passkey managers. After that, pick Nuvori when a site asks for a passkey. This needs the Microsoft Store build; your passkeys still sync either way.",
-    go: { label: "Open Security settings", route: SECURITY },
+      "On Windows 11, open Settings in Nuvori, choose Passkeys and look at Passkeys in Windows. If it offers to turn on, choose it: Windows asks once, under Passkey managers. After that, pick Nuvori when a site asks for a passkey. This needs the Microsoft Store build; your passkeys still sync either way.",
+    go: { label: "Open passkey settings", route: PASSKEYS },
   },
   {
     section: "Passkeys",
     question: "Why wasn't Nuvori offered for a passkey?",
     answer:
-      "Windows decides which managers a site's prompt shows. Check Passkeys in Windows under Security: it says whether Windows accepted Nuvori, whether this Windows version supports passkey managers at all, and whether this is the Store build. A locked vault, or a site with no passkey saved on this PC, also leaves Nuvori with nothing to offer.",
-    go: { label: "Open Security settings", route: SECURITY },
+      "Windows decides which managers a site's prompt shows. Check Passkeys in Windows in Settings under Passkeys: it says whether Windows accepted Nuvori, whether this Windows version supports passkey managers at all, and whether this is the Store build. A locked vault, or a site with no passkey saved on this PC, also leaves Nuvori with nothing to offer.",
+    go: { label: "Open passkey settings", route: PASSKEYS },
   },
   {
     section: "Sync with your phone",
@@ -164,7 +169,7 @@ export const helpTopics: HelpTopic[] = [
     section: "Sync with your phone",
     question: "What's the difference between Google Drive sync and Google Drive backup?",
     answer:
-      "Sync carries each change between paired devices through your Drive when they aren't on the same Wi-Fi, so it only helps while another device still has your vault. Backup saves a whole encrypted copy of this PC's vault in your Drive on the schedule you choose, paired or not. It runs while this PC is unlocked, and a missed one runs at the next unlock. Open Settings and choose Google Drive backup under Your data to turn it on. A backup opens only with the master password it was made with, and the Backups page shows which one. Nuvori for Android restores it: when you set up Nuvori on a phone, choose Restore a backup and sign in to the same Google account.",
+      "Sync carries each change between paired devices through your Drive when they aren't on the same Wi-Fi, so it only helps while another device still has your vault. Backup saves a whole encrypted copy of this PC's vault in your Drive on the schedule you choose, paired or not. It runs while this PC is unlocked, and a missed one runs at the next unlock. Open Settings, choose Backup & restore, then Google Drive backup to turn it on. A backup opens only with the master password it was made with, and the Backups page shows which one. Nuvori for Android restores it: when you set up Nuvori on a phone, choose Restore a backup and sign in to the same Google account.",
     go: { label: "Open Backups", route: { page: "backups" } },
   },
   {
@@ -206,8 +211,8 @@ export const helpTopics: HelpTopic[] = [
     section: "Sync with your phone",
     question: "How do I stop syncing this PC?",
     answer:
-      "Open Settings and choose Leave group under Danger zone. You can keep this PC's items or start with an empty vault. Your phone is told the next time the devices reach each other, and your other devices are not touched. If your phone is lost, choose Mark as lost on the Devices & sync page instead: items a PC keeps after leaving are added as new copies if it pairs again.",
-    go: { label: "Open Danger zone", route: { page: "settings", section: "danger" } },
+      "Open Devices & sync and choose Leave group under Danger zone. You can keep this PC's items or start with an empty vault. Your phone is told the next time the devices reach each other, and your other devices are not touched. If your phone is lost, choose Mark as lost on the Devices & sync page instead: items a PC keeps after leaving are added as new copies if it pairs again.",
+    go: { label: "Open Devices & sync", route: SYNC },
   },
   {
     section: "Your items",
@@ -220,29 +225,29 @@ export const helpTopics: HelpTopic[] = [
     section: "Your items",
     question: "How do I back up my vault and restore it?",
     answer:
-      "Open Settings and choose Export encrypted backup under Your data. The .pvault file opens with your master password at the time, on this PC or in Nuvori for Android. To bring one back, choose Restore from backup. It shows what the backup holds and offers to save this vault first, then replaces everything in this vault once you confirm with your master password. A paired PC leaves its sync group first, so the old items can't sync back.",
-    go: { label: "Open Your data settings", route: { page: "settings", section: "data" } },
+      "Open Settings, choose Backup & restore, then Export encrypted backup. The .pvault file opens with your master password at the time, on this PC or in Nuvori for Android. To bring one back, choose Restore from backup. It shows what the backup holds and offers to save this vault first, then replaces everything in this vault once you confirm with your master password. A paired PC leaves its sync group first, so the old items can't sync back.",
+    go: { label: "Open Backup & restore", route: { page: "settings", section: "backup" } },
   },
   {
     section: "Your items",
     question: "Can I bring in logins from another password manager?",
     answer:
-      "Open Settings and choose Import from KeePass under Your data. It reads a KeePassXC or KeePass database (.kdbx) and brings in logins, codes and notes. You see what it found before anything is saved.",
-    go: { label: "Open Your data settings", route: { page: "settings", section: "data" } },
+      "Open Settings, choose Import, then Import from KeePass. It reads a KeePassXC or KeePass database (.kdbx) and brings in logins, codes and notes. You see what it found before anything is saved. Import passwords there reads a browser's or another manager's CSV export.",
+    go: { label: "Open Import", route: { page: "settings", section: "import" } },
   },
   {
     section: "Your items",
     question: "Why do some items show a logo and others a letter?",
     answer:
-      "Logos for popular sites are built in. For anything else, the browser extension adds a site's icon the first time you sign in there, fetched from that site without cookies, and sync shares it with your other devices. Turn Website icons off in Settings to show first letters only.",
-    go: { label: "Open App settings", route: { page: "settings", section: "appearance" } },
+      "Logos for popular sites are built in. For anything else, the browser extension adds a site's icon the first time you sign in there, fetched from that site without cookies, and sync shares it with your other devices. Turn Website icons off in Settings under Appearance to show first letters only.",
+    go: { label: "Open Appearance", route: { page: "settings", section: "appearance" } },
   },
   {
     section: "This PC",
     question: "Can I change the theme and colors?",
     answer:
-      "Open Settings under App. The theme follows Windows unless you pick light or dark yourself, and you can choose an accent and a background. Colors are saved on this PC and reach your other devices after each has synced once.",
-    go: { label: "Open App settings", route: { page: "settings", section: "appearance" } },
+      "Open Settings and choose Appearance. The theme follows Windows unless you pick light or dark yourself, and you can choose an accent and a background. Colors are saved on this PC and reach your other devices after each has synced once.",
+    go: { label: "Open Appearance", route: { page: "settings", section: "appearance" } },
   },
   {
     section: "This PC",
@@ -262,8 +267,8 @@ export const helpTopics: HelpTopic[] = [
     section: "This PC",
     question: "How do I remove Nuvori's vault from this PC?",
     answer:
-      "Open Settings and choose Reset under Danger zone, then confirm with your master password. That deletes this PC's vault, items, photos and device identity. Your other devices keep their copies, and you can pair this PC again afterwards.",
-    go: { label: "Open Danger zone", route: { page: "settings", section: "danger" } },
+      "Open Settings, choose General, then Reset this PC's vault, and confirm with your master password. That deletes this PC's vault, items, photos and device identity. Your other devices keep their copies, and you can pair this PC again afterwards.",
+    go: { label: "Open General settings", route: { page: "settings", section: "danger" } },
   },
 ];
 

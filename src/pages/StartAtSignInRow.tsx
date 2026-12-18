@@ -1,12 +1,21 @@
 import { useEffect, useState } from "react";
 import { ExternalLink, Power } from "lucide-react";
 import { Button } from "../components/Button";
-import { SettingsRow } from "../components/Display";
-import { Toggle } from "../components/Field";
+import { ToggleRow } from "../components/SettingsKit";
 import { useToast } from "../app/toast";
 import { call } from "../lib/api";
 import { startAtSignInView, type StartAtSignInStatus } from "../lib/startAtSignIn";
 import { startAtSignInText as text } from "../text/start-at-sign-in";
+import { settingsPagesText as pagesText } from "../text/settings-pages";
+
+/** One short line; the reasons Windows or an organization decide stay in view. */
+const LINES: Record<StartAtSignInStatus["state"], string> = {
+  off: pagesText.startAtSignIn,
+  on: pagesText.startAtSignIn,
+  disabledByUser: pagesText.startAtSignInDisabledByUser,
+  disabledByPolicy: text.disabledByPolicy,
+  enabledByPolicy: pagesText.startAtSignInEnabledByPolicy,
+};
 
 const startAtSignInStatus = () => call<StartAtSignInStatus>("start_at_sign_in_status");
 const setStartAtSignIn = (enabled: boolean) => call<StartAtSignInStatus>("set_start_at_sign_in", { enabled });
@@ -47,10 +56,8 @@ export function StartAtSignInRow() {
   };
 
   return (
-    <SettingsRow icon={Power} title={text.title} description={text[status.state]}
-      control={<span className="row-inline">
-        {view.startupApps && <Button size="sm" variant="ghost" icon={ExternalLink} onClick={() => void openStartupApps()}>{text.startupApps}</Button>}
-        <Toggle label={text.title} checked={view.checked} disabled={busy || !view.canChange} onChange={(value) => void change(value)} />
-      </span>} />
+    <ToggleRow icon={Power} title={text.title} description={LINES[status.state] ?? text[status.state]} info={{ title: text.title, text: pagesText.startAtSignInInfo }}
+      checked={view.checked} disabled={busy || !view.canChange} onChange={(value) => void change(value)}
+      extra={view.startupApps && <Button size="sm" variant="ghost" icon={ExternalLink} onClick={() => void openStartupApps()}>{text.startupApps}</Button>} />
   );
 }

@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
-import { Check, KeyRound, LifeBuoy, Printer, Trash2 } from "lucide-react";
+import { Check, KeyRound, LifeBuoy, Plus, Printer, Trash2 } from "lucide-react";
 import { Button } from "../components/Button";
-import { SettingsRow } from "../components/Display";
+import { SettingsGroup, SettingsRow } from "../components/Display";
+import { ActionRow, DangerRow } from "../components/SettingsKit";
 import { Dialog } from "../components/Dialog";
 import { PasswordField, TextField } from "../components/Field";
 import { StatusBanner } from "../components/Status";
@@ -16,6 +17,7 @@ import { kitDate, kitGroups, kitProblem, readKitField, spelled, type KitProblem 
 import { recoveryKitApi as kitApi, type KitStatus, type NewKit } from "../lib/recoveryKitApi";
 import { strings } from "../strings";
 import { recoveryKitText as text } from "../text/recovery-kit";
+import { settingsPagesText as pagesText } from "../text/settings-pages";
 import "./RecoveryKit.css";
 
 /**
@@ -25,10 +27,9 @@ import "./RecoveryKit.css";
  * nothing. While a key or a kit field is on screen, every window is hidden from screen capture.
  */
 
-/** Settings section that scrolls to the kit and opens "Make a new kit" once (after a kit unlock). */
+/** Settings section that opens the kit's page and "Make a new kit" once (after a kit unlock); lib/settingsSections.ts. */
 export const RECOVERY_KIT_SECTION = "recovery-kit";
-/** The one-time cards (spec 7.1): once at setup, here, and once when Drive backup is turned on. */
-const SETUP_CARD = "recoveryKitSetup";
+/** The one-time card (spec 7.1) when Drive backup is turned on. */
 const DRIVE_CARD = "recoveryKitDrive";
 
 /** Hides every window from screen capture while `on` (spec 7.3), whatever Settings allows. */
@@ -345,11 +346,25 @@ function AddKitDialog({ open, replacing, onClose, onDone }: { open: boolean; rep
 
 type Open = "" | "make" | "check" | "remove" | "add";
 
-/** The Security row. `request` opens "Make a new kit" once (after a kit unlock set a new password). */
-export function RecoveryKitRow({ request = false }: { request?: boolean }) {
+/** This PC's kit, for the Settings list's row: null while checking, or when Nuvori can't tell. */
+export function useKitStatus(): KitStatus | null {
+  const [status, setStatus] = useState<KitStatus | null>(null);
+  useEffect(() => {
+    let live = true;
+    kitApi.status().then((next) => { if (live) setStatus(next); }).catch(() => {});
+    return () => { live = false; };
+  }, []);
+  return status;
+}
+
+/**
+ * Settings > Recovery Kit: the kit's state, with Make a kit as the page's one main action while
+ * there is none; then Check, Make a new kit or Add a kit you have; Remove last, in red. `request`
+ * opens "Make a new kit" once (after a kit unlock set a new password).
+ */
+export function RecoveryKitRows({ request = false }: { request?: boolean }) {
   const [status, setStatus] = useState<KitStatus | null>(null);
   const [open, setOpen] = useState<Open>("");
-  const [cardDismissed, setCardDismissed] = useState(() => readDismissed().includes(SETUP_CARD));
   const [handled, setHandled] = useRouteState("recoveryKitHandled", false);
   useEffect(() => { kitApi.status().then(setStatus).catch(() => setStatus(null)); }, []);
   useEffect(() => {
@@ -359,35 +374,23 @@ export function RecoveryKitRow({ request = false }: { request?: boolean }) {
   }, [request, handled, setHandled, status]);
 
   const done = (next: KitStatus) => { setStatus(next); setOpen(""); };
-  const dismissCard = () => { dismissHint(SETUP_CARD); setCardDismissed(true); };
   const on = status?.state === "on";
+  const none = status?.state === "none";
   const description = !status ? text.rowChecking
-    : status.state === "on" ? text.rowOn(status.kitId, kitDate(status.createdAt))
-    : status.state === "unsupported" ? text.rowNewer : text.rowOff;
-  const control = !status || status.state === "unsupported" ? undefined
-    : on ? <Button size="sm" icon={Check} onClick={() => setOpen("check")}>{text.check}</Button>
-    : <Button size="sm" icon={LifeBuoy} onClick={() => setOpen("make")}>{text.make}</Button>;
+    : status.state === "on" ? pagesText.kitOn(status.kitId, kitDate(status.createdAt))
+    : status.state === "unsupported" ? text.rowNewer : pagesText.kitOff;
 
   return (
     <>
-      <SettingsRow icon={KeyRound} title={text.title} description={description} control={control} id={`settings-${RECOVERY_KIT_SECTION}`}>
-        {status && status.state !== "unsupported" && (
-          <div className="settings-detail kit-links">
-            {on ? <>
-              <button type="button" className="link-button" onClick={() => setOpen("make")}>{text.makeNew}</button>
-              <button type="button" className="link-button" onClick={() => setOpen("remove")}>{text.remove}</button>
-            </> : <button type="button" className="link-button" onClick={() => setOpen("add")}>{text.addExisting}</button>}
-          </div>
-        )}
-        {status?.state === "none" && !cardDismissed && (
-          <div className="settings-detail">
-            <StatusBanner kind="info" title={text.setupCardTitle} action={<>
-              <Button size="sm" variant="ghost" onClick={dismissCard}>{text.notNow}</Button>
-              <Button size="sm" variant="primary" onClick={() => { dismissCard(); setOpen("make"); }}>{text.make}</Button>
-            </>}>{text.setupCardBody}</StatusBanner>
-          </div>
-        )}
-      </SettingsRow>
+      <SettingsGroup>
+        <SettingsRow icon={KeyRound} title={text.title} description={description} id={`settings-${RECOVERY_KIT_SECTION}`}
+          info={{ title: text.title, text: pagesText.kitInfo }}
+          control={none ? <Button size="sm" variant="primary" icon={LifeBuoy} onClick={() => setOpen("make")}>{text.make}</Button> : undefined} />
+        {on && <ActionRow icon={Check} title={pagesText.kitCheck} onClick={() => setOpen("check")} />}
+        {on && <ActionRow icon={LifeBuoy} title={text.makeNew} onClick={() => setOpen("make")} />}
+        {none && <ActionRow icon={Plus} title={text.addExisting} onClick={() => setOpen("add")} />}
+        {on && <DangerRow icon={Trash2} title={pagesText.kitRemove} onClick={() => setOpen("remove")} />}
+      </SettingsGroup>
       <MakeKitDialog open={open === "make"} replacing={on ? status.kitId : ""} onClose={() => setOpen("")} onDone={done} />
       <CheckKitDialog open={open === "check"} onClose={() => setOpen("")} />
       <RemoveKitDialog open={open === "remove"} onClose={() => setOpen("")} onDone={done} />

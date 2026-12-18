@@ -40,6 +40,7 @@ import { cx } from "../lib/format";
 import { useLock } from "./hooks";
 import { saveLastScreen } from "../lib/lastScreen";
 import { isTransient, routeKey, useRouter, type Route } from "./router";
+import { settingsTitle } from "../lib/settingsSections";
 import { usePreferences } from "./settings";
 import { useTheme } from "./theme";
 import { useToast } from "./toast";
@@ -356,7 +357,7 @@ function useRouteTitle(route: Route): string {
     case "sync": return codeText.devicesSync;
     case "conflicts": return strings.needsReview;
     case "backups": return driveBackupText.pageTitle;
-    case "settings": return "Settings";
+    case "settings": return settingsTitle(route.section);
     case "activity": return "Activity";
     case "trash": return strings.recentlyDeleted;
     case "help": return helpText.title;

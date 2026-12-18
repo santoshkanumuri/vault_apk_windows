@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { KeyRound, LogIn, Pencil, SearchX, Trash2 } from "lucide-react";
 import { Button, IconButton } from "../../components/Button";
-import { Avatar, EmptyState, SettingsRow } from "../../components/Display";
+import { Avatar, EmptyState } from "../../components/Display";
 import { Dialog } from "../../components/Dialog";
-import { TextField, Toggle } from "../../components/Field";
+import { TextField } from "../../components/Field";
 import { Spinner } from "../../components/Spinner";
 import { StatusBanner } from "../../components/Status";
 import { useConfirm } from "../../app/confirm";
@@ -20,6 +20,8 @@ import { revealFromSearch, useSearchTarget } from "../../app/searchTarget";
 import { searchText } from "../../text/search";
 import marks from "../../lib/sign-in-marks.json";
 import "./signins.css";
+import { ToggleRow } from "../../components/SettingsKit";
+import { settingsPagesText } from "../../text/settings-pages";
 import { codeText, strings } from "../../strings";
 
 type Mark = { title: string; hex: string; path?: string; letter?: string; squares?: string[] };
@@ -261,10 +263,8 @@ export function SignInsSettingRow() {
     finally { setBusy(false); }
   };
   return (
-    <SettingsRow icon={LogIn} title={strings.rememberSignInMethods}
-      description={state.enabled
-        ? codeText.theExtensionAsksToRememberWhen
-        : codeText.offTheExtensionDoesnTWatch}
-      control={<Toggle label={strings.rememberSignInMethods} checked={state.enabled} disabled={busy} onChange={(value) => void change(value)} />} />
+    <ToggleRow icon={LogIn} title={strings.rememberSignInMethods} description={settingsPagesText.signInsRow}
+      info={{ title: strings.rememberSignInMethods, text: settingsPagesText.signInsInfo }}
+      checked={state.enabled} disabled={busy} onChange={(value) => void change(value)} />
   );
 }

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ExternalLink, Eye, EyeOff, ShieldCheck, TriangleAlert } from "lucide-react";
 import { Button } from "../components/Button";
-import { Avatar, EmptyState, SettingsGroup, SettingsRow } from "../components/Display";
+import { Avatar, EmptyState, SettingsRow } from "../components/Display";
 import { iconHints } from "../lib/siteIcons";
 import { ListRow } from "../components/ListRow";
 import { Spinner } from "../components/Spinner";
@@ -14,6 +14,7 @@ import { humanError } from "../lib/errors";
 import { hostFromUrl, relativeTime } from "../lib/format";
 import { healthView, IGNORED_KEY, parseIgnored, setIgnored, type HealthLogin, type HealthReason, type HealthReport, type OldLogin } from "../lib/passwordHealth";
 import { passwordHealthText as text } from "../text/password-health";
+import { settingsPagesText } from "../text/settings-pages";
 import "./PasswordHealth.css";
 
 /**
@@ -38,14 +39,10 @@ function writeIgnored(ids: string[]) {
   try { localStorage.setItem(IGNORED_KEY, JSON.stringify(ids)); } catch { /* Kept for this session only. */ }
 }
 
-/** Settings: the way in to the page, next to the other password checks. */
-export function PasswordHealthSettingsGroup() {
+/** Settings > Password tools: the way in to the page, next to the other password checks. */
+export function PasswordHealthSettingsRow() {
   const router = useRouter();
-  return (
-    <SettingsGroup title={text.title} id="settings-health">
-      <SettingsRow icon={ShieldCheck} title={text.settingsRowTitle} description={text.settingsRow} onClick={() => void router.navigate({ page: "health" })} />
-    </SettingsGroup>
-  );
+  return <SettingsRow icon={ShieldCheck} title={text.settingsRowTitle} description={settingsPagesText.healthRow} onClick={() => void router.navigate({ page: "health" })} />;
 }
 
 /** The Ctrl+K palette's command for the page. */
