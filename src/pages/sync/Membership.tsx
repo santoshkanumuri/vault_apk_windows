@@ -5,6 +5,7 @@ import { Dialog } from "../../components/Dialog";
 import { MoreDetails } from "../../components/FormParts";
 import { SettingsGroup, SettingsRow } from "../../components/Display";
 import { TextField } from "../../components/Field";
+import { InfoButton } from "../../components/InfoButton";
 import { ActionRow, DangerRow } from "../../components/SettingsKit";
 import { StatusBanner, StatusChip } from "../../components/Status";
 import { useConfirm } from "../../app/confirm";
@@ -18,6 +19,8 @@ import { deviceNameProblem, isStale, managerLabel, removeHelp, splitDevices, sta
 import { accountText, codeText, strings } from "../../strings";
 import { pagesCleanupText as t } from "../../text/pages-cleanup";
 import { deviceCleanupText } from "../../text/device-cleanup";
+import { p2SyncText as p2 } from "../../text/p2-sync";
+import "../p2-sync.css";
 import { peerAckText } from "../../lib/syncOverview";
 import type { SyncOverviewState } from "../../app/useSyncOverview";
 
@@ -132,8 +135,12 @@ export function RemovedNoticeBanner({ membership, reload }: { membership: Member
   return (
     <StatusBanner kind="warning" title={strings.thisPcWasRemovedFromThe2}
       action={<Button size="sm" onClick={() => void dismiss()} busy={busy}>{strings.dismiss}</Button>}>
-      Removed by {notice.by || codeText.theManagingDevice}{notice.at ? codeText.on2(formatDateTime(notice.at)) : ""}. Your items stay on this PC. To sync again, pair from your phone: this PC joins as a new device, and its items are added to the group as new copies.
-      {notice.kept ? ` ${plural(notice.kept, "item")} from your other devices had not finished syncing. ${notice.kept === 1 ? "It is" : "They are"} in Recently deleted; restore ${notice.kept === 1 ? "it" : "them"} there within 30 days.` : ""}
+      <span className="p2-line">
+        {p2.removedBy(notice.by || codeText.theManagingDevice, notice.at ? codeText.on2(formatDateTime(notice.at)) : "")}
+        <InfoButton topic={strings.thisPcWasRemovedFromThe2} title={p2.removedInfoTitle}>{p2.removedInfo}</InfoButton>
+      </span>
+      {/* Items that hadn't synced went to Recently deleted, which empties itself: kept in view. */}
+      {notice.kept ? <span>{p2.removedKept(plural(notice.kept, "item"), notice.kept === 1)}</span> : null}
     </StatusBanner>
   );
 }
@@ -301,7 +308,10 @@ export function DevicesGroup({ membership, reload, overview }: { membership: Mem
         {membership.cleanupHint && (
           <div className="group-banner">
             <StatusBanner kind="info" title={strings.oldSyncHistoryIsKept}>
-              {membership.cleanupHint[1]} {removeHelp(membership.managerName)}
+              <span className="p2-line">
+                <span>{membership.cleanupHint[1]}</span>
+                <InfoButton topic={strings.oldSyncHistoryIsKept} title={p2.cleanupInfoTitle}>{removeHelp(membership.managerName)}</InfoButton>
+              </span>
             </StatusBanner>
           </div>
         )}

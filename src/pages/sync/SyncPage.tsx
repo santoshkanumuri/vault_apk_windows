@@ -23,6 +23,7 @@ import { PairedNotice, PairingCard } from "./Pairing";
 import { CloudCard, DriveAccountNote } from "./Cloud";
 import { settingsPagesText } from "../../text/settings-pages";
 import { pagesCleanupText as t } from "../../text/pages-cleanup";
+import { p2SyncText as p2 } from "../../text/p2-sync";
 import "../pages-cleanup.css";
 import { MasterPasswordSwitchBanner } from "./MasterPasswordSwitch";
 import { localDayAndTime, localTime, pairedPhones, syncWindowLines } from "../../lib/syncWindowStatus";
@@ -314,7 +315,8 @@ function PhoneConnection({ status, reload, devices }: { status: SyncStatus; relo
 
   return (
     <SettingsGroup title={t.groupOptions}>
-      <SettingsRow icon={Wifi} title={strings.optionalDeviceAddress} description={editing ? codeText.leaveBlankForDiscoveryIfNeeded : status.phoneAddress || codeText.findPairedDevicesAutomatically}
+      <SettingsRow icon={Wifi} title={strings.optionalDeviceAddress} description={editing ? p2.addressBlank : status.phoneAddress || codeText.findPairedDevicesAutomatically}
+        info={{ title: strings.optionalDeviceAddress, text: codeText.leaveBlankForDiscoveryIfNeeded }}
         control={!editing && <IconButton label={strings.editOptionalDeviceAddress} icon={Pencil} onClick={() => setEditing(true)} disabled={running} />}>
         {editing && (
           <form className="inline-form" onSubmit={(event) => void save(event)}>
