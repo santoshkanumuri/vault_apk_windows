@@ -1,9 +1,11 @@
 import { type FormEvent, useState } from "react";
-import { CloudUpload, LogIn, Power, Timer, Upload } from "lucide-react";
+import { CloudUpload, DatabaseBackup, LogIn, Power, Smartphone, Timer, Upload } from "lucide-react";
 import { Button } from "../components/Button";
 import { Dialog } from "../components/Dialog";
-import { Card, SettingsRow } from "../components/Display";
+import { Card, SettingsGroup, SettingsRow } from "../components/Display";
 import { PasswordField, Segmented } from "../components/Field";
+import { InfoButton } from "../components/InfoButton";
+import { DangerRow, SelectRow } from "../components/SettingsKit";
 import { Spinner } from "../components/Spinner";
 import { StatusBanner, StatusChip } from "../components/Status";
 import { BackupHealthBanner } from "./BackupHealth";
@@ -11,13 +13,16 @@ import { BackupCheckRow } from "./BackupCheck";
 import { RecoveryKitDriveCard } from "./RecoveryKit";
 import { useConfirm } from "../app/confirm";
 import { usePolling } from "../app/hooks";
+import { useRouter } from "../app/router";
 import { useToast } from "../app/toast";
 import { api, type DriveBackupStatus } from "../lib/api";
-import { DEFAULT_INTERVAL, INTERVALS, driveBackupIndicator, everyWords } from "../lib/driveBackup";
+import { DAY, DEFAULT_INTERVAL, HOUR, INTERVALS, MONTH, WEEK, driveBackupIndicator, everyWords } from "../lib/driveBackup";
 import { humanError } from "../lib/errors";
 import { formatDateTime, relativeTime } from "../lib/format";
 import { driveBackupText as text, strings } from "../strings";
 import { recoveryKitText } from "../text/recovery-kit";
+import { pagesCleanupText as t } from "../text/pages-cleanup";
+import "./pages-cleanup.css";
 
 /** "12 Nov 2026": the day a master password was entered. */
 function shortDate(at: number): string {
@@ -90,8 +95,34 @@ function PasswordDialog({
   );
 }
 
-/** Google Drive backup (drive_backup.rs): the whole vault, encrypted, on a schedule. */
-function DriveBackupCard() {
+/** Every choice in the "Back up" dropdown, as "Every day". */
+const INTERVAL_LABELS: Record<string, string> = {
+  [String(HOUR)]: t.intervalLabels.hour,
+  [String(DAY)]: t.intervalLabels.day,
+  [String(WEEK)]: t.intervalLabels.week,
+  [String(MONTH)]: t.intervalLabels.month,
+};
+const INTERVAL_OPTIONS = INTERVALS.map((option) => ({ value: option.value as string, label: INTERVAL_LABELS[option.value] ?? option.label }));
+
+/** What Drive backup is, behind the (i) beside the card's title. */
+function DriveBackupInfo() {
+  return (
+    <InfoButton topic={text.cardTitle} title={t.driveHowTitle}>
+      <p><strong>{text.whyWholeVault}</strong> {text.whyWholeVaultBody}</p>
+      <p><strong>{text.whyEncrypted}</strong> {text.whyEncryptedBody}</p>
+      <p><strong>{text.whyFolder}</strong> {text.whyFolderBody}</p>
+      <p><strong>{text.whyAndroid}</strong> {t.driveAndroidBody}</p>
+      <p>{text.connectFirstBody}</p>
+    </InfoButton>
+  );
+}
+
+/**
+ * Google Drive backup (drive_backup.rs): the whole vault, encrypted, on a schedule. The card on top
+ * holds the state and the one main action (Connect, Turn on or Back up now); the schedule and the
+ * check are rows under it, and Turn off is the red row last on the page.
+ */
+function DriveBackupSection() {
   const toast = useToast();
   const confirm = useConfirm();
   const backup = usePolling<DriveBackupStatus>(api.driveBackupStatus, 3000);
@@ -111,6 +142,7 @@ function DriveBackupCard() {
 
   const indicator = driveBackupIndicator(status);
   const waiting = busy || status.running;
+  const scheduled = status.available && status.connected && status.enabled;
 
   /** Returns a sentence for the dialog when it failed, or "" when it worked. */
   const save = async (password: string): Promise<string> => {
@@ -183,98 +215,110 @@ function DriveBackupCard() {
   };
 
   return (
-    <section className="card card-padded connection" aria-labelledby="drive-backup-title">
-      <div className="connection-head">
-        <span className="connection-icon" aria-hidden="true"><CloudUpload /></span>
-        <div className="connection-text">
-          <h2 id="drive-backup-title">{status.enabled ? text.cardTitle : text.cardOff}</h2>
-          <p className="muted small">{status.enabled && status.account ? status.account : text.cardSub}</p>
-        </div>
-        <StatusChip kind={indicator.kind} label={indicator.label} />
-      </div>
-
-      {!status.available ? (
-        <p className="muted small">{text.notSetUp}</p>
-      ) : (
-        <>
-          {!status.enabled && (
-            <ul className="how-list">
-              <li><strong>{text.whyWholeVault}</strong> {text.whyWholeVaultBody}</li>
-              <li><strong>{text.whyEncrypted}</strong> {text.whyEncryptedBody}</li>
-              <li><strong>{text.whyFolder}</strong> {text.whyFolderBody}</li>
-              <li><strong>{text.whyAndroid}</strong> {text.whyAndroidBody}</li>
-            </ul>
-          )}
-
-          {!status.connected ? (
-            <>
-              <StatusBanner kind="info" title={text.connectFirst}>{text.connectFirstBody}</StatusBanner>
-              <div className="button-row">
-                <Button variant="primary" icon={LogIn} busy={busy} onClick={() => void connect()}>{text.connectGoogleDrive}</Button>
-              </div>
-            </>
-          ) : !status.enabled ? (
-            <div className="button-row">
-              <Button variant="primary" icon={CloudUpload} onClick={() => { setChosen(String(DEFAULT_INTERVAL)); setDialog("on"); }}>{text.turnOn}</Button>
+    <>
+      <section className="card card-padded connection" aria-labelledby="drive-backup-title">
+        <div className="connection-head">
+          <span className="connection-icon" aria-hidden="true"><CloudUpload /></span>
+          <div className="connection-text">
+            <div className="connection-title-line">
+              <h2 id="drive-backup-title">{status.enabled ? text.cardTitle : text.cardOff}</h2>
+              <DriveBackupInfo />
             </div>
-          ) : (
-            <>
-              {status.needsPassword ? (
-                <StatusBanner kind="warning" title={status.kitChanged ? recoveryKitText.driveKitChangedTitle : text.passwordChanged}
-                  action={<Button size="sm" onClick={() => setDialog("renew")}>{text.passwordChangedAction}</Button>}>
-                  {status.kitChanged ? recoveryKitText.driveKitChanged : text.passwordChangedBody}
-                </StatusBanner>
-              ) : status.lastError ? (
-                <StatusBanner kind="warning" action={status.needsSignIn
-                  ? <Button size="sm" busy={busy} onClick={() => void connect()}>{strings.signIn}</Button>
-                  : undefined}>{status.lastError}</StatusBanner>
-              ) : null}
+            <p className="muted small">{status.enabled && status.account ? status.account : text.cardSub}</p>
+          </div>
+          <StatusChip kind={indicator.kind} label={indicator.label} />
+        </div>
 
-              <dl className="connection-facts">
-                <div>
-                  <dt>{text.lastBackup}</dt>
-                  <dd title={status.lastBackupAt ? formatDateTime(status.lastBackupAt) : undefined}>
-                    {status.lastBackupAt ? relativeTime(status.lastBackupAt) : text.notYet}
-                  </dd>
-                </div>
-                <div><dt>{text.storedIn}</dt><dd>{text.wholeVault}</dd></div>
-                {status.passwordSetAt ? (
-                  <div><dt>{text.opensWith}</dt><dd>{text.opensWithDate(shortDate(status.passwordSetAt))}</dd></div>
-                ) : null}
-              </dl>
+        {!status.available ? (
+          // Why there is no button: kept in view.
+          <p className="muted small">{t.driveNotSetUp}</p>
+        ) : !status.connected ? (
+          <>
+            <p className="small">{t.driveConnectLine}</p>
+            <div className="button-row">
+              <Button variant="primary" icon={LogIn} busy={busy} onClick={() => void connect()}>{text.connectGoogleDrive}</Button>
+            </div>
+          </>
+        ) : !status.enabled ? (
+          <div className="button-row">
+            <Button variant="primary" icon={CloudUpload} onClick={() => { setChosen(String(DEFAULT_INTERVAL)); setDialog("on"); }}>{text.turnOn}</Button>
+          </div>
+        ) : (
+          <>
+            {status.needsPassword ? (
+              <StatusBanner kind="warning" title={status.kitChanged ? recoveryKitText.driveKitChangedTitle : text.passwordChanged}
+                action={<Button size="sm" onClick={() => setDialog("renew")}>{text.passwordChangedAction}</Button>}>
+                {status.kitChanged ? recoveryKitText.driveKitChanged : text.passwordChangedBody}
+              </StatusBanner>
+            ) : status.lastError ? (
+              <StatusBanner kind="warning" action={status.needsSignIn
+                ? <Button size="sm" busy={busy} onClick={() => void connect()}>{strings.signIn}</Button>
+                : undefined}>{status.lastError}</StatusBanner>
+            ) : null}
 
-              <SettingsRow icon={Timer} title={text.howOften} description={text.howOftenHint}
-                control={<Segmented label={text.howOften} size="sm" value={String(status.intervalMs)}
-                  onChange={(value) => void changeInterval(value)} options={INTERVALS} />} />
-              <BackupCheckRow status={status} />
-              <RecoveryKitDriveCard turnedOn={turnedOn} />
-
-              <div className="button-row">
-                <Button variant="primary" icon={Upload} busy={waiting} disabled={status.needsPassword}
-                  onClick={() => void backUpNow()}>{text.backUpNow}</Button>
-                <Button variant="ghost" icon={Power} disabled={busy} onClick={() => void turnOff()}>{text.turnOff}</Button>
+            <dl className="connection-facts">
+              <div>
+                <dt>{text.lastBackup}</dt>
+                <dd title={status.lastBackupAt ? formatDateTime(status.lastBackupAt) : undefined}>
+                  {status.lastBackupAt ? relativeTime(status.lastBackupAt) : text.notYet}
+                </dd>
               </div>
-            </>
-          )}
-        </>
+              <div><dt>{text.storedIn}</dt><dd>{text.wholeVault}</dd></div>
+              {status.passwordSetAt ? (
+                <div><dt>{text.opensWith}</dt><dd>{text.opensWithDate(shortDate(status.passwordSetAt))}</dd></div>
+              ) : null}
+            </dl>
+
+            <div className="button-row">
+              <Button variant="primary" icon={Upload} busy={waiting} disabled={status.needsPassword}
+                onClick={() => void backUpNow()}>{text.backUpNow}</Button>
+            </div>
+          </>
+        )}
+      </section>
+
+      {scheduled && <RecoveryKitDriveCard turnedOn={turnedOn} />}
+      {scheduled && (
+        <SettingsGroup title={t.groupBackup}>
+          <SelectRow icon={Timer} title={text.howOften} value={String(status.intervalMs)} options={INTERVAL_OPTIONS}
+            onChange={(value) => void changeInterval(value)} info={{ title: text.howOften, text: text.howOftenHint }} />
+          <BackupCheckRow status={status} />
+        </SettingsGroup>
+      )}
+
+      <RestoreGroup />
+
+      {scheduled && (
+        <SettingsGroup>
+          <DangerRow icon={Power} title={text.turnOff} disabled={busy} onClick={() => void turnOff()} />
+        </SettingsGroup>
       )}
 
       <PasswordDialog open={dialog !== "off"} renewing={dialog === "renew"} interval={chosen} onInterval={setChosen}
         onClose={() => setDialog("off")} onSave={save} />
-    </section>
+    </>
+  );
+}
+
+/** Where a backup is restored: Drive backups on the phone, backup files in Settings. */
+function RestoreGroup() {
+  const router = useRouter();
+  return (
+    <SettingsGroup title={t.groupRestore}>
+      <SettingsRow icon={Smartphone} title={t.restoreDriveTitle} description={t.restoreDriveRow}
+        info={{ title: text.restoreTitle, text: text.restoreBody }} />
+      <SettingsRow icon={DatabaseBackup} title={t.backupFilesTitle} description={t.backupFilesRow}
+        onClick={() => void router.navigate({ page: "settings", section: "backup" })} />
+    </SettingsGroup>
   );
 }
 
 /** Backups: the scheduled copy in Google Drive, and where a backup is restored. */
 export function BackupsPage() {
   return (
-    <div className="page page-narrow">
+    <div className="page page-narrow settings">
       <BackupHealthBanner onBackupsPage />
-      <DriveBackupCard />
-      <Card title={text.restoreTitle}>
-        <p className="muted small">{text.restoreBody}</p>
-        <p className="muted small">{text.exportRow}</p>
-      </Card>
+      <DriveBackupSection />
     </div>
   );
 }

@@ -1,0 +1,22 @@
+/* Pages outside Settings, built like Settings (Backups, Devices & sync, Check for updates). Theme tokens only. */
+
+/* A notice inside a group of rows, padded like a row. */
+.group-banner { padding: var(--s3) var(--s4); }
+.settings-row-wrap ~ .group-banner { border-top: 1px solid var(--hairline); }
+.group-banner > .muted { margin-top: 6px; }
+
+/* A status card's title with its (i) button. */
+.connection-title-line { display: flex; align-items: center; gap: 4px; min-width: 0; }
+
+/* A group caption with a small action at its end (Recent sync activity > View all). */
+.group-caption-line.has-action { justify-content: space-between; min-height: 32px; }
+
+/* A short line with its (i) button at the top of a list page (Recently deleted, Sign-in methods). */
+.page-intro { display: flex; align-items: center; gap: 4px; min-width: 0; color: var(--muted); font-size: 13px; }
+.page-intro .info-button { margin: -2px 0; }
+
+/* Under the phones' check-in row: when they check in next (sync window). */
+.sync-window-note { display: grid; gap: 4px; padding: 0 var(--s4) 12px calc(var(--s4) + 44px); margin-top: -4px; }
+@media (max-width: 759px) {
+  .sync-window-note { padding-left: var(--s4); }
+}
