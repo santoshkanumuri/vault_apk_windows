@@ -5,6 +5,7 @@ import { Camera, CameraOff, Check, ImageUp, QrCode, ScanLine, X } from "lucide-r
 import { Button } from "../../components/Button";
 import { PasswordField, Segmented } from "../../components/Field";
 import { ProgressBar, Spinner } from "../../components/Spinner";
+import { InfoButton } from "../../components/InfoButton";
 import { StatusBanner } from "../../components/Status";
 import { useToast } from "../../app/toast";
 import { useRouter } from "../../app/router";
@@ -16,6 +17,8 @@ import { PairingNetworkHint } from "./PairingNetworkHint";
 import { humanError } from "../../lib/errors";
 import { cx } from "../../lib/format";
 import { authenticatorImportText, codeText, strings } from "../../strings";
+import { pagesCleanupText } from "../../text/pages-cleanup";
+import "../pages-cleanup.css";
 
 const idle: PairingStatus = { stage: "", confirmation: "", message: "", invitation: "" };
 
@@ -285,7 +288,15 @@ export function PairingCard() {
     <section className="card card-padded pairing" aria-labelledby="pairing-title">
       <header className="card-header compact">
         <div className="card-heading">
-          <h2 id="pairing-title">{strings.pairWithYourPhone}</h2>
+          <div className="connection-title-line">
+            <h2 id="pairing-title">{strings.pairWithYourPhone}</h2>
+            <InfoButton topic={strings.pairWithYourPhone} title={pagesCleanupText.pairingInfoTitle}>
+              <p><strong>{strings.connect}</strong> {pagesCleanupText.pairingConnect}</p>
+              <p><strong>{strings.confirmTheCode}</strong> {pagesCleanupText.pairingConfirm}</p>
+              <p><strong>{strings.import2}</strong> {pagesCleanupText.pairingImport}</p>
+            </InfoButton>
+          </div>
+          {/* Why pairing is safe: kept in view. */}
           <p>{strings.bothDevicesConfirmTheSameCode}</p>
         </div>
       </header>

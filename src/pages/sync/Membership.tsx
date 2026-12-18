@@ -1,9 +1,10 @@
 import { useCallback, useRef, useState, type FormEvent } from "react";
-import { CircleHelp, Crown, LogOut, Monitor, Pencil, ShieldAlert, Smartphone, type LucideIcon } from "lucide-react";
+import { CircleHelp, Crown, LogOut, Monitor, MonitorSmartphone, Pencil, ShieldAlert, Smartphone, type LucideIcon } from "lucide-react";
 import { Button } from "../../components/Button";
 import { Dialog } from "../../components/Dialog";
 import { SettingsGroup, SettingsRow } from "../../components/Display";
 import { TextField } from "../../components/Field";
+import { ActionRow, DangerRow } from "../../components/SettingsKit";
 import { StatusBanner, StatusChip } from "../../components/Status";
 import { useConfirm } from "../../app/confirm";
 import { useMembership } from "../../app/hooks";
@@ -12,8 +13,9 @@ import { useVault } from "../../app/vault";
 import { api, type MemberDevice, type MembershipStatus } from "../../lib/api";
 import { humanError, isUnavailable } from "../../lib/errors";
 import { cx, formatDateTime, plural, relativeTime } from "../../lib/format";
-import { deviceNameProblem, isStale, removeHelp, splitDevices, staleHint } from "../../lib/deviceList";
+import { deviceNameProblem, isStale, managerLabel, removeHelp, splitDevices, staleHint } from "../../lib/deviceList";
 import { accountText, codeText, strings } from "../../strings";
+import { pagesCleanupText as t } from "../../text/pages-cleanup";
 import { peerAckText } from "../../lib/syncOverview";
 import type { SyncOverviewState } from "../../app/useSyncOverview";
 
@@ -269,15 +271,14 @@ export function useRenameThisPc(current: string, reload?: () => Promise<void>) {
   return { start, dialog };
 }
 
-/** Devices in the group as reported by the signed membership chain. Read-only: Windows can't manage devices. */
+/**
+ * Devices in the group as reported by the signed membership chain. Read-only: Windows can't manage
+ * devices, so "Add or remove a device" says where that is done.
+ */
 export function DevicesGroup({ membership, reload, overview }: { membership: MembershipStatus; reload?: () => Promise<void>; overview?: SyncOverviewState | null }) {
-  const leave = useLeaveGroup(membership.managerName);
-  const lost = useMarkLost(membership, reload);
-  const phone = membership.managerName || "the managing phone";
   const self = membership.devices.find((device) => device.isThisDevice);
   const selfName = self?.name && !/^this pc$/i.test(self.name) ? self.name : "";
   const rename = useRenameThisPc(selfName, reload);
-  const target = membership.devices.find((device) => device.deviceId === membership.pendingTransferTo);
   const { active, removed } = splitDevices(membership.devices);
   const row = (device: MemberDevice) => {
     const Icon = platformIcon[device.platform] ?? CircleHelp;
@@ -293,41 +294,80 @@ export function DevicesGroup({ membership, reload, overview }: { membership: Mem
 
   return (
     <>
-      {membership.cleanupHint && (
-        <StatusBanner kind="info" title={strings.oldSyncHistoryIsKept}>
-          {membership.cleanupHint[1]} {removeHelp(membership.managerName)}
-        </StatusBanner>
-      )}
-      {membership.managerLost && (
-        <StatusBanner kind="warning" title={codeText.isMarkedAsLost(phone)}
-          action={<Button size="sm" variant="ghost" busy={lost.busy} onClick={() => void lost.run(false)}>{strings.itSBack}</Button>}>{strings.thisPcNoLongerTakesChanges}</StatusBanner>
-      )}
-      {target && (
-        <StatusBanner kind="info" title={codeText.managingRoleIsMovingTo(target.name)}>
-          {membership.transferAccepted
-            ? `${target.name} accepted. Waiting for ${membership.managerName || "the managing device"} to complete the transfer.`
-            : `Waiting for ${target.name} to accept on that device. ${membership.managerName || "The managing device"} can cancel at any time.`}
-        </StatusBanner>
-      )}
-      <SettingsGroup title={strings.devices} description={`Only the managing device adds and removes devices; this PC can't. ${removeHelp(membership.managerName)}`}>
+      <SettingsGroup title={strings.devices}>
+        {membership.cleanupHint && (
+          <div className="group-banner">
+            <StatusBanner kind="info" title={strings.oldSyncHistoryIsKept}>
+              {membership.cleanupHint[1]} {removeHelp(membership.managerName)}
+            </StatusBanner>
+          </div>
+        )}
         {active.map(row)}
-        <SettingsRow icon={LogOut} danger title={strings.leaveGroup}
-          description={self?.isManager ? codeText.thisDeviceManagesTheGroupTransfer : strings.stopSyncingKeepThisPcS}
-          control={<Button size="sm" variant="ghost" className="btn-danger-text" disabled={self?.isManager} busy={leave.busy} onClick={() => void leave.run()}>{strings.leaveGroup}</Button>} />
-        {!self?.isManager && !membership.managerLost && (
-          <SettingsRow icon={ShieldAlert} title={codeText.lost(phone)}
-            description={strings.markItAsLostThisPc}
-            control={<Button size="sm" variant="ghost" busy={lost.busy} onClick={() => void lost.run(true)}>{strings.markAsLost}</Button>} />
+        {!self?.isManager && (
+          <SettingsRow icon={MonitorSmartphone} title={t.addDeviceTitle} value={t.addDeviceValue(managerLabel(membership.managerName))}
+            info={{ title: t.addDeviceTitle, text: `${t.addDeviceInfo} ${removeHelp(membership.managerName)}` }} />
         )}
       </SettingsGroup>
       {removed.length > 0 && (
-        <SettingsGroup title={strings.removedDevices} description={strings.theseDevicesWereRemovedFromThe}>
+        <SettingsGroup title={strings.removedDevices} info={{ title: strings.removedDevices, text: strings.theseDevicesWereRemovedFromThe }}>
           {removed.map(row)}
         </SettingsGroup>
       )}
-      {leave.dialog}
       {rename.dialog}
     </>
+  );
+}
+
+/**
+ * The managing device: a move of the managing role under way, and "Lost <phone>?" for a managing
+ * phone that is gone (with "It's back" once marked). Nothing when none of these applies.
+ */
+export function ManagingGroup({ membership, reload }: { membership: MembershipStatus; reload?: () => Promise<void> }) {
+  const lost = useMarkLost(membership, reload);
+  const phone = membership.managerName || "the managing phone";
+  const self = membership.devices.find((device) => device.isThisDevice);
+  const target = membership.devices.find((device) => device.deviceId === membership.pendingTransferTo);
+  const canMarkLost = !self?.isManager && !membership.managerLost;
+  if (!target && !membership.managerLost && !canMarkLost) return null;
+
+  return (
+    <SettingsGroup title={t.groupManaging}>
+      {membership.managerLost && (
+        <div className="group-banner">
+          <StatusBanner kind="warning" title={codeText.isMarkedAsLost(phone)}
+            action={<Button size="sm" variant="ghost" busy={lost.busy} onClick={() => void lost.run(false)}>{strings.itSBack}</Button>}>{strings.thisPcNoLongerTakesChanges}</StatusBanner>
+        </div>
+      )}
+      {target && (
+        <div className="group-banner">
+          <StatusBanner kind="info" title={codeText.managingRoleIsMovingTo(target.name)}>
+            {membership.transferAccepted
+              ? `${target.name} accepted. Waiting for ${membership.managerName || "the managing device"} to complete the transfer.`
+              : `Waiting for ${target.name} to accept on that device. ${membership.managerName || "The managing device"} can cancel at any time.`}
+          </StatusBanner>
+        </div>
+      )}
+      {canMarkLost && (
+        <ActionRow icon={ShieldAlert} title={codeText.lost(phone)} description={t.lostRow}
+          info={{ title: codeText.lost(phone), text: strings.markItAsLostThisPc }} busy={lost.busy} onClick={() => void lost.run(true)} />
+      )}
+    </SettingsGroup>
+  );
+}
+
+/**
+ * Leave the sync group: the red row last on Devices & sync, with the leave dialog (keep this PC's
+ * items or start with an empty vault). A managing device can't leave; the row says why.
+ */
+export function LeaveGroupSection({ managerName, isManager, reload }: { managerName?: string; isManager?: boolean; reload?: () => Promise<void> }) {
+  const leave = useLeaveGroup(managerName);
+  return (
+    <SettingsGroup>
+      <DangerRow icon={LogOut} title={strings.leaveGroup}
+        description={isManager ? codeText.thisDeviceManagesTheGroupTransfer : t.leaveRow}
+        disabled={isManager} busy={leave.busy} onClick={() => void leave.run(reload)} />
+      {leave.dialog}
+    </SettingsGroup>
   );
 }
 

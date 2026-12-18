@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { Activity, Clipboard, CloudUpload, CornerDownLeft, DatabaseBackup, FileKey, FileUp, Fingerprint, Flame, Globe, Info, Keyboard, KeyRound, LogOut, Monitor, Moon, Package, Palette, PlugZap, Puzzle, RefreshCw, RotateCcw, ShieldCheck, Sun, Timer, Trash2, Unplug } from "lucide-react";
+import { Activity, Clipboard, CloudUpload, CornerDownLeft, DatabaseBackup, FileKey, FileUp, Fingerprint, Flame, Globe, Info, Keyboard, KeyRound, LogOut, Monitor, Moon, Package, Palette, PlugZap, Puzzle, RefreshCw, RotateCcw, ShieldCheck, Sun, Timer, Trash2 } from "lucide-react";
 import { KeepassImportDialog } from "./KeepassImport";
 import { PasswordImportDialog } from "./PasswordImport";
 import { accountText, codeText, driveBackupText, passwordImportText, strings } from "../strings";
@@ -15,7 +15,6 @@ import { PasswordField, Segmented, TextField, Toggle } from "../components/Field
 import { StatusBanner, StatusChip, type StatusKind } from "../components/Status";
 import { useConfirm } from "../app/confirm";
 import { useBrowserStatus, useBuildStatus, useMembership, useSyncStatus } from "../app/hooks";
-import { PendingLeaveChip, useLeaveGroup } from "./sync/Membership";
 import { StartAtSignInRow } from "./StartAtSignInRow";
 import { DuplicateLoginsRow } from "./DuplicatePasswords";
 import { useRouter } from "../app/router";
@@ -854,24 +853,5 @@ function ResetVaultRow() {
         </form>
       </Dialog>
     </>
-  );
-}
-
-/**
- * The Danger zone. The Devices & sync page shows it with `stopOnly` (leave the sync group);
- * without it, it also holds Reset this PC's vault, which Settings shows under General > Reset.
- */
-export function DangerZone({ resetOnly, stopOnly }: { resetOnly?: boolean; stopOnly?: boolean } = {}) {
-  const { snapshot } = useVault();
-  const membership = useMembership();
-  const leave = useLeaveGroup(membership.data?.managerName);
-
-  return (
-    <SettingsGroup title={strings.dangerZone} id={stopOnly ? undefined : "settings-danger"}>
-      {snapshot.enrolled && !resetOnly && <SettingsRow icon={Unplug} title={strings.leaveGroup} description={strings.stopSyncingKeepThisPcS} danger control={<Button size="sm" variant="ghost" className="btn-danger-text" onClick={() => void leave.run(() => membership.reload())} busy={leave.busy}>{strings.leaveGroup}</Button>} />}
-      {!snapshot.enrolled && !resetOnly && membership.data?.pendingLeave && <SettingsRow icon={Unplug} title={strings.leftTheSyncGroup} description={strings.yourPhoneIsToldTheNext} control={<PendingLeaveChip membership={membership.data} />} />}
-      {!stopOnly && <ResetVaultRow />}
-      {leave.dialog}
-    </SettingsGroup>
   );
 }

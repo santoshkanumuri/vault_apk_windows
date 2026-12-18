@@ -1,8 +1,8 @@
-import { useState } from "react";
-import { Cloud, LogOut, Timer } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { Cloud, History, LogIn, LogOut, Timer } from "lucide-react";
 import { Button } from "../../components/Button";
-import { SettingsRow } from "../../components/Display";
-import { Segmented } from "../../components/Field";
+import { SettingsGroup, SettingsRow } from "../../components/Display";
+import { ActionRow, SelectRow } from "../../components/SettingsKit";
 import { StatusBanner, StatusChip, type StatusKind } from "../../components/Status";
 import { useConfirm } from "../../app/confirm";
 import { useCloudStatus, usePolling } from "../../app/hooks";
@@ -12,6 +12,7 @@ import { connectedToast, driveAccountCard, driveAccountNote } from "../../lib/dr
 import { formatDateTime, relativeTime } from "../../lib/format";
 import { codeText, driveBackupText, strings, syncStatusText } from "../../strings";
 import { driveAccountText } from "../../text/drive-account";
+import { pagesCleanupText as t } from "../../text/pages-cleanup";
 
 const DRIVE_CHECK_LABELS: Record<string, string> = { "15": "15 seconds", "60": "minute", "300": "5 minutes" };
 const DRIVE_CHECK_OPTIONS = [{ value: "15", label: "15 s" }, { value: "60", label: codeText.t1Min }, { value: "300", label: codeText.t5Min }, { value: "0", label: codeText.syncNowOnly }];
@@ -27,8 +28,9 @@ export function cloudIndicator(status: CloudStatus): { kind: StatusKind; label: 
 }
 
 /**
- * Sync through the user's own Google Drive, for devices that are not on the same Wi-Fi.
- * Shown on the Sync page once this PC is paired.
+ * Sync through the user's own Google Drive, for devices that are not on the same Wi-Fi: a group of
+ * rows on the Sync page once this PC is paired. What it is sits behind the group's (i); sign-in
+ * problems and a different account stay in view as notices inside the group.
  */
 export function CloudCard() {
   const toast = useToast();
@@ -94,80 +96,69 @@ export function CloudCard() {
     }
   };
 
-  return (
-    <section className="card card-padded connection" aria-labelledby="cloud-title">
-      <div className="connection-head">
-        <span className="connection-icon" aria-hidden="true"><Cloud /></span>
-        <div className="connection-text">
-          <h2 id="cloud-title">{status.connected ? syncStatusText.factDrive : codeText.syncWhenYourDevicesAreApart}</h2>
-          <p className="muted small">{status.connected ? status.account : account.offer?.sub ?? driveBackupText.cardSub}</p>
-        </div>
-        <StatusChip kind={indicator.kind} label={indicator.label} />
-      </div>
+  const info = (
+    <>
+      <p><strong>{strings.worksAnywhere}</strong> {t.driveWorksAnywhere}</p>
+      <p><strong>{strings.googleCanTReadIt}</strong> {t.driveEncrypted}</p>
+      <p><strong>{strings.onlyAHiddenNuvoriFolder}</strong> {t.driveFolder}</p>
+      <p><strong>{strings.oneAccountForAllDevices}</strong> {account.offer ? account.offer.point : t.driveSameAccount}</p>
+      <p>{t.drivePhone}</p>
+    </>
+  );
+  const banner = (content: ReactNode) => content ? <div className="group-banner">{content}</div> : null;
 
-      {!status.available && !status.connected && (
-        <p className="muted small">{strings.googleDriveSyncIsNotSet}</p>
-      )}
+  return (
+    <SettingsGroup title={t.groupDrive} id="sync-drive" info={{ title: t.driveInfoTitle, text: info }}>
+      <SettingsRow icon={Cloud} title={syncStatusText.factDrive}
+        description={status.connected ? status.account
+          : !status.available ? strings.googleDriveSyncIsNotSet
+          : account.offer?.sub ?? t.driveOff}
+        control={<StatusChip kind={indicator.kind} label={indicator.label} />} />
 
       {status.available && !status.connected && !waiting && (
         <>
-          {peersBanner}
-          <ul className="how-list">
-            <li><strong>{strings.worksAnywhere}</strong> Your phone and this PC sync through your Drive when they are not on the same Wi-Fi.</li>
-            <li><strong>{strings.googleCanTReadIt}</strong> Every change is encrypted on this PC before it is uploaded.</li>
-            <li><strong>{strings.onlyAHiddenNuvoriFolder}</strong> Nuvori can't see or change your other Drive files.</li>
-            <li><strong>{strings.oneAccountForAllDevices}</strong> {account.offer ? account.offer.point : "Sign in to the same Google account on each device."}</li>
-          </ul>
-          <div className="button-row">
-            <Button variant="primary" icon={Cloud} onClick={() => void connect()}>{account.offer?.connect ?? strings.connectGoogleDrive}</Button>
-          </div>
+          {banner(peersBanner)}
+          <ActionRow icon={LogIn} title={account.offer?.connect ?? strings.connectGoogleDrive} onClick={() => void connect()} />
         </>
       )}
 
-      {waiting && !status.connected && (
-        <>
-          <StatusBanner kind="info" title={strings.finishSigningInInYourBrowser}>{account.offer?.waiting ?? strings.chooseYourGoogleAccountAndAllow}</StatusBanner>
-          <div className="button-row">
-            <Button variant="ghost" onClick={() => void cancel()}>{strings.cancel}</Button>
-          </div>
-        </>
+      {waiting && !status.connected && banner(
+        <StatusBanner kind="info" title={strings.finishSigningInInYourBrowser}
+          action={<Button size="sm" variant="ghost" onClick={() => void cancel()}>{strings.cancel}</Button>}>
+          {account.offer?.waiting ?? strings.chooseYourGoogleAccountAndAllow}
+        </StatusBanner>
       )}
 
       {status.connected && (
         <>
-          {account.differs ? (
+          {account.differs ? banner(
             // Switching to the group's account also fixes a sign-in that is needed.
             <>
               <StatusBanner kind="warning" title={account.differs.title}
                 action={<Button size="sm" busy={waiting} onClick={() => void connect()}>{account.differs.action}</Button>}>{account.differs.body}</StatusBanner>
               <p className="muted small">{account.differs.hint}</p>
             </>
-          ) : status.needsSignIn ? (
+          ) : status.needsSignIn ? banner(
             <StatusBanner kind="warning" title={strings.googleNeedsYouToSignIn}
               action={<Button size="sm" busy={waiting} onClick={() => void connect()}>{strings.signIn}</Button>}>{strings.accessWasRemovedOrExpiredNothing}</StatusBanner>
           ) : null}
-          {!status.needsSignIn && status.lastError ? (
+          {!status.needsSignIn && status.lastError ? banner(
             <StatusBanner kind="warning" title={strings.lastDriveSyncDidnTFinish}>{status.lastError}</StatusBanner>
           ) : null}
-          {peersBanner}
-          <dl className="connection-facts">
-            <div><dt>{strings.lastDriveSync}</dt><dd title={status.lastSync ? formatDateTime(status.lastSync) : undefined}>{status.lastSync ? relativeTime(status.lastSync) : driveBackupText.notYet}</dd></div>
-            <div><dt>{strings.storedInYourDrive}</dt><dd>{strings.encryptedChangesOnly}</dd></div>
-          </dl>
+          {banner(peersBanner)}
+          <SettingsRow icon={History} title={strings.lastDriveSync}
+            value={<span title={status.lastSync ? formatDateTime(status.lastSync) : undefined}>{status.lastSync ? relativeTime(status.lastSync) : driveBackupText.notYet}</span>} />
           {status.checkSeconds !== undefined && (
-            <SettingsRow icon={Timer} title={strings.checkGoogleDriveEvery} description={status.checkSeconds === 0
-              ? codeText.onlyWhenThisPcUnlocksAnd
-              : codeText.whileThisPcIsUnlockedShorter}
-              control={<Segmented label={strings.checkGoogleDriveEvery} size="sm" value={String(status.checkSeconds)} onChange={(value) => void changeInterval(value)}
-                options={DRIVE_CHECK_OPTIONS} />} />
+            // "Sync now only" changes when other devices' changes arrive, so that one stays in view.
+            <SelectRow icon={Timer} title={strings.checkGoogleDriveEvery} value={String(status.checkSeconds)} options={DRIVE_CHECK_OPTIONS}
+              description={status.checkSeconds === 0 ? codeText.onlyWhenThisPcUnlocksAnd : undefined}
+              info={{ title: strings.checkGoogleDriveEvery, text: codeText.whileThisPcIsUnlockedShorter }}
+              onChange={(value) => void changeInterval(value)} />
           )}
-          <p className="muted small">On your phone, open Settings &gt; Devices &amp; sync and connect the same Google account. Changes then sync through Drive whenever a device is unlocked and online.</p>
-          <div className="button-row">
-            <Button variant="ghost" icon={LogOut} busy={busy} onClick={() => void disconnect()}>{strings.disconnect}</Button>
-          </div>
+          <ActionRow icon={LogOut} title={strings.disconnect} busy={busy} onClick={() => void disconnect()} />
         </>
       )}
-    </section>
+    </SettingsGroup>
   );
 }
 
