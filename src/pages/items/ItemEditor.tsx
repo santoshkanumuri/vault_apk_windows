@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent, type RefObject } 
 import { SlidersHorizontal, Wand2 } from "lucide-react";
 import { IconButton } from "../../components/Button";
 import { generateWithSavedSettings, PasswordGeneratorDialog } from "../../components/PasswordGenerator";
-import { Checkbox, PasswordField, SelectField, TextArea, TextField } from "../../components/Field";
+import { Checkbox, PasswordField, SelectField, TextArea, TextField, Toggle } from "../../components/Field";
 import { FormActions, FormSection, MoreDetails } from "../../components/FormParts";
 import { StatusBanner } from "../../components/Status";
 import { useConfirm } from "../../app/confirm";
@@ -118,7 +118,7 @@ export function ItemEditorPage({ id, category }: { id?: string; category: Catego
           <TextArea label={strings.notes} value={draft.notes} onValue={(v) => set("notes", v)} rows={3} />
           <TextField label={strings.tags} value={draft.tags} onValue={(v) => set("tags", v)} placeholder={strings.workTravel} hint={strings.separateWithCommas} />
           <FolderChecks folders={folders} chosen={draft.groupIds} onChange={(ids) => set("groupIds", ids)} />
-          <Checkbox label={strings.favorite} checked={draft.favorite} onChange={(checked) => set("favorite", checked)} />
+          <div className="p2-switch-row"><span>{strings.favorite}</span><Toggle label={strings.favorite} checked={draft.favorite} onChange={(checked) => set("favorite", checked)} /></div>
         </MoreDetails>
 
         <FormActions saveLabel={existing ? codeText.saveChanges : codeText.save(info.singular)} busy={busy} onCancel={() => void router.back()} />
@@ -177,7 +177,7 @@ function LoginFields({ draft, set, say, codes, isNew }: FieldsProps & { codes: V
       {/* "Linked code", as on the phone: this login shows that code's one-time code too. */}
       {showCodes && (
         <SelectField label={strings.linkedCode} value={draft.linkedAuthenticatorId} onValue={(v) => set("linkedAuthenticatorId", v)}
-          hint={strings.theCodeNuvoriShowsWithThis}
+          info={{ title: strings.linkedCode, text: strings.theCodeNuvoriShowsWithThis }}
           options={[{ value: "", label: strings.noCode }, ...codes.map((code) => ({ value: code.id, label: codeLabel(code) }))]} />
       )}
     </FormSection>
@@ -191,7 +191,7 @@ function CodeFields({ draft, set, say, isNew }: FieldsProps) {
     <FormSection title={f.codeSection}>
       <TextField label={codeText.service} value={draft.title} onValue={(v) => set("title", v)} error={say("title")} placeholder="e.g. GitHub" autoFocus={isNew} required maxLength={300} />
       <TextField label={strings.account} value={draft.primaryValue} onValue={(v) => set("primaryValue", v)} placeholder={strings.nameExampleCom} autoComplete="off" spellCheck={false} autoCapitalize="off" />
-      <PasswordField label={strings.setupKey} value={draft.secondaryValue} onValue={(v) => set("secondaryValue", v.replace(/[\s-]/g, "").toUpperCase())} error={say("secondaryValue")} hint={strings.theTextKeyShownUnderThe} autoComplete="off" spellCheck={false} required />
+      <PasswordField label={strings.setupKey} value={draft.secondaryValue} onValue={(v) => set("secondaryValue", v.replace(/[\s-]/g, "").toUpperCase())} error={say("secondaryValue")} info={{ title: strings.setupKey, text: strings.theTextKeyShownUnderThe }} autoComplete="off" spellCheck={false} required />
       <MoreDetails open={settingsOpen || settingsProblem} onOpen={setSettingsOpen} title={strings.codeSettings} hint={f.codeSettingsHint}>
         <div className="field-row three">
           <SelectField label={strings.algorithm} value={draft.totpAlgorithm} onValue={(v) => set("totpAlgorithm", v)} options={[{ value: "SHA1", label: "SHA1" }, { value: "SHA256", label: "SHA256" }, { value: "SHA512", label: "SHA512" }]} />

@@ -3,8 +3,10 @@ import { Minus, Plus } from "lucide-react";
 import { requiredCount, type GeneratorSettings } from "../lib/generator";
 import { MINIMUM_RANGE, normalizeSymbols, SYMBOL_PRESETS, symbolPreset, type SymbolPreset } from "../lib/generatorRules";
 import { IconButton } from "./Button";
-import { Segmented, TextField } from "./Field";
+import { SelectField, TextField } from "./Field";
+import { MoreDetails } from "./FormParts";
 import { generatorOptionsText as text } from "../text/generator-options";
+import { p2EntryText } from "../text/p2-entry";
 
 type PresetChoice = SymbolPreset | "custom";
 
@@ -32,6 +34,8 @@ export function GeneratorRuleOptions({ settings, onChange }: { settings: Generat
   const [draft, setDraft] = useState(settings.symbolSet);
   useEffect(() => { setDraft((current) => (normalizeSymbols(current) === settings.symbolSet ? current : settings.symbolSet)); }, [settings.symbolSet]);
   const preset = symbolPreset(settings.symbolSet, settings.symbols);
+  // Folded away unless it holds a change that is easy to miss: your own symbols, or a minimum above one.
+  const [open, setOpen] = useState(() => preset === "custom" || settings.minDigits > 1 || settings.minSymbols > 1);
   // With every other set off, symbols are the last set and stay on, as the Symbols switch does.
   const onlySymbols = settings.symbols && !settings.uppercase && !settings.lowercase && !settings.digits;
   const presets: Array<{ value: PresetChoice; label: string }> = [{ value: "all", label: text.all }, { value: "safe", label: text.safe }];
@@ -47,11 +51,9 @@ export function GeneratorRuleOptions({ settings, onChange }: { settings: Generat
   // The "at least" counts can grow until the required characters fill the length.
   const room = requiredCount(settings) < settings.length;
 
-  return <>
-    <div className="field">
-      <span className="generator-label">{text.symbolsToUse}</span>
-      <Segmented label={text.symbolsToUse} size="sm" value={preset} onChange={pick} options={presets} />
-    </div>
+  return <div className="generator-more"><MoreDetails open={open} onOpen={setOpen} title={p2EntryText.moreOptions} hint={p2EntryText.moreOptionsHint}>
+    <SelectField label={text.symbolsToUse} value={preset} options={presets}
+      onValue={(picked) => { const choice = presets.find((option) => option.value === picked)?.value; if (choice) pick(choice); }} />
     {settings.symbols && (
       <TextField label={text.symbols} className="mono" value={draft} spellCheck={false} autoComplete="off" autoCorrect="off" autoCapitalize="off"
         hint={typed ? text.symbolsHint : undefined} error={typed ? undefined : text.symbolsEmpty}
@@ -71,5 +73,5 @@ export function GeneratorRuleOptions({ settings, onChange }: { settings: Generat
           canAdd={room && settings.minSymbols < MINIMUM_RANGE.max} onChange={(minSymbols) => onChange({ minSymbols })} />}
       </div>
     )}
-  </>;
+  </MoreDetails></div>;
 }

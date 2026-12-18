@@ -2,14 +2,19 @@ import { useEffect, useId, useRef, useState, type ComponentPropsWithRef, type Co
 import { Eye, EyeOff, TriangleAlert } from "lucide-react";
 import { cx } from "../lib/format";
 import { codeText, passwordImportText } from "../strings";
+import { InfoButton, type InfoContent } from "./InfoButton";
+import "../pages/items/p2-entry.css";
 
-type FieldShellProps = { label: string; hint?: ReactNode; error?: string; id: string; children: ReactNode; className?: string; trailing?: ReactNode };
+type FieldShellProps = { label: string; hint?: ReactNode; error?: string; id: string; children: ReactNode; className?: string; trailing?: ReactNode; info?: InfoContent };
 
-function FieldShell({ label, hint, error, id, children, className, trailing }: FieldShellProps) {
+/** `info` puts an (i) button beside the label, for the longer explanation a hint line would otherwise hold. */
+function FieldShell({ label, hint, error, id, children, className, trailing, info }: FieldShellProps) {
   return (
     <div className={cx("field", error && "has-error", className)}>
       <div className="field-label-row">
-        <label htmlFor={id}>{label}</label>
+        {info
+          ? <span className="field-label-info"><label htmlFor={id}>{label}</label><InfoButton topic={info.topic ?? label} title={info.title}>{info.text}</InfoButton></span>
+          : <label htmlFor={id}>{label}</label>}
         {trailing}
       </div>
       {children}
@@ -18,13 +23,13 @@ function FieldShell({ label, hint, error, id, children, className, trailing }: F
   );
 }
 
-type TextFieldProps = Omit<ComponentPropsWithRef<"input">, "onChange"> & { label: string; hint?: ReactNode; error?: string; onValue?: (value: string) => void; onChange?: ComponentPropsWithRef<"input">["onChange"]; trailing?: ReactNode; fieldClassName?: string };
+type TextFieldProps = Omit<ComponentPropsWithRef<"input">, "onChange"> & { label: string; hint?: ReactNode; error?: string; onValue?: (value: string) => void; onChange?: ComponentPropsWithRef<"input">["onChange"]; trailing?: ReactNode; fieldClassName?: string; info?: InfoContent };
 
-export function TextField({ label, hint, error, id, onValue, onChange, trailing, fieldClassName, ...rest }: TextFieldProps) {
+export function TextField({ label, hint, error, id, onValue, onChange, trailing, fieldClassName, info, ...rest }: TextFieldProps) {
   const auto = useId();
   const fieldId = id ?? auto;
   return (
-    <FieldShell label={label} hint={hint} error={error} id={fieldId} trailing={trailing} className={fieldClassName}>
+    <FieldShell label={label} hint={hint} error={error} id={fieldId} trailing={trailing} className={fieldClassName} info={info}>
       <input {...rest} id={fieldId} className={cx("input", rest.className)} aria-invalid={error ? true : undefined} aria-describedby={error ? `${fieldId}-error` : hint ? `${fieldId}-hint` : undefined}
         onChange={(event) => { onChange?.(event); onValue?.(event.target.value); }} />
     </FieldShell>
@@ -43,13 +48,13 @@ export function TextArea({ label, hint, error, id, onValue, fieldClassName, rows
   );
 }
 
-type SelectFieldProps = Omit<ComponentPropsWithRef<"select">, "onChange"> & { label: string; hint?: ReactNode; onValue: (value: string) => void; options: ReadonlyArray<{ value: string; label: string }>; fieldClassName?: string };
+type SelectFieldProps = Omit<ComponentPropsWithRef<"select">, "onChange"> & { label: string; hint?: ReactNode; onValue: (value: string) => void; options: ReadonlyArray<{ value: string; label: string }>; fieldClassName?: string; info?: InfoContent };
 
-export function SelectField({ label, hint, id, onValue, options, fieldClassName, ...rest }: SelectFieldProps) {
+export function SelectField({ label, hint, id, onValue, options, fieldClassName, info, ...rest }: SelectFieldProps) {
   const auto = useId();
   const fieldId = id ?? auto;
   return (
-    <FieldShell label={label} hint={hint} id={fieldId} className={fieldClassName}>
+    <FieldShell label={label} hint={hint} id={fieldId} className={fieldClassName} info={info}>
       <select {...rest} id={fieldId} className={cx("input", "select", rest.className)} onChange={(event) => onValue(event.target.value)}>
         {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
       </select>
@@ -83,13 +88,13 @@ export function PasswordInput({ label, capsLockWarning, revealable = true, class
   );
 }
 
-type PasswordFieldProps = PasswordInputProps & { hint?: ReactNode; error?: string; fieldClassName?: string; trailing?: ReactNode; onValue?: (value: string) => void };
+type PasswordFieldProps = PasswordInputProps & { hint?: ReactNode; error?: string; fieldClassName?: string; trailing?: ReactNode; onValue?: (value: string) => void; info?: InfoContent };
 
-export function PasswordField({ label, hint, error, id, fieldClassName, trailing, onValue, onChange, ...rest }: PasswordFieldProps) {
+export function PasswordField({ label, hint, error, id, fieldClassName, trailing, onValue, onChange, info, ...rest }: PasswordFieldProps) {
   const auto = useId();
   const fieldId = id ?? auto;
   return (
-    <FieldShell label={label} hint={hint} error={error} id={fieldId} className={fieldClassName} trailing={trailing}>
+    <FieldShell label={label} hint={hint} error={error} id={fieldId} className={fieldClassName} trailing={trailing} info={info}>
       <PasswordInput {...rest} id={fieldId} label={label.toLowerCase()} aria-invalid={error ? true : undefined}
         onChange={(event) => { onChange?.(event); onValue?.(event.target.value); }} />
     </FieldShell>

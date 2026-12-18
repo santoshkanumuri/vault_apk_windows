@@ -69,9 +69,9 @@ export function ItemsListPage({ category }: { category: Exclude<Category, "codes
 
       {!loaded ? <div className="card card-padded center"><Spinner label={strings.loading} /></div>
         : ofType.length === 0 ? (
-          <div className="card"><EmptyState icon={info.icon} title={codeText.noYet(info.label.toLowerCase())} body={codeText.addYourFirstToKeepIt(info.singular)} action={<Button variant="primary" icon={Plus} onClick={add}>{codeText.add(info.singular)}</Button>} /></div>
+          <div className="card"><EmptyState icon={info.icon} title={codeText.noYet(info.label.toLowerCase())} action={<Button variant="primary" icon={Plus} onClick={add}>{codeText.add(info.singular)}</Button>} /></div>
         ) : visible.length === 0 ? (
-          <div className="card"><EmptyState icon={SearchX} title={strings.noMatches} body={searchText.noneMatch} action={<Button onClick={() => { setFolderId(""); setSource("all"); }}>{strings.clearFilters}</Button>} /></div>
+          <div className="card"><EmptyState icon={SearchX} title={strings.noMatches} action={<Button onClick={() => { setFolderId(""); setSource("all"); }}>{strings.clearFilters}</Button>} /></div>
         ) : (
           <>
             {info.type === "CARD" && <div className="list-head">
