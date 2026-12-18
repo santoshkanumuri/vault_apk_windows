@@ -5,7 +5,8 @@ import { Camera, CameraOff, Check, ImageUp, QrCode, ScanLine, X } from "lucide-r
 import { Button } from "../../components/Button";
 import { PasswordField, Segmented } from "../../components/Field";
 import { ProgressBar, Spinner } from "../../components/Spinner";
-import { InfoButton, type InfoContent } from "../../components/InfoButton";
+import { InfoButton } from "../../components/InfoButton";
+import { StepList } from "../../components/StepList";
 import { StatusBanner } from "../../components/Status";
 import { useToast } from "../../app/toast";
 import { useRouter } from "../../app/router";
@@ -20,7 +21,6 @@ import { authenticatorImportText, codeText, strings } from "../../strings";
 import { pagesCleanupText } from "../../text/pages-cleanup";
 import { p2SyncText as p2 } from "../../text/p2-sync";
 import "../pages-cleanup.css";
-import "../p2-sync.css";
 
 const idle: PairingStatus = { stage: "", confirmation: "", message: "", invitation: "" };
 
@@ -101,16 +101,6 @@ export function PairedNotice() {
       </div>}>
       {status.message}
     </StatusBanner>
-  );
-}
-
-/** Short numbered steps, with the longer explanation behind one (i) button. */
-export function StepList({ steps, info }: { steps: ReadonlyArray<string>; info: InfoContent }) {
-  return (
-    <div className="p2-steps">
-      <ol aria-label={p2.stepsLabel}>{steps.map((step) => <li key={step}>{step}</li>)}</ol>
-      <InfoButton topic={info.topic ?? info.title} title={info.title}>{info.text}</InfoButton>
-    </div>
   );
 }
 

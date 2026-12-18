@@ -4,4 +4,6 @@
  */
 export const deviceCleanupText = {
   removedDevices: (count: number) => `Removed devices (${count})`,
+  /** One line in the open row; what removal means is behind (i). */
+  removedLine: "They no longer sync with your devices.",
 };

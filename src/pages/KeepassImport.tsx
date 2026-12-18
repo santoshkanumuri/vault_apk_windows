@@ -131,7 +131,7 @@ export function KeepassImportDialog({ open, onClose }: { open: boolean; onClose:
       ) : (
         <div className="form-stack keepass-preview">
           <span className="p2-line"><span><strong>{file?.name}</strong> holds:</span>
-            <InfoButton topic={strings.importFromKeepass} title={p2.keepassHoldsInfoTitle}>
+            <InfoButton topic={p2.keepassHoldsInfoTitle} title={p2.keepassHoldsInfoTitle}>
               <p>{strings.loginsAlreadyInNuvoriWithThe}</p>
               {preview.groups.length > 0 && <p>{codeText.eachItemGetsItsKeepassGroup(preview.groups[0])}</p>}
             </InfoButton>

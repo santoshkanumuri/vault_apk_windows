@@ -5,6 +5,7 @@ import { Button } from "../components/Button";
 import { Dialog } from "../components/Dialog";
 import { SettingsRow } from "../components/Display";
 import { InfoButton } from "../components/InfoButton";
+import { StepList } from "../components/StepList";
 import { PasswordField } from "../components/Field";
 import { StatusBanner } from "../components/Status";
 import { skippedLabel, withSkipped } from "../lib/importEverything";
@@ -16,7 +17,6 @@ import { alreadyRead, importResult, isOneAuthExport, MAX_EXPORT_BYTES, reviewHea
   type AuthenticatorReview, type AuthenticatorSource } from "../lib/authenticatorImport";
 import { authenticatorImportText as text, codeText, strings } from "../strings";
 import { p2SyncText as p2 } from "../text/p2-sync";
-import { StepList } from "./sync/Pairing";
 import "./p2-sync.css";
 
 const message = (failure: unknown, fallback: string) =>
@@ -182,7 +182,7 @@ export function AuthenticatorImportDialog({ open, onClose }: { open: boolean; on
         <Button variant="primary" onClick={() => void importCodes()} busy={busy === "import"} disabled={!complete || busy !== ""}>{text.importCodes}</Button>
       </>}>
       <div className="form-stack">
-        <StepList steps={p2.authSteps} info={{ title: p2.authInfoTitle, text: <><p>{text.howTo}</p><p>{text.alsoSupported} {extraText.limit}</p></> }} />
+        <StepList steps={p2.authSteps} info={{ title: p2.authInfoTitle, text: <><p>{text.alsoSupported}</p><p>{extraText.limit}</p></> }} />
         <div className="button-row">
           <Button icon={scanning ? CameraOff : Camera} onClick={() => { setError(""); setNotice(""); setScanning((value) => !value); }} disabled={busy !== ""}>
             {scanning ? text.stopCamera : text.useCamera}

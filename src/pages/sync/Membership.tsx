@@ -324,7 +324,12 @@ export function DevicesGroup({ membership, reload, overview }: { membership: Mem
       {/* Removed devices are rarely needed: one closed row under the active list. */}
       {removed.length > 0 && (
         <MoreDetails open={showRemoved} onOpen={setShowRemoved} title={deviceCleanupText.removedDevices(removed.length)}>
-          <SettingsGroup info={{ title: strings.removedDevices, text: strings.theseDevicesWereRemovedFromThe }}>
+          {/* SettingsGroup shows (i) only beside a title, so the explanation sits on its own short line. */}
+          <div className="p2-line is-muted">
+            <span>{deviceCleanupText.removedLine}</span>
+            <InfoButton topic={strings.removedDevices} title={strings.removedDevices}>{strings.theseDevicesWereRemovedFromThe}</InfoButton>
+          </div>
+          <SettingsGroup>
             {removed.map(row)}
           </SettingsGroup>
         </MoreDetails>

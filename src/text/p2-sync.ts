@@ -29,7 +29,7 @@ export const p2SyncText = {
   removedBy: (by: string, at: string) => `Removed by ${by}${at}. Your items stay on this PC.`,
   removedInfoTitle: "Syncing again",
   removedInfo: "To sync again, pair from your phone. This PC joins as a new device, and its items are added to the group as new copies.",
-  removedKept: (items: string, one: boolean) => `${items} that hadn't synced ${one ? "is" : "are"} in Recently deleted. Restore ${one ? "it" : "them"} within 30 days.`,
+  removedKept: (items: string, one: boolean) => `${items} from your other devices hadn't finished syncing. ${one ? "It's" : "They're"} in Recently deleted: restore ${one ? "it" : "them"} within 30 days.`,
   cleanupInfoTitle: "Removing a device",
 
   // Passkey requests (Activity)
