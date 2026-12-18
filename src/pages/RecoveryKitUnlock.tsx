@@ -8,6 +8,7 @@ import { useVault } from "../app/vault";
 import { humanError } from "../lib/errors";
 import { recoveryKitApi as kitApi } from "../lib/recoveryKitApi";
 import { recoveryKitText as text } from "../text/recovery-kit";
+import { p2ScreensText as p2 } from "../text/p2-screens";
 import { MasterPasswordMeter, masterPasswordRefusal, useMasterPasswordVerdict } from "./MasterPasswordCheck";
 import { KitKeyField, kitReady, useKitScreenProtection } from "./RecoveryKit";
 
@@ -40,7 +41,7 @@ export function useRecoveryKitOnLockScreen(active: boolean) {
     choice: (disabled: boolean) => available ? (
       <button type="button" className="locked-choice" disabled={disabled} onClick={() => setView("key")}>
         <span className="row-icon"><LifeBuoy aria-hidden="true" /></span>
-        <span className="row-text"><span className="row-title">{text.lockChoice}</span><span className="row-description">{text.lockChoiceDetail}</span></span>
+        <span className="row-text"><span className="row-title">{text.lockChoice}</span><span className="row-description">{p2.kitChoiceDetail}</span></span>
         <ChevronRight aria-hidden="true" className="row-chevron" />
       </button>
     ) : null,

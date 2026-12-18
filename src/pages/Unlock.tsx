@@ -18,6 +18,7 @@ import { firstRunView, type FirstRunPath } from "../lib/firstRun";
 import { BackToSetupChoice, FirstRunSetup } from "./FirstRun";
 import { MasterPasswordMeter, masterPasswordRefusal, useMasterPasswordVerdict } from "./MasterPasswordCheck";
 import { authenticatorImportText, codeText, driveBackupText, strings } from "../strings";
+import { p2ScreensText as p2 } from "../text/p2-screens";
 
 export function BrandMark({ size = "md" }: { size?: "md" | "lg" }) {
   return <span className={cx("brand-mark", size === "lg" && "brand-mark-lg")} aria-hidden="true"><ShieldCheck /></span>;
@@ -147,7 +148,7 @@ export function UnlockPage() {
         ) : <>
         <div className="auth-heading">
           <h1 id="auth-title">{configured ? strings.welcomeBack : codeText.createYourVault}</h1>
-          <p>{configured ? codeText.unlockToUseYourSavedItems : codeText.yourVaultIsEncryptedOnThis}</p>
+          {!configured && <p>{p2.createLead}</p>}
         </div>
 
         {error && <StatusBanner kind="error">{error}</StatusBanner>}
@@ -193,9 +194,8 @@ export function UnlockPage() {
         </form>
         {configured && <button type="button" className="link-button auth-link" disabled={busy !== ""} onClick={() => { setError(""); setPassword(""); setChosen("choices"); }}>{strings.forgotThePasswordOrStartingOver}</button>}
         {!configured && <BackToSetupChoice disabled={busy !== ""} onBack={() => { setPassword(""); setConfirm(""); setError(""); setPath(""); }} />}
-        <p className="auth-footnote">
-          {configured ? codeText.nuvoriCanTRecoverAForgotten : codeText.thereSNoPasswordRecoveryIf}
-        </p>
+        {/* No recovery is a data-loss notice, so it stays in view where the password is made. */}
+        {!configured && <p className="auth-footnote">{codeText.thereSNoPasswordRecoveryIf}</p>}
         </>}
         {usingDevMock && <p className="auth-footnote">{strings.previewModeWithSampleDataAny}</p>}
       </main>

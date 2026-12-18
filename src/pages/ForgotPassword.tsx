@@ -13,6 +13,7 @@ import { humanError } from "../lib/errors";
 import { FORGOT_SECTION, forgotHelloError, forgotRoute, helloCanceled, newPasswordProblem, type ForgotHelloError, type ForgotRoute } from "../lib/forgotPassword";
 import { accountText, strings } from "../strings";
 import { forgotPasswordText as text } from "../text/forgot-password";
+import { p2ScreensText as p2 } from "../text/p2-screens";
 import { MasterPasswordMeter, masterPasswordRefusal, useMasterPasswordVerdict } from "./MasterPasswordCheck";
 
 /**
@@ -93,7 +94,7 @@ export function useForgotOnLockScreen(active: boolean) {
   const helloReady = route === "hello";
   return {
     /** Under the heading: what Windows Hello can do, and what's left when it can't. */
-    intro: helloReady ? reason : route === "checking" ? reason : `${reason} ${text.lockNoRecovery}`,
+    intro: helloReady ? reason : route === "checking" ? reason : `${reason} ${p2.lockNoRecovery}`,
     error,
     /** While Windows Hello is open: the other choices wait. */
     busy,
@@ -106,8 +107,8 @@ export function useForgotOnLockScreen(active: boolean) {
         <ChevronRight aria-hidden="true" className="row-chevron" />
       </button>
     ) : null,
-    /** The footnote, when the choices include Windows Hello. */
-    footnote: helloReady ? `${text.noneChangesYourPhone} ${text.pairedNote}` : "",
+    /** The footnote, when the choices include Windows Hello. A paired PC hears the rest after unlocking. */
+    footnote: helloReady ? text.noneChangesYourPhone : "",
   };
 }
 
@@ -182,7 +183,7 @@ export function ForgotPasswordDialog({ open, onClose, managerName }: { open: boo
   const ready = route === "hello";
   return (
     <Dialog open={open} onClose={close} title={text.title} locked={busy}
-      description={ready ? text.description : undefined}
+      description={ready ? p2.forgotLead : undefined}
       footer={ready ? <>
         <Button variant="ghost" onClick={close} disabled={busy}>{strings.cancel}</Button>
         <Button variant="primary" type="submit" form="forgot-password-form" icon={Fingerprint} busy={busy} disabled={problem !== "" || verdict.current?.acceptable === false}>{text.setPassword}</Button>
@@ -204,7 +205,6 @@ export function ForgotPasswordDialog({ open, onClose, managerName }: { open: boo
           {route === "paired"
             ? <StatusBanner kind="info">{text.paired(managerLabel(managerName))}</StatusBanner>
             : <StatusBanner kind={route === "checking" ? "info" : "warning"}>{settingsReason[route]}</StatusBanner>}
-          {route !== "checking" && route !== "paired" && <p className="muted">{text.needsHello}</p>}
         </div>
       )}
     </Dialog>
