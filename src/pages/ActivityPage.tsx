@@ -12,6 +12,7 @@ import { PasskeyRequestsSection } from "./PasskeyRequests";
 import { api, type ActivityCategory, type ActivityEvent } from "../lib/api";
 import { cx, formatDateTime, relativeTime, toMillis } from "../lib/format";
 import { codeText, passwordImportText, strings } from "../strings";
+import { p2ScreensText as p2 } from "../text/p2-screens";
 
 const categoryLabels: Record<ActivityCategory, string> = { vault: "Vault", items: "Items", sync: "Sync", pairing: "Pairing", browser: "Browser", security: "Security" };
 
@@ -72,12 +73,12 @@ export function ActivityPage() {
           ))}
         </div>
         <div className="toolbar-group">
-          <Button variant="ghost" icon={Trash2} onClick={() => void clear()} disabled={!log.data?.length}>{strings.clear}</Button>
+          <Button variant="ghost" className="btn-danger-text" icon={Trash2} onClick={() => void clear()} disabled={!log.data?.length}>{strings.clear}</Button>
         </div>
       </div>
       {log.loading && !log.data ? <div className="card card-padded center"><Spinner label={strings.loadingActivity} /></div>
-        : log.error && !log.data ? <div className="card"><EmptyState icon={ScrollText} title={strings.activityLogUnavailable} body={codeText.thisVersionOfNuvoriDoesnT} action={<Button onClick={() => void log.reload()}>{strings.tryAgain}</Button>} /></div>
-        : events.length === 0 ? <div className="card"><EmptyState icon={ScrollText} title={filter === "all" ? codeText.noActivityYet : codeText.noActivity(categoryLabels[filter as ActivityCategory].toLowerCase())} body={codeText.unlocksSavesSyncsAndBrowserFills} /></div>
+        : log.error && !log.data ? <div className="card"><EmptyState icon={ScrollText} title={strings.activityLogUnavailable} body={p2.activityUnavailable} action={<Button onClick={() => void log.reload()}>{strings.tryAgain}</Button>} /></div>
+        : events.length === 0 ? <div className="card"><EmptyState icon={ScrollText} title={filter === "all" ? codeText.noActivityYet : codeText.noActivity(categoryLabels[filter as ActivityCategory].toLowerCase())} body={p2.activityEmpty} /></div>
         : <ActivityList events={events} />}
       <p className="detail-meta">{strings.activityNeverIncludesPasswordsUsernamesOr}</p>
       <PasskeyRequestsSection />

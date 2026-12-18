@@ -29,6 +29,9 @@ import { cardTitle, faceLabel, renewalReason } from "./labels";
 import { useCardCodeAccess, useCodeMoment } from "./SecurityCodeGate";
 import { WalletFace } from "./WalletFace";
 import "./cards.css";
+import { InfoButton } from "../../components/InfoButton";
+import { p2ScreensText as p2 } from "../../text/p2-screens";
+import "../p2-screens.css";
 
 /**
  * Like useRouteState, but restored only when coming back (from the editor or the item page), so the
@@ -634,8 +637,13 @@ function EmptyWallet({ checked, onAdd }: { checked: boolean; onAdd: () => void }
       </button>
       <div className="cw-empty-copy">
         <h2>{text.emptyTitle}</h2>
-        <p>{checked ? text.emptyBodyChecked : text.emptyBody}</p>
-        <p className="cw-empty-note">{text.emptySync}</p>
+        <p>
+          {p2.cardsEmptyLine}
+          <InfoButton topic={p2.cardsEmptyInfoTitle} title={p2.cardsEmptyInfoTitle} className="p2-inline-info">
+            <p>{checked ? text.emptyBodyChecked : text.emptyBody}</p>
+            <p>{text.emptySync}</p>
+          </InfoButton>
+        </p>
       </div>
     </div>
   );

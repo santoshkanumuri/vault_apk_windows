@@ -17,6 +17,9 @@ import { cardsText as text } from "../../text/cards";
 import { cardTitle, faceLabel, kindWord, lastFour, netWord, renewalReason } from "./labels";
 import type { CodeAccess, useCodeMoment } from "./SecurityCodeGate";
 import { WalletBack, WalletFace } from "./WalletFace";
+import { InfoButton } from "../../components/InfoButton";
+import { p2ScreensText as p2 } from "../../text/p2-screens";
+import "../p2-screens.css";
 
 type CodeMoment = ReturnType<typeof useCodeMoment>;
 /** The renewal form's expiry field, which the gallery's "Got the new card?" focuses. */
@@ -173,14 +176,16 @@ export function CardPanel({ entry, now, renewal, kept, access, code, helloAvaila
         </div>
       </div>
 
-      <p className="cw-keys">
-        <Kbd>Ctrl</Kbd><Kbd>C</Kbd> {text.keysHint}
-        {saved && <> <Kbd>Ctrl</Kbd><Kbd>Shift</Kbd><Kbd>C</Kbd> {access.checked ? text.keysHintCodeChecked : text.keysHintCode}</>}
-      </p>
-
       <NotesCard entry={entry} />
       <div className="cw-more">
         <Button variant="ghost" size="sm" icon={Images} onClick={() => void router.navigate({ page: "item", id: entry.id })}>{text.photosAndMore}</Button>
+        {/* The copy keys are behind (i), beside the panel's last action. */}
+        <InfoButton topic={p2.cardsKeysTitle} title={p2.cardsKeysTitle}>
+          <ul className="p2-keys">
+            <li><Kbd>Ctrl</Kbd><Kbd>C</Kbd> {text.keysHint}</li>
+            {saved && <li><Kbd>Ctrl</Kbd><Kbd>Shift</Kbd><Kbd>C</Kbd> {access.checked ? text.keysHintCodeChecked : text.keysHintCode}</li>}
+          </ul>
+        </InfoButton>
       </div>
       <p className="detail-meta">{text.meta(formatDateTime(entry.updatedAt), formatDateTime(entry.createdAt))}</p>
     </div>
@@ -302,7 +307,7 @@ function StatusBlock({ entry, now, renewal, kept, renewOpen, onRenewOpen, onOpen
         <p className="cw-kept"><Archive aria-hidden="true" /><span>{text.keptNote}</span>
           <button type="button" className="link-button" onClick={() => onKeep(entry, false)}>{text.stopKeeping}</button></p>
       ) : <>
-        <p>{withRenewal ? text.keepOrDelete : text.keepOrDeleteNoRenewal}</p>
+        <p>{p2.keepOrDelete}<InfoButton topic={p2.keepInfoTitle} title={p2.keepInfoTitle} className="p2-inline-info">{p2.keepInfo}</InfoButton></p>
         <div className="button-row">
           <Button size="sm" icon={Archive} onClick={() => onKeep(entry, true)}>{text.keepForRecords}</Button>
           <Button size="sm" variant="ghost" icon={Trash2} className="btn-danger-text" onClick={onDelete}>{withRenewal ? text.deleteOldCard : text.deleteCard}</Button>
@@ -331,7 +336,8 @@ function StatusBlock({ entry, now, renewal, kept, renewOpen, onRenewOpen, onOpen
   }
   if (state === "expired") {
     return <>
-      <StatusBanner kind="error" title={text.expiredAtEnd(expiry.month, expiry.year)}>{text.expiredBody}</StatusBanner>
+      {/* The renew form below says what to do, so the banner keeps only its title. */}
+      <StatusBanner kind="error" title={text.expiredAtEnd(expiry.month, expiry.year)} />
       <RenewForm entry={entry} now={now} onAddFrom={onAddFrom} onUpdated={onUpdated} />
       {keepRow(false)}
     </>;
@@ -339,7 +345,7 @@ function StatusBlock({ entry, now, renewal, kept, renewOpen, onRenewOpen, onOpen
   if (renewal) return null;
   return <>
     <StatusBanner kind="warning" title={text.expiresAtEnd(expiry.month, expiry.year, state === "soon")}
-      action={renewOpen ? undefined : <Button size="sm" onClick={onRenewOpen}>{text.update}</Button>}>{text.expiringBody}</StatusBanner>
+      action={renewOpen ? undefined : <Button size="sm" onClick={onRenewOpen}>{text.update}</Button>} />
     {renewOpen && <RenewForm entry={entry} now={now} onAddFrom={onAddFrom} onUpdated={onUpdated} />}
   </>;
 }
