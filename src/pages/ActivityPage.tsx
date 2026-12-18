@@ -77,10 +77,11 @@ export function ActivityPage() {
         </div>
       </div>
       {log.loading && !log.data ? <div className="card card-padded center"><Spinner label={strings.loadingActivity} /></div>
-        : log.error && !log.data ? <div className="card"><EmptyState icon={ScrollText} title={strings.activityLogUnavailable} body={p2.activityUnavailable} action={<Button onClick={() => void log.reload()}>{strings.tryAgain}</Button>} /></div>
-        : events.length === 0 ? <div className="card"><EmptyState icon={ScrollText} title={filter === "all" ? codeText.noActivityYet : codeText.noActivity(categoryLabels[filter as ActivityCategory].toLowerCase())} body={p2.activityEmpty} /></div>
+        : log.error && !log.data ? <div className="card"><EmptyState icon={ScrollText} title={strings.activityLogUnavailable} action={<Button onClick={() => void log.reload()}>{strings.tryAgain}</Button>} /></div>
+        : events.length === 0 ? <div className="card"><EmptyState icon={ScrollText} title={filter === "all" ? codeText.noActivityYet : codeText.noActivity(categoryLabels[filter as ActivityCategory].toLowerCase())} /></div>
         : <ActivityList events={events} />}
-      <p className="detail-meta">{strings.activityNeverIncludesPasswordsUsernamesOr}</p>
+      {/* Why the log can be empty after a restart, and what it never holds: one line under the list. */}
+      <p className="detail-meta">{p2.activityFootnote}</p>
       <PasskeyRequestsSection />
     </div>
   );

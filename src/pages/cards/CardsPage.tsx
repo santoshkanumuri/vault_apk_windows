@@ -502,7 +502,7 @@ export function CardsPage({ card: openCard }: { card?: string }) {
           {!loaded ? <div className="card card-padded center"><Spinner label={text.cardsLabel} /></div>
             : empty ? <EmptyWallet checked={access.checked} onAdd={() => void openAdd()} />
             : total === 0 ? (
-              <div className="card"><EmptyState icon={SearchX} title={text.noMatches} body={searchText.noneMatch}
+              <div className="card"><EmptyState icon={SearchX} title={text.noMatches}
                 action={<Button onClick={() => setFolderId("")}>{text.clearFilter}</Button>} /></div>
             ) : <>
               {groupsOf.use.length > 0 && group("use", text.inUse, groupsOf.use)}
@@ -636,14 +636,14 @@ function EmptyWallet({ checked, onAdd }: { checked: boolean; onAdd: () => void }
         <span className="cw-slot-title">{text.emptyAdd}</span>
       </button>
       <div className="cw-empty-copy">
-        <h2>{text.emptyTitle}</h2>
-        <p>
-          {p2.cardsEmptyLine}
-          <InfoButton topic={p2.cardsEmptyInfoTitle} title={p2.cardsEmptyInfoTitle} className="p2-inline-info">
+        {/* One line, the title; how cards are kept and that the phone's cards sync are behind (i). */}
+        <div className="p2-title-info">
+          <h2>{text.emptyTitle}</h2>
+          <InfoButton topic={p2.cardsEmptyInfoTitle} title={p2.cardsEmptyInfoTitle}>
             <p>{checked ? text.emptyBodyChecked : text.emptyBody}</p>
             <p>{text.emptySync}</p>
           </InfoButton>
-        </p>
+        </div>
       </div>
     </div>
   );

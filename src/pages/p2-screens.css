@@ -10,3 +10,6 @@
 
 /* An (i) button at the end of a line of text: a prompt's lead, an empty state, a banner. */
 .info-button.p2-inline-info { margin: -4px 0 -4px 2px; }
+
+/* A title with its (i) beside it, where an empty state keeps only its title (Cards' empty wallet). */
+.p2-title-info { display: flex; align-items: center; gap: 4px; }
