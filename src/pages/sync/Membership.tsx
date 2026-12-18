@@ -2,6 +2,7 @@ import { useCallback, useRef, useState, type FormEvent } from "react";
 import { CircleHelp, Crown, LogOut, Monitor, MonitorSmartphone, Pencil, ShieldAlert, Smartphone, type LucideIcon } from "lucide-react";
 import { Button } from "../../components/Button";
 import { Dialog } from "../../components/Dialog";
+import { MoreDetails } from "../../components/FormParts";
 import { SettingsGroup, SettingsRow } from "../../components/Display";
 import { TextField } from "../../components/Field";
 import { ActionRow, DangerRow } from "../../components/SettingsKit";
@@ -16,6 +17,7 @@ import { cx, formatDateTime, plural, relativeTime } from "../../lib/format";
 import { deviceNameProblem, isStale, managerLabel, removeHelp, splitDevices, staleHint } from "../../lib/deviceList";
 import { accountText, codeText, strings } from "../../strings";
 import { pagesCleanupText as t } from "../../text/pages-cleanup";
+import { deviceCleanupText } from "../../text/device-cleanup";
 import { peerAckText } from "../../lib/syncOverview";
 import type { SyncOverviewState } from "../../app/useSyncOverview";
 
@@ -280,6 +282,7 @@ export function DevicesGroup({ membership, reload, overview }: { membership: Mem
   const selfName = self?.name && !/^this pc$/i.test(self.name) ? self.name : "";
   const rename = useRenameThisPc(selfName, reload);
   const { active, removed } = splitDevices(membership.devices);
+  const [showRemoved, setShowRemoved] = useState(false);
   const row = (device: MemberDevice) => {
     const Icon = platformIcon[device.platform] ?? CircleHelp;
     return (
@@ -308,10 +311,13 @@ export function DevicesGroup({ membership, reload, overview }: { membership: Mem
             info={{ title: t.addDeviceTitle, text: `${t.addDeviceInfo} ${removeHelp(membership.managerName)}` }} />
         )}
       </SettingsGroup>
+      {/* Removed devices are rarely needed: one closed row under the active list. */}
       {removed.length > 0 && (
-        <SettingsGroup title={strings.removedDevices} info={{ title: strings.removedDevices, text: strings.theseDevicesWereRemovedFromThe }}>
-          {removed.map(row)}
-        </SettingsGroup>
+        <MoreDetails open={showRemoved} onOpen={setShowRemoved} title={deviceCleanupText.removedDevices(removed.length)}>
+          <SettingsGroup info={{ title: strings.removedDevices, text: strings.theseDevicesWereRemovedFromThe }}>
+            {removed.map(row)}
+          </SettingsGroup>
+        </MoreDetails>
       )}
       {rename.dialog}
     </>
