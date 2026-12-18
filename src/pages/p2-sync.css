@@ -1,0 +1,17 @@
+/* UI cleanup, phase 2: pairing, Devices & sync and the import dialogs. Theme tokens only. */
+
+/* Short numbered steps with one (i) button for the detail (pairing, authenticator import). */
+.p2-steps { display: flex; align-items: flex-start; gap: 4px; min-width: 0; }
+.p2-steps ol { flex: 1 1 auto; min-width: 0; display: grid; gap: 4px; margin: 0; padding-left: 20px; color: var(--muted); font-size: 13px; }
+.p2-steps li::marker { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+.p2-steps .info-button { margin-top: -2px; }
+
+/* A short line with its (i) button: a dialog's intro, a hint or a heading in a review list. */
+.p2-line { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.p2-line .info-button { margin: -2px 0; }
+.p2-line.is-muted { color: var(--muted); font-size: 13px; }
+.p2-line.is-hint { color: var(--muted); font-size: 12px; }
+
+/* A label with its bulk choices on one line (Changed passwords: Keep all saved, Use all imported). */
+.p2-bulk { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.p2-bulk .button-row { margin: 0; }

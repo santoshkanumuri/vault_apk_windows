@@ -2,6 +2,7 @@ import { useMemo, useState, type FormEvent } from "react";
 import { FileUp, Upload } from "lucide-react";
 import { Button } from "../components/Button";
 import { Dialog } from "../components/Dialog";
+import { InfoButton } from "../components/InfoButton";
 import { Checkbox, SelectField, Segmented } from "../components/Field";
 import { StatusBanner } from "../components/Status";
 import { useToast } from "../app/toast";
@@ -13,6 +14,8 @@ import { base64Of, FilePicker } from "./KeepassImport";
 import { passwordImportText as text, strings } from "../strings";
 import { codeNotes, extrasLine, extrasResult, loginMarks, notImportedLine, skippedCards } from "../lib/importEverything";
 import { importEverythingText as extraText } from "../text/import-everything";
+import { p2SyncText as p2 } from "../text/p2-sync";
+import "./p2-sync.css";
 
 /** The largest export the import reads (password_import.rs MAX_FILE_BYTES). */
 const MAX_BYTES = 16 * 1024 * 1024;
@@ -137,7 +140,9 @@ export function PasswordImportDialog({ open, onClose }: { open: boolean; onClose
   return (
     <Dialog open={open} onClose={close} locked={busy !== ""} size="md"
       title={step === "review" && review ? text.reviewTitle(review.rows) : step === "columns" ? text.matchColumns : text.title}
-      description={step === "file" ? text.description : undefined} footer={footer}>
+      description={step === "file" ? (
+        <span className="p2-line">{p2.passwordLine}<InfoButton topic={text.title} title={p2.passwordInfoTitle}>{text.description}</InfoButton></span>
+      ) : undefined} footer={footer}>
       {error && <StatusBanner kind="error">{error}</StatusBanner>}
       {step === "file" && (
         <form id="password-import-form" className="form-stack" onSubmit={submitFile}>
@@ -148,7 +153,7 @@ export function PasswordImportDialog({ open, onClose }: { open: boolean; onClose
       )}
       {step === "columns" && mapping && columns && (
         <div className="form-stack">
-          <p className="field-hint">{text.matchHint}</p>
+          <span className="p2-line is-hint">{p2.matchLine}<InfoButton topic={text.matchColumns} title={p2.matchInfoTitle}>{text.matchHint}</InfoButton></span>
           {fields.map(({ field, label, required }) => (
             <SelectField key={field} label={label} value={mapping[field] ?? ""}
               onValue={(value) => setMapping({ ...mapping, [field]: value === "" ? null : value })}
@@ -167,14 +172,16 @@ export function PasswordImportDialog({ open, onClose }: { open: boolean; onClose
           <Segmented label={text.filter} size="sm" value={filter} onChange={setFilter} options={[
             { value: "all", label: text.filterAll }, { value: "new", label: text.filterNew },
             { value: "alreadySaved", label: text.filterAlreadySaved }, { value: "needsDecision", label: text.filterNeedsDecision }]} />
-          {changed.length > 0 && <>
-            <p className="field-hint">{text.changedDefault}</p>
-            <div className="button-row">
-              <Button size="sm" onClick={() => setUseImported(new Set())}>{text.keepAllSaved}</Button>
-              <Button size="sm" onClick={() => setUseImported(new Set(changed.map((item) => item.row)))}>{text.useAllImported}</Button>
+          {changed.length > 0 && (
+            <div className="p2-bulk">
+              <span className="p2-line">{p2.changedTitle}<InfoButton topic={p2.changedTitle} title={p2.changedInfoTitle}>{text.changedDefault}</InfoButton></span>
+              <div className="button-row">
+                <Button size="sm" onClick={() => setUseImported(new Set())}>{text.keepAllSaved}</Button>
+                <Button size="sm" onClick={() => setUseImported(new Set(changed.map((item) => item.row)))}>{text.useAllImported}</Button>
+              </div>
             </div>
-          </>}
-          {review.ambiguous > 0 && <p className="field-hint">{text.ambiguousNote}</p>}
+          )}
+          {review.ambiguous > 0 && <p className="field-hint">{p2.ambiguousLine}</p>}
           <ul className="password-import-list">
             {visible.map((item) => (
               <li key={item.row} className="password-import-item">
@@ -193,8 +200,7 @@ export function PasswordImportDialog({ open, onClose }: { open: boolean; onClose
             ))}
           </ul>
           {review.cards && review.cards.length > 0 && <>
-            <p className="authenticator-import-heading">{extraText.cardsHeading}</p>
-            <p className="field-hint">{extraText.cardsNote}</p>
+            <span className="p2-line authenticator-import-heading">{extraText.cardsHeading}<InfoButton topic={extraText.cardsHeading} title={extraText.cardsHeading}>{extraText.cardsNote}</InfoButton></span>
             <ul className="password-import-list">
               {review.cards.map((card) => (
                 <li key={`card-${card.row}`} className="password-import-item">
@@ -207,7 +213,8 @@ export function PasswordImportDialog({ open, onClose }: { open: boolean; onClose
               ))}
             </ul>
           </>}
-          <p className="field-hint">{text.deleteExport}</p>
+          {/* The export is a plaintext file: the warning stays in view. */}
+          <StatusBanner kind="warning">{text.deleteExport}</StatusBanner>
         </div>
       )}
     </Dialog>

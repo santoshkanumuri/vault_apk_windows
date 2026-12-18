@@ -4,6 +4,7 @@ import { Camera, CameraOff, Clock3, FileText, ImageUp } from "lucide-react";
 import { Button } from "../components/Button";
 import { Dialog } from "../components/Dialog";
 import { SettingsRow } from "../components/Display";
+import { InfoButton } from "../components/InfoButton";
 import { PasswordField } from "../components/Field";
 import { StatusBanner } from "../components/Status";
 import { skippedLabel, withSkipped } from "../lib/importEverything";
@@ -14,6 +15,9 @@ import { api } from "../lib/api";
 import { alreadyRead, importResult, isOneAuthExport, MAX_EXPORT_BYTES, reviewHeading, reviewLabel,
   type AuthenticatorReview, type AuthenticatorSource } from "../lib/authenticatorImport";
 import { authenticatorImportText as text, codeText, strings } from "../strings";
+import { p2SyncText as p2 } from "../text/p2-sync";
+import { StepList } from "./sync/Pairing";
+import "./p2-sync.css";
 
 const message = (failure: unknown, fallback: string) =>
   typeof failure === "string" ? failure : failure instanceof Error && failure.message ? failure.message : fallback;
@@ -178,7 +182,7 @@ export function AuthenticatorImportDialog({ open, onClose }: { open: boolean; on
         <Button variant="primary" onClick={() => void importCodes()} busy={busy === "import"} disabled={!complete || busy !== ""}>{text.importCodes}</Button>
       </>}>
       <div className="form-stack">
-        <p className="muted small">{text.howTo}</p>
+        <StepList steps={p2.authSteps} info={{ title: p2.authInfoTitle, text: <><p>{text.howTo}</p><p>{text.alsoSupported} {extraText.limit}</p></> }} />
         <div className="button-row">
           <Button icon={scanning ? CameraOff : Camera} onClick={() => { setError(""); setNotice(""); setScanning((value) => !value); }} disabled={busy !== ""}>
             {scanning ? text.stopCamera : text.useCamera}
@@ -190,7 +194,6 @@ export function AuthenticatorImportDialog({ open, onClose }: { open: boolean; on
         </div>
         {scanning && <video ref={camera} className="pairing-camera" autoPlay muted playsInline aria-label={text.cameraPreview} />}
         {notice && <p className="muted small" role="status">{notice}</p>}
-        <p className="muted small">{text.alsoSupported} {extraText.limit}</p>
         <StatusBanner kind="warning">{text.plaintextWarning}</StatusBanner>
         {oneAuth !== null && (
           <form className="form-stack" onSubmit={(event) => void unlockOneAuth(event)} aria-label={text.unlockOneAuth}>
@@ -215,7 +218,7 @@ export function AuthenticatorImportDialog({ open, onClose }: { open: boolean; on
               </ul>
             </>}
             {!complete && <StatusBanner kind="info">{text.scanRemaining}</StatusBanner>}
-            <p className="muted small">{text.reviewNote}</p>
+            <span className="p2-line is-muted">{p2.reviewLine}<InfoButton topic={reviewHeading(review)} title={p2.reviewInfoTitle}>{text.reviewNote}</InfoButton></span>
           </section>
         )}
       </div>
