@@ -4,7 +4,7 @@ import { Button } from "../components/Button";
 import { SettingsGroup } from "../components/Display";
 import { useRouter } from "../app/router";
 import { revealFromSearch, useSearchTarget } from "../app/searchTarget";
-import { helpSections, helpText, helpTopics } from "../lib/help";
+import { helpSections, helpTopics } from "../lib/help";
 
 /**
  * Help: the questions this app gets, grouped, each with a shortcut to the screen that carries the
@@ -30,7 +30,6 @@ export function HelpPage() {
 
   return (
     <div className="page page-narrow" ref={page}>
-      <p className="toolbar-text">{helpText.intro}</p>
       {helpSections().map((section) => (
         <SettingsGroup key={section} title={section}>
           {helpTopics.filter((topic) => topic.section === section).map((topic) => {

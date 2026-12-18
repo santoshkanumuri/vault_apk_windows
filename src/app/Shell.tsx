@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type SyntheticEvent } from "react";
 import { SearchContext, type SearchApi, type SearchScope } from "./search";
-import { Activity, ArchiveRestore, ArrowLeft, Clock3, CircleHelp, CreditCard, Ellipsis, FileText, Fingerprint, House, KeyRound, LockKeyhole, LogIn, MonitorSmartphone, Moon, Search, Settings, Sun, UserRound, type LucideIcon } from "lucide-react";
+import { Activity, ArchiveRestore, ArrowLeft, Clock3, CircleHelp, CreditCard, Ellipsis, FileText, Fingerprint, House, KeyRound, LifeBuoy, LockKeyhole, LogIn, MonitorSmartphone, Moon, Search, Settings, Sun, UserRound, type LucideIcon } from "lucide-react";
 import { IconButton } from "../components/Button";
 import { api, onQuickSearch } from "../lib/api";
 import { Kbd } from "../components/Display";
@@ -66,7 +66,8 @@ const secondaryNav: NavItem[] = [
   { id: "sync", label: codeText.devicesSync, icon: MonitorSmartphone, route: { page: "sync" } },
   { id: "activity", label: strings.activity, icon: Activity, route: { page: "activity" } },
   { id: "trash", label: strings.recentlyDeleted, icon: ArchiveRestore, route: { page: "trash" } },
-  { id: "settings", label: strings.settings, icon: Settings, route: { page: "settings" } }
+  { id: "settings", label: strings.settings, icon: Settings, route: { page: "settings" } },
+  { id: "help", label: helpText.title, icon: LifeBuoy, route: { page: "help" } }
 ];
 const bottomNav: NavItem[] = [
   primaryNav[0], primaryNav[1], primaryNav[2], primaryNav.find((item) => item.id === "codes") ?? primaryNav[3],
