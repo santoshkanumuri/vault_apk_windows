@@ -289,6 +289,7 @@ mark { background: transparent; color: var(--primary); font-weight: 650; }
 :root[data-theme="light"] .btn-danger { color: #fff; }
 .btn-danger:not(:disabled):hover { background: color-mix(in srgb, var(--error-accent) 88%, var(--text)); }
 .btn-danger-text, .btn-danger-text:not(:disabled):hover { color: var(--error); }
+.btn-danger-text:not(:disabled):hover { background: color-mix(in srgb, var(--error) 10%, transparent); }
 .push-start { margin-right: auto; }
 .icon-btn { width: 36px; height: 36px; display: inline-grid; place-items: center; padding: 0; border: 1px solid transparent; border-radius: var(--r-control); background: transparent; color: var(--muted); transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease); }
 .icon-btn svg { width: 18px; height: 18px; }
@@ -299,6 +300,9 @@ mark { background: transparent; color: var(--primary); font-weight: 650; }
 .icon-btn-secondary { background: var(--surface); border-color: var(--outline); color: var(--text); }
 .icon-btn-primary { background: var(--primary); color: var(--on-primary); }
 .icon-btn-danger { color: var(--error); }
+/* Red icon buttons stay red on hover, with a faint red wash in place of the neutral one. */
+.icon-btn.btn-danger-text, .icon-btn.btn-danger-text:not(:disabled):hover, .icon-btn-danger:not(:disabled):hover { color: var(--error); }
+.icon-btn.btn-danger-text:not(:disabled):hover, .icon-btn-danger:not(:disabled):hover { background: color-mix(in srgb, var(--error) 12%, transparent); }
 .icon-btn.is-done { color: var(--success-accent); }
 .icon-btn.is-favorite { color: var(--warning-accent); }
 .icon-btn.is-favorite svg { fill: currentColor; }
@@ -854,6 +858,10 @@ h2.with-icon { display: inline-flex; align-items: center; gap: 8px; }
 .menu-item:hover, .menu-item:focus-visible { background: var(--hover); outline: none; }
 .menu-icon { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 7px; background: var(--surface-2); color: var(--text); }
 .menu-icon svg { width: 16px; height: 16px; }
+/* A destructive menu item (Delete): red text and the same red icon tile as a danger settings row. */
+.menu-item.is-danger { color: var(--error); }
+.menu-item.is-danger:hover, .menu-item.is-danger:focus-visible { background: color-mix(in srgb, var(--error) 10%, transparent); }
+.menu-item.is-danger .menu-icon { background: var(--error-bg); color: var(--error-accent); }
 .menu-text { display: grid; }
 .menu-hint { color: var(--muted); font-size: 12px; }
 

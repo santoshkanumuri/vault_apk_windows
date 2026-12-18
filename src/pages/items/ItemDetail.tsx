@@ -384,7 +384,7 @@ function Photos({ entryId }: { entryId: string }) {
               {photo.isCover
                 ? <span className="photo-badge">{strings.cover}</span>
                 : <button type="button" className="photo-badge photo-cover-set" onClick={() => void chooseCover(photo)} disabled={busy}>{strings.setAsCover}</button>}
-              <IconButton label={strings.deletePhoto} icon={Trash2} size="sm" variant="secondary" className="photo-delete" onClick={() => void remove(photo)} disabled={busy} />
+              <IconButton label={strings.deletePhoto} icon={Trash2} size="sm" variant="secondary" className="photo-delete btn-danger-text" onClick={() => void remove(photo)} disabled={busy} />
             </figure>
           ))}
         </div>

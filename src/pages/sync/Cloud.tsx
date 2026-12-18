@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { Cloud, History, LogIn, LogOut, Timer } from "lucide-react";
 import { Button } from "../../components/Button";
 import { SettingsGroup, SettingsRow } from "../../components/Display";
-import { ActionRow, SelectRow } from "../../components/SettingsKit";
+import { ActionRow, DangerRow, SelectRow } from "../../components/SettingsKit";
 import { StatusBanner, StatusChip, type StatusKind } from "../../components/Status";
 import { useConfirm } from "../../app/confirm";
 import { useCloudStatus, usePolling } from "../../app/hooks";
@@ -82,6 +82,7 @@ export function CloudCard() {
       title: codeText.disconnectGoogleDriveOnThisPc,
       message: codeText.thisPcStopsSyncingThroughGoogle,
       confirmLabel: strings.disconnect,
+      danger: true,
     });
     if (!agreed) return;
     setBusy(true);
@@ -155,7 +156,7 @@ export function CloudCard() {
               info={{ title: strings.checkGoogleDriveEvery, text: codeText.whileThisPcIsUnlockedShorter }}
               onChange={(value) => void changeInterval(value)} />
           )}
-          <ActionRow icon={LogOut} title={strings.disconnect} busy={busy} onClick={() => void disconnect()} />
+          <DangerRow icon={LogOut} title={strings.disconnect} busy={busy} onClick={() => void disconnect()} />
         </>
       )}
     </SettingsGroup>
