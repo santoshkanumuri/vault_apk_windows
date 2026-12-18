@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { KeyRound, Trash2 } from "lucide-react";
 import { Button } from "../components/Button";
 import { EmptyState } from "../components/Display";
+import { InfoButton } from "../components/InfoButton";
 import { Spinner } from "../components/Spinner";
 import { StatusChip } from "../components/Status";
 import { useConfirm } from "../app/confirm";
@@ -10,6 +11,8 @@ import { useToast } from "../app/toast";
 import { api, type PasskeyRequest } from "../lib/api";
 import { cx, formatDateTime, relativeTime } from "../lib/format";
 import { codeText, strings } from "../strings";
+import { p2SyncText as p2 } from "../text/p2-sync";
+import "./p2-sync.css";
 
 /**
  * "Passkey requests": what Windows asked Nuvori's passkey provider, newest first. Windows decides
@@ -42,8 +45,13 @@ export function PasskeyRequestsSection() {
     <section className="card card-padded" aria-labelledby="passkey-requests-title">
       <header className="card-header compact">
         <div className="card-heading">
-          <h2 id="passkey-requests-title">{strings.passkeyRequests}</h2>
-          <p className="muted small">{strings.whatWindowsAskedNuvoriS}</p>
+          <div className="p2-line">
+            <h2 id="passkey-requests-title">{strings.passkeyRequests}</h2>
+            <InfoButton topic={strings.passkeyRequests} title={p2.requestsInfoTitle}>
+              <p>{strings.whatWindowsAskedNuvoriS}</p>
+              <p>{strings.theLast100RequestsAreKept}</p>
+            </InfoButton>
+          </div>
         </div>
         <div className="card-actions">
           {refusals > 0 && (
@@ -73,7 +81,6 @@ export function PasskeyRequestsSection() {
             ))}
           </ul>
         )}
-      <p className="detail-meta">{strings.theLast100RequestsAreKept}</p>
     </section>
   );
 }
