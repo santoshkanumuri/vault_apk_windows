@@ -1,0 +1,22 @@
+/* Phase 2 cleanup of the item pages, the editor, the generator and the lists. Built from the tokens in styles.css.
+   This file can load before styles.css, so a rule that overrides one there carries one more class. */
+
+/* A field's label with its (i) button beside it (components/Field.tsx, `info`). */
+.field-label-info { min-width: 0; display: inline-flex; align-items: center; gap: 2px; }
+.field-label-info .info-button { width: 22px; height: 22px; }
+.field-label-info .info-button svg { width: 16px; height: 16px; }
+
+/* An on/off choice in a form: the label and a switch, one row. */
+.p2-switch-row { min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: var(--s3); }
+.p2-switch-row > span { font-size: 13px; font-weight: 600; color: var(--text); }
+
+/* A heading or legend with its (i) button. */
+.p2-heading-info, .card-header .card-heading.p2-heading-info { display: inline-flex; align-items: center; gap: 2px; }
+.linked-websites legend.p2-heading-info .info-button { width: 22px; height: 22px; }
+.linked-websites legend.p2-heading-info .info-button svg { width: 16px; height: 16px; }
+
+/* The generator's folded options sit inside the dialog's stack. */
+.generator-more .fp-more-body { gap: var(--s3); }
+
+/* The auto-type picker's rows, as tall as the app's other list rows. */
+.autotype-list .autotype-row { min-height: 56px; }
