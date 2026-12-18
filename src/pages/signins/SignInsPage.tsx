@@ -159,13 +159,12 @@ export function SignInsPage() {
 
       {loading && !state ? <div className="card card-padded center"><Spinner label={strings.loadingSignInMethods} /></div>
         : error && !state ? (
-          <div className="card"><EmptyState icon={LogIn} title={strings.signInMethodsUnavailable} body={p2.signInsUnavailable}
+          <div className="card"><EmptyState icon={LogIn} title={strings.signInMethodsUnavailable}
             action={<Button onClick={() => void reload()}>{strings.tryAgain}</Button>} /></div>
         ) : items.length === 0 ? (
-          <div className="card"><EmptyState icon={LogIn} title={strings.noSignInMethodsYet}
-            body={p2.signInsEmpty} /></div>
+          <div className="card"><EmptyState icon={LogIn} title={strings.noSignInMethodsYet} /></div>
         ) : groups.length === 0 ? (
-          <div className="card"><EmptyState icon={SearchX} title={strings.noMatches} body={searchText.noneMatch}
+          <div className="card"><EmptyState icon={SearchX} title={strings.noMatches}
             action={filtered ? <Button onClick={() => { setProvider(""); setAccount(""); }}>{strings.clearFilters}</Button> : undefined} /></div>
         ) : (
           <>

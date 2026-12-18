@@ -58,18 +58,14 @@ export const p2ScreensText = {
   joinInfo: (one: boolean) =>
     `When this PC joined your phone's vault, your phone had another version of ${one ? "this item" : "these items"}. Compare, then restore this PC's version as a new item, or delete it. ${one ? "It stays" : "They stay"} here until you choose.`,
 
-  // Activity
-  activityEmpty: "Events are kept until you close Nuvori.",
-  activityUnavailable: "The log couldn't be read.",
+  // Activity: one line under the list (empty states keep only their title)
+  activityFootnote: "Kept until you close Nuvori. Never includes passwords, usernames or item names.",
 
   // Sign-in methods
   signInsOffBody: "Saved methods stay until you forget them.",
-  signInsEmpty: "Sign in with Google or another provider, then choose Save.",
-  signInsUnavailable: "Nuvori couldn't read them. Try again, or restart Nuvori.",
   accountHint: "Email or user name. Leave it empty if you don't know.",
 
   // Cards
-  cardsEmptyLine: "Number, expiry and security code, encrypted.",
   cardsEmptyInfoTitle: "Cards in Nuvori",
   cardsKeysTitle: "Copy keys",
   keepOrDelete: "Keep it for refunds and disputes, or delete it.",
