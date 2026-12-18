@@ -3,8 +3,8 @@
 
 /* A field's label with its (i) button beside it (components/Field.tsx, `info`). */
 .field-label-info { min-width: 0; display: inline-flex; align-items: center; gap: 2px; }
-.field-label-info .info-button { width: 22px; height: 22px; }
-.field-label-info .info-button svg { width: 16px; height: 16px; }
+/* The kit's size, as on every other (i); the margins keep the label row its usual height. */
+.field-label-info .info-button { margin: -4px 0; }
 
 /* An on/off choice in a form: the label and a switch, one row. */
 .p2-switch-row { min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: var(--s3); }
@@ -12,11 +12,14 @@
 
 /* A heading or legend with its (i) button. */
 .p2-heading-info, .card-header .card-heading.p2-heading-info { display: inline-flex; align-items: center; gap: 2px; }
-.linked-websites legend.p2-heading-info .info-button { width: 22px; height: 22px; }
-.linked-websites legend.p2-heading-info .info-button svg { width: 16px; height: 16px; }
+.linked-websites legend.p2-heading-info .info-button { margin: -4px 0; }
 
 /* The generator's folded options sit inside the dialog's stack. */
 .generator-more .fp-more-body { gap: var(--s3); }
 
 /* The auto-type picker's rows, as tall as the app's other list rows. */
 .autotype-list .autotype-row { min-height: 56px; }
+
+/* The item page's More actions menu: Delete in red, as the button it replaces was. */
+.detail-hero-actions .menu-item.is-danger { color: var(--error); }
+.detail-hero-actions .menu-item.is-danger .menu-icon { background: var(--error-bg); color: var(--error-accent); }

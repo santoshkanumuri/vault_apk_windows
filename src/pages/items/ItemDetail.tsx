@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { CopyPlus, Folder, History, ImagePlus, MoreHorizontal, Pencil, Star, Trash2, X } from "lucide-react";
+import { CopyPlus, Ellipsis, Folder, History, ImagePlus, Pencil, Star, Trash2, X } from "lucide-react";
 import { Button, IconButton } from "../../components/Button";
 import { Avatar, CountdownRing, EmptyState } from "../../components/Display";
 import { CardFace } from "../../components/CardFace";
@@ -39,6 +39,8 @@ export function ItemDetailPage({ id }: { id: string }) {
   const confirm = useConfirm();
   const entry = entries.find((item) => item.id === id);
   const [busy, setBusy] = useState(false);
+  // The More actions button: an action picked in its menu starts from it, so a dialog closed with Cancel gives focus back to it.
+  const moreButton = useRef<HTMLButtonElement | null>(null);
   useEffect(() => { if (entry) markUsed(entry.id); }, [entry?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!entry) {
@@ -116,8 +118,8 @@ export function ItemDetailPage({ id }: { id: string }) {
 
   // Edit stays a button; the rarer actions sit in one menu beside it, Delete last and red.
   const moreItems: MenuItem[] = [
-    ...(entry.type !== "AUTHENTICATOR" ? [{ key: "duplicate", label: strings.duplicate, icon: CopyPlus, onSelect: () => void duplicate() }] : []),
-    { key: "delete", label: strings.delete, icon: Trash2, danger: true, onSelect: () => void remove() }
+    ...(entry.type !== "AUTHENTICATOR" ? [{ key: "duplicate", label: strings.duplicate, icon: CopyPlus, onSelect: () => { moreButton.current?.focus(); void duplicate(); } }] : []),
+    { key: "delete", label: strings.delete, icon: Trash2, danger: true, onSelect: () => { moreButton.current?.focus(); void remove(); } }
   ];
 
   return (
@@ -134,7 +136,8 @@ export function ItemDetailPage({ id }: { id: string }) {
           <IconButton label={entry.favorite ? codeText.removeFromFavorites : codeText.addToFavorites} icon={Star} className={entry.favorite ? "is-favorite" : undefined} aria-pressed={entry.favorite} onClick={() => void toggleFavorite()} disabled={busy} />
           <Button icon={Pencil} onClick={() => void router.navigate({ page: "edit", id: entry.id, category })}>{strings.edit}</Button>
           <Menu label={p2EntryText.moreActions} items={moreItems}
-            trigger={(props) => <IconButton {...props} label={p2EntryText.moreActions} icon={MoreHorizontal} disabled={busy} />} />
+            trigger={(props) => <IconButton {...props} ref={(element) => { props.ref(element); moreButton.current = element; }}
+              label={p2EntryText.moreActions} icon={Ellipsis} disabled={busy} />} />
         </div>
       </section>
 

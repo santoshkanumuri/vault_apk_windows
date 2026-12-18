@@ -96,14 +96,16 @@ export function LinkedWebsitesField({ value, website, onChange }: { value: strin
   const [adding, setAdding] = useState(false);
   const addButton = useRef<HTMLButtonElement>(null);
   const hintId = useId();
+  const titleId = useId();
   const remove = (index: number) => {
     onChange(removeLinkedWebsite(value, index));
     // The row and its button go, so focus moves to Add website rather than to the page.
     addButton.current?.focus();
   };
   return <>
-    <fieldset className="fieldset linked-websites" aria-describedby={sites.length === 0 ? hintId : undefined}>
-      <legend className="p2-heading-info">{text.alsoFillsOn}<InfoButton topic={text.alsoFillsOn} title={text.alsoFillsOn}>{text.hint}</InfoButton></legend>
+    {/* Named by the legend's text alone, so the (i) button's name isn't read as part of the group's. */}
+    <fieldset className="fieldset linked-websites" aria-labelledby={titleId} aria-describedby={sites.length === 0 ? hintId : undefined}>
+      <legend className="p2-heading-info"><span id={titleId}>{text.alsoFillsOn}</span><InfoButton topic={text.alsoFillsOn} title={text.alsoFillsOn}>{text.hint}</InfoButton></legend>
       {sites.length > 0 && (
         <ul className="linked-websites-list">
           {sites.map((site, index) => (
