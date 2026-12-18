@@ -3,7 +3,7 @@ import { listen } from "@tauri-apps/api/event";
 import { CalendarClock, ExternalLink, Info, RefreshCw, Sparkles } from "lucide-react";
 import { Button } from "../components/Button";
 import { SettingsGroup, SettingsRow } from "../components/Display";
-import { Toggle } from "../components/Field";
+import { ActionRow, ToggleRow } from "../components/SettingsKit";
 import { Spinner } from "../components/Spinner";
 import { StatusBanner } from "../components/Status";
 import { useBuildStatus } from "../app/hooks";
@@ -16,9 +16,11 @@ import { relativeTime } from "../lib/format";
 import type { UpdateCheckStatus } from "../lib/updateCheck";
 import { githubCard, githubReminder, latestLine, parseSkipped, storeCard, type StoreUpdateStatus, type UpdateCard, type UpdateReminder } from "../lib/updateReminders";
 import { updateRemindersText as text } from "../text/update-reminders";
+import { pagesCleanupText as t } from "../text/pages-cleanup";
 import { BrandMark } from "./Unlock";
 import { UpdateCheckRows } from "./UpdateCheck";
 import "./UpdateReminders.css";
+import "./pages-cleanup.css";
 
 // Microsoft Store build (store_update.rs).
 const storeStatus = () => call<StoreUpdateStatus>("store_update_status");
@@ -149,12 +151,12 @@ export function UpdateReminderPage({ source, version, current }: UpdateReminder)
         <BrandMark size="lg" />
         <h2 id="update-reminder-title">{version ? text.readyVersion(version) : text.ready}</h2>
         <p className="update-reminder-body">{body}</p>
-        <p>{source === "store" ? text.storeHow : text.githubHow}</p>
+        <p>{source === "store" ? t.storeHow : t.githubHow}</p>
         <div className="update-reminder-actions">
           <Button variant="primary" icon={ExternalLink} busy={busy} onClick={() => void update()}>{text.update}</Button>
           <Button variant="ghost" onClick={home}>{text.notNow}</Button>
         </div>
-        <p className="update-reminder-later">{text.later}</p>
+        <p className="update-reminder-later">{t.later}</p>
       </section>
     </div>
   );
@@ -268,11 +270,10 @@ export function CheckForUpdatesPage() {
   if (!build) return <div className="page page-narrow settings"><Spinner /></div>;
   return (
     <div className="page page-narrow settings">
-      <SettingsGroup title={text.groupTitle} id="updates">
+      <SettingsGroup title={text.groupTitle} id="updates" info={build.storeBuild ? { title: t.storeInfoTitle, text: text.storeNote } : undefined}>
         <SettingsRow icon={Info} title={text.installed} description={text.installedLine(build.version, build.storeBuild)} />
         {build.storeBuild ? <StoreUpdateRows /> : <UpdateCheckRows />}
       </SettingsGroup>
-      {build.storeBuild && <p className="update-note">{text.storeNote}</p>}
     </div>
   );
 }
@@ -330,12 +331,11 @@ function StoreUpdateRows() {
       <SettingsRow icon={Sparkles} title={text.latest}
         description={<span aria-live="polite">{status.skipped ? `${latestText} ${text.skippedNote}` : latestText}</span>}
         control={status.available && <Button size="sm" variant="primary" icon={ExternalLink} busy={opening} onClick={() => void update()}>{text.update}</Button>} />
-      <SettingsRow icon={RefreshCw} title={text.lastChecked}
-        description={<span aria-live="polite">{status.checkedAt ? text.checkedAgo(relativeTime(status.checkedAt).toLowerCase()) : text.latestNever}</span>}
-        control={<Button size="sm" busy={checking} onClick={() => void check()}>{text.checkNow}</Button>} />
-      {error && <div className="settings-detail"><StatusBanner kind="error">{error}</StatusBanner></div>}
-      <SettingsRow icon={CalendarClock} title={text.autoTitle} description={status.auto ? text.autoOn : text.autoOff}
-        control={<Toggle label={text.autoTitle} checked={status.auto} disabled={busy} onChange={(value) => void changeAuto(value)} />} />
+      <ActionRow icon={RefreshCw} title={text.checkNow} busy={checking} onClick={() => void check()}
+        description={<span aria-live="polite">{status.checkedAt ? text.checkedAgo(relativeTime(status.checkedAt).toLowerCase()) : text.latestNever}</span>} />
+      {error && <div className="group-banner"><StatusBanner kind="error">{error}</StatusBanner></div>}
+      <ToggleRow icon={CalendarClock} title={text.autoTitle} description={t.storeAutoRow} info={{ title: text.autoTitle, text: t.storeAutoInfo }}
+        checked={status.auto} disabled={busy} onChange={(value) => void changeAuto(value)} />
     </>
   );
 }

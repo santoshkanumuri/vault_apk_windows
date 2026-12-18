@@ -21,7 +21,10 @@ import { searchText } from "../../text/search";
 import marks from "../../lib/sign-in-marks.json";
 import "./signins.css";
 import { ToggleRow } from "../../components/SettingsKit";
+import { InfoButton } from "../../components/InfoButton";
 import { settingsPagesText } from "../../text/settings-pages";
+import { pagesCleanupText } from "../../text/pages-cleanup";
+import "../pages-cleanup.css";
 import { codeText, strings } from "../../strings";
 
 type Mark = { title: string; hex: string; path?: string; letter?: string; squares?: string[] };
@@ -131,7 +134,10 @@ export function SignInsPage() {
 
   return (
     <div className="page page-narrow signins-page">
-      <p className="toolbar-text">{strings.whenYouSignInToA}</p>
+      <p className="toolbar-text page-intro">
+        {pagesCleanupText.signInsLine}
+        <InfoButton topic={pagesCleanupText.signInsInfoTitle} title={pagesCleanupText.signInsInfoTitle}>{strings.whenYouSignInToA}</InfoButton>
+      </p>
       {state && !state.enabled && (
         <StatusBanner kind="info" title={strings.rememberingSignInMethodsIsOff}
           action={<Button size="sm" busy={busy} onClick={() => void apply(() => api.setSignIns(true), codeText.signInMethodsOn)}>{strings.turnOn}</Button>}>{strings.theExtensionDoesnTWatchSign}</StatusBanner>
@@ -153,7 +159,7 @@ export function SignInsPage() {
             action={<Button onClick={() => void reload()}>{strings.tryAgain}</Button>} /></div>
         ) : items.length === 0 ? (
           <div className="card"><EmptyState icon={LogIn} title={strings.noSignInMethodsYet}
-            body={codeText.signInToASiteWith} /></div>
+            body={pagesCleanupText.signInsEmpty} /></div>
         ) : groups.length === 0 ? (
           <div className="card"><EmptyState icon={SearchX} title={strings.noMatches} body={searchText.noneMatch}
             action={filtered ? <Button onClick={() => { setProvider(""); setAccount(""); }}>{strings.clearFilters}</Button> : undefined} /></div>

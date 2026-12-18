@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ExternalLink, Eye, EyeOff, ShieldCheck, TriangleAlert } from "lucide-react";
 import { Button } from "../components/Button";
 import { Avatar, EmptyState, SettingsRow } from "../components/Display";
+import { InfoButton } from "../components/InfoButton";
 import { iconHints } from "../lib/siteIcons";
 import { ListRow } from "../components/ListRow";
 import { Spinner } from "../components/Spinner";
@@ -188,8 +189,8 @@ function HealthSection({ id, title, about, count, none, quiet, children }: {
       <div className="health-section-head">
         <h2 id={id} tabIndex={-1}>{title}</h2>
         {count > 0 && <span className={quiet ? "health-count is-quiet" : "health-count"}>{count}</span>}
+        <InfoButton topic={title} title={title}>{about}</InfoButton>
       </div>
-      <p className="health-about">{about}</p>
       {count === 0 && none ? <p className="card health-none">{none}</p> : children}
     </section>
   );

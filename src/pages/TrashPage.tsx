@@ -1,6 +1,7 @@
 import { ArchiveRestore, Trash2 } from "lucide-react";
 import { Button } from "../components/Button";
 import { Avatar, EmptyState } from "../components/Display";
+import { InfoButton } from "../components/InfoButton";
 import { Spinner } from "../components/Spinner";
 import { StatusBanner } from "../components/Status";
 import { useConfirm } from "../app/confirm";
@@ -16,6 +17,8 @@ import { isKeptPasskey } from "../lib/passkeyTrash";
 import { passkeyTrashText } from "../text/passkey-trash";
 import { TrashPasskeyRow } from "./TrashPasskeyRow";
 import { codeText, strings } from "../strings";
+import { pagesCleanupText as t } from "../text/pages-cleanup";
+import "./pages-cleanup.css";
 
 function label(item: TrashedItem): string {
   return item.itemType === "NOTE" ? "Note" : item.itemType === "PASSKEY" ? passkeyTrashText.passkey : typeLabel(item.itemType);
@@ -88,9 +91,12 @@ export function TrashPage() {
   return (
     <div className="page page-narrow">
       <div className="toolbar">
-        <p className="toolbar-text">{codeText.itemsDeletedOnThisPcOr(TRASH_DAYS)}</p>
+        <p className="toolbar-text page-intro">
+          {t.trashLine(TRASH_DAYS)}
+          <InfoButton topic={t.trashInfoTitle} title={t.trashInfoTitle}>{codeText.itemsDeletedOnThisPcOr(TRASH_DAYS)}</InfoButton>
+        </p>
         <div className="toolbar-group">
-          <Button variant="ghost" icon={Trash2} onClick={() => void empty()} disabled={items.length === 0}>{strings.empty}</Button>
+          <Button variant="ghost" className="btn-danger-text" icon={Trash2} onClick={() => void empty()} disabled={items.length === 0}>{strings.empty}</Button>
         </div>
       </div>
       {joinCopies > 0 && (
@@ -122,6 +128,7 @@ export function TrashPage() {
             ))}
           </ul>
         )}
+      {/* That photos aren't kept is a data-loss notice, so it stays in view. */}
       <p className="detail-meta">{passkeyTrashText.footnote}</p>
     </div>
   );
