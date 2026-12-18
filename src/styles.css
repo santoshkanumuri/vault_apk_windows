@@ -449,7 +449,7 @@ mark { background: transparent; color: var(--primary); font-weight: 650; }
 /* ---------- Settings rows ---------- */
 .settings { gap: var(--s5); }
 .settings-group { display: grid; gap: var(--s2); min-width: 0; scroll-margin-top: var(--s4); }
-.group-caption { padding-left: 4px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.group-caption { padding-left: 4px; font-size: 13px; font-weight: 600; color: var(--primary); }
 .group-description { padding-left: 4px; color: var(--muted); font-size: 13px; }
 .rows { overflow: hidden; }
 .settings-row-wrap ~ .settings-row-wrap, .rows > .settings-detail, .rows > .about-text { border-top: 1px solid var(--hairline); }

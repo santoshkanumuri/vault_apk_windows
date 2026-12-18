@@ -1,5 +1,6 @@
-import { useEffect, useRef, type ReactNode } from "react";
-import { ChevronRight, type LucideIcon } from "lucide-react";
+import { useEffect, useRef, type MouseEvent, type ReactNode } from "react";
+import { ChevronRight, ExternalLink, type LucideIcon } from "lucide-react";
+import { InfoButton, type InfoContent } from "./InfoButton";
 import { css, inkFor } from "../lib/cardColors";
 import { cx, hashIndex, monogram } from "../lib/format";
 import { useSiteIcon } from "../app/siteIcons";
@@ -65,33 +66,92 @@ export function Card({ title, actions, children, className, id, padded = true, a
   );
 }
 
-/** Phone-style settings group: a caption followed by a card of rows. */
-export function SettingsGroup({ title, children, id, description }: { title: string; children: ReactNode; id?: string; description?: ReactNode }) {
+/**
+ * Phone-style settings group: a caption followed by a card of rows. The caption is the one heading
+ * style of Settings; `info` adds an (i) button beside it. A group without a title is a plain card.
+ */
+export function SettingsGroup({ title, children, id, description, info }: { title?: string; children: ReactNode; id?: string; description?: ReactNode; info?: InfoContent }) {
+  const titleId = title && id ? `${id}-title` : undefined;
   return (
-    <section className="settings-group" aria-labelledby={id ? `${id}-title` : undefined} id={id}>
-      <h2 className="group-caption" id={id ? `${id}-title` : undefined}>{title}</h2>
+    <section className="settings-group" aria-labelledby={titleId} id={id}>
+      {title && (info
+        ? <div className="group-caption-line"><h2 className="group-caption" id={titleId}>{title}</h2><InfoButton topic={info.topic ?? title} title={info.title}>{info.text}</InfoButton></div>
+        : <h2 className="group-caption" id={titleId}>{title}</h2>)}
       {description && <p className="group-description">{description}</p>}
       <div className="card rows">{children}</div>
     </section>
   );
 }
 
-type SettingsRowProps = { icon?: LucideIcon; title: ReactNode; description?: ReactNode; control?: ReactNode; onClick?: () => void; danger?: boolean; children?: ReactNode; id?: string };
+/** What a clickable row ends with: a chevron opens a page, an arrow leaves the app, none opens a dialog or acts. */
+export type RowTrailing = "chevron" | "external" | "none";
 
-export function SettingsRow({ icon: Icon, title, description, control, onClick, danger, children, id }: SettingsRowProps) {
+export type SettingsRowProps = {
+  icon?: LucideIcon;
+  title: ReactNode;
+  description?: ReactNode;
+  /** The switch, select or chip at the row's end. */
+  control?: ReactNode;
+  /** Makes the whole row one button (a page, a dialog or an action). */
+  onClick?: () => void;
+  /**
+   * A mouse click anywhere on the row that isn't on one of its own buttons or fields, for rows whose
+   * control is the keyboard's way in (a switch row toggles from anywhere on it).
+   */
+  onRowClick?: () => void;
+  danger?: boolean;
+  children?: ReactNode;
+  /** The title's id, which deep links scroll to. */
+  id?: string;
+  /** The supporting line's id, for the control's aria-describedby. */
+  descriptionId?: string;
+  /** An (i) button beside the title with the longer explanation. */
+  info?: InfoContent;
+  /** A current value ("5 minutes", "On") before the chevron, or before the control. */
+  value?: ReactNode;
+  trailing?: RowTrailing;
+  disabled?: boolean;
+};
+
+const ROW_OWN_CONTROLS = "button, a, input, select, textarea, label, summary, [role=switch], [role=radio]";
+
+export function SettingsRow({ icon: Icon, title, description, control, onClick, onRowClick, danger, children, id, descriptionId, info, value, trailing = "chevron", disabled }: SettingsRowProps) {
+  const infoButton = info ? <InfoButton topic={info.topic ?? (typeof title === "string" ? title : info.title)} title={info.title}>{info.text}</InfoButton> : null;
+  // A button can't hold the (i) button, so a clickable row with one keeps its title as the button.
+  const split = Boolean(onClick && infoButton);
+  const rowClick = split ? onClick : onRowClick;
+  const mark = onClick && trailing === "chevron" ? <ChevronRight aria-hidden="true" className="row-chevron" />
+    : onClick && trailing === "external" ? <ExternalLink aria-hidden="true" className="row-external" /> : null;
+  const shownValue = value !== undefined && value !== null && value !== false && value !== "" ? <span className="row-value-text">{value}</span> : null;
   const body = (
     <>
       {Icon && <span className={cx("row-icon", danger && "is-danger")} aria-hidden="true"><Icon /></span>}
       <span className="row-text">
-        <span className={cx("row-title", danger && "is-danger")} id={id}>{title}</span>
-        {description && <span className="row-description">{description}</span>}
+        <span className="row-title-line">
+          <span className={cx("row-title", danger && "is-danger")} id={id}>
+            {split ? <button type="button" className="row-title-button" onClick={onClick} disabled={disabled}>{title}</button> : title}
+          </span>
+          {infoButton}
+        </span>
+        {description && <span className="row-description" id={descriptionId}>{description}</span>}
       </span>
-      {onClick ? <ChevronRight aria-hidden="true" className="row-chevron" /> : control && <span className="row-control">{control}</span>}
+      {onClick ? <>{shownValue}{mark}</> : (shownValue || control) && <span className="row-control">{shownValue}{control}</span>}
     </>
   );
+  const click = (event: MouseEvent<HTMLDivElement>) => {
+    if (!rowClick || disabled) return;
+    const target = event.target as Element;
+    // Not a click in a portal drawn from inside the row (the (i) card), nor on the row's own controls.
+    if (!event.currentTarget.contains(target)) return;
+    const own = target.closest(ROW_OWN_CONTROLS);
+    if (own && event.currentTarget.contains(own)) return;
+    rowClick();
+  };
   return (
     <div className="settings-row-wrap">
-      {onClick ? <button type="button" className="settings-row is-link" onClick={onClick}>{body}</button> : <div className="settings-row">{body}</div>}
+      {onClick && !split
+        ? <button type="button" className={cx("settings-row", "is-link")} onClick={onClick} disabled={disabled}>{body}</button>
+        : <div className={cx("settings-row", rowClick && !disabled && "is-clickable", disabled && "is-disabled")} onClick={rowClick ? click : undefined}>{body}</div>}
       {children && <div className="settings-row-extra">{children}</div>}
     </div>
   );
