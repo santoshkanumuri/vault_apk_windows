@@ -6,7 +6,6 @@ import { Spinner } from "../../components/Spinner";
 import { useConfirm } from "../../app/confirm";
 import { useToast } from "../../app/toast";
 import { useVault } from "../../app/vault";
-import { useRefreshCovers } from "../../app/covers";
 import { coversText } from "../../text/covers";
 import { api, type EntryPhoto } from "../../lib/api";
 import { cx } from "../../lib/format";
@@ -78,8 +77,6 @@ export function Photos({ entryId, store, placed, onDeleted, viewing: viewingProp
   const { photos, setPhotos, reload } = store ?? own;
   const toast = useToast();
   const confirm = useConfirm();
-  // Lists show the cover (app/covers.tsx); they read it again when it changes here.
-  const refreshCovers = useRefreshCovers();
   const [busy, setBusy] = useState(false);
   const [dropping, setDropping] = useState(false);
   const [viewingOwn, setViewingOwn] = useState<string | null>(null);
@@ -148,7 +145,6 @@ export function Photos({ entryId, store, placed, onDeleted, viewing: viewingProp
     try {
       await (forLists ? api.showCoverInLists(photo.id) : api.setCoverPhoto(photo.id));
       await reload();
-      refreshCovers();
       toast.success(forLists ? coversText.shownInLists : codeText.coverPhotoSet);
     } catch (failure) {
       toast.error(failure, forLists ? coversText.couldNotShow : codeText.couldnTSetTheCoverPhoto);
@@ -163,7 +159,6 @@ export function Photos({ entryId, store, placed, onDeleted, viewing: viewingProp
     try {
       await api.deleteEntryPhoto(photo.id);
       setPhotos((current) => current?.filter((item) => item.id !== photo.id) ?? null);
-      if (photo.isCover) refreshCovers();
       toast.success(codeText.photoDeleted);
       onDeleted?.(photo.id);
       return true;
@@ -206,7 +201,7 @@ export function Photos({ entryId, store, placed, onDeleted, viewing: viewingProp
         <PhotoViewer photos={photos} photo={viewed} onShow={(id) => setViewing(id)} onClose={() => setViewing(null)} busy={busy}
           onCover={() => void chooseCover(viewed)}
           onDelete={async () => { if (await remove(viewed)) setViewing(null); }}
-          onEdited={async () => { await reload(); if (viewed.isCover) refreshCovers(); }} />
+          onEdited={reload} />
       )}
     </section>
   );
