@@ -37,6 +37,7 @@ pub mod incoming_apply;
 pub mod incoming_store;
 pub mod install_marker;
 pub mod item_copy;
+pub mod item_devices;
 mod item_usage;
 mod item_usage_sync;
 pub mod join_match;
@@ -893,6 +894,17 @@ fn membership_status(state: State<'_, ManagedState>) -> Result<membership_exit::
         .as_ref()
         .ok_or("Unlock the vault first")?
         .membership_status()
+        .map_err(public_vault_error)
+}
+
+/// "On your devices" under an item: what sync already stores about its latest change (`item_devices.rs`).
+#[tauri::command]
+fn item_devices(id: String, state: State<'_, ManagedState>) -> Result<Option<item_devices::ItemDeviceFacts>, String> {
+    let app = state.lock().map_err(|_| "Vault state is unavailable")?;
+    app.unlocked
+        .as_ref()
+        .ok_or("Unlock the vault first")?
+        .item_devices(&id)
         .map_err(public_vault_error)
 }
 
@@ -4526,6 +4538,7 @@ pub fn run() {
             resolve_conflict,
             photo_sync_status,
             membership_status,
+            item_devices,
             rename_this_device,
             mark_manager_lost,
             leave_group,

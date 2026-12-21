@@ -26,6 +26,7 @@ import { load, NoteTooLargeError, plainText, sameDocument, storageFields, type L
 import { toggleChecked } from "../../lib/richNoteEdit";
 import { RichNoteEditor } from "./RichNoteEditor";
 import { RichNoteView } from "./RichNoteView";
+import { OnYourDevices } from "../items/OnYourDevices";
 import { codeText, strings } from "../../strings";
 
 const loadNote = (note: LocalNote): Loaded => load(note.body, note.rich ?? "");
@@ -159,6 +160,7 @@ export function NoteDetailPage({ id }: { id: string }) {
       <FormattingNotice source={shown.source} />
       <article className="card card-padded note-body"><RichNoteView document={shown.document} onToggleCheck={shown.source === "rich" || shown.source === "plain" ? (index) => void toggle(index) : undefined} /></article>
       {folderNames.length > 0 && <div className="tag-list">{folderNames.map((name) => <span className="tag" key={name}><Folder aria-hidden="true" />{name}</span>)}</div>}
+      <OnYourDevices id={note.id} updatedAt={note.updatedAt} />
       <p className="detail-meta">{codeText.updatedCreated(formatDateTime(note.updatedAt), formatDateTime(note.createdAt))}</p>
     </div>
   );

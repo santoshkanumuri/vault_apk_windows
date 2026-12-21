@@ -17,6 +17,7 @@ import { cardsText as text } from "../../text/cards";
 import { cardTitle, faceLabel, kindWord, lastFour, netWord, renewalReason } from "./labels";
 import type { CodeAccess, useCodeMoment } from "./SecurityCodeGate";
 import { WalletBack, WalletFace } from "./WalletFace";
+import { OnYourDevices } from "../items/OnYourDevices";
 import { InfoButton } from "../../components/InfoButton";
 import { p2ScreensText as p2 } from "../../text/p2-screens";
 import "../p2-screens.css";
@@ -187,6 +188,7 @@ export function CardPanel({ entry, now, renewal, kept, access, code, helloAvaila
           </ul>
         </InfoButton>
       </div>
+      <OnYourDevices id={entry.id} updatedAt={entry.updatedAt} />
       <p className="detail-meta">{text.meta(formatDateTime(entry.updatedAt), formatDateTime(entry.createdAt))}</p>
     </div>
   );
