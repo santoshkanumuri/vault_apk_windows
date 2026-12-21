@@ -2178,7 +2178,7 @@ mod tests {
         let mut connection = connection();
         let signer = SigningKey::from_bytes(&[17; 32]);
         let mut newer = entry("entry-a", "Gym");
-        newer["type"] = "PASS".into();
+        newer["type"] = "FUTURE".into();
         newer["primaryValue"] = "2900 1234".into();
         newer["fourthValue"] = "CODE_128".into();
         let first = operation(&signer, "device-b", 1, GENESIS_HASH, "mutation-1",
@@ -2189,9 +2189,9 @@ mod tests {
         let (kind, stored): (String, String) = connection
             .query_row("SELECT type, data_json FROM local_entries WHERE id = 'entry-a'", [], |row| Ok((row.get(0)?, row.get(1)?)))
             .unwrap();
-        assert_eq!(kind, "PASS");
+        assert_eq!(kind, "FUTURE");
         assert_eq!(serde_json::from_str::<Value>(&stored).unwrap(), newer, "untouched");
-        assert!(!crate::item_types::is_known("PASS"), "this version doesn't show it");
+        assert!(!crate::item_types::is_known("FUTURE"), "this version doesn't show it");
 
         let mut edited = newer.clone();
         edited["title"] = "Gym, new branch".into();

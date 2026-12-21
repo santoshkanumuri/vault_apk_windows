@@ -97,12 +97,12 @@ mod tests {
         for known in BASE {
             assert!(is_known(known) && !is_set_aside(known));
         }
-        assert!(is_set_aside("PASS") && is_set_aside("LOYALTY_CARD2"));
+        assert!(is_set_aside("FUTURE") && is_set_aside("LOYALTY_CARD2"));
         for invalid in ["", "pass", "Pass", "9PASS", "PASS-CARD", " PASS", &"A".repeat(33)] {
             assert!(!is_set_aside(invalid) && !is_accepted(invalid), "{invalid}");
         }
         assert!(is_well_formed(&"A".repeat(32)));
-        assert!(is_shown_folder("") && is_shown_folder("CARD") && !is_shown_folder("PASS"));
+        assert!(is_shown_folder("") && is_shown_folder("CARD") && !is_shown_folder("FUTURE"));
     }
 
     #[test]

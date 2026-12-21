@@ -4488,16 +4488,16 @@ mod tests {
         vault.save_entry(serde_json::json!({"type": "PASSWORD", "title": "Mail", "primaryValue": "sam", "secondaryValue": "pw"})).unwrap();
         let mut newer = vault.list_entries().unwrap()[0].clone();
         newer["id"] = "gym".into();
-        newer["type"] = "PASS".into();
+        newer["type"] = "FUTURE".into();
         newer["title"] = "Gym".into();
         newer.as_object_mut().unwrap().remove("groupIds");
-        vault.connection().execute("INSERT INTO local_entries (id, type, data_json, updated_at) VALUES ('gym', 'PASS', ?1, 1)",
+        vault.connection().execute("INSERT INTO local_entries (id, type, data_json, updated_at) VALUES ('gym', 'FUTURE', ?1, 1)",
             [newer.to_string()]).unwrap();
-        vault.connection().execute("INSERT INTO local_groups (id, name, notes, folder_type) VALUES ('cards', 'Member cards', '', 'PASS')",
+        vault.connection().execute("INSERT INTO local_groups (id, name, notes, folder_type) VALUES ('cards', 'Member cards', '', 'FUTURE')",
             []).unwrap();
         assert_eq!(vault.list_entries().unwrap().len(), 1);
         assert!(vault.list_groups().unwrap().iter().all(|group| group.id != "cards"));
-        assert!(!vault.entry_counts().unwrap().contains_key("PASS"));
+        assert!(!vault.entry_counts().unwrap().contains_key("FUTURE"));
         let contents = vault.backup_contents(None).unwrap();
         assert!(contents.entries.iter().any(|entry| entry["id"] == "gym"), "a backup keeps it");
         assert!(contents.groups.iter().any(|group| group.id == "cards"));
