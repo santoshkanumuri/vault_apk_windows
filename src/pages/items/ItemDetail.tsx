@@ -172,8 +172,8 @@ export function ItemDetailPage({ id }: { id: string }) {
       <Photos entryId={entry.id} />
 
       {entry.type === "PASSWORD" && <UseCountLine id={entry.id} />}
-      <OnYourDevices id={entry.id} updatedAt={entry.updatedAt} />
       <p className="detail-meta">{codeText.updatedCreated(formatDateTime(entry.updatedAt), formatDateTime(entry.createdAt))}</p>
+      <OnYourDevices id={entry.id} updatedAt={entry.updatedAt} />
     </div>
   );
 }

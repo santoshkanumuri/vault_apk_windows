@@ -188,8 +188,8 @@ export function CardPanel({ entry, now, renewal, kept, access, code, helloAvaila
           </ul>
         </InfoButton>
       </div>
-      <OnYourDevices id={entry.id} updatedAt={entry.updatedAt} />
       <p className="detail-meta">{text.meta(formatDateTime(entry.updatedAt), formatDateTime(entry.createdAt))}</p>
+      <OnYourDevices id={entry.id} updatedAt={entry.updatedAt} />
     </div>
   );
 }

@@ -160,8 +160,8 @@ export function NoteDetailPage({ id }: { id: string }) {
       <FormattingNotice source={shown.source} />
       <article className="card card-padded note-body"><RichNoteView document={shown.document} onToggleCheck={shown.source === "rich" || shown.source === "plain" ? (index) => void toggle(index) : undefined} /></article>
       {folderNames.length > 0 && <div className="tag-list">{folderNames.map((name) => <span className="tag" key={name}><Folder aria-hidden="true" />{name}</span>)}</div>}
-      <OnYourDevices id={note.id} updatedAt={note.updatedAt} />
       <p className="detail-meta">{codeText.updatedCreated(formatDateTime(note.updatedAt), formatDateTime(note.createdAt))}</p>
+      <OnYourDevices id={note.id} updatedAt={note.updatedAt} />
     </div>
   );
 }
