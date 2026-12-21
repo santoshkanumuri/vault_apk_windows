@@ -194,6 +194,59 @@ pub fn data_urls(connection: &Connection) -> rusqlite::Result<BTreeMap<String, S
         .collect()
 }
 
+/// The stored icon of a registrable domain as standard base64, when it is still a valid small PNG.
+fn stored_base64(connection: &Connection, site: &str) -> rusqlite::Result<Option<String>> {
+    let png: Option<Vec<u8>> = connection
+        .query_row("SELECT png FROM local_site_icons WHERE site = ?1", [site], |row| row.get(0))
+        .optional()?;
+    Ok(png.filter(|bytes| valid_png(bytes)).map(|bytes| STANDARD.encode(bytes)))
+}
+
+/// The icon the extension shows on a page's own suggestion rows: the stored icon of `origin`'s
+/// site, as standard base64. `None` when the setting is off, the origin has no registrable domain or
+/// no icon is stored. Only ever the page's own site.
+pub fn for_origin(connection: &Connection, origin: &str, enabled: bool) -> rusqlite::Result<Option<String>> {
+    match site_of_origin(origin).filter(|_| enabled) {
+        Some(site) => stored_base64(connection, &site),
+        None => Ok(None),
+    }
+}
+
+/// Icons for the popup's list of every login, keyed by each login's `site` label (`login_site_label`,
+/// a host name). In list order, so starred and most used logins come first; an icon that would pass
+/// `budget` (bytes of keys and values together) is left out and its row shows the letter.
+pub fn for_login_sites(connection: &Connection, labels: &[String], enabled: bool, budget: usize) -> rusqlite::Result<BTreeMap<String, String>> {
+    let mut icons = BTreeMap::new();
+    if !enabled {
+        return Ok(icons);
+    }
+    let mut by_site: std::collections::HashMap<String, Option<String>> = std::collections::HashMap::new();
+    let mut used = 0usize;
+    for label in labels {
+        if label.is_empty() || icons.contains_key(label) {
+            continue;
+        }
+        let Some(site) = site_of_login_url(label) else { continue };
+        let icon = match by_site.get(&site) {
+            Some(found) => found.clone(),
+            None => {
+                let found = stored_base64(connection, &site)?;
+                by_site.insert(site, found.clone());
+                found
+            }
+        };
+        let Some(icon) = icon else { continue };
+        // Two quotes each, a colon and a comma.
+        let cost = label.len() + icon.len() + 6;
+        if used + cost > budget {
+            continue;
+        }
+        used += cost;
+        icons.insert(label.clone(), icon);
+    }
+    Ok(icons)
+}
+
 /// What the commands return, as camelCase JSON: `{ "enabled": true, "icons": { "github.com": "data:..." } }`.
 #[derive(Debug, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -451,6 +504,30 @@ mod tests {
         let mut again = VaultStore::new(&directory).unlock("synthetic-test-password").unwrap();
         assert!(data_urls(again.connection()).unwrap().is_empty(), "gone.example had no login or passkey");
         drop(again);
+        std::fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn rows_get_only_their_own_sites_icon_and_only_while_the_setting_is_on() {
+        let (mut vault, directory) = vault_with_sites();
+        let connection = vault.connection();
+        let icon = png_of(32, 32);
+        save(connection, "https://accounts.google.com", &icon, true, 1).unwrap();
+        let expected = STANDARD.encode(&icon);
+        assert_eq!(for_origin(connection, "https://mail.google.com", true).unwrap().as_deref(), Some(expected.as_str()));
+        assert_eq!(for_origin(connection, "https://mail.google.com", false).unwrap(), None, "Website icons off: letters");
+        assert_eq!(for_origin(connection, "https://example.org", true).unwrap(), None, "no icon stored for that site");
+        assert_eq!(for_origin(connection, "http://mail.google.com", true).unwrap(), None);
+
+        let labels = ["mail.google.com", "example.org", "google.com", ""].map(String::from);
+        let icons = for_login_sites(connection, &labels, true, 1 << 20).unwrap();
+        assert_eq!(icons.keys().map(String::as_str).collect::<Vec<_>>(), ["google.com", "mail.google.com"]);
+        assert!(for_login_sites(connection, &labels, false, 1 << 20).unwrap().is_empty());
+        // The budget keeps the first icon that fits and leaves the rest to the letter.
+        let one = "mail.google.com".len() + expected.len() + 6;
+        let icons = for_login_sites(connection, &labels, true, one).unwrap();
+        assert_eq!(icons.keys().map(String::as_str).collect::<Vec<_>>(), ["mail.google.com"]);
+        drop(vault);
         std::fs::remove_dir_all(directory).unwrap();
     }
 

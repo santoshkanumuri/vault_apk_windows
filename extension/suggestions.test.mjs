@@ -7,6 +7,7 @@ const fieldsSource = readFileSync(new URL("./fields.js", import.meta.url), "utf8
 const source = readFileSync(new URL("./suggestions.js", import.meta.url), "utf8");
 const guardSource = readFileSync(new URL("./guard.js", import.meta.url), "utf8");
 const profilesSource = readFileSync(new URL("./profiles.js", import.meta.url), "utf8");
+const avatarSource = readFileSync(new URL("./avatar.js", import.meta.url), "utf8");
 
 // --- A tiny DOM with real prototype chains (EventTarget > Node > Element / Document /
 // DocumentFragment > ShadowRoot), so the script's captured prototype methods work and
@@ -380,6 +381,44 @@ test("an update prompt offers Update and switches to a fresh review when approva
 });
 
 const accounts = { status: "ok", theme: "system", accounts: [{ id: "a", title: "Work", username: "alice@example.com" }, { id: "b", title: "Home", username: "bob" }] };
+
+test("logos: rows show the tinted letter, and the site's logo on a canvas in the closed root when the page's list carries one", async () => {
+  const LOGO = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13]).toString("base64");
+  const decoded = [];
+  const withAvatars = (icon) => ({
+    reply: (message) => message.action === "inline_query" ? { ...accounts, ...(icon ? { icon } : {}) } : { status: "none" },
+    before: (dom, { context }) => {
+      context.window.devicePixelRatio = 2;
+      Object.assign(context, { atob, Blob,
+        createImageBitmap: async (blob) => { decoded.push(blob.type); return { width: 32, height: 32 }; } });
+      dom.Element.prototype.getContext = function () { this.drawn = []; return { drawImage: (...args) => this.drawn.push(args) }; };
+      vm.runInContext(avatarSource, context);
+    },
+  });
+  const lettered = await page(withAvatars(null));
+  await lettered.focus(lettered.password);
+  await settle();
+  let options = lettered.inside(lettered.hosts()[0]).filter((node) => node.attrs.role === "option");
+  const tint = vm.runInNewContext(`${avatarSource}; NuvoriAvatar.tintIndex("Work")`);
+  assert.equal(options[0].children[0].className, `avatar tint-${tint}`);
+  assert.equal(options[0].children[0].attrs["aria-hidden"], "true");
+  assert.equal(textOf(options[0].children[0]), "W");
+  assert.equal(decoded.length, 0);
+
+  const logo = await page(withAvatars(LOGO));
+  await logo.focus(logo.password);
+  for (let i = 0; i < 5; i++) await settle();
+  options = logo.inside(logo.hosts()[0]).filter((node) => node.attrs.role === "option");
+  for (const option of options) {
+    const avatar = option.children[0];
+    assert.equal(avatar.className, "avatar site");
+    const [canvas] = avatar.children;
+    assert.equal(canvas._tag, "CANVAS");
+    assert.equal(canvas.attrs.width, "44", "22 CSS pixels at the screen's density");
+    assert.equal(canvas.drawn.length, 1);
+  }
+  assert.deepEqual(decoded, ["image/png"], "decoded once for the list");
+});
 
 test("focusing a password field shows matching accounts under it and fills on a trusted, delayed click", async () => {
   const state = await page({ reply: (message) => message.action === "inline_query" ? accounts

@@ -875,6 +875,8 @@ function queryOrigin(tabId, origin, { fresh = false } = {}) {
       if (response?.status === "ok" && Array.isArray(response.credentials)) {
         result = { status: "ok", credentials: response.credentials.filter((choice) =>
           typeof choice?.id === "string" && choice.id && typeof choice.selectionToken === "string") };
+        // The logo of the site this list is for (apps with "Website icons" on; older apps never send it).
+        if (siteIconText(response.icon)) result.icon = response.icon;
       } else if (response?.status === "locked") result = { status: "locked", credentials: [] };
       else if (response?.status === "desktop_unavailable") result = { status: "offline", credentials: [] };
       else result = { status: "error", credentials: [] };
@@ -888,6 +890,12 @@ function queryOrigin(tabId, origin, { fresh = false } = {}) {
   queryCache.set(key, entry);
   while (queryCache.size > 64) queryCache.delete(queryCache.keys().next().value);
   return entry.promise;
+}
+
+/** A site icon as the app sends it on a login list: standard base64 of a PNG of 32 KB or less, else "". */
+function siteIconText(value) {
+  if (typeof value !== "string" || value.length % 4 !== 0 || value.length > Math.ceil((32 * 1024) / 3) * 4) return "";
+  return value.startsWith("iVBORw0KGgo") && /^[A-Za-z0-9+/]+={0,2}$/.test(value) ? value : "";
 }
 
 function forgetQueries(tabId) {
@@ -2138,6 +2146,9 @@ async function handlePageMessage(page, message) {
           ...(choice.favorite === true ? { favorite: true } : {}),
         })),
         ...(signIns.length ? { signIns } : {}),
+        // The site's logo for the rows, only on the page's own list: a frame's list from another
+        // origin shows letters, so no page ever receives another site's icon.
+        ...(result.icon && scope.origin === page.origin ? { icon: result.icon } : {}),
       };
     }
     case "signin_reminders": {

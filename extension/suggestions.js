@@ -233,8 +233,8 @@
   // ---------------------------------------------------------------------------
   // Styles (tokens shared with the Windows app and the Android app)
 
-  const LIGHT = "--bg:#FFFFFF;--surface2:#E7EDE4;--hover:#DDE5DA;--text:#181D17;--muted:#424940;--hairline:#D3DBD0;--primary:#2E7034;--on-primary:#FFFFFF;--pc:#B9F3B9;--opc:#08210A;--s-c:#D7F5DB;--s-t:#0B3D16;--s-a:#1E7A33;--i-c:#DCEBFF;--i-t:#0F2F4F;--i-a:#225F99;--w-c:#FFF0CC;--w-t:#4A3000;--w-a:#8A5300;--e-c:#FFDAD6;--e-t:#410002;--e-a:#B3261E;--shadow:0 8px 24px rgba(10,20,10,.16);color-scheme:light;";
-  const DARK = "--bg:#0C100C;--surface2:#192019;--hover:#202A20;--text:#F0F4ED;--muted:#BEC9BB;--hairline:#2A332A;--primary:#78D47B;--on-primary:#09210B;--pc:#173B1B;--opc:#B9F3B9;--s-c:#12321A;--s-t:#C8F5CF;--s-a:#7DDB86;--i-c:#152D43;--i-t:#DAEDFF;--i-a:#9DCEFF;--w-c:#3A2A00;--w-t:#FFE3A3;--w-a:#FFC94D;--e-c:#410E0B;--e-t:#FFDAD6;--e-a:#FFB4AB;--shadow:0 8px 24px rgba(0,0,0,.45);color-scheme:dark;";
+  const LIGHT = "--bg:#FFFFFF;--surface2:#E7EDE4;--hover:#DDE5DA;--text:#181D17;--muted:#424940;--hairline:#D3DBD0;--primary:#2E7034;--on-primary:#FFFFFF;--pc:#B9F3B9;--opc:#08210A;--s-c:#D7F5DB;--s-t:#0B3D16;--s-a:#1E7A33;--i-c:#DCEBFF;--i-t:#0F2F4F;--i-a:#225F99;--w-c:#FFF0CC;--w-t:#4A3000;--w-a:#8A5300;--e-c:#FFDAD6;--e-t:#410002;--e-a:#B3261E;--shadow:0 8px 24px rgba(10,20,10,.16);--t0b:#D7F5DB;--t0f:#0B3D16;--t1b:#DCEBFF;--t1f:#0F2F4F;--t2b:#FFF0CC;--t2f:#4A3000;--t3b:#ECE3FF;--t3f:#2C1A55;--t4b:#FFE1EC;--t4f:#4F1530;--t5b:#D3F3EC;--t5f:#0D3A32;color-scheme:light;";
+  const DARK = "--bg:#0C100C;--surface2:#192019;--hover:#202A20;--text:#F0F4ED;--muted:#BEC9BB;--hairline:#2A332A;--primary:#78D47B;--on-primary:#09210B;--pc:#173B1B;--opc:#B9F3B9;--s-c:#12321A;--s-t:#C8F5CF;--s-a:#7DDB86;--i-c:#152D43;--i-t:#DAEDFF;--i-a:#9DCEFF;--w-c:#3A2A00;--w-t:#FFE3A3;--w-a:#FFC94D;--e-c:#410E0B;--e-t:#FFDAD6;--e-a:#FFB4AB;--shadow:0 8px 24px rgba(0,0,0,.45);--t0b:#173B1B;--t0f:#B9F3B9;--t1b:#152D43;--t1f:#BFE0FF;--t2b:#3A2A00;--t2f:#FFDF99;--t3b:#2E2440;--t3f:#DCCBFF;--t4b:#3B1E2C;--t4f:#FFC4DD;--t5b:#13332F;--t5f:#A8EEE0;color-scheme:dark;";
   const STYLE = `
 :host{all:initial}
 *{box-sizing:border-box}
@@ -254,6 +254,10 @@
 .mark,.avatar{display:inline-grid;place-items:center;flex:none;background:var(--pc);color:var(--opc)}
 .mark{width:20px;height:20px;border-radius:6px}.mark svg{width:12px;height:12px}
 .avatar{width:32px;height:32px;border-radius:8px}.avatar svg{width:16px;height:16px}
+.avatar{font-weight:600;font-size:14px;line-height:1}
+.avatar.tint-0{background:var(--t0b);color:var(--t0f)}.avatar.tint-1{background:var(--t1b);color:var(--t1f)}.avatar.tint-2{background:var(--t2b);color:var(--t2f)}
+.avatar.tint-3{background:var(--t3b);color:var(--t3f)}.avatar.tint-4{background:var(--t4b);color:var(--t4f)}.avatar.tint-5{background:var(--t5b);color:var(--t5f)}
+.avatar.site{background:var(--surface2);box-shadow:inset 0 0 0 1px var(--hairline)}.avatar canvas{display:block;width:22px;height:22px}
 .card-swatch{position:relative;flex:none;width:44px;height:28px;border-radius:6px;box-shadow:0 1px 2px rgb(0 0 0 / .25)}
 .card-swatch.edge{box-shadow:inset 0 0 0 1px rgb(127 127 127 / .45)}
 .card-swatch .chip{position:absolute;left:5px;top:5px;width:9px;height:7px;border-radius:2px;background:linear-gradient(135deg,#f1e2ae,#c8a85e)}
@@ -1098,14 +1102,57 @@
     setBody(box);
   }
 
-  function renderAccounts(accounts) {
+  // Login avatars (avatar.js): the tinted letter the apps draw for the same login, or the site's own
+  // logo when the app sent one with this page's list. The logo is drawn on a canvas in this closed
+  // shadow root: the page can't read it, and its CSP can't block it.
+  const Avatars = typeof NuvoriAvatar === "object" ? NuvoriAvatar : null;
+  const logoBitmaps = new Map();
+
+  function logoBitmap(text) {
+    if (!Avatars || typeof createImageBitmap !== "function" || typeof Blob !== "function") return null;
+    let found = logoBitmaps.get(text);
+    if (!found) {
+      const bytes = Avatars.iconBytes(text);
+      found = bytes ? createImageBitmap(new Blob([bytes], { type: "image/png" })).catch(() => null) : Promise.resolve(null);
+      logoBitmaps.set(text, found);
+      while (logoBitmaps.size > 4) logoBitmaps.delete(logoBitmaps.keys().next().value);
+    }
+    return found;
+  }
+
+  /** A login's avatar: its letter at once, replaced by [logo] (the app's base64 PNG) once decoded. */
+  function loginAvatar(account, logo) {
+    if (!Avatars) return el("span", { class: "avatar" }, icon("key"));
+    const name = Avatars.nameOf(account);
+    const tile = el("span", { class: `avatar tint-${Avatars.tintIndex(name)}`, "aria-hidden": "true", text: Avatars.monogram(name) });
+    const pending = logo ? logoBitmap(logo) : null;
+    if (pending) {
+      void pending.then((bitmap) => {
+        if (!bitmap?.width || !bitmap.height) return;
+        const size = Math.round(22 * Math.min(Math.max(Number(window.devicePixelRatio) || 1, 1), 3));
+        const canvas = el("canvas", { width: size, height: size });
+        const context = canvas.getContext("2d");
+        if (!context) return;
+        context.imageSmoothingQuality = "high";
+        const scale = Math.min(size / bitmap.width, size / bitmap.height);
+        const width = bitmap.width * scale;
+        const height = bitmap.height * scale;
+        context.drawImage(bitmap, (size - width) / 2, (size - height) / 2, width, height);
+        tile.className = "avatar site";
+        tile.replaceChildren(canvas);
+      }, () => {});
+    }
+    return tile;
+  }
+
+  function renderAccounts(accounts, logo) {
     const list = el("ul", { class: "list", role: "listbox", "aria-label": "Saved logins for this site" });
     dropdown.every = false;
     dropdown.search = null;
     dropdown.accounts = accounts;
     dropdown.options = accounts.map((account, index) => {
       const option = el("li", { class: "option", role: "option", tabindex: "-1", "aria-selected": "false", id: `nuvori-option-${index}` },
-        el("span", { class: "avatar" }, icon("key")),
+        loginAvatar(account, logo),
         el("span", { class: "text" },
           titleLine(account.title || account.username || "Saved login", account.passkey === true, account.mostUsed === true, account.favorite === true),
           el("span", { class: "sub", text: account.username || "No username" })));
@@ -1216,7 +1263,7 @@
     const kind = dropdown.kind;
     if (kind !== "login" && status === "ok" && response.items?.length) return renderItems(kind, response.items);
     if (kind !== "login" && status === "ok") return renderState("info", KINDS[kind].empty);
-    if (status === "ok" && response.accounts?.length) return renderAccounts(response.accounts);
+    if (status === "ok" && response.accounts?.length) return renderAccounts(response.accounts, typeof response.icon === "string" ? response.icon : null);
     if (status === "ok") {
       if (!CROSS_SITE_LISTS) return renderState("info", "No login saved for this site yet. Sign in and Nuvori will offer to save it.");
       return renderState("info", "No login saved for this site yet. Sign in and Nuvori will offer to save it, or search all your logins.", searchButton());
@@ -1284,7 +1331,7 @@
       dropdown.accounts = found;
       dropdown.options = found.map((account, index) => {
         const option = el("li", { class: "option", role: "option", tabindex: "-1", "aria-selected": "false", id: `nuvori-option-${index}` },
-          el("span", { class: "avatar" }, icon("key")),
+          loginAvatar(account, null),
           el("span", { class: "text" },
             titleLine(account.title || account.username || "Saved login", account.passkey === true, false),
             el("span", { class: "sub", text: [account.username, account.site].filter(Boolean).join(" · ") || "No username" })));

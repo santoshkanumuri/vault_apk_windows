@@ -7,6 +7,7 @@ import vm from "node:vm";
 const source = readFileSync(fileURLToPath(new URL("./popup.js", import.meta.url)), "utf8");
 const searchSource = readFileSync(fileURLToPath(new URL("./loginsearch.js", import.meta.url)), "utf8");
 const connectSource = readFileSync(fileURLToPath(new URL("./connect.js", import.meta.url)), "utf8");
+const avatarSource = readFileSync(fileURLToPath(new URL("./avatar.js", import.meta.url)), "utf8");
 
 class FakeElement {
   constructor(name, events) {
@@ -36,7 +37,7 @@ class FakeElement {
   allText() { return [this.textContent, ...this.children.map((child) => child.allText?.() ?? "")].join(" "); }
 }
 
-async function popup(frameResults, hostReply, url = "https://www.seedr.cc/", { local = {}, session = {}, messageReply = () => undefined, chromeExtra = {}, navigatorExtra = {}, search = false, platform } = {}) {
+async function popup(frameResults, hostReply, url = "https://www.seedr.cc/", { local = {}, session = {}, messageReply = () => undefined, chromeExtra = {}, navigatorExtra = {}, search = false, platform, avatars = false } = {}) {
   const timers = [];
   const events = {};
   const requests = [];
@@ -50,6 +51,7 @@ async function popup(frameResults, hostReply, url = "https://www.seedr.cc/", { l
   const context = vm.createContext({
     URL,
     Date,
+    atob,
     setTimeout: (callback, delay) => { timers.push({ callback, delay }); return timers.length; },
     clearTimeout() {},
     confirm: () => true,
@@ -84,6 +86,7 @@ async function popup(frameResults, hostReply, url = "https://www.seedr.cc/", { l
     },
   });
   if (search) vm.runInContext(searchSource, context);
+  if (avatars) vm.runInContext(avatarSource, context);
   vm.runInContext(connectSource, context);
   vm.runInContext(source, context);
   await new Promise(setImmediate);
@@ -416,6 +419,50 @@ test("passkey_mark: a login with a passkey shows a fingerprint named Passkey sav
   for (const row of [work, home, old]) assert.doesNotMatch(row.allText(), /Passkey/);
 });
 
+const LOGO = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13]).toString("base64");
+const avatarOf = (row) => row.children[0];
+
+test("logos: this site's rows show the logo the app sent, else the tinted letter the apps draw", async () => {
+  let icon = LOGO;
+  const state = await popup([{ frameId: 0, documentId: "doc", result: { fillable: true } }], (request) => request.action === "query_credentials"
+    ? { status: "ok", icon, credentials: [{ id: "a", title: "GitHub", username: "octocat", selectionToken: "token-1" }] }
+    : { status: "ok", credential: { id: "a", username: "octocat", password: "synthetic-secret" } }, "https://www.seedr.cc/", { avatars: true });
+  let [row] = state.elements["#choices"].children;
+  let avatar = avatarOf(row);
+  assert.equal(avatar.className, "avatar avatar-site");
+  assert.equal(avatar.attributes["aria-hidden"], "true");
+  assert.equal(avatar.children[0].tag, "img");
+  assert.equal(avatar.children[0].src, `data:image/png;base64,${LOGO}`);
+  assert.equal(avatar.children[0].alt, "");
+  // A logo that fails to decode turns back into the letter.
+  avatar.children[0].own.error();
+  assert.match(avatar.className, /^avatar tint-[0-5]$/);
+  assert.equal(avatar.textContent, "G");
+  // The Fill button of this site's rows fills that login.
+  await button(row, "Fill").own.click();
+  assert.equal(state.requests.find((request) => request.action === "fill_credential")?.selectionToken, "token-1");
+
+  // "Website icons" off, Nuvori locked or an older app: no icon, so the letter in the login's own tint.
+  for (const value of [undefined, "data:image/png;base64,abc", 7]) {
+    icon = value;
+    await state.events["#find:click"]();
+    [row] = state.elements["#choices"].children;
+    avatar = avatarOf(row);
+    assert.equal(avatar.className, `avatar tint-${state.context.NuvoriAvatar.tintIndex("GitHub")}`);
+    assert.equal(avatar.textContent, "G");
+  }
+});
+
+test("logos: search results show the icon of each login's own saved site, and letters where none came", async () => {
+  const state = await searchPopup({ avatars: true, icons: { "bank.test": LOGO, "mail.example.com": "not an icon" } });
+  await state.type("alice");
+  const rows = state.elements["#search-results"].children;
+  const byTitle = (title) => rows.find((row) => row.allText().includes(title));
+  assert.equal(avatarOf(byTitle("My Bank")).children[0].src, `data:image/png;base64,${LOGO}`);
+  assert.equal(avatarOf(byTitle("Example Mail")).textContent, "E");
+  assert.equal(avatarOf(byTitle("Seedr")).textContent, "S");
+});
+
 test("Most used: search results keep the mark from the app's listing", async () => {
   const state = await searchPopup({ listing: LISTING.map((item) => item.id === "bank" ? { ...item, mostUsed: true } : item) });
   await state.type("alice");
@@ -653,7 +700,7 @@ test("manifest: least privilege, HTTPS-only hosts, no activeTab", () => {
   const [guard, main] = manifest.content_scripts;
   assert.deepEqual(guard, { matches: ["https://*/*"], js: ["guard.js"], run_at: "document_start" });
   assert.deepEqual(main.matches, ["https://*/*"]);
-  assert.deepEqual(main.js, ["fields.js", "profiles.js", "appearance-palette.js", "signins.js", "suggestions.js"]);
+  assert.deepEqual(main.js, ["fields.js", "profiles.js", "appearance-palette.js", "signins.js", "avatar.js", "suggestions.js"]);
   // Frames get the script for card, address and code forms; no permission was added for it.
   assert.equal(main.all_frames, true);
   assert.equal(main.match_about_blank, undefined);
@@ -783,13 +830,13 @@ const LISTING = [
   { id: "nosite", title: "Router", username: "admin", site: "", selectionToken: "t-router" },
 ];
 
-async function searchPopup({ features = ["all_logins"], listing = LISTING, extraReply } = {}) {
+async function searchPopup({ features = ["all_logins"], listing = LISTING, extraReply, icons, avatars = false } = {}) {
   const state = await popup(
     [{ frameId: 0, documentId: "doc", result: { fillable: true } }],
     (request) => {
       const extra = extraReply?.(request);
       if (extra) return extra;
-      if (request.action === "query_credentials") return { status: "ok", credentials: request.all ? listing : [] };
+      if (request.action === "query_credentials") return { status: "ok", credentials: request.all ? listing : [], ...(request.all && icons ? { icons } : {}) };
       if (request.action === "fill_credential") {
         const chosen = listing.find((item) => item.id === request.credentialId);
         return { status: "ok", credential: { id: chosen.id, username: chosen.username, password: "pw-" + chosen.id } };
@@ -797,7 +844,7 @@ async function searchPopup({ features = ["all_logins"], listing = LISTING, extra
       return { status: "ok" };
     },
     "https://www.seedr.cc/login",
-    { search: true, messageReply: (message) => message.action === "host_features" || message.action === "connection_status" ? { status: "ok", features } : undefined },
+    { search: true, avatars, messageReply: (message) => message.action === "host_features" || message.action === "connection_status" ? { status: "ok", features } : undefined },
   );
   const type = async (text) => {
     state.elements["#login-search"].value = text;

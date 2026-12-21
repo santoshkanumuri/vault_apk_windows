@@ -856,6 +856,20 @@ test("a login saved for another page of the same site is listed after exact ones
     { id: "b", title: "Example login", username: "bob", related: true }]));
 });
 
+test("logos: the page's own list carries its site's icon as the app sent it, and nothing else does", async () => {
+  const png = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3, 4]).toString("base64");
+  let icon = png;
+  const state = await worker((request) => request.action === "query_credentials" ? { status: "ok", icon, credentials: [
+    { id: "a", title: "Example", username: "alice", selectionToken: "t1" }] } : { status: "ok" });
+  assert.equal((await state.send({ action: "inline_query" }, page())).icon, png);
+  // Anything that is not standard base64 of a PNG never reaches the page: the letter shows instead.
+  for (const bad of [`data:image/png;base64,${png}`, "R0lGODlhAQABAAAAACw=", 42, "iVBORw0KGgo" + "A".repeat(50000), "<svg/>"]) {
+    icon = bad;
+    const result = await state.send({ action: "inline_query" }, page(`https://example.com/${typeof bad === "string" ? bad.length : bad}`, 7 + String(bad).length % 50));
+    assert.equal("icon" in result, false, String(bad).slice(0, 30));
+  }
+});
+
 test("passkey_mark: a login with a passkey for the same account keeps the mark, and only a true value counts", async () => {
   const state = await worker((request) => request.action === "query_credentials" ? { status: "ok", credentials: [
     { id: "a", title: "Example", username: "alice", selectionToken: "t1", passkey: true },
@@ -974,7 +988,7 @@ test("frames: a sign-in frame lists logins for its own site, and the login goes 
     if (request.action === "status") return { status: "ok", features: ALL_FEATURES };
     if (request.action === "query_credentials") {
       if (request.all) return { status: "ok", credentials: [{ id: "x", title: "Other", username: "o", selectionToken: "x".repeat(64), site: "other.example" }] };
-      return { status: "ok", credentials: request.origin === "https://login.bank.example" ? [{ id: "b1", title: "Bank", username: "me", selectionToken: "b".repeat(64) }] : [] };
+      return { status: "ok", icon: "iVBORw0KGgoAAAAA", credentials: request.origin === "https://login.bank.example" ? [{ id: "b1", title: "Bank", username: "me", selectionToken: "b".repeat(64) }] : [] };
     }
     if (request.action === "fill_credential") return { status: "ok", credential: { id: request.credentialId, username: "me", password: "bank-secret" } };
     return { status: "error" };
@@ -989,6 +1003,7 @@ test("frames: a sign-in frame lists logins for its own site, and the login goes 
     [0, "frame_field", 4, "login", "login.bank.example"]);
   const list = await state.send({ action: "inline_query", frameId: 4 }, top);
   assert.deepEqual(Array.from(list.accounts, (account) => account.id), ["b1"]);
+  assert.equal("icon" in list, false, "the top page never receives the frame's site icon");
   assert.equal(list.host, "login.bank.example");
   assert.equal(state.requests.filter((request) => request.action === "query_credentials").at(-1).origin, "https://login.bank.example");
   assert.equal((await state.send({ action: "inline_query", frameId: 9 }, top)).status, "missing", "only the frame that reported");

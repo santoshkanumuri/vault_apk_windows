@@ -34,6 +34,13 @@
   }
 }
 
+/* The six avatar tints of the Windows and Android apps (styles.css --tint-*), dark then light. */
+:root { --t0b: #173b1b; --t0f: #b9f3b9; --t1b: #152d43; --t1f: #bfe0ff; --t2b: #3a2a00; --t2f: #ffdf99; --t3b: #2e2440; --t3f: #dccbff; --t4b: #3b1e2c; --t4f: #ffc4dd; --t5b: #13332f; --t5f: #a8eee0; }
+:root[data-theme="light"] { --t0b: #d7f5db; --t0f: #0b3d16; --t1b: #dcebff; --t1f: #0f2f4f; --t2b: #fff0cc; --t2f: #4a3000; --t3b: #ece3ff; --t3f: #2c1a55; --t4b: #ffe1ec; --t4f: #4f1530; --t5b: #d3f3ec; --t5f: #0d3a32; }
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) { --t0b: #d7f5db; --t0f: #0b3d16; --t1b: #dcebff; --t1f: #0f2f4f; --t2b: #fff0cc; --t2f: #4a3000; --t3b: #ece3ff; --t3f: #2c1a55; --t4b: #ffe1ec; --t4f: #4f1530; --t5b: #d3f3ec; --t5f: #0d3a32; }
+}
+
 * { box-sizing: border-box; }
 body { width: 360px; max-width: 100%; min-height: 320px; max-height: 600px; overflow-y: auto; margin: 0; background: var(--bg); color: var(--text); font-size: 14px; line-height: 1.4; }
 .app { padding: 16px; }
@@ -118,6 +125,13 @@ h3 { font-size: 14px; font-weight: 600; }
 .row { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 12px; }
 .row + .row { border-top: 1px solid var(--hairline); }
 .avatar { display: grid; place-items: center; width: 32px; height: 32px; flex: none; border-radius: 8px; background: var(--pc); color: var(--opc); }
+/* Login avatars: the apps' letter in one of their six tints, or the site's own logo on a neutral tile (as in the Windows app). */
+.avatar[class*="tint-"] { font-size: 14px; font-weight: 600; line-height: 1; user-select: none; }
+.avatar.tint-0 { background: var(--t0b); color: var(--t0f); } .avatar.tint-1 { background: var(--t1b); color: var(--t1f); }
+.avatar.tint-2 { background: var(--t2b); color: var(--t2f); } .avatar.tint-3 { background: var(--t3b); color: var(--t3f); }
+.avatar.tint-4 { background: var(--t4b); color: var(--t4f); } .avatar.tint-5 { background: var(--t5b); color: var(--t5f); }
+.avatar.avatar-site { background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--hairline); }
+.avatar.avatar-site img { display: block; width: 70%; height: 70%; object-fit: contain; }
 .row-text { display: grid; flex: 1; min-width: 0; gap: 2px; }
 .title, .username { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .title { font-size: 14px; font-weight: 600; }

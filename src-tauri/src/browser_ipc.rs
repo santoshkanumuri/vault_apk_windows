@@ -68,6 +68,10 @@ const MAX_MESSAGE_SIZE: usize = 1024 * 1024;
 const MAX_CANDIDATES: usize = 200;
 /// "all_logins": the most logins one listing of every login returns.
 const MAX_ALL_CANDIDATES: usize = 1_000;
+/// "all_logins" answers: most bytes of site icons (keys and base64 values) on top of the list.
+const MAX_LIST_ICON_BYTES: usize = 384 * 1024;
+/// "all_logins" answers stay below this, so a browser's 1 MB native messaging limit is never reached.
+const MAX_ANSWER_BYTES: usize = 900 * 1024;
 /// Largest decoded site icon (site_icons.rs `MAX_PNG_BYTES` checks the same limit).
 const MAX_ICON_BYTES: usize = 32 * 1024;
 const SELECTION_TTL: Duration = Duration::from_secs(30);
@@ -375,6 +379,16 @@ pub trait BrowserCredentialProvider: Send + Sync + 'static {
     /// "query_credentials": true when the app wants this origin's icon (site_icons.rs `wanted`).
     fn icon_wanted(&self, _origin: &str) -> Result<bool, BrowserIpcError> {
         Ok(false)
+    }
+    /// "query_credentials": the stored icon of `origin`'s site, standard base64, for the suggestion
+    /// rows. `None` when "Website icons" is off, the vault is locked or no icon is stored.
+    fn site_icon(&self, _origin: &str) -> Option<String> {
+        None
+    }
+    /// "query_credentials" with `all`: stored icons for the logins' `site` labels, standard base64,
+    /// at most `budget` bytes of keys and values together. Empty when the setting is off.
+    fn login_site_icons(&self, _sites: &[String], _budget: usize) -> BTreeMap<String, String> {
+        BTreeMap::new()
     }
     /// "save_site_icon": keeps a PNG for the origin's site. `InvalidRequest` means the app
     /// refused it: setting off, no matching login or passkey, or not a valid small PNG.
@@ -1386,8 +1400,23 @@ fn handle_request_with(
                     linked_login: None,
                 });
             }
+            // Logos for the rows. A page's list gets only its own site's icon; the popup's list of
+            // every login gets the icons of the sites it shows, within what one message can carry.
+            let (icon, icons) = if credentials.is_empty() {
+                (None, None)
+            } else if every {
+                let sites: Vec<String> = credentials.iter().filter_map(|choice| choice.site.clone()).collect();
+                let used = serde_json::to_vec(&credentials).map(|bytes| bytes.len()).unwrap_or(MAX_MESSAGE_SIZE);
+                let budget = MAX_LIST_ICON_BYTES.min(MAX_ANSWER_BYTES.saturating_sub(used));
+                let icons = provider.login_site_icons(&sites, budget);
+                (None, (!icons.is_empty()).then_some(icons))
+            } else {
+                (provider.site_icon(&origin), None)
+            };
             let mut response = ok_response(request.request_id, Some(credentials), None);
             response.icon_wanted = icon_wanted;
+            response.icon = icon;
+            response.icons = icons;
             Ok(response)
         }
         BrowserAction::SaveSiteIcon => {
@@ -1468,7 +1497,7 @@ fn handle_request_with(
                     message: "Choose the account again; this selection expired.".to_owned(),
                     credentials: None,
                     credential: None,
-                    sealed_login: None, features: None, appearance: None, item: None, icon_wanted: false, sign_ins: None, profile_merge: None,
+                    sealed_login: None, features: None, appearance: None, item: None, icon_wanted: false, icon: None, icons: None, sign_ins: None, profile_merge: None,
                 });
             };
             let loaded = match granted {
@@ -1492,7 +1521,7 @@ fn handle_request_with(
                         .to_owned(),
                     credentials: None,
                     credential: None,
-                    sealed_login: None, features: None, appearance: None, item: None, icon_wanted: false, sign_ins: None, profile_merge: None,
+                    sealed_login: None, features: None, appearance: None, item: None, icon_wanted: false, icon: None, icons: None, sign_ins: None, profile_merge: None,
                 });
             };
             if credential.id != record_id {
@@ -1552,7 +1581,7 @@ fn handle_request_with(
             }
             let status_response = |request_id: String, status: &str, message: &str| BrowserResponse {
                 version: BROWSER_PROTOCOL_VERSION, request_id, status: status.to_owned(), message: message.to_owned(),
-                credentials: None, credential: None, sealed_login: None, features: None, appearance: None, item: None, icon_wanted: false, sign_ins: None, profile_merge: None,
+                credentials: None, credential: None, sealed_login: None, features: None, appearance: None, item: None, icon_wanted: false, icon: None, icons: None, sign_ins: None, profile_merge: None,
             };
             let expired = "Choose the item again; this selection expired.";
             match request.action {
@@ -1636,7 +1665,7 @@ fn handle_request_with(
                 return Ok(BrowserResponse {
                     version: BROWSER_PROTOCOL_VERSION, request_id: request.request_id,
                     status: "rate_limited".into(), message: "Too many checks for this site. Try again in a minute.".into(),
-                    credentials: None, credential: None, sealed_login: None, features: None, appearance: None, item: None, icon_wanted: false, sign_ins: None, profile_merge: None,
+                    credentials: None, credential: None, sealed_login: None, features: None, appearance: None, item: None, icon_wanted: false, icon: None, icons: None, sign_ins: None, profile_merge: None,
                 });
             }
             let bytes = URL_SAFE_NO_PAD.decode(sealed).map_err(|_| BrowserIpcError::InvalidRequest)?;
@@ -1654,7 +1683,7 @@ fn handle_request_with(
             }
             let respond = |request_id: String, status: &str, message: &str, profile_merge: Option<ProfileMergeAnswer>| BrowserResponse {
                 version: BROWSER_PROTOCOL_VERSION, request_id, status: status.to_owned(),
-                message: message.to_owned(), credentials: None, credential: None, sealed_login: None, features: None, appearance: None, item: None, icon_wanted: false, sign_ins: None, profile_merge,
+                message: message.to_owned(), credentials: None, credential: None, sealed_login: None, features: None, appearance: None, item: None, icon_wanted: false, icon: None, icons: None, sign_ins: None, profile_merge,
             };
             if merging {
                 let (Some(target), Some(merge)) = (request.credential_id.as_deref(), request.profile_merge.as_ref()) else {
@@ -1709,7 +1738,7 @@ fn handle_request_with(
                     version: BROWSER_PROTOCOL_VERSION, request_id: request.request_id,
                     status: "rate_limited".into(),
                     message: "Too many login checks for this site. Try again in a minute.".into(),
-                    credentials: None, credential: None, sealed_login: None, features: None, appearance: None, item: None, icon_wanted: false, sign_ins: None, profile_merge: None,
+                    credentials: None, credential: None, sealed_login: None, features: None, appearance: None, item: None, icon_wanted: false, icon: None, icons: None, sign_ins: None, profile_merge: None,
                 });
             }
             let committing = !updating && !reviewing;
@@ -1744,7 +1773,7 @@ fn handle_request_with(
                 let Some((expected, kind)) = expected else {
                     return Ok(BrowserResponse { version: BROWSER_PROTOCOL_VERSION, request_id: request.request_id,
                         status: "selection_expired".into(), message: "Review this update again; its approval expired.".into(),
-                        credentials: None, credential: None, sealed_login: None, features: None, appearance: None, item: None, icon_wanted: false, sign_ins: None, profile_merge: None, });
+                        credentials: None, credential: None, sealed_login: None, features: None, appearance: None, item: None, icon_wanted: false, icon: None, icons: None, sign_ins: None, profile_merge: None, });
                 };
                 if kind == GrantKind::SameSiteLogin {
                     provider.update_same_site_login(&origin, &id, &pending.username, &pending.password, &expected).map(|_| true)
@@ -1799,7 +1828,7 @@ fn handle_request_with(
             Ok(BrowserResponse {
                 version: BROWSER_PROTOCOL_VERSION, request_id: request.request_id,
                 status: status.to_owned(), message: message.to_owned(),
-                credentials, credential: None, sealed_login: None, features: None, appearance: None, item: None, icon_wanted: false, sign_ins: None, profile_merge: None,
+                credentials, credential: None, sealed_login: None, features: None, appearance: None, item: None, icon_wanted: false, icon: None, icons: None, sign_ins: None, profile_merge: None,
             })
         }
     }
@@ -1904,7 +1933,7 @@ fn locked_response(request_id: String) -> BrowserResponse {
         credentials: None,
         credential: None,
         sealed_login: None,
-        features: None, appearance: None, item: None, icon_wanted: false, sign_ins: None, profile_merge: None,
+        features: None, appearance: None, item: None, icon_wanted: false, icon: None, icons: None, sign_ins: None, profile_merge: None,
     }
 }
 
@@ -1921,7 +1950,7 @@ fn ok_response(
         credentials,
         credential,
         sealed_login: None,
-        features: None, appearance: None, item: None, icon_wanted: false, sign_ins: None, profile_merge: None,
+        features: None, appearance: None, item: None, icon_wanted: false, icon: None, icons: None, sign_ins: None, profile_merge: None,
     }
 }
 
@@ -2696,6 +2725,60 @@ mod tests {
         bad_seal.sealed_login = Some(sealed("hal", Some(&"x".repeat(300))));
         assert_eq!(handle_request(bad_seal, &provider, &grants).unwrap().status, "invalid_request");
         assert!(activity::global().recent(None).iter().all(|e| !e.message.contains("name")));
+    }
+
+    /// One login for example.com and one for other.example; a stored icon for example.com only.
+    struct LogoProvider { sites_asked: Mutex<Vec<(Vec<String>, usize)>> }
+
+    impl BrowserCredentialProvider for LogoProvider {
+        fn query_credentials(&self, origin: &str) -> Result<Vec<LoginCandidate>, BrowserIpcError> {
+            Ok(if origin == "https://empty.example" { Vec::new() } else {
+                vec![LoginCandidate { id: "a".into(), title: "A".into(), username: "me".into(), related: false, passkey: false, color: None, site: None, preview: None }]
+            })
+        }
+        fn query_all_credentials(&self) -> Result<Vec<LoginCandidate>, BrowserIpcError> {
+            Ok(["example.com", "other.example"].iter().enumerate().map(|(index, site)| LoginCandidate {
+                id: format!("id{index}"), title: (*site).into(), username: "me".into(), related: false, passkey: false,
+                color: None, site: Some((*site).into()), preview: None,
+            }).collect())
+        }
+        fn load_selected_credential(&self, _: &str, _: &str) -> Result<Option<SelectedCredential>, BrowserIpcError> { Ok(None) }
+        fn save_new_login(&self, _: &str, _: &str, _: &str, _: Option<&str>) -> Result<bool, BrowserIpcError> { Ok(true) }
+        fn update_login(&self, _: &str, _: &str, _: &str, _: &str, _: &[u8; 32]) -> Result<(), BrowserIpcError> { Ok(()) }
+        fn review_login(&self, _: &str, _: &str, _: &str) -> Result<bool, BrowserIpcError> { Ok(true) }
+        fn site_icon(&self, origin: &str) -> Option<String> { (origin == "https://example.com").then(|| "ICON".to_owned()) }
+        fn login_site_icons(&self, sites: &[String], budget: usize) -> BTreeMap<String, String> {
+            self.sites_asked.lock().unwrap().push((sites.to_vec(), budget));
+            BTreeMap::from([("example.com".to_owned(), "ICON".to_owned())])
+        }
+    }
+
+    #[test]
+    fn logos_ride_on_login_lists_for_their_own_site_only() {
+        let logos = Arc::new(LogoProvider { sites_asked: Mutex::new(Vec::new()) });
+        let provider: RwLock<Option<Arc<dyn BrowserCredentialProvider>>> = RwLock::new(Some(logos.clone()));
+        let grants = Mutex::new(SelectionGrants::default());
+        let ask = |origin: &str, all: bool| {
+            let mut query = request(BrowserAction::QueryCredentials, None, None);
+            query.origin = origin.to_owned();
+            if all { query.all = Some(true); }
+            serde_json::to_value(handle_request(query, &provider, &grants).unwrap()).unwrap()
+        };
+        // The page's own list: its site's icon, never a map.
+        let page = ask("https://example.com", false);
+        assert_eq!(page["icon"], "ICON");
+        assert!(page.get("icons").is_none());
+        // Another site's page gets no icon (the provider has none for it), and an empty list none at all.
+        assert!(ask("https://other.example", false).get("icon").is_none());
+        assert!(ask("https://empty.example", false).get("icon").is_none());
+        // Every login (the popup's search): icons by saved site, within the budget; never the page's own icon.
+        let every = ask("https://other.example", true);
+        assert!(every.get("icon").is_none());
+        assert_eq!(every["icons"]["example.com"], "ICON");
+        let asked = logos.sites_asked.lock().unwrap().clone();
+        assert_eq!(asked.len(), 1);
+        assert_eq!(asked[0].0, ["example.com", "other.example"]);
+        assert!(asked[0].1 > 0 && asked[0].1 <= MAX_LIST_ICON_BYTES);
     }
 
     /// Wants an icon for example.com only, and records what `save_site_icon` receives.

@@ -231,6 +231,18 @@ impl BrowserCredentialProvider for VaultBrowserProvider {
         site_icons::wanted(vault.connection(), origin, site_icons::enabled(), now).map_err(|_| BrowserIpcError::InvalidRequest)
     }
 
+    fn site_icon(&self, origin: &str) -> Option<String> {
+        let mut app = self.state.lock().ok()?;
+        let vault = app.unlocked.as_mut()?;
+        site_icons::for_origin(vault.connection(), origin, site_icons::enabled()).ok().flatten()
+    }
+
+    fn login_site_icons(&self, sites: &[String], budget: usize) -> std::collections::BTreeMap<String, String> {
+        let Ok(mut app) = self.state.lock() else { return Default::default() };
+        let Some(vault) = app.unlocked.as_mut() else { return Default::default() };
+        site_icons::for_login_sites(vault.connection(), sites, site_icons::enabled(), budget).unwrap_or_default()
+    }
+
     fn save_site_icon(&self, origin: &str, png: &[u8]) -> Result<(), BrowserIpcError> {
         let mut app = self.state.lock().map_err(|_| BrowserIpcError::InvalidRequest)?;
         let vault = app.unlocked.as_mut().ok_or(BrowserIpcError::VaultLocked)?;
