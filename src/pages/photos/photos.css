@@ -3,8 +3,7 @@
 .photos-section.is-drop-target { outline-color: var(--primary); background: var(--hover); }
 .photos-drop-hint { margin: var(--s2) 0 0; }
 
-.photo-viewer-tools { display: flex; flex-direction: column; align-items: center; gap: var(--s2); }
-.photo-viewer-tools[open] { display: flex; }
+.photo-viewer-tools[open] { display: flex; flex-direction: column; align-items: center; gap: var(--s2); }
 .photo-viewer-stage { position: relative; display: grid; place-items: center; min-width: min(320px, 90vw); }
 .photo-viewer-tools .photo-viewer-stage > img { display: block; max-width: min(92vw, 1100px); max-height: calc(90vh - 64px); border-radius: var(--r-dialog); }
 .photo-viewer-step { position: absolute; top: 50%; transform: translateY(-50%); }
