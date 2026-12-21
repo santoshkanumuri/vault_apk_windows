@@ -1064,27 +1064,28 @@ impl UnlockedVault {
             return Err(VaultError::InvalidPhoto);
         }
         // A new photo is never the cover by itself, as on Android: the owner picks one with Set as
-        // cover, so a passport photo never turns up in a list (covers in lists) unless chosen.
-        let is_cover = false;
+        // cover, so a passport photo never turns up in a list (covers in lists) unless chosen. So
+        // every photo is added as if the item had its cover already.
+        let has_cover = true;
         let photo_id = Uuid::new_v4().to_string();
         let added_at = now_millis()?;
         if !self.is_enrolled()? {
             self.connection.execute(
                 "INSERT INTO local_entry_photos (id, entry_id, mime_type, data, is_cover, added_at)
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-                params![photo_id, entry_id, mime_type, data, is_cover, added_at],
+                params![photo_id, entry_id, mime_type, data, !has_cover, added_at],
             )?;
             return Ok(());
         }
         // In a sync group a photo travels like Android's: a signed change plus a shared blob.
         let (hash, size, epoch) = self.create_photo_blob(&photo_id, &data)?;
-        let payload = photo_payload(&photo_id, entry_id, is_cover, added_at, &hash, size, epoch);
+        let payload = photo_payload(&photo_id, entry_id, !has_cover, added_at, &hash, size, epoch);
         let (entry_id, mime_type) = (entry_id.to_owned(), mime_type.to_owned());
         self.write_change("photo", &photo_id.clone(), ChangeKind::Upsert, payload, move |transaction| {
             transaction.execute(
                 "INSERT INTO local_entry_photos (id, entry_id, mime_type, data, is_cover, added_at)
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-                params![photo_id, entry_id, mime_type, data, is_cover, added_at],
+                params![photo_id, entry_id, mime_type, data, !has_cover, added_at],
             )?;
             insert_manifest(transaction, &photo_id, &entry_id, &hash, size)?;
             Ok(())
