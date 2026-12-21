@@ -123,27 +123,27 @@ function make(year: number, month: number, day: number | null): ExpiryDate | nul
 
 const MONTH_WORD = "([A-Za-z]{3,9}\\.?)";
 
-/** Reads one value the way the spec's table lists, or null. */
+/** Reads one value the way the spec's table lists, or null. Digits are ASCII only, as on Android. */
 export function parseExpiry(value: string): ExpiryDate | null {
-  const v = value.trim().replace(/\s+/g, " ");
+  const v = value.replace(/\s+/g, " ").trim();
   let m: RegExpExecArray | null;
-  if ((m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v))) return make(+m[1], +m[2], +m[3]);
-  if ((m = /^(\d{4})-(\d{2})$/.exec(v))) return make(+m[1], +m[2], null);
-  if ((m = new RegExp(`^(\\d{1,2}) ${MONTH_WORD},? (\\d{4})$`).exec(v))) {
+  if ((m = /^([0-9]{4})-([0-9]{2})-([0-9]{2})$/.exec(v))) return make(+m[1], +m[2], +m[3]);
+  if ((m = /^([0-9]{4})-([0-9]{2})$/.exec(v))) return make(+m[1], +m[2], null);
+  if ((m = new RegExp(`^([0-9]{1,2}) ${MONTH_WORD},? ([0-9]{4})$`).exec(v))) {
     const month = monthNumber(m[2]);
     return month ? make(+m[3], month, +m[1]) : null;
   }
-  if ((m = new RegExp(`^${MONTH_WORD} (\\d{1,2}),? (\\d{4})$`).exec(v))) {
+  if ((m = new RegExp(`^${MONTH_WORD} ([0-9]{1,2}),? ([0-9]{4})$`).exec(v))) {
     const month = monthNumber(m[1]);
     return month ? make(+m[3], month, +m[2]) : null;
   }
-  if ((m = new RegExp(`^${MONTH_WORD},? (\\d{4})$`).exec(v))) {
+  if ((m = new RegExp(`^${MONTH_WORD},? ([0-9]{4})$`).exec(v))) {
     const month = monthNumber(m[1]);
     return month ? make(+m[2], month, null) : null;
   }
-  if ((m = /^(\d{1,2}) ?\/ ?(\d{4}|\d{2})$/.exec(v))) return make(m[2].length === 2 ? 2000 + +m[2] : +m[2], +m[1], null);
-  if ((m = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(v))) return make(+m[3], +m[2], +m[1]);
-  if ((m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(v))) {
+  if ((m = /^([0-9]{1,2}) ?\/ ?([0-9]{4}|[0-9]{2})$/.exec(v))) return make(m[2].length === 2 ? 2000 + +m[2] : +m[2], +m[1], null);
+  if ((m = /^([0-9]{1,2})\.([0-9]{1,2})\.([0-9]{4})$/.exec(v))) return make(+m[3], +m[2], +m[1]);
+  if ((m = /^([0-9]{1,2})\/([0-9]{1,2})\/([0-9]{4})$/.exec(v))) {
     const a = +m[1], b = +m[2], year = +m[3];
     if (a === b || a > 12) return make(year, b, a);
     if (b > 12) return make(year, a, b);

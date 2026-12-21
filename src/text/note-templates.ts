@@ -8,5 +8,4 @@ export const noteTemplateText = {
   useAsTemplateHint: "A new note like this one, with every box unticked",
   untickAll: "Untick all",
   allUnticked: "All unticked",
-  couldntUntick: "Couldn't untick the checklist.",
 } as const;

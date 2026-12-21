@@ -31,7 +31,9 @@ export function TemplateStart({ onPick }: { onPick: (template: NoteTemplate) => 
 
 /** The note's calm Expires line under its title, from an "Expires" row. Never red, never anywhere else. */
 export function NoteExpiryLine({ plain }: { plain: string }) {
-  const line = useMemo(() => noteExpiryText(plain), [plain]);
+  // Worked out again when the note changes, or when the page is drawn again on another day.
+  const today = new Date().toDateString();
+  const line = useMemo(() => noteExpiryText(plain), [plain, today]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!line) return null;
   return <p className="note-expiry"><CalendarClock aria-hidden="true" /><span>{line}</span></p>;
 }

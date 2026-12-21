@@ -119,7 +119,7 @@ export function NoteDetailPage({ id }: { id: string }) {
       upsertNote(await api.saveNote({ id: note.id, title: note.title, body, groupIds: note.groupIds ?? [], rich }));
       toast.success(noteTemplateText.allUnticked);
     } catch (failure) {
-      toast.error(failure, noteTemplateText.couldntUntick);
+      toast.error(failure, codeText.couldnTUpdateTheChecklist);
     } finally {
       setBusy(false);
     }
@@ -251,7 +251,8 @@ export function NoteEditorPage({ id, from }: { id?: string; from?: string }) {
   useUnsavedGuard(dirty && !busy);
   useSaveShortcut(form);
   useTitleFromNote(source?.title, draft.title, (title) => setDraft((current) => ({ ...current, title })), form);
-  const offerTemplates = !existing && !source && (picked ? sameDocument(noteDoc, picked.document) : !plainText(noteDoc).trim());
+  // While the body is empty, or still exactly the template last picked; anything typed keeps it from being replaced.
+  const offerTemplates = !existing && !source && (!plainText(noteDoc).trim() || (picked !== null && sameDocument(noteDoc, picked.document)));
   const pickTemplate = (template: NoteTemplate) => {
     setDraft((current) => (!current.title.trim() || current.title === picked?.title ? { ...current, title: template.title } : current));
     setPicked(template);
