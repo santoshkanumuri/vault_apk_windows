@@ -34,6 +34,8 @@ import { firstImage, MAX_PHOTO_BYTES, MAX_PHOTOS } from "../../lib/photoEdit";
 import { asTemplate, hasTicked, untickAll, type NoteTemplate } from "../../lib/noteTemplates";
 import { noteTemplateText } from "../../text/note-templates";
 import { NoteExpiryLine, NoteMoreMenu, TemplateStart, useTitleFromNote } from "./NoteTemplates";
+import { MentionedIn, useMentionTargets } from "./NoteMentions";
+import { withCurrentNames } from "../../lib/noteMentions";
 
 const loadNote = (note: LocalNote): Loaded => load(note.body, note.rich ?? "");
 
@@ -202,6 +204,7 @@ export function NoteDetailPage({ id }: { id: string }) {
       <article className="card card-padded note-body"><RichNoteView document={shown.document} onToggleCheck={shown.source === "rich" || shown.source === "plain" ? (index) => void toggle(index) : undefined}
         photoUrl={(photoId) => photoStore.photos?.find((photo) => photo.id === photoId)?.dataUrl} onOpenPhoto={setViewingPhoto} /></article>
       <Photos entryId={note.id} store={photoStore} placed={placed} onDeleted={(photoId) => void photoDeleted(photoId)} viewing={viewingPhoto} onViewing={setViewingPhoto} />
+      <MentionedIn id={note.id} />
       {folderNames.length > 0 && <div className="tag-list">{folderNames.map((name) => <span className="tag" key={name}><Folder aria-hidden="true" />{name}</span>)}</div>}
       <p className="detail-meta">{codeText.updatedCreated(formatDateTime(note.updatedAt), formatDateTime(note.createdAt))}</p>
     </div>
@@ -231,6 +234,7 @@ export function NoteEditorPage({ id, from }: { id?: string; from?: string }) {
   // Photos: the note's own, and the ones pasted or dropped here, which are added when the note is saved.
   const { photos: savedPhotos } = useEntryPhotos(existing?.id ?? null);
   const { staged, stage, version: stagedVersion } = useStagedPhotos();
+  const mentions = useMentionTargets();
   const photoUrls = useMemo(() => {
     const urls = new Map<string, string>();
     for (const photo of savedPhotos ?? []) urls.set(photo.id, photo.dataUrl);
@@ -262,8 +266,13 @@ export function NoteEditorPage({ id, from }: { id?: string; from?: string }) {
   const save = async (event: FormEvent) => {
     event.preventDefault();
     let fields: [string, string];
+    // Each mention is saved with its item's current name (spec: note-mentions.md, section 3).
+    const toSave = withCurrentNames(noteDoc, (itemId) => {
+      const target = mentions.find(itemId);
+      return target?.kind === "note" ? target.note.title : target?.entry.title;
+    });
     try {
-      fields = storageFields(noteDoc);
+      fields = storageFields(toSave);
     } catch (failure) {
       setError(failure instanceof NoteTooLargeError ? failure.message : codeText.thisNoteCanTBeSaved);
       return;
@@ -280,7 +289,7 @@ export function NoteEditorPage({ id, from }: { id?: string; from?: string }) {
       // The note exists now: add the photos placed in it, under the ids its text already holds.
       const { added, failed } = await addPlacedPhotos(saved.id, noteDoc, staged);
       if (failed.length) {
-        const [fixedBody, fixedRich] = storageFields(withoutPhotos(noteDoc, failed));
+        const [fixedBody, fixedRich] = storageFields(withoutPhotos(toSave, failed));
         saved = await api.saveNote({ id: saved.id, title: saved.title, body: fixedBody, groupIds: draft.groupIds, rich: fixedRich });
       }
       upsertNote(saved);
@@ -306,7 +315,7 @@ export function NoteEditorPage({ id, from }: { id?: string; from?: string }) {
           <TextField label={itemFormText.noteTitle} value={draft.title} onValue={(title) => setDraft((current) => ({ ...current, title }))} error={titleProblem} maxLength={500} autoFocus={!existing} required />
           <FormattingNotice source={opened.source} editing />
           {offerTemplates && <TemplateStart onPick={pickTemplate} />}
-          <RichNoteEditor key={editorStart.key} label={strings.note} initial={editorStart.document} onChange={setNoteDoc} photos={photoUrls} onImage={takeImage} />
+          <RichNoteEditor key={editorStart.key} label={strings.note} initial={editorStart.document} onChange={setNoteDoc} photos={photoUrls} onImage={takeImage} noteId={existing?.id} />
           <p className="field-hint">{notePhotoText.editorHint}</p>
           {bodyProblem && <StatusBanner kind="error">{bodyProblem}</StatusBanner>}
         </FormSection>

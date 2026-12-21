@@ -67,6 +67,10 @@ new is written outside the vault, so the existing encryption covers it.
   note photo block spec (top-15 build, `note-photo-block.md`); fixture "photo block".
 - **Span marks**: `bold`, `italic`, `underline`, `strike`, `code` (booleans, omitted when false),
   `color` and `bg` (color tokens), `link` (URL).
+- **Item mention** (added after Android 2.5.5 / Windows 2.5.6): `{"text":"Airline login","item":"<item id>"}` names a
+  vault item and opens it. The text is the item's name (its plain text); the span carries no other marks and is never
+  merged with its neighbours. Older apps drop the `item` key and keep the name as text. Full rules: the shared note
+  mentions spec (top-15 build, `note-mentions.md`); fixture "item mention".
 - **Colors are tokens**, never raw values: `gray`, `red`, `orange`, `yellow`, `green`, `teal`,
   `blue`, `purple`, `pink`. Each app maps tokens to colors that read well in its light and dark
   themes, so a note looks right in either theme on either device.

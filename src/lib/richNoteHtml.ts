@@ -6,7 +6,7 @@
 // fromNodes works on a tiny node interface, so the same code runs on the browser DOM and in tests.
 
 import {
-  cleanMarks, isListKind, isPhotoId, MAX_INDENT, MAX_TABLE_COLUMNS, MAX_TABLE_ROWS, NOTE_COLORS, normalize, normalizeSpans,
+  cleanMarks, isItemId, isListKind, isPhotoId, MAX_INDENT, MAX_TABLE_COLUMNS, MAX_TABLE_ROWS, NOTE_COLORS, normalize, normalizeSpans,
   sanitizeLink, spansText, textBlock, type Block, type Marks, type NoteColor, type RichDocument, type Span, type TextBlock, type TextKind,
 } from "./richNote.ts";
 import { notePhotoText } from "../text/note-photos.ts";
@@ -18,6 +18,8 @@ const escapeAttr = (text: string) => text.replace(/&/g, "&amp;").replace(/"/g, "
 
 /** One span, wrapped from the outside in: link, code, bold, italic, underline, strike, colors. */
 export function spanHtml(s: Span): string {
+  // A mention is one non-editable chip; its avatar is drawn by the editor's style rules, keyed by id.
+  if (s.marks.item && isItemId(s.marks.item)) return `<span class="rn-item" contenteditable="false" data-item="${s.marks.item}">${escapeText(s.text)}</span>`;
   let html = escapeText(s.text);
   const m = s.marks;
   if (m.color || m.bg) {
@@ -110,6 +112,7 @@ type Context = { marks: Marks; style: LineStyle; listDepth: number; listKind: "b
 type Options = {
   /** Keep spaces as typed (the editor's own markup); pasted HTML collapses them like a browser. */ preserveSpace: boolean;
   /** Read the editor's own photo figures back as photo blocks. Never set for pasted HTML. */ photos?: boolean;
+  /** Read the editor's own mention chips back as mentions. Never set for pasted HTML: no other markup makes one. */ mentions?: boolean;
 };
 
 const attr = (node: HtmlNode, name: string) => node.getAttribute?.(name) ?? null;
@@ -201,6 +204,12 @@ class Reader {
       if (isPhotoId(id)) { this.blocks.push({ type: "photo", id }); this.pushedLines++; }
       return;
     }
+    if (name === "SPAN" && this.options.mentions && attr(node, "class") === "rn-item") {
+      // One chip is one mention, whatever text nodes the page split its name into.
+      const id = attr(node, "data-item");
+      const text = textOf(node);
+      if (isItemId(id) && text) { this.addText(text, { ...context, marks: { item: id } }); return; }
+    }
     if (name === "TABLE") { this.endLine(false); this.readTable(node, context); return; }
     if (name === "TR" || name === "TD" || name === "TH" || name === "TBODY" || name === "THEAD" || name === "TFOOT") {
       // Table parts outside a table: read as lines.
@@ -288,6 +297,12 @@ class Reader {
   }
 
   finish() { this.endLine(false); }
+}
+
+/** All the text under [node]. */
+function textOf(node: HtmlNode): string {
+  if (node.nodeType === TEXT_NODE) return node.nodeValue ?? "";
+  return Array.from(node.childNodes).map(textOf).join("");
 }
 
 function findCheckbox(node: HtmlNode): { checked: boolean } | null {

@@ -31,6 +31,7 @@ import { cardExpiryKind } from "../../lib/cardExpiry";
 import { p2EntryText } from "../../text/p2-entry";
 import "./p2-entry.css";
 import { Photos } from "../photos/Photos";
+import { MentionedIn } from "../notes/NoteMentions";
 
 export function ItemDetailPage({ id }: { id: string }) {
   const { entries, groups, loaded, upsertEntry, removeEntry, refresh } = useVault();
@@ -169,6 +170,7 @@ export function ItemDetailPage({ id }: { id: string }) {
       {entry.type === "PASSWORD" && <PreviousPasswords entryId={entry.id} updatedAt={entry.updatedAt} />}
 
       <Photos entryId={entry.id} />
+      <MentionedIn id={entry.id} />
 
       {entry.type === "PASSWORD" && <UseCountLine id={entry.id} />}
       <p className="detail-meta">{codeText.updatedCreated(formatDateTime(entry.updatedAt), formatDateTime(entry.createdAt))}</p>

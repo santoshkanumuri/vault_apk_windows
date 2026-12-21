@@ -6,7 +6,7 @@
 // in that slot's text.
 
 import {
-  cleanMarks, isListKind, MAX_INDENT, MAX_TABLE_COLUMNS, MAX_TABLE_ROWS, normalize, normalizeSpans, sameMarks, sanitizeText,
+  cleanMarks, isItemId, isListKind, mentionText, MAX_INDENT, MAX_TABLE_COLUMNS, MAX_TABLE_ROWS, normalize, normalizeSpans, sameMarks, sanitizeText,
   spansText, textBlock, type Block, type Marks, type RichDocument, type Span, type TableBlock, type TextBlock, type TextKind,
 } from "./richNote.ts";
 
@@ -85,7 +85,25 @@ function mapRange(spans: Span[], from: number, to: number, fn: (marks: Marks) =>
   return [...head, ...middle.map((s) => ({ text: s.text, marks: cleanMarks(fn(s.marks)) })), ...tail];
 }
 
-/** The marks that typing at [position] would get: those of the character before it (a link only inside). */
+/** The mention span around [offset] in [spans] (strictly inside it), as its start and end, or null. */
+export function mentionAround(spans: Span[], offset: number): [number, number] | null {
+  let index = 0;
+  for (const s of spans) {
+    const end = index + s.text.length;
+    if (s.marks.item && offset > index && offset < end) return [index, end];
+    index = end;
+  }
+  return null;
+}
+
+/** [position], moved to the end of a mention it sits inside: a mention is one piece. */
+function outsideMention(document: RichDocument, position: Position): Position {
+  const ref = slots(document)[position.slot];
+  const around = ref ? mentionAround(slotSpans(document, ref), position.offset) : null;
+  return around ? { slot: position.slot, offset: around[1] } : position;
+}
+
+/** The marks that typing at [position] would get: those of the character before it (a link only inside, a mention never). */
 export function marksAt(document: RichDocument, position: Position): Marks {
   const ref = slots(document)[position.slot];
   if (!ref) return {};
@@ -95,6 +113,7 @@ export function marksAt(document: RichDocument, position: Position): Marks {
     const s = spans[i];
     const end = index + s.text.length;
     if (position.offset > index && position.offset <= end) {
+      if (s.marks.item) return {};
       const atEnd = position.offset === end;
       const next = spans[i + 1];
       const keepLink = !atEnd || (next?.marks.link && next.marks.link === s.marks.link);
@@ -102,7 +121,7 @@ export function marksAt(document: RichDocument, position: Position): Marks {
     }
     index = end;
   }
-  if (position.offset === 0 && spans[0]) return cleanMarks({ ...spans[0].marks, link: undefined });
+  if (position.offset === 0 && spans[0] && !spans[0].marks.item) return cleanMarks({ ...spans[0].marks, link: undefined });
   return {};
 }
 
@@ -144,7 +163,7 @@ export function updateMarks(document: RichDocument, selection: Selection, fn: (m
 }
 
 export function clearFormatting(document: RichDocument, selection: Selection): RichDocument {
-  return updateMarks(document, selection, (marks) => ({ link: marks.link }));
+  return updateMarks(document, selection, (marks) => ({ link: marks.link, item: marks.item }));
 }
 
 /** The text lines (block indexes) the selection touches. */
@@ -217,7 +236,8 @@ export function linkRangeAt(document: RichDocument, position: Position): { selec
   return null;
 }
 
-export function insertText(document: RichDocument, position: Position, text: string, marks: Marks): Edited {
+export function insertText(document: RichDocument, at: Position, text: string, marks: Marks): Edited {
+  const position = outsideMention(document, at);
   const ref = slots(document)[position.slot];
   if (!ref) return { document, selection: caret(position) };
   const clean = sanitizeText(text).replace(/\n/g, " ");
@@ -229,9 +249,17 @@ export function insertText(document: RichDocument, position: Position, text: str
 
 /** Removes the selected text. Whole lines, tables and dividers between the ends go too. */
 export function deleteRange(document: RichDocument, selection: Selection): Edited {
-  const { start, end } = ordered(selection);
-  if (comparePositions(start, end) === 0) return { document, selection: caret(start) };
+  const range = ordered(selection);
+  if (comparePositions(range.start, range.end) === 0) return { document, selection: caret(range.start) };
   const refs = slots(document);
+  // A selection that covers part of a mention takes all of it.
+  const widen = (position: Position, toEnd: boolean): Position => {
+    const ref = refs[position.slot];
+    const around = ref ? mentionAround(slotSpans(document, ref), position.offset) : null;
+    return around ? { slot: position.slot, offset: around[toEnd ? 1 : 0] } : position;
+  };
+  const start = widen(range.start, false);
+  const end = widen(range.end, true);
   const a = refs[start.slot];
   const b = refs[end.slot];
   if (!a || !b) return { document, selection: caret(start) };
@@ -268,7 +296,7 @@ function continuation(block: TextBlock): TextBlock {
 /** Enter: splits the line at the caret. An empty list item steps out instead. */
 export function splitLine(document: RichDocument, selection: Selection): Edited {
   const removed = deleteRange(document, selection);
-  const { start } = removed.selection;
+  const start = outsideMention(removed.document, removed.selection.start);
   const ref = slots(removed.document)[start.slot];
   if (!ref || ref.row !== undefined) return removed;
   const block = removed.document.blocks[ref.block] as TextBlock;
@@ -429,6 +457,24 @@ export function deleteAtLineEnd(document: RichDocument, position: Position): Edi
     next.blocks.splice(ref.block + 1, 1);
   }
   return { document: next, selection: caret(position) };
+}
+
+/**
+ * Puts a mention of item [id] named [title] at the selection (replacing it), followed by a space unless one
+ * follows already (spec: note-mentions.md, section 4). The caret goes after the space.
+ */
+export function insertMention(document: RichDocument, selection: Selection, id: string, title: string): Edited {
+  const removed = deleteRange(document, selection);
+  if (!isItemId(id)) return removed;
+  const at = outsideMention(removed.document, removed.selection.start);
+  const ref = slots(removed.document)[at.slot];
+  if (!ref) return removed;
+  const name = mentionText(title);
+  const next = clone(removed.document);
+  const [before, after] = splitSpans(slotSpans(next, ref), at.offset);
+  const spaceAfter = spansText(after).startsWith(" ");
+  setSlotSpans(next, ref, [...before, { text: name, marks: { item: id } }, ...(spaceAfter ? [] : [{ text: " ", marks: {} }]), ...after]);
+  return { document: next, selection: caret({ slot: at.slot, offset: at.offset + name.length + 1 }) };
 }
 
 /** The selected part of the document, for copying inside the editor. */
