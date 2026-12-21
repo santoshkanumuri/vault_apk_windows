@@ -423,6 +423,40 @@
         ]
       },
       "encoded": "{\"format\":\"nuvori.richnote\",\"version\":1,\"plainHash\":\"9bf897ccb60bbc6c2b7859a1c1529565\",\"blocks\":[{\"type\":\"heading\",\"level\":1,\"spans\":[{\"text\":\"Héllo 👋 wörld\"}]},{\"type\":\"heading\",\"level\":3,\"spans\":[{\"text\":\"Small\"}]},{\"type\":\"paragraph\",\"spans\":[{\"text\":\"gray \",\"color\":\"gray\",\"bg\":\"pink\"},{\"text\":\"red \",\"color\":\"red\",\"bg\":\"purple\"},{\"text\":\"orange \",\"color\":\"orange\",\"bg\":\"blue\"},{\"text\":\"yellow \",\"color\":\"yellow\",\"bg\":\"teal\"},{\"text\":\"green \",\"color\":\"green\",\"bg\":\"green\"},{\"text\":\"teal \",\"color\":\"teal\",\"bg\":\"yellow\"},{\"text\":\"blue \",\"color\":\"blue\",\"bg\":\"orange\"},{\"text\":\"purple \",\"color\":\"purple\",\"bg\":\"red\"},{\"text\":\"pink \",\"color\":\"pink\",\"bg\":\"gray\"}]},{\"type\":\"paragraph\",\"spans\":[{\"text\":\"Mail me\",\"link\":\"mailto:me@example.com\"},{\"text\":\" or \"},{\"text\":\"x < y & \\\"z\\\"\",\"code\":true}]},{\"type\":\"numbered\",\"spans\":[{\"text\":\"One\"}]},{\"type\":\"numbered\",\"indent\":1,\"spans\":[{\"text\":\"One A\"}]},{\"type\":\"numbered\",\"indent\":1,\"spans\":[{\"text\":\"One B\"}]},{\"type\":\"numbered\",\"spans\":[{\"text\":\"Two\"}]},{\"type\":\"bullet\",\"indent\":4,\"spans\":[{\"text\":\"Deep\"}]},{\"type\":\"code\",\"spans\":[{\"text\":\"  indented code\\twith tab\"}]},{\"type\":\"table\",\"header\":false,\"rows\":[[{\"spans\":[]},{\"spans\":[{\"text\":\"x\",\"underline\":true}]}],[{\"spans\":[{\"text\":\"a | b\"}]},{\"spans\":[]}]]},{\"type\":\"paragraph\",\"spans\":[{\"text\":\"After\"}]}]}"
+    },
+    {
+      "name": "photo block",
+      "plain": "Passport\n(photo)\n1. One",
+      "hash": "b0e77b31fe951a5558d758d7d4a9ddaa",
+      "document": {
+        "format": "nuvori.richnote",
+        "version": 1,
+        "plainHash": "b0e77b31fe951a5558d758d7d4a9ddaa",
+        "blocks": [
+          {
+            "type": "heading",
+            "level": 2,
+            "spans": [
+              {
+                "text": "Passport"
+              }
+            ]
+          },
+          {
+            "type": "photo",
+            "id": "3f0c6a52-6c1e-4a8e-9a39-0f1f0b7f2d11"
+          },
+          {
+            "type": "numbered",
+            "spans": [
+              {
+                "text": "One"
+              }
+            ]
+          }
+        ]
+      },
+      "encoded": "{\"format\":\"nuvori.richnote\",\"version\":1,\"plainHash\":\"b0e77b31fe951a5558d758d7d4a9ddaa\",\"blocks\":[{\"type\":\"heading\",\"level\":2,\"spans\":[{\"text\":\"Passport\"}]},{\"type\":\"photo\",\"id\":\"3f0c6a52-6c1e-4a8e-9a39-0f1f0b7f2d11\"},{\"type\":\"numbered\",\"spans\":[{\"text\":\"One\"}]}]}"
     }
   ],
   "links": [

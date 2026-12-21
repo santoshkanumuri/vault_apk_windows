@@ -40,7 +40,7 @@ export function parse(html) {
   return root;
 }
 
-const readBack = (document) => fromNodes(parse(toHtml(document)), { preserveSpace: true });
+const readBack = (document) => fromNodes(parse(toHtml(document)), { preserveSpace: true, photos: true });
 const paste = (html) => fromNodes(parse(html));
 const lines = (document) => document.blocks.map((b) => b.type === "text" ? `${b.kind}${b.kind === "heading" ? b.level : ""}${b.indent ? `+${b.indent}` : ""}${b.checked ? "x" : ""}:${b.spans.map((s) => s.text).join("")}` : b.type);
 

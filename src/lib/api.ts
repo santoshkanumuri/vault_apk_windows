@@ -543,7 +543,11 @@ export const api = {
   forgetTrashed: (id: string) => call<void>("forget_trashed", { id }),
   emptyTrash: () => call<void>("empty_trash"),
   listEntryPhotos: (entryId: string) => call<EntryPhoto[]>("list_entry_photos", { entryId }),
-  addEntryPhoto: (entryId: string, mimeType: string, data: string) => call<void>("add_entry_photo", { entryId, mimeType, data }),
+  /** Adds a photo to an item or a note; `photoId` is an id a note's editor already placed in the text. Returns the photo's id. */
+  addEntryPhoto: (entryId: string, mimeType: string, data: string, photoId?: string) =>
+    call<string>("add_entry_photo", { entryId, mimeType, data, photoId: photoId ?? null }),
+  /** Rotate and crop: the photo keeps its id and gets the new image, on every paired device. */
+  replaceEntryPhoto: (photoId: string, mimeType: string, data: string) => call<void>("replace_entry_photo", { photoId, mimeType, data }),
   deleteEntryPhoto: (photoId: string) => call<void>("delete_entry_photo", { photoId }),
   /** Makes this photo the one lists and the item's page show first, on every paired device. */
   setCoverPhoto: (photoId: string) => call<void>("set_cover_photo", { photoId }),

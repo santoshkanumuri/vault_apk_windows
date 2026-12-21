@@ -23,7 +23,8 @@
         "resizable": true,
         "fullscreen": false,
         "decorations": true,
-        "contentProtected": true
+        "contentProtected": true,
+        "dragDropEnabled": false
       }
     ],
     "security": {

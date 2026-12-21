@@ -6,9 +6,10 @@
 // fromNodes works on a tiny node interface, so the same code runs on the browser DOM and in tests.
 
 import {
-  cleanMarks, isListKind, MAX_INDENT, MAX_TABLE_COLUMNS, MAX_TABLE_ROWS, NOTE_COLORS, normalize, normalizeSpans,
+  cleanMarks, isListKind, isPhotoId, MAX_INDENT, MAX_TABLE_COLUMNS, MAX_TABLE_ROWS, NOTE_COLORS, normalize, normalizeSpans,
   sanitizeLink, spansText, textBlock, type Block, type Marks, type NoteColor, type RichDocument, type Span, type TextBlock, type TextKind,
 } from "./richNote.ts";
+import { notePhotoText } from "../text/note-photos.ts";
 
 // ---- Document to HTML ----
 
@@ -71,6 +72,8 @@ export function toHtml(document: RichDocument): string {
   return document.blocks.map((block, index) => {
     if (block.type === "text") return textBlockHtml(block, numbers[index]);
     if (block.type === "divider") return `<hr contenteditable="false">`;
+    // The picture is drawn by the editor's own style rules (keyed by id), never from markup.
+    if (block.type === "photo") return `<figure class="rn-photo" contenteditable="false" role="img" aria-label="${notePhotoText.photoInNote}" data-photo="${block.id}"></figure>`;
     const rows = block.rows.map((row, r) => {
       const tag = block.header && r === 0 ? "th" : "td";
       return `<tr>${row.map((cell) => `<${tag} class="rn-slot">${spansHtml(cell)}</${tag}>`).join("")}</tr>`;
@@ -104,7 +107,10 @@ const BLOCKS = new Set(["P", "DIV", "H1", "H2", "H3", "H4", "H5", "H6", "BLOCKQU
 
 type LineStyle = { kind: TextKind; level: number; indent: number; checked: boolean };
 type Context = { marks: Marks; style: LineStyle; listDepth: number; listKind: "bullet" | "numbered"; pre: boolean };
-type Options = { /** Keep spaces as typed (the editor's own markup); pasted HTML collapses them like a browser. */ preserveSpace: boolean };
+type Options = {
+  /** Keep spaces as typed (the editor's own markup); pasted HTML collapses them like a browser. */ preserveSpace: boolean;
+  /** Read the editor's own photo figures back as photo blocks. Never set for pasted HTML. */ photos?: boolean;
+};
 
 const attr = (node: HtmlNode, name: string) => node.getAttribute?.(name) ?? null;
 const color = (value: string | null): NoteColor | undefined =>
@@ -189,6 +195,12 @@ class Reader {
     if (attr(node, "aria-hidden") === "true" || attr(node, "hidden") !== null) return;
     if (name === "BR") { this.style = context.style; this.endLine(true); this.fromBreak = true; return; }
     if (name === "HR") { this.endLine(false); this.blocks.push({ type: "divider" }); this.pushedLines++; return; }
+    if (name === "FIGURE" && this.options.photos && attr(node, "class") === "rn-photo") {
+      const id = attr(node, "data-photo");
+      this.endLine(false);
+      if (isPhotoId(id)) { this.blocks.push({ type: "photo", id }); this.pushedLines++; }
+      return;
+    }
     if (name === "TABLE") { this.endLine(false); this.readTable(node, context); return; }
     if (name === "TR" || name === "TD" || name === "TH" || name === "TBODY" || name === "THEAD" || name === "TFOOT") {
       // Table parts outside a table: read as lines.

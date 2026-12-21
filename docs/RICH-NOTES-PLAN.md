@@ -62,6 +62,9 @@ new is written outside the vault, so the existing encryption covers it.
 - **Block types**: `paragraph`, `heading` (`level` 1 to 3), `bullet`, `numbered`, `check`
   (`checked`), `quote`, `code`, `divider`, `table` (`header`, `rows` of cells). `indent` (0 to 4)
   applies to list and check items.
+- **Photo block** (added after Android 2.5.5 / Windows 2.5.6): `{"type":"photo","id":"<photo id>"}` places one of
+  the note's own photos in the text. Older apps skip it and keep the photo under the note. Full rules: the shared
+  note photo block spec (top-15 build, `note-photo-block.md`); fixture "photo block".
 - **Span marks**: `bold`, `italic`, `underline`, `strike`, `code` (booleans, omitted when false),
   `color` and `bg` (color tokens), `link` (URL).
 - **Colors are tokens**, never raw values: `gray`, `red`, `orange`, `yellow`, `green`, `teal`,
@@ -104,6 +107,7 @@ The plain fallback is generated from the document on every save:
 | check | `☐ text` or `☑ text` |
 | nested items | two spaces per indent level before the marker |
 | divider | `———` |
+| photo | `(photo)` |
 | table | one line per row, cells joined with ` | ` |
 
 Old apps therefore show a readable note, and search, list previews and the watch keep working
