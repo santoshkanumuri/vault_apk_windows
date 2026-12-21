@@ -1268,6 +1268,63 @@
     "waiting": true,
     "devices": "Laptop and Tablet haven't got it yet"
    }
+  },
+  {
+   "name": "names that differ only in case: then by device ID",
+   "localId": "phone",
+   "members": [
+    {
+     "deviceId": "phone",
+     "name": "Pixel 8",
+     "active": true
+    },
+    {
+     "deviceId": "pc-b",
+     "name": "laptop",
+     "active": true
+    },
+    {
+     "deviceId": "pc-a",
+     "name": "Laptop",
+     "active": true
+    }
+   ],
+   "state": {
+    "phone": 1
+   },
+   "changes": [
+    {
+     "deviceId": "phone",
+     "sequence": 4,
+     "delete": false,
+     "version": {
+      "phone": 1
+     },
+     "at": 1790000000000
+    }
+   ],
+   "applied": {
+    "pc-a": {
+     "phone": 4
+    },
+    "pc-b": {
+     "phone": 4
+    }
+   },
+   "expect": {
+    "changedHere": true,
+    "changedBy": null,
+    "at": 1790000000000,
+    "has": [
+     "Laptop",
+     "laptop"
+    ],
+    "missing": [],
+    "notChecked": [],
+    "all": true,
+    "waiting": false,
+    "devices": "on Laptop and laptop"
+   }
   }
  ]
 }

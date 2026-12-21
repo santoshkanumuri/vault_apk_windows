@@ -898,8 +898,9 @@ fn membership_status(state: State<'_, ManagedState>) -> Result<membership_exit::
 }
 
 /// "On your devices" under an item: what sync already stores about its latest change (`item_devices.rs`).
+/// Async, so the reads it repeats every 15 seconds while an item is open run off the window's thread.
 #[tauri::command]
-fn item_devices(id: String, state: State<'_, ManagedState>) -> Result<Option<item_devices::ItemDeviceFacts>, String> {
+async fn item_devices(id: String, state: State<'_, ManagedState>) -> Result<Option<item_devices::ItemDeviceFacts>, String> {
     let app = state.lock().map_err(|_| "Vault state is unavailable")?;
     app.unlocked
         .as_ref()

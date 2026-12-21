@@ -29,7 +29,7 @@ export type ItemDevices = {
   /** The author's name when it isn't this device; null when the author is no member this device knows. */
   changedBy: string | null;
   at: number;
-  /** The other active devices that matter, sorted by name (the author is left out: it has its own change). */
+  /** The other active devices that matter, sorted by name ignoring case, then device ID (the author is left out: it has its own change). */
   devices: { deviceId: string; name: string; has: Has }[];
   has: string[];
   missing: string[];
@@ -83,7 +83,8 @@ export function itemDevices(facts: ItemDeviceFacts): ItemDevices | null {
     const progress = facts.applied[member.deviceId];
     const has: Has = !progress ? "notChecked" : (progress[found.deviceId] ?? 0) >= found.sequence ? "yes" : "notYet";
     return { deviceId: member.deviceId, name: member.name, has };
-  }).sort((left, right) => caseless(left.name, right.name));
+  // Two devices with the same name keep one order on both apps.
+  }).sort((left, right) => caseless(left.name, right.name) || utf8Compare(left.deviceId, right.deviceId));
   const named = (kind: Has) => devices.filter((device) => device.has === kind).map((device) => device.name);
   const here = found.deviceId === facts.localId;
   return {

@@ -18,6 +18,8 @@ export function OnYourDevices({ id, updatedAt }: { id: string; updatedAt?: numbe
   const now = useNow(15_000);
   useEffect(() => {
     let live = true;
+    // Nothing to follow while the window is hidden; the next tick after it shows reads again.
+    if (document.visibilityState === "hidden") return () => { live = false; };
     // A failed read keeps the last line: it is display only, and a flicker would read as a change.
     api.itemDevices(id).then((facts) => {
       if (live) setResult(facts ? itemDevices({ ...facts, members: facts.members.map((member) => ({ ...member, name: member.name || text.unnamed })) }) : null);
