@@ -1,0 +1,13 @@
+/* A code's live value in a search result (search/PaletteCode.tsx), in the Codes page's look. */
+.palette-code { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.palette-code-value { flex: 0 0 auto; padding: 0 4px; margin-left: -4px; border: 0; border-radius: var(--r-control); background: transparent; color: var(--text); font: inherit; font-size: 14.5px; font-weight: 600; letter-spacing: .04em; font-variant-numeric: tabular-nums; white-space: nowrap; cursor: copy; }
+.palette-code-value:hover:not(:disabled) { background: var(--surface-2); }
+.palette-code-value:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.palette-code-value:disabled { color: var(--muted); cursor: default; }
+.palette-code.is-urgent .palette-code-value { color: var(--warning-accent); }
+.palette-code .ring-label { display: none; }
+.palette-code-next { flex: 0 0 auto; font-variant-numeric: tabular-nums; }
+.palette-code-account { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (forced-colors: active) {
+  .palette-code-value:focus-visible { outline-color: Highlight; }
+}

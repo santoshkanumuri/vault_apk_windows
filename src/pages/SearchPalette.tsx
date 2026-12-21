@@ -28,6 +28,7 @@ import { CloudUpload, Star } from "lucide-react";
 import { useMostUsedLogins } from "../app/mostUsed";
 import { MostUsedMark } from "../components/MostUsedMark";
 import { passwordHealthCommand } from "./PasswordHealth";
+import { PaletteCode } from "./search/PaletteCode";
 import "./SearchPalette.css";
 import "./p2-screens.css";
 
@@ -328,7 +329,10 @@ export function SearchPalette({ open, onClose, hideAfterCopy = false }: { open: 
                           {isLogin(doc) && passkeyIds.has(doc.id) && <span className="passkey-mark" title={strings.aPasskeyForThisAccountIs}><Fingerprint aria-label={strings.passkeySaved} /></span>}
                           {isLogin(doc) && mostUsed.has(doc.id) && <MostUsedMark />}
                         </span>
-                        <span className="palette-subtitle">{doc.kind === "entry" && !tokens.length ? `${typeLabel(doc.entry.type)} · ` : ""}<Highlighted segments={highlight(doc.subtitle, tokens)} /></span>
+                        {doc.kind === "entry" && doc.entry.type === "AUTHENTICATOR"
+                          ? <PaletteCode entry={doc.entry} account={doc.subtitle ? <Highlighted segments={highlight(doc.subtitle, tokens)} /> : null} focusable={selected}
+                              onCopy={() => { const action = rowActions.find((item) => item.key === "code"); if (action) copyAndClose(action); }} />
+                          : <span className="palette-subtitle">{doc.kind === "entry" && !tokens.length ? `${typeLabel(doc.entry.type)} · ` : ""}<Highlighted segments={highlight(doc.subtitle, tokens)} /></span>}
                       </span>
                       <span className="palette-actions">
                         {rowActions.map((action) => (
