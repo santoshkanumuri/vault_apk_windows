@@ -29,6 +29,10 @@ export const notePhotoText = {
   photoCropped: "Photo cropped",
   couldntUpdate: "Couldn't update that photo.",
   cropBox: "Crop box",
+  // Show it (top-15 #7): the photos full window
+  show: "Show",
+  showLabel: "Show photos full window",
+  showInfo: "Show fills the window with the photos for a desk or a gate. ← and → move between them, Esc closes. It closes by itself after 2 minutes without use.",
   // Deleting a note with photos
   notePhotosGone: (count: number) => count === 1 ? " Its photo is deleted for good." : ` Its ${count} photos are deleted for good.`,
 } as const;
