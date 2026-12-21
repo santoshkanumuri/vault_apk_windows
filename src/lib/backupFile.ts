@@ -9,6 +9,8 @@ export type BackupReview = {
   folders: number;
   photos: number;
   passkeys: number;
+  /** Items of a newer type, counted in `items` too: kept, and shown after an update. Older builds leave it out. */
+  keptAside?: number;
   /** What the restore does to this PC's sync group: nothing, leave it first, or refuse (the managing device). */
   sync: "none" | "member" | "manager";
 };
@@ -28,7 +30,7 @@ function list(parts: string[]): string {
 }
 
 /** "The backup has 12 items, including 2 authenticators. It also has 3 folders and 1 photo.", as Android words it. */
-export function backupContents(review: Pick<BackupReview, "items" | "codes" | "folders" | "photos" | "passkeys">): string {
+export function backupContents(review: Pick<BackupReview, "items" | "codes" | "folders" | "photos" | "passkeys" | "keptAside">): string {
   const items = review.codes > 0
     ? words.holdsWithCodes(count(review.items, words.item), count(review.codes, words.authenticator))
     : words.holds(count(review.items, words.item));
@@ -37,7 +39,8 @@ export function backupContents(review: Pick<BackupReview, "items" | "codes" | "f
     review.photos > 0 && count(review.photos, words.photo),
     review.passkeys > 0 && count(review.passkeys, words.passkey),
   ].filter(Boolean) as string[];
-  return more.length ? `${items} ${words.alsoHolds(list(more))}` : items;
+  const contents = more.length ? `${items} ${words.alsoHolds(list(more))}` : items;
+  return review.keptAside ? `${contents} ${words.keptAside(review.keptAside)}` : contents;
 }
 
 /** The message after a restore. A vault that locked to finish says so. */

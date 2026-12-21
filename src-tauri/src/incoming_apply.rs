@@ -1230,15 +1230,8 @@ fn validate_payload(operation: &ChangeRecord, payload: &Value) -> Result<(), App
                     || name.trim().is_empty()
                     || name.len() > 500
                     || notes.len() > 1_048_576
-                    || !matches!(
-                        folder_type,
-                        "" | "CARD"
-                            | "PASSWORD"
-                            | "QUESTION"
-                            | "NOTE"
-                            | "AUTHENTICATOR"
-                            | "AUTOFILL"
-                    )
+                    // A folder of a newer item type is kept and not shown (`item_types.rs`).
+                    || !(folder_type.is_empty() || crate::item_types::is_accepted(folder_type))
                 {
                     return Err(ApplyError::InvalidPayload);
                 }
@@ -1270,10 +1263,9 @@ fn validate_payload(operation: &ChangeRecord, payload: &Value) -> Result<(), App
             if id != operation.entity_id || title.trim().is_empty() || title.len() > 500 {
                 return Err(ApplyError::InvalidPayload);
             }
-            if !matches!(
-                entry_type,
-                "CARD" | "QUESTION" | "PASSWORD" | "NOTE" | "AUTHENTICATOR" | "AUTOFILL"
-            ) {
+            // unknown-types-v1: an item of a newer type is stored as it came and not shown (`item_types.rs`),
+            // so its author's later changes still apply. It has every field Android writes, like any item.
+            if !crate::item_types::is_accepted(entry_type) {
                 return Err(ApplyError::InvalidPayload);
             }
             if entry_type == "NOTE" {
@@ -2177,6 +2169,45 @@ mod tests {
             ApplyOutcome::Replay
         );
         assert_eq!(applied_count(&connection), 1);
+    }
+
+    /// unknown-types-v1: an item of a newer type is stored as it came, counted as applied, and its
+    /// author's later changes still apply. A malformed type is still set aside as unreadable.
+    #[test]
+    fn an_item_of_a_newer_type_is_kept_as_it_came_and_later_changes_apply() {
+        let mut connection = connection();
+        let signer = SigningKey::from_bytes(&[17; 32]);
+        let mut newer = entry("entry-a", "Gym");
+        newer["type"] = "PASS".into();
+        newer["primaryValue"] = "2900 1234".into();
+        newer["fourthValue"] = "CODE_128".into();
+        let first = operation(&signer, "device-b", 1, GENESIS_HASH, "mutation-1",
+            RecordVersion::from_entries([("device-b", 1)]), ChangeKind::Upsert,
+            json!({"entry": newer.clone(), "groupIds": []}), 0);
+        insert_persisted(&connection, &first);
+        assert_eq!(IncomingApply::apply(&mut connection, &first, &CONTENT_KEY).unwrap(), ApplyOutcome::Applied);
+        let (kind, stored): (String, String) = connection
+            .query_row("SELECT type, data_json FROM local_entries WHERE id = 'entry-a'", [], |row| Ok((row.get(0)?, row.get(1)?)))
+            .unwrap();
+        assert_eq!(kind, "PASS");
+        assert_eq!(serde_json::from_str::<Value>(&stored).unwrap(), newer, "untouched");
+        assert!(!crate::item_types::is_known("PASS"), "this version doesn't show it");
+
+        let mut edited = newer.clone();
+        edited["title"] = "Gym, new branch".into();
+        let second = operation(&signer, "device-b", 2, &first.hash, "mutation-2",
+            RecordVersion::from_entries([("device-b", 2)]), ChangeKind::Upsert,
+            json!({"entry": edited, "groupIds": []}), 1);
+        insert_persisted(&connection, &second);
+        assert_eq!(IncomingApply::apply(&mut connection, &second, &CONTENT_KEY).unwrap(), ApplyOutcome::Applied);
+
+        let mut invalid = entry("entry-a", "Bad");
+        invalid["type"] = "pass".into();
+        let third = operation(&signer, "device-b", 3, &second.hash, "mutation-3",
+            RecordVersion::from_entries([("device-b", 3)]), ChangeKind::Upsert,
+            json!({"entry": invalid, "groupIds": []}), 2);
+        insert_persisted(&connection, &third);
+        assert!(matches!(IncomingApply::apply(&mut connection, &third, &CONTENT_KEY), Err(super::ApplyError::InvalidPayload)));
     }
 
     /// A paired device changes a login's password, then deletes the login. This PC keeps the old

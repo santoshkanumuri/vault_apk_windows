@@ -728,7 +728,9 @@ impl UnlockedVault {
         let rows = statement.query_map([], |row| {
             Ok((row.get::<_, String>(0)?, row.get::<_, u32>(1)?))
         })?;
-        Ok(rows.collect::<Result<BTreeMap<_, _>, _>>()?)
+        let counts = rows.collect::<Result<BTreeMap<_, _>, _>>()?;
+        // Items of a type this version doesn't read are kept, not shown (`item_types.rs`).
+        Ok(counts.into_iter().filter(|(kind, _)| crate::item_types::is_known(kind)).collect())
     }
 
     pub fn list_notes(&self) -> Result<Vec<LocalNote>, VaultError> {
@@ -940,7 +942,15 @@ impl UnlockedVault {
         let entries = statement.query_map([], |row| row.get::<_, String>(0))?;
         entries
             .map(|entry| {
-                let mut value: serde_json::Value = serde_json::from_str(&entry?)?;
+                let entry = entry?;
+                let value: serde_json::Value = serde_json::from_str(&entry)?;
+                Ok::<_, VaultError>(value)
+            })
+            // unknown-types-v1: items of a type this version doesn't read are kept (backups and sync carry
+            // them) but never listed, so no screen, search, export or the browser extension sees them.
+            .filter(|entry| entry.as_ref().map_or(true, |value| value["type"].as_str().is_some_and(crate::item_types::is_known)))
+            .map(|entry| {
+                let mut value = entry?;
                 value["groupIds"] = serde_json::to_value(
                     self.group_ids(value["id"].as_str().ok_or(VaultError::InvalidEntry)?)?,
                 )?;
@@ -2073,7 +2083,7 @@ impl UnlockedVault {
         let mut statement = self
             .connection
             .prepare("SELECT id, name, notes, folder_type FROM local_groups ORDER BY name, id")?;
-        Ok(statement
+        let groups: Vec<LocalGroup> = statement
             .query_map([], |row| {
                 Ok(LocalGroup {
                     id: row.get(0)?,
@@ -2082,7 +2092,9 @@ impl UnlockedVault {
                     folder_type: row.get(3)?,
                 })
             })?
-            .collect::<Result<_, _>>()?)
+            .collect::<Result<_, _>>()?;
+        // A folder of a newer item type is kept, not shown (`item_types.rs`).
+        Ok(groups.into_iter().filter(|group| crate::item_types::is_shown_folder(&group.folder_type)).collect())
     }
 
     pub fn save_group(
@@ -4463,6 +4475,33 @@ mod tests {
         assert_eq!((profiles[0].1.as_str(), profiles[0].2.as_str()), ("Home", "A Person · Pune"));
         assert_eq!(profiles[0].3.postal_code, "411001");
         assert_eq!(vault.browser_profile(&profiles[0].0).unwrap().unwrap().postal_code, "411001");
+        drop(vault);
+        std::fs::remove_dir_all(directory).unwrap();
+    }
+
+    /// unknown-types-v1: an item and a folder of a newer type are kept (backups carry them) but no list shows them.
+    #[test]
+    fn items_of_a_newer_type_are_kept_but_not_listed() {
+        let directory = std::env::temp_dir().join(format!("nuvori-set-aside-{}", Uuid::new_v4()));
+        let store = VaultStore::new(&directory);
+        let mut vault = store.create("synthetic-test-password").unwrap();
+        vault.save_entry(serde_json::json!({"type": "PASSWORD", "title": "Mail", "primaryValue": "sam", "secondaryValue": "pw"})).unwrap();
+        let mut newer = vault.list_entries().unwrap()[0].clone();
+        newer["id"] = "gym".into();
+        newer["type"] = "PASS".into();
+        newer["title"] = "Gym".into();
+        newer.as_object_mut().unwrap().remove("groupIds");
+        vault.connection().execute("INSERT INTO local_entries (id, type, data_json, updated_at) VALUES ('gym', 'PASS', ?1, 1)",
+            [newer.to_string()]).unwrap();
+        vault.connection().execute("INSERT INTO local_groups (id, name, notes, folder_type) VALUES ('cards', 'Member cards', '', 'PASS')",
+            []).unwrap();
+        assert_eq!(vault.list_entries().unwrap().len(), 1);
+        assert!(vault.list_groups().unwrap().iter().all(|group| group.id != "cards"));
+        assert!(!vault.entry_counts().unwrap().contains_key("PASS"));
+        let contents = vault.backup_contents(None).unwrap();
+        assert!(contents.entries.iter().any(|entry| entry["id"] == "gym"), "a backup keeps it");
+        assert!(contents.groups.iter().any(|group| group.id == "cards"));
+        crate::pvault::metadata(&contents).unwrap();
         drop(vault);
         std::fs::remove_dir_all(directory).unwrap();
     }

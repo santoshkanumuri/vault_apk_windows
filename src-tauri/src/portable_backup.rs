@@ -131,10 +131,8 @@ fn validate(body: &AndroidBackup, expected_vault_id: &str) -> Result<(), BackupE
     for entry in &body.entries {
         let id = field(entry, "id")?;
         let entry_type = field(entry, "type")?;
-        if !matches!(
-            entry_type,
-            "CARD" | "PASSWORD" | "QUESTION" | "NOTE" | "AUTHENTICATOR" | "AUTOFILL"
-        ) || field(entry, "title")?.trim().is_empty()
+        // An item of a newer type is kept aside, not refused (`item_types.rs`).
+        if !crate::item_types::is_accepted(entry_type) || field(entry, "title")?.trim().is_empty()
             || !valid_entry_fields(entry)
             || entry_types.insert(id, entry_type).is_some()
         {
@@ -145,12 +143,7 @@ fn validate(body: &AndroidBackup, expected_vault_id: &str) -> Result<(), BackupE
     for group in &body.groups {
         let id = field(group, "id")?;
         let folder_type = field(group, "folderType")?;
-        if !folder_type.is_empty()
-            && !matches!(
-                folder_type,
-                "CARD" | "PASSWORD" | "QUESTION" | "NOTE" | "AUTHENTICATOR" | "AUTOFILL"
-            )
-        {
+        if !folder_type.is_empty() && !crate::item_types::is_accepted(folder_type) {
             return Err(BackupError::InvalidGroup);
         }
         if field(group, "name")?.is_empty()

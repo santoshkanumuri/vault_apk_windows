@@ -127,6 +127,9 @@ pub struct Summary {
     pub folders: usize,
     pub photos: usize,
     pub passkeys: usize,
+    /// unknown-types-v1: items of a newer type, counted in `items` too. They are kept and not shown
+    /// until an update reads their type (`item_types.rs`).
+    pub kept_aside: usize,
 }
 
 /// What a restore does to this PC's sync group.
@@ -159,7 +162,7 @@ struct Note {
 
 struct Entry {
     id: String,
-    kind: &'static str,
+    kind: String,
     /// Android's `VaultEntry` JSON with exactly its fields, as this PC stores items.
     data_json: Zeroizing<String>,
     /// Notes also get their own row (`local_notes`).
@@ -171,7 +174,7 @@ struct Group {
     id: String,
     name: String,
     notes: String,
-    folder_type: &'static str,
+    folder_type: String,
 }
 
 struct Photo {
@@ -208,6 +211,7 @@ impl Plan {
             folders: self.groups.len(),
             photos: self.photos.len(),
             passkeys: self.passkeys.len(),
+            kept_aside: self.entries.iter().filter(|entry| crate::item_types::is_set_aside(&entry.kind)).count(),
         }
     }
 
@@ -607,8 +611,9 @@ fn valid_id(id: &str) -> bool {
     !id.is_empty() && id.len() <= MAX_ID && !id.chars().any(char::is_control)
 }
 
-fn entry_type(name: &str) -> Option<&'static str> {
-    ENTRY_TYPES.into_iter().find(|kind| *kind == name)
+/// A type this version reads, or one of a newer version that a restore keeps aside (`item_types.rs`).
+fn entry_type(name: &str) -> Option<String> {
+    (ENTRY_TYPES.contains(&name) || crate::item_types::is_accepted(name)).then(|| name.to_owned())
 }
 
 /// An authenticator this PC shows codes for (totp.rs): a Base32 setup key, SHA1, SHA256 or SHA512,
@@ -689,7 +694,7 @@ fn group(value: &Value) -> Result<Group, RestoreError> {
     }
     // Android: a blank folder type is a plain folder; anything else must name an item type.
     let folder = optional_text(object, "folderType", "", FOLDER)?;
-    let folder_type = if folder.trim().is_empty() { "" } else { entry_type(folder).ok_or(RestoreError::Invalid(FOLDER))? };
+    let folder_type = if folder.trim().is_empty() { String::new() } else { entry_type(folder).ok_or(RestoreError::Invalid(FOLDER))? };
     Ok(Group {
         id: id.to_owned(),
         name: text(object, "name", FOLDER)?.to_owned(),
@@ -754,11 +759,11 @@ fn parse(json: &[u8]) -> Result<Plan, RestoreError> {
         return Err(RestoreError::Invalid("two passkeys in it share an ID"));
     }
     let mut types = HashMap::new();
-    if !entries.iter().all(|entry| types.insert(entry.id.as_str(), entry.kind).is_none()) {
+    if !entries.iter().all(|entry| types.insert(entry.id.as_str(), entry.kind.as_str()).is_none()) {
         return Err(RestoreError::Invalid("two items in it share an ID"));
     }
     let mut folders = HashMap::new();
-    if !groups.iter().all(|group| folders.insert(group.id.as_str(), group.folder_type).is_none()) {
+    if !groups.iter().all(|group| folders.insert(group.id.as_str(), group.folder_type.as_str()).is_none()) {
         return Err(RestoreError::Invalid("two folders in it share an ID"));
     }
     let mut photo_ids = HashSet::new();
@@ -915,7 +920,7 @@ mod tests {
     #[test]
     fn reads_a_backup_made_on_this_pc_and_writes_every_part() {
         let plan = read(Cursor::new(windows_file(&vault_json(), &[("photo-1", JPEG)])), PASSWORD).unwrap();
-        assert_eq!(plan.summary(), Summary { items: 3, codes: 1, folders: 2, photos: 1, passkeys: 0 });
+        assert_eq!(plan.summary(), Summary { items: 3, codes: 1, folders: 2, photos: 1, passkeys: 0, kept_aside: 0 });
         assert_eq!(plan.appearance(), Some(("green", "sage")));
         let db = database();
         plan.insert(&db).unwrap();
@@ -946,7 +951,7 @@ mod tests {
     fn opens_the_backup_that_android_made() {
         let file = include_bytes!("../fixtures/android-backup-v2.pvault");
         let plan = read(Cursor::new(&file[..]), "synthetic fixture password").unwrap();
-        assert_eq!(plan.summary(), Summary { items: 0, codes: 0, folders: 0, photos: 0, passkeys: 0 });
+        assert_eq!(plan.summary(), Summary { items: 0, codes: 0, folders: 0, photos: 0, passkeys: 0, kept_aside: 0 });
     }
 
     /// Written by Nuvori for Android's `BackupCipher` and Java's `ZipOutputStream` (the Android
@@ -956,7 +961,7 @@ mod tests {
     fn restores_everything_in_a_full_backup_from_android() {
         let file = include_bytes!("../fixtures/android-backup-full.pvault");
         let plan = read(Cursor::new(&file[..]), "synthetic fixture password").unwrap();
-        assert_eq!(plan.summary(), Summary { items: 6, codes: 1, folders: 2, photos: 2, passkeys: 1 });
+        assert_eq!(plan.summary(), Summary { items: 6, codes: 1, folders: 2, photos: 2, passkeys: 1, kept_aside: 0 });
         assert_eq!(plan.appearance(), Some(("teal", "midnight")));
         let db = database();
         plan.insert(&db).unwrap();
@@ -1025,7 +1030,7 @@ mod tests {
         refused(&|json| json["entries"][0]["linkedAuthenticatorId"] = "note-1".into());
         refused(&|json| json["entries"][1]["secondaryValue"] = "not base32!".into());
         refused(&|json| json["entries"][1]["totpDigits"] = 9.into());
-        refused(&|json| json["groups"][0]["folderType"] = "SECRET".into());
+        refused(&|json| json["groups"][0]["folderType"] = "secret".into());
         refused(&|json| json["passkeys"] = json!([{"id": "AA"}]));
     }
 
@@ -1108,7 +1113,7 @@ mod tests {
         let key = pvault::BackupKey::new(PASSWORD, pvault::Kdf::LEGACY).unwrap();
         let file = pvault::write::<_, pvault::BackupError>(Vec::new(), &key, &metadata, |_| Ok(Zeroizing::new(JPEG.to_vec()))).unwrap();
         let plan = read(Cursor::new(file), PASSWORD).unwrap();
-        assert_eq!(plan.summary(), Summary { items: 3, codes: 1, folders: 1, photos: 1, passkeys: 0 });
+        assert_eq!(plan.summary(), Summary { items: 3, codes: 1, folders: 1, photos: 1, passkeys: 0, kept_aside: 0 });
         assert_eq!(plan.appearance(), Some(("blue", "slate")));
         plan.insert(&database()).unwrap();
     }
@@ -1131,7 +1136,7 @@ mod tests {
         let key = kit_key(&vectors, "main");
         let with_kit = read_with_kit(Cursor::new(&file), &key).unwrap();
         let with_password = read(Cursor::new(&file), backup["password"].as_str().unwrap()).unwrap();
-        assert_eq!(with_kit.summary(), Summary { items: 1, codes: 0, folders: 0, photos: 0, passkeys: 0 });
+        assert_eq!(with_kit.summary(), Summary { items: 1, codes: 0, folders: 0, photos: 0, passkeys: 0, kept_aside: 0 });
         assert_eq!(with_kit.summary(), with_password.summary());
         assert_eq!(*with_kit.entries[0].data_json, *with_password.entries[0].data_json);
         assert!(with_kit.entries[0].data_json.contains("correct-horse"));

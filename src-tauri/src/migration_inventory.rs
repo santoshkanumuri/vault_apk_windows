@@ -121,10 +121,10 @@ pub fn read(connection: &Connection) -> Result<MigrationInventory, InventoryErro
                 || entry["id"] != id
                 || entry["type"] != kind
                 || entry["updatedAt"].as_i64() != Some(updated_at)
-                || !matches!(
+                || !(matches!(
                     kind.as_str(),
                     "CARD" | "PASSWORD" | "QUESTION" | "AUTHENTICATOR" | "AUTOFILL"
-                )
+                ) || crate::item_types::is_set_aside(&kind))
             {
                 return Err(InventoryError::InvalidData);
             }
@@ -149,10 +149,7 @@ pub fn read(connection: &Connection) -> Result<MigrationInventory, InventoryErro
                 || group.name.trim().is_empty()
                 || group.name.len() > 500
                 || group.notes.len() > 1_048_576
-                || !matches!(
-                    group.folder_type.as_str(),
-                    "" | "CARD" | "PASSWORD" | "QUESTION" | "NOTE" | "AUTHENTICATOR" | "AUTOFILL"
-                )
+                || !(group.folder_type.is_empty() || crate::item_types::is_accepted(&group.folder_type))
             {
                 return Err(InventoryError::InvalidData);
             }
