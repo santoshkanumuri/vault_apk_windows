@@ -1,0 +1,116 @@
+{
+  "format": "nuvori.notetemplates",
+  "version": 1,
+  "templates": [
+    {
+      "id": "trip",
+      "group": "plans",
+      "name": "Trip",
+      "description": "Bookings, documents and packing",
+      "icon": "plane",
+      "title": "Trip",
+      "plain": "Trip\nBookings\nBooking | Reference\nFlight there | \nFlight back | \nStay | \nCar or train | \nDocuments\n☐ Passport\n☐ Visa\n☐ Travel insurance\n☐ Driving licence\n☐ Cards and some cash\nPacking\n☐ Chargers and adapter\n☐ Medicines\n☐ Toiletries\n☐ Clothes\n☐ Headphones\nEmergency contacts\nWho | Phone\nSomeone at home | \nEmbassy or consulate | \nInsurance helpline |",
+      "encoded": "{\"format\":\"nuvori.richnote\",\"version\":1,\"plainHash\":\"d9ac6d281a785c98fec3749240b3e09a\",\"blocks\":[{\"type\":\"heading\",\"level\":1,\"spans\":[{\"text\":\"Trip\"}]},{\"type\":\"heading\",\"level\":2,\"spans\":[{\"text\":\"Bookings\"}]},{\"type\":\"table\",\"header\":true,\"rows\":[[{\"spans\":[{\"text\":\"Booking\"}]},{\"spans\":[{\"text\":\"Reference\"}]}],[{\"spans\":[{\"text\":\"Flight there\"}]},{\"spans\":[]}],[{\"spans\":[{\"text\":\"Flight back\"}]},{\"spans\":[]}],[{\"spans\":[{\"text\":\"Stay\"}]},{\"spans\":[]}],[{\"spans\":[{\"text\":\"Car or train\"}]},{\"spans\":[]}]]},{\"type\":\"heading\",\"level\":2,\"spans\":[{\"text\":\"Documents\"}]},{\"type\":\"check\",\"checked\":false,\"spans\":[{\"text\":\"Passport\"}]},{\"type\":\"check\",\"checked\":false,\"spans\":[{\"text\":\"Visa\"}]},{\"type\":\"check\",\"checked\":false,\"spans\":[{\"text\":\"Travel insurance\"}]},{\"type\":\"check\",\"checked\":false,\"spans\":[{\"text\":\"Driving licence\"}]},{\"type\":\"check\",\"checked\":false,\"spans\":[{\"text\":\"Cards and some cash\"}]},{\"type\":\"heading\",\"level\":2,\"spans\":[{\"text\":\"Packing\"}]},{\"type\":\"check\",\"checked\":false,\"spans\":[{\"text\":\"Chargers and adapter\"}]},{\"type\":\"check\",\"checked\":false,\"spans\":[{\"text\":\"Medicines\"}]},{\"type\":\"check\",\"checked\":false,\"spans\":[{\"text\":\"Toiletries\"}]},{\"type\":\"check\",\"checked\":false,\"spans\":[{\"text\":\"Clothes\"}]},{\"type\":\"check\",\"checked\":false,\"spans\":[{\"text\":\"Headphones\"}]},{\"type\":\"heading\",\"level\":2,\"spans\":[{\"text\":\"Emergency contacts\"}]},{\"type\":\"table\",\"header\":true,\"rows\":[[{\"spans\":[{\"text\":\"Who\"}]},{\"spans\":[{\"text\":\"Phone\"}]}],[{\"spans\":[{\"text\":\"Someone at home\"}]},{\"spans\":[]}],[{\"spans\":[{\"text\":\"Embassy or consulate\"}]},{\"spans\":[]}],[{\"spans\":[{\"text\":\"Insurance helpline\"}]},{\"spans\":[]}]]}]}"
+    },
+    {
+      "id": "home",
+      "group": "plans",
+      "name": "Home",
+      "description": "Wi-Fi, alarm, utilities and appliances",
+      "icon": "house",
+      "title": "Home",
+      "plain": "Home\nWi-Fi, alarm and utilities\nWhat | Details\nWi-Fi | \nAlarm | \nElectricity | \nWater | \nGas | \nInternet | \nBin day | \nAppliances\nAppliance | Bought | Warranty until\nFridge |  | \nWashing machine |  | \nWater heater |  |",
+      "encoded": "{\"format\":\"nuvori.richnote\",\"version\":1,\"plainHash\":\"e6a117211799aca7429e9ca7a93f2bac\",\"blocks\":[{\"type\":\"heading\",\"level\":1,\"spans\":[{\"text\":\"Home\"}]},{\"type\":\"heading\",\"level\":2,\"spans\":[{\"text\":\"Wi-Fi, alarm and utilities\"}]},{\"type\":\"table\",\"header\":true,\"rows\":[[{\"spans\":[{\"text\":\"What\"}]},{\"spans\":[{\"text\":\"Details\"}]}],[{\"spans\":[{\"text\":\"Wi-Fi\"}]},{\"spans\":[]}],[{\"spans\":[{\"text\":\"Alarm\"}]},{\"spans\":[]}],[{\"spans\":[{\"text\":\"Electricity\"}]},{\"spans\":[]}],[{\"spans\":[{\"text\":\"Water\"}]},{\"spans\":[]}],[{\"spans\":[{\"text\":\"Gas\"}]},{\"spans\":[]}],[{\"spans\":[{\"text\":\"Internet\"}]},{\"spans\":[]}],[{\"spans\":[{\"text\":\"Bin day\"}]},{\"spans\":[]}]]},{\"type\":\"heading\",\"level\":2,\"spans\":[{\"text\":\"Appliances\"}]},{\"type\":\"table\",\"header\":true,\"rows\":[[{\"spans\":[{\"text\":\"Appliance\"}]},{\"spans\":[{\"text\":\"Bought\"}]},{\"spans\":[{\"text\":\"Warranty until\"}]}],[{\"spans\":[{\"text\":\"Fridge\"}]},{\"spans\":[]},{\"spans\":[]}],[{\"spans\":[{\"text\":\"Washing machine\"}]},{\"spans\":[]},{\"spans\":[]}],[{\"spans\":[{\"text\":\"Water heater\"}]},{\"spans\":[]},{\"spans\":[]}]]}]}"
+    },
+    {
+      "id": "car",
+      "group": "plans",
+      "name": "Car",
+      "description": "Registration, insurance and a service log",
+      "icon": "car",
+      "title": "Car",
+      "plain": "Car\nDetail | Value\nRegistration | \nMake and model | \nYear | \nVIN | \nInsurer | \nPolicy number | \nInsurance renews | \nService log\nDate | Service | Mileage\n |  | \n |  |",
+      "encoded": "{\"format\":\"nuvori.richnote\",\"version\":1,\"plainHash\":\"636e9aff381de4498e2fa472142ed685\",\"blocks\":[{\"type\":\"heading\",\"level\":1,\"spans\":[{\"text\":\"Car\"}]},{\"type\":\"table\",\"header\":true,\"rows\":[[{\"spans\":[{\"text\":\"Detail\"}]},{\"spans\":[{\"text\":\"Value\"}]}],[{\"spans\":[{\"text\":\"Registration\"}]},{\"spans\":[]}],[{\"spans\":[{\"text\":\"Make and model\"}]},{\"spans\":[]}],[{\"spans\":[{\"text\":\"Year\"}]},{\"spans\":[]}],[{\"spans\":[{\"text\":\"VIN\"}]},{\"spans\":[]}],[{\"spans\":[{\"text\":\"Insurer\"}]},{\"spans\":[]}],[{\"spans\":[{\"text\":\"Policy number\"}]},{\"spans\":[]}],[{\"spans\":[{\"text\":\"Insurance renews\"}]},{\"spans\":[]}]]},{\"type\":\"heading\",\"level\":2,\"spans\":[{\"text\":\"Service log\"}]},{\"type\":\"table\",\"header\":true,\"rows\":[[{\"spans\":[{\"text\":\"Date\"}]},{\"spans\":[{\"text\":\"Service\"}]},{\"spans\":[{\"text\":\"Mileage\"}]}],[{\"spans\":[]},{\"spans\":[]},{\"spans\":[]}],[{\"spans\":[]},{\"spans\":[]},{\"spans\":[]}]]}]}"
+    },
+    {
+      "id": "health",
+      "group": "plans",
+      "name": "Health",
+      "description": "Doctors, insurance and medicines",
+      "icon": "heart-pulse",
+      "title": "Health",
+      "plain": "Health\nDoctors\nDoctor | Phone\nFamily doctor | \nDentist | \nInsurance\nDetail | Value\nInsurer | \nPolicy number | \nMember ID | \nHelpline | \nMedicines\nMedicine | Dose | When\n |  |",
+      "encoded": "{\"format\":\"nuvori.richnote\",\"version\":1,\"plainHash\":\"e27a6de1c1448b09e8a7169001cbbb74\",\"blocks\":[{\"type\":\"heading\",\"level\":1,\"spans\":[{\"text\":\"Health\"}]},{\"type\":\"heading\",\"level\":2,\"spans\":[{\"text\":\"Doctors\"}]},{\"type\":\"table\",\"header\":true,\"rows\":[[{\"spans\":[{\"text\":\"Doctor\"}]},{\"spans\":[{\"text\":\"Phone\"}]}],[{\"spans\":[{\"text\":\"Family doctor\"}]},{\"spans\":[]}],[{\"spans\":[{\"text\":\"Dentist\"}]},{\"spans\":[]}]]},{\"type\":\"heading\",\"level\":2,\"spans\":[{\"text\":\"Insurance\"}]},{\"type\":\"table\",\"header\":true,\"rows\":[[{\"spans\":[{\"text\":\"Detail\"}]},{\"spans\":[{\"text\":\"Value\"}]}],[{\"spans\":[{\"text\":\"Insurer\"}]},{\"spans\":[]}],[{\"spans\":[{\"text\":\"Policy number\"}]},{\"spans\":[]}],[{\"spans\":[{\"text\":\"Member ID\"}]},{\"spans\":[]}],[{\"spans\":[{\"text\":\"Helpline\"}]},{\"spans\":[]}]]},{\"type\":\"heading\",\"level\":2,\"spans\":[{\"text\":\"Medicines\"}]},{\"type\":\"table\",\"header\":true,\"rows\":[[{\"spans\":[{\"text\":\"Medicine\"}]},{\"spans\":[{\"text\":\"Dose\"}]},{\"spans\":[{\"text\":\"When\"}]}],[{\"spans\":[]},{\"spans\":[]},{\"spans\":[]}]]}]}"
+    },
+    {
+      "id": "moving",
+      "group": "plans",
+      "name": "Moving house",
+      "description": "A checklist for the move",
+      "icon": "package",
+      "title": "Moving house",
+      "plain": "Moving house\n☐ Set the moving date\n☐ Book movers or a van\n☐ Redirect post\n☐ Update address with the bank\n☐ Update address at work\n☐ Move internet and utilities\n☐ Take meter readings\n☐ Pack a first-night box\n☐ Hand back the keys",
+      "encoded": "{\"format\":\"nuvori.richnote\",\"version\":1,\"plainHash\":\"21f9e4f9afcf45840d359e21b9a30fab\",\"blocks\":[{\"type\":\"heading\",\"level\":1,\"spans\":[{\"text\":\"Moving house\"}]},{\"type\":\"check\",\"checked\":false,\"spans\":[{\"text\":\"Set the moving date\"}]},{\"type\":\"check\",\"checked\":false,\"spans\":[{\"text\":\"Book movers or a van\"}]},{\"type\":\"check\",\"checked\":false,\"spans\":[{\"text\":\"Redirect post\"}]},{\"type\":\"check\",\"checked\":false,\"spans\":[{\"text\":\"Update address with the bank\"}]},{\"type\":\"check\",\"checked\":false,\"spans\":[{\"text\":\"Update address at work\"}]},{\"type\":\"check\",\"checked\":false,\"spans\":[{\"text\":\"Move internet and utilities\"}]},{\"type\":\"check\",\"checked\":false,\"spans\":[{\"text\":\"Take meter readings\"}]},{\"type\":\"check\",\"checked\":false,\"spans\":[{\"text\":\"Pack a first-night box\"}]},{\"type\":\"check\",\"checked\":false,\"spans\":[{\"text\":\"Hand back the keys\"}]}]}"
+    },
+    {
+      "id": "passport",
+      "group": "documents",
+      "name": "Passport",
+      "description": "Number, names and dates",
+      "icon": "book-user",
+      "title": "Passport",
+      "plain": "Passport\nDetail | Value\nNumber | \nName | \nNationality | \nDate of birth | \nIssued | \nExpires | \nIssued by |",
+      "encoded": "{\"format\":\"nuvori.richnote\",\"version\":1,\"plainHash\":\"aebe2a6d42d59e91a1451eeff52cd2f1\",\"blocks\":[{\"type\":\"heading\",\"level\":1,\"spans\":[{\"text\":\"Passport\"}]},{\"type\":\"table\",\"header\":true,\"rows\":[[{\"spans\":[{\"text\":\"Detail\"}]},{\"spans\":[{\"text\":\"Value\"}]}],[{\"spans\":[{\"text\":\"Number\"}]},{\"spans\":[]}],[{\"spans\":[{\"text\":\"Name\"}]},{\"spans\":[]}],[{\"spans\":[{\"text\":\"Nationality\"}]},{\"spans\":[]}],[{\"spans\":[{\"text\":\"Date of birth\"}]},{\"spans\":[]}],[{\"spans\":[{\"text\":\"Issued\"}]},{\"spans\":[]}],[{\"spans\":[{\"text\":\"Expires\"}]},{\"spans\":[]}],[{\"spans\":[{\"text\":\"Issued by\"}]},{\"spans\":[]}]]}]}"
+    },
+    {
+      "id": "driving-licence",
+      "group": "documents",
+      "name": "Driving licence",
+      "description": "Number, classes and dates",
+      "icon": "id-card",
+      "title": "Driving licence",
+      "plain": "Driving licence\nDetail | Value\nNumber | \nName | \nClasses | \nIssued | \nExpires | \nIssued by |",
+      "encoded": "{\"format\":\"nuvori.richnote\",\"version\":1,\"plainHash\":\"8430fdd1fa18d45664378315f99771c3\",\"blocks\":[{\"type\":\"heading\",\"level\":1,\"spans\":[{\"text\":\"Driving licence\"}]},{\"type\":\"table\",\"header\":true,\"rows\":[[{\"spans\":[{\"text\":\"Detail\"}]},{\"spans\":[{\"text\":\"Value\"}]}],[{\"spans\":[{\"text\":\"Number\"}]},{\"spans\":[]}],[{\"spans\":[{\"text\":\"Name\"}]},{\"spans\":[]}],[{\"spans\":[{\"text\":\"Classes\"}]},{\"spans\":[]}],[{\"spans\":[{\"text\":\"Issued\"}]},{\"spans\":[]}],[{\"spans\":[{\"text\":\"Expires\"}]},{\"spans\":[]}],[{\"spans\":[{\"text\":\"Issued by\"}]},{\"spans\":[]}]]}]}"
+    },
+    {
+      "id": "id-card",
+      "group": "documents",
+      "name": "ID card",
+      "description": "Number, name and dates",
+      "icon": "contact-round",
+      "title": "ID card",
+      "plain": "ID card\nDetail | Value\nNumber | \nName | \nDate of birth | \nIssued | \nExpires |",
+      "encoded": "{\"format\":\"nuvori.richnote\",\"version\":1,\"plainHash\":\"ddcfebe71bd45f60d7cf02e193c65478\",\"blocks\":[{\"type\":\"heading\",\"level\":1,\"spans\":[{\"text\":\"ID card\"}]},{\"type\":\"table\",\"header\":true,\"rows\":[[{\"spans\":[{\"text\":\"Detail\"}]},{\"spans\":[{\"text\":\"Value\"}]}],[{\"spans\":[{\"text\":\"Number\"}]},{\"spans\":[]}],[{\"spans\":[{\"text\":\"Name\"}]},{\"spans\":[]}],[{\"spans\":[{\"text\":\"Date of birth\"}]},{\"spans\":[]}],[{\"spans\":[{\"text\":\"Issued\"}]},{\"spans\":[]}],[{\"spans\":[{\"text\":\"Expires\"}]},{\"spans\":[]}]]}]}"
+    },
+    {
+      "id": "insurance",
+      "group": "documents",
+      "name": "Insurance card",
+      "description": "Policy, member ID and helpline",
+      "icon": "shield-check",
+      "title": "Insurance",
+      "plain": "Insurance\nDetail | Value\nInsurer | \nPolicy number | \nMember ID | \nPlan | \nHelpline | \nExpires |",
+      "encoded": "{\"format\":\"nuvori.richnote\",\"version\":1,\"plainHash\":\"c583608744212093a7183e0ab42b595c\",\"blocks\":[{\"type\":\"heading\",\"level\":1,\"spans\":[{\"text\":\"Insurance\"}]},{\"type\":\"table\",\"header\":true,\"rows\":[[{\"spans\":[{\"text\":\"Detail\"}]},{\"spans\":[{\"text\":\"Value\"}]}],[{\"spans\":[{\"text\":\"Insurer\"}]},{\"spans\":[]}],[{\"spans\":[{\"text\":\"Policy number\"}]},{\"spans\":[]}],[{\"spans\":[{\"text\":\"Member ID\"}]},{\"spans\":[]}],[{\"spans\":[{\"text\":\"Plan\"}]},{\"spans\":[]}],[{\"spans\":[{\"text\":\"Helpline\"}]},{\"spans\":[]}],[{\"spans\":[{\"text\":\"Expires\"}]},{\"spans\":[]}]]}]}"
+    },
+    {
+      "id": "wifi",
+      "group": "documents",
+      "name": "Wi-Fi network",
+      "description": "Network name and password",
+      "icon": "wifi",
+      "title": "Wi-Fi",
+      "plain": "Wi-Fi\nDetail | Value\nNetwork | \nPassword | \nSecurity | \nHidden network |",
+      "encoded": "{\"format\":\"nuvori.richnote\",\"version\":1,\"plainHash\":\"91eb46dc1ea9ca850ab8e266cfd962fa\",\"blocks\":[{\"type\":\"heading\",\"level\":1,\"spans\":[{\"text\":\"Wi-Fi\"}]},{\"type\":\"table\",\"header\":true,\"rows\":[[{\"spans\":[{\"text\":\"Detail\"}]},{\"spans\":[{\"text\":\"Value\"}]}],[{\"spans\":[{\"text\":\"Network\"}]},{\"spans\":[]}],[{\"spans\":[{\"text\":\"Password\"}]},{\"spans\":[]}],[{\"spans\":[{\"text\":\"Security\"}]},{\"spans\":[]}],[{\"spans\":[{\"text\":\"Hidden network\"}]},{\"spans\":[]}]]}]}"
+    },
+    {
+      "id": "licence-key",
+      "group": "documents",
+      "name": "Licence key",
+      "description": "Software, key and where you bought it",
+      "icon": "key-round",
+      "title": "Licence key",
+      "plain": "Licence key\nDetail | Value\nProduct | \nKey | \nEmail | \nBought |",
+      "encoded": "{\"format\":\"nuvori.richnote\",\"version\":1,\"plainHash\":\"eb7605e44c4c8f2a36337235cc661147\",\"blocks\":[{\"type\":\"heading\",\"level\":1,\"spans\":[{\"text\":\"Licence key\"}]},{\"type\":\"table\",\"header\":true,\"rows\":[[{\"spans\":[{\"text\":\"Detail\"}]},{\"spans\":[{\"text\":\"Value\"}]}],[{\"spans\":[{\"text\":\"Product\"}]},{\"spans\":[]}],[{\"spans\":[{\"text\":\"Key\"}]},{\"spans\":[]}],[{\"spans\":[{\"text\":\"Email\"}]},{\"spans\":[]}],[{\"spans\":[{\"text\":\"Bought\"}]},{\"spans\":[]}]]}]}"
+    }
+  ]
+}

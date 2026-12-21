@@ -321,7 +321,7 @@ function PageFor({ route }: { route: Route }): ReactNode {
     case "edit": return route.category === "cards" ? <CardEditorPage id={route.id} /> : <ItemEditorPage id={route.id} category={route.category} />;
     case "notes": return <NotesListPage />;
     case "note": return <NoteDetailPage id={route.id} />;
-    case "note-edit": return <NoteEditorPage id={route.id} />;
+    case "note-edit": return <NoteEditorPage id={route.id} from={route.from} />;
     case "sync": return <SyncPage />;
     case "conflicts": return <ConflictsPage />;
     case "backups": return <BackupsPage />;

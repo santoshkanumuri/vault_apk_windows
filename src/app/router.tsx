@@ -12,7 +12,8 @@ export type Route =
   | { page: "edit"; id?: string; category: Category }
   | { page: "notes" }
   | { page: "note"; id: string }
-  | { page: "note-edit"; id?: string }
+  /** A new note (no id), or one started from note [from] with "Use as template". */
+  | { page: "note-edit"; id?: string; from?: string }
   | { page: "sync" }
   | { page: "conflicts" }
   | { page: "backups" }
@@ -42,7 +43,7 @@ export function routeKey(route: Route): string {
     case "item": return `item:${route.id}`;
     case "edit": return `edit:${route.id ?? `new-${route.category}`}`;
     case "note": return `note:${route.id}`;
-    case "note-edit": return `note-edit:${route.id ?? "new"}`;
+    case "note-edit": return `note-edit:${route.id ?? (route.from ? `from-${route.from}` : "new")}`;
     case "settings": return route.section ? `settings:${route.section}` : "settings";
     default: return route.page;
   }

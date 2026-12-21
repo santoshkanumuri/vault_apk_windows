@@ -1,0 +1,5 @@
+/* Note templates: "Start from a template" in a new note's editor, and a note's calm Expires line. */
+.note-template-start { display: flex; align-items: center; gap: 4px; }
+.note-template-start .menu { max-height: min(60vh, 520px); overflow-y: auto; }
+.note-expiry { display: flex; align-items: center; gap: 6px; margin-top: 2px; }
+.note-expiry svg { flex: 0 0 auto; width: 14px; height: 14px; }
