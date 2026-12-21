@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { CopyPlus, Ellipsis, Folder, History, ImagePlus, Pencil, Star, Trash2, X } from "lucide-react";
+import { CopyPlus, Ellipsis, Folder, History, Pencil, Star, Trash2, X } from "lucide-react";
 import { Button, IconButton } from "../../components/Button";
 import { TagChips } from "../../components/TagChips";
 import { Avatar, CountdownRing, EmptyState } from "../../components/Display";
 import { CardFace } from "../../components/CardFace";
 import { CopyButton, DetailField } from "../../components/DetailField";
 import { CardSecurityCodeField } from "./CardSecurityCode";
-import { InfoButton } from "../../components/InfoButton";
 import { Menu, type MenuItem } from "../../components/Menu";
 import { Spinner } from "../../components/Spinner";
 import { useConfirm } from "../../app/confirm";
@@ -14,13 +13,12 @@ import { useNow } from "../../app/hooks";
 import { useRouter } from "../../app/router";
 import { useToast } from "../../app/toast";
 import { useVault } from "../../app/vault";
-import { api, type EntryPhoto, type PreviousPassword, type VaultEntry } from "../../lib/api";
+import { api, type PreviousPassword, type VaultEntry } from "../../lib/api";
 import { deleteMessage, restoreDeleted } from "../../lib/trash";
 import { birthDateLabel, categoryForType, profileFields, profileFrom, typeLabel } from "../../lib/entries";
 import { codeLabel, linkedCode } from "../../lib/linkedCode";
 import { iconHints } from "../../lib/siteIcons";
 import { coverHint } from "../../lib/covers";
-import { useRefreshCovers } from "../../app/covers";
 import { LoginWebsites } from "../../components/LinkedWebsites";
 import { formatDateTime, groupCardNumber, groupCode, hostFromUrl, maskCard, relativeTime } from "../../lib/format";
 import { totpAt } from "../../lib/totp";
@@ -34,6 +32,7 @@ import { StatusBanner } from "../../components/Status";
 import { cardExpiryKind } from "../../lib/cardExpiry";
 import { p2EntryText } from "../../text/p2-entry";
 import "./p2-entry.css";
+import { Photos } from "../photos/Photos";
 
 export function ItemDetailPage({ id }: { id: string }) {
   const { entries, groups, loaded, upsertEntry, removeEntry, refresh } = useVault();
@@ -297,117 +296,5 @@ function LiveCodeField({ entry, label, note }: { entry: VaultEntry; label?: stri
         <CopyButton label={strings.code} message={strings.codeCopied} secret value={async () => (await totpAt(entry))?.value ?? null} />
       </div>
     </div>
-  );
-}
-
-function Photos({ entryId }: { entryId: string }) {
-  const { snapshot } = useVault();
-  const toast = useToast();
-  const confirm = useConfirm();
-  const [photos, setPhotos] = useState<EntryPhoto[] | null>(null);
-  // Lists show the cover (app/covers.tsx); they read it again when it changes here.
-  const refreshCovers = useRefreshCovers();
-  const [busy, setBusy] = useState(false);
-  const [viewing, setViewing] = useState<EntryPhoto | null>(null);
-  const input = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    let active = true;
-    api.listEntryPhotos(entryId).then((list) => { if (active) setPhotos(list); }).catch(() => { if (active) setPhotos([]); });
-    return () => { active = false; };
-  }, [entryId, snapshot.revision]);
-
-  const add = async (file?: File) => {
-    if (!file) return;
-    if (file.size > 10 * 1024 * 1024) { toast.warning(codeText.chooseAnImageUnder10Mb); return; }
-    setBusy(true);
-    const progress = toast.progress(codeText.addingPhoto);
-    try {
-      const dataUrl = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => typeof reader.result === "string" ? resolve(reader.result) : reject(new Error("Couldn't read the image."));
-        reader.onerror = () => reject(new Error("Couldn't read the image."));
-        reader.readAsDataURL(file);
-      });
-      const separator = dataUrl.indexOf(",");
-      const mimeType = dataUrl.slice(5, dataUrl.indexOf(";"));
-      await api.addEntryPhoto(entryId, mimeType, dataUrl.slice(separator + 1));
-      setPhotos(await api.listEntryPhotos(entryId));
-      progress.success(codeText.photoAdded);
-    } catch (failure) {
-      progress.error(failure, codeText.couldnTAddThePhoto);
-    } finally {
-      setBusy(false);
-      if (input.current) input.current.value = "";
-    }
-  };
-
-  // The cover is the photo lists and this page show first. On a phone it is picked the same way,
-  // and the choice travels to every paired device.
-  const chooseCover = async (photo: EntryPhoto) => {
-    setBusy(true);
-    try {
-      await api.setCoverPhoto(photo.id);
-      setPhotos(await api.listEntryPhotos(entryId));
-      refreshCovers();
-      toast.success(codeText.coverPhotoSet);
-    } catch (failure) {
-      toast.error(failure, codeText.couldnTSetTheCoverPhoto);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const remove = async (photo: EntryPhoto) => {
-    if (!(await confirm({ title: codeText.deleteThisPhoto, confirmLabel: strings.deletePhoto, danger: true }))) return;
-    setBusy(true);
-    try {
-      await api.deleteEntryPhoto(photo.id);
-      setPhotos((current) => current?.filter((item) => item.id !== photo.id) ?? null);
-      if (photo.isCover) refreshCovers();
-      setViewing(null);
-      toast.success(codeText.photoDeleted);
-    } catch (failure) {
-      toast.error(failure, codeText.couldnTDeleteThePhoto);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <section className="card card-padded" aria-labelledby="photos-title">
-      <header className="card-header compact">
-        <div className="card-heading p2-heading-info"><h2 id="photos-title">{strings.photos}</h2><InfoButton topic={strings.photos} title={strings.photos}>{p2EntryText.photosInfo}</InfoButton></div>
-        <div className="card-actions">
-          <input ref={input} type="file" accept="image/jpeg,image/png,image/webp,image/gif" className="sr-only" tabIndex={-1} aria-hidden="true" onChange={(event) => void add(event.target.files?.[0])} />
-          <Button size="sm" icon={ImagePlus} busy={busy} disabled={photos === null || photos.length >= 20} onClick={() => input.current?.click()}>{strings.addPhoto}</Button>
-        </div>
-      </header>
-      {photos === null ? <Spinner label={strings.loadingPhotos} /> : photos.length === 0 ? <p className="muted small">{p2EntryText.noPhotos}</p> : (
-        <div className="photo-grid">
-          {photos.map((photo) => (
-            <figure key={photo.id} className="photo">
-              <button type="button" className="photo-open" onClick={() => setViewing(photo)} aria-label={photo.isCover ? codeText.viewCoverPhoto : codeText.viewPhoto}><img src={photo.dataUrl} alt="" /></button>
-              {photo.isCover
-                ? <span className="photo-badge">{strings.cover}</span>
-                : <button type="button" className="photo-badge photo-cover-set" onClick={() => void chooseCover(photo)} disabled={busy}>{strings.setAsCover}</button>}
-              <IconButton label={strings.deletePhoto} icon={Trash2} size="sm" variant="secondary" className="photo-delete btn-danger-text" onClick={() => void remove(photo)} disabled={busy} />
-            </figure>
-          ))}
-        </div>
-      )}
-      {viewing && <PhotoViewer photo={viewing} onClose={() => setViewing(null)} />}
-    </section>
-  );
-}
-
-function PhotoViewer({ photo, onClose }: { photo: EntryPhoto; onClose: () => void }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => { ref.current?.showModal(); }, []);
-  return (
-    <dialog ref={ref} className="photo-viewer" aria-label={strings.photo} onCancel={(event) => { event.preventDefault(); onClose(); }} onClick={onClose}>
-      <img src={photo.dataUrl} alt={strings.photoAttachedToThisItem} />
-      <IconButton label={strings.closePhoto} icon={X} variant="secondary" className="photo-viewer-close" onClick={onClose} />
-    </dialog>
   );
 }

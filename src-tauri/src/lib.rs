@@ -3831,9 +3831,30 @@ fn list_entry_photos(
         .map_err(public_vault_error)
 }
 
+/// `photo_id`: the id a note's editor placed in the note's text (note-photo-block.md). Returns the photo's id.
 #[tauri::command]
 fn add_entry_photo(
     entry_id: String,
+    mime_type: String,
+    data: String,
+    photo_id: Option<String>,
+    state: State<'_, ManagedState>,
+) -> Result<String, String> {
+    let mut app = state.lock().map_err(|_| "Vault state is unavailable")?;
+    let id = app
+        .unlocked
+        .as_mut()
+        .ok_or("Unlock the vault first".to_owned())?
+        .add_entry_photo_with_id(&entry_id, &mime_type, &data, photo_id.as_deref())
+        .map_err(public_vault_error)?;
+    activity::log(Level::Success, Category::Items, "Added a photo to an item");
+    Ok(id)
+}
+
+/// Rotate and crop on this PC: the photo keeps its id and gets the new image.
+#[tauri::command]
+fn replace_entry_photo(
+    photo_id: String,
     mime_type: String,
     data: String,
     state: State<'_, ManagedState>,
@@ -3842,9 +3863,9 @@ fn add_entry_photo(
     app.unlocked
         .as_mut()
         .ok_or("Unlock the vault first".to_owned())?
-        .add_entry_photo(&entry_id, &mime_type, &data)
+        .replace_entry_photo(&photo_id, &mime_type, &data)
         .map_err(public_vault_error)?;
-    activity::log(Level::Success, Category::Items, "Added a photo to an item");
+    activity::log(Level::Info, Category::Items, "Edited a photo");
     Ok(())
 }
 
@@ -4517,6 +4538,7 @@ pub fn run() {
             list_cover_thumbnails,
             cover_photo_source,
             save_cover_thumbnail,
+            replace_entry_photo,
             delete_entry_photo,
             set_cover_photo,
             list_groups,

@@ -300,7 +300,8 @@ export function backspaceAtLineStart(document: RichDocument, position: Position)
   }
   const previous = document.blocks[ref.block - 1];
   if (!previous) return { document, selection: caret(position) };
-  if (previous.type === "divider") {
+  if (previous.type === "divider" || previous.type === "photo") {
+    // A placed photo leaves the text like a divider; the photo itself stays with the note.
     next.blocks.splice(ref.block - 1, 1);
     return { document: next, selection: caret({ slot: position.slot, offset: 0 }) };
   }
@@ -358,7 +359,7 @@ export function insertDocument(document: RichDocument, selection: Selection, pas
   return { document: result, selection: caret({ slot, offset: last.type === "text" && incoming.length > 1 ? caretOffset : 0 }) };
 }
 
-/** Inserts a table or divider after the caret's line (in place of an empty line), with a line after it to type in. */
+/** Inserts a table, divider or photo after the caret's line (in place of an empty line), with a line after it to type in. */
 export function insertBlock(document: RichDocument, selection: Selection, block: Block): Edited {
   const ref = slots(document)[ordered(selection).end.slot];
   const at = ref ? ref.block : document.blocks.length - 1;
@@ -422,7 +423,7 @@ export function deleteAtLineEnd(document: RichDocument, position: Position): Edi
   const following = document.blocks[ref.block + 1];
   if (!following || following.type === "table") return { document, selection: caret(position) };
   const next = clone(document);
-  if (following.type === "divider") next.blocks.splice(ref.block + 1, 1);
+  if (following.type === "divider" || following.type === "photo") next.blocks.splice(ref.block + 1, 1);
   else {
     next.blocks[ref.block] = { ...block, spans: normalizeSpans([...block.spans, ...following.spans]) };
     next.blocks.splice(ref.block + 1, 1);

@@ -824,10 +824,18 @@ impl UnlockedVault {
         };
         let rich = rich.map(str::to_owned).unwrap_or(stored.rich);
         let favorite = marks.favorite.unwrap_or(stored.favorite);
-        let tags = marks.tags.map(|tags| tags.trim().to_owned()).unwrap_or(stored.tags);
-        if tags.len() > MAX_NOTE_TAGS_BYTES || tags.chars().any(char::is_control) {
-            return Err(VaultError::InvalidNote);
-        }
+        // Only new tags are checked: tags another device wrote are kept as they are, so a note whose
+        // tags came from the phone can still be edited here.
+        let tags = match marks.tags {
+            Some(tags) => {
+                let tags = tags.trim().to_owned();
+                if tags.len() > MAX_NOTE_TAGS_BYTES || tags.chars().any(char::is_control) {
+                    return Err(VaultError::InvalidNote);
+                }
+                tags
+            }
+            None => stored.tags,
+        };
         if rich.len() > MAX_RICH_NOTE_BYTES
             || body.len() + rich.len() > MAX_NOTE_PAYLOAD_BYTES
             || !(rich.is_empty() || serde_json::from_str::<serde_json::Value>(&rich).is_ok_and(|value| value.is_object()))
@@ -935,10 +943,24 @@ impl UnlockedVault {
             )
             .optional()?
             .ok_or(VaultError::NoteNotFound)?;
+        // A note's photos go with it, as an item's do (`delete_entry`): published ones get their own deletes.
+        let published: Vec<String> = self
+            .connection
+            .prepare(
+                "SELECT p.id FROM local_entry_photos p JOIN vault_records r
+                   ON r.entity_type = 'photo' AND r.entity_id = p.id WHERE p.entry_id = ?1 ORDER BY p.id",
+            )?
+            .query_map([id], |row| row.get(0))?
+            .collect::<Result<_, _>>()?;
+        for photo_id in published {
+            self.delete_photo(&photo_id, true)?;
+        }
         self.write_note_change(&note, ChangeKind::Delete, |transaction| {
             crate::local_recovery::keep_deleted(transaction, id, now_millis().unwrap_or_default(), false)?;
             transaction.execute("DELETE FROM local_notes WHERE id = ?1", [id])?;
             transaction.execute("DELETE FROM entry_groups WHERE entry_id = ?1", [id])?;
+            transaction.execute("DELETE FROM local_entry_photos WHERE entry_id = ?1", [id])?;
+            transaction.execute("DELETE FROM sync_attachment_manifests WHERE owner_entity_id = ?1", [id])?;
             Ok(())
         })?;
         Ok(())
@@ -1031,30 +1053,39 @@ impl UnlockedVault {
         mime_type: &str,
         encoded: &str,
     ) -> Result<(), VaultError> {
+        self.add_entry_photo_with_id(entry_id, mime_type, encoded, None).map(|_| ())
+    }
+
+    /// Adds a photo to an item or a note. `photo_id` is the id a note's editor already placed in the
+    /// note's text (note-photo-block.md): a new UUID no photo record, change or tombstone uses.
+    /// Returns the photo's id.
+    pub fn add_entry_photo_with_id(
+        &mut self,
+        entry_id: &str,
+        mime_type: &str,
+        encoded: &str,
+        photo_id: Option<&str>,
+    ) -> Result<String, VaultError> {
         self.require_entry(entry_id)?;
-        if !matches!(
-            mime_type,
-            "image/jpeg" | "image/png" | "image/webp" | "image/gif"
-        ) || encoded.len() > 14_000_000
-        {
-            return Err(VaultError::InvalidPhoto);
-        }
-        let data = URL_SAFE_NO_PAD
-            .decode(encoded)
-            .or_else(|_| base64::engine::general_purpose::STANDARD.decode(encoded))?;
-        if data.is_empty() || data.len() > 10_000_000 {
-            return Err(VaultError::InvalidPhoto);
-        }
-        let valid_image = match mime_type {
-            "image/jpeg" => data.starts_with(&[0xff, 0xd8, 0xff]),
-            "image/png" => data.starts_with(b"\x89PNG\r\n\x1a\n"),
-            "image/webp" => data.starts_with(b"RIFF") && data.get(8..12) == Some(b"WEBP"),
-            "image/gif" => data.starts_with(b"GIF87a") || data.starts_with(b"GIF89a"),
-            _ => false,
+        let data = decode_photo(mime_type, encoded)?;
+        let photo_id = match photo_id {
+            Some(id) => {
+                let id = Uuid::parse_str(id).map_err(|_| VaultError::InvalidPhoto)?.hyphenated().to_string();
+                let used: bool = self.connection.query_row(
+                    "SELECT EXISTS(SELECT 1 FROM local_entry_photos WHERE id = ?1)
+                         OR EXISTS(SELECT 1 FROM vault_records WHERE entity_type = 'photo' AND entity_id = ?1)
+                         OR EXISTS(SELECT 1 FROM sync_operations WHERE entity_type = 'photo' AND entity_id = ?1)
+                         OR EXISTS(SELECT 1 FROM sync_tombstones WHERE entity_type = 'photo' AND entity_id = ?1)",
+                    [&id],
+                    |row| row.get(0),
+                )?;
+                if used {
+                    return Err(VaultError::InvalidPhoto);
+                }
+                id
+            }
+            None => Uuid::new_v4().to_string(),
         };
-        if !valid_image {
-            return Err(VaultError::InvalidPhoto);
-        }
         let count: u32 = self.connection.query_row(
             "SELECT count(*) FROM local_entry_photos WHERE entry_id = ?1",
             [entry_id],
@@ -1066,7 +1097,6 @@ impl UnlockedVault {
         // A new photo is never the cover by itself, as on Android: the owner picks one with Set as
         // cover, so a passport photo never turns up in a list (covers in lists) unless chosen.
         let is_cover = false;
-        let photo_id = Uuid::new_v4().to_string();
         let added_at = now_millis()?;
         if !self.is_enrolled()? {
             self.connection.execute(
@@ -1074,20 +1104,51 @@ impl UnlockedVault {
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
                 params![photo_id, entry_id, mime_type, data, is_cover, added_at],
             )?;
-            return Ok(());
+            return Ok(photo_id);
         }
         // In a sync group a photo travels like Android's: a signed change plus a shared blob.
         let (hash, size, epoch) = self.create_photo_blob(&photo_id, &data)?;
         let payload = photo_payload(&photo_id, entry_id, is_cover, added_at, &hash, size, epoch);
-        let (entry_id, mime_type) = (entry_id.to_owned(), mime_type.to_owned());
+        let (entry_id, mime_type, id) = (entry_id.to_owned(), mime_type.to_owned(), photo_id.clone());
         self.write_change("photo", &photo_id.clone(), ChangeKind::Upsert, payload, move |transaction| {
             transaction.execute(
                 "INSERT INTO local_entry_photos (id, entry_id, mime_type, data, is_cover, added_at)
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-                params![photo_id, entry_id, mime_type, data, is_cover, added_at],
+                params![id, entry_id, mime_type, data, is_cover, added_at],
             )?;
-            insert_manifest(transaction, &photo_id, &entry_id, &hash, size)?;
+            insert_manifest(transaction, &id, &entry_id, &hash, size)?;
             Ok(())
+        })?;
+        Ok(photo_id)
+    }
+
+    /// Rotate and crop: the same photo with a new image, as Android's `transformPhoto` writes it (an
+    /// ordinary `photo` upsert with the same id and a new blob). The cover mark and date stay.
+    pub fn replace_entry_photo(&mut self, photo_id: &str, mime_type: &str, encoded: &str) -> Result<(), VaultError> {
+        let data = decode_photo(mime_type, encoded)?;
+        let (entry_id, is_cover, added_at): (String, bool, i64) = self
+            .connection
+            .query_row(
+                "SELECT entry_id, is_cover, added_at FROM local_entry_photos WHERE id = ?1",
+                [photo_id],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+            )
+            .optional()?
+            .ok_or(VaultError::PhotoNotFound)?;
+        self.require_entry(&entry_id)?;
+        let replace = "UPDATE local_entry_photos SET mime_type = ?2, data = ?3 WHERE id = ?1";
+        // A photo the group has never seen is published later with its new image (publish_unsynced_photos).
+        if !self.is_enrolled()? || ChangeStore::record(&self.connection, "photo", photo_id)?.is_none() {
+            self.connection.execute(replace, params![photo_id, mime_type, data])?;
+            return Ok(());
+        }
+        let (hash, size, epoch) = self.create_photo_blob(photo_id, &data)?;
+        let added_at = if added_at > 0 { added_at } else { now_millis()? };
+        let payload = photo_payload(photo_id, &entry_id, is_cover, added_at, &hash, size, epoch);
+        let (id, mime_type) = (photo_id.to_owned(), mime_type.to_owned());
+        self.write_change("photo", photo_id, ChangeKind::Upsert, payload, move |transaction| {
+            transaction.execute(replace, params![id, mime_type, data])?;
+            insert_manifest(transaction, &id, &entry_id, &hash, size)
         })
     }
 
@@ -1883,7 +1944,8 @@ impl UnlockedVault {
             .connection
             .prepare(
                 "SELECT p.id, p.entry_id, p.is_cover, p.added_at FROM local_entry_photos p
-                 WHERE EXISTS (SELECT 1 FROM local_entries e WHERE e.id = p.entry_id)
+                 WHERE (EXISTS (SELECT 1 FROM local_entries e WHERE e.id = p.entry_id)
+                        OR EXISTS (SELECT 1 FROM local_notes n WHERE n.id = p.entry_id))
                    AND NOT EXISTS (SELECT 1 FROM vault_records r WHERE r.entity_type = 'photo' AND r.entity_id = p.id)
                    AND NOT EXISTS (SELECT 1 FROM sync_operations o WHERE o.entity_type = 'photo' AND o.entity_id = p.id)
                    AND NOT EXISTS (SELECT 1 FROM sync_tombstones t WHERE t.entity_type = 'photo' AND t.entity_id = p.id)
@@ -2091,10 +2153,11 @@ impl UnlockedVault {
         Ok(removed)
     }
 
+    /// The owner of a photo: an item or a note (notes keep photos too, as on Android).
     fn require_entry(&self, entry_id: &str) -> Result<(), VaultError> {
         self.connection
             .query_row(
-                "SELECT 1 FROM local_entries WHERE id = ?1",
+                "SELECT 1 FROM local_entries WHERE id = ?1 UNION ALL SELECT 1 FROM local_notes WHERE id = ?1 LIMIT 1",
                 [entry_id],
                 |_| Ok(()),
             )
@@ -3549,6 +3612,30 @@ impl UnlockedVault {
     }
 }
 
+/// A photo's image from the app: an allowed type, at most 10 MB, and bytes that start like that type.
+fn decode_photo(mime_type: &str, encoded: &str) -> Result<Vec<u8>, VaultError> {
+    if !matches!(mime_type, "image/jpeg" | "image/png" | "image/webp" | "image/gif") || encoded.len() > 14_000_000 {
+        return Err(VaultError::InvalidPhoto);
+    }
+    let data = URL_SAFE_NO_PAD
+        .decode(encoded)
+        .or_else(|_| base64::engine::general_purpose::STANDARD.decode(encoded))?;
+    if data.is_empty() || data.len() > 10_000_000 {
+        return Err(VaultError::InvalidPhoto);
+    }
+    let valid_image = match mime_type {
+        "image/jpeg" => data.starts_with(&[0xff, 0xd8, 0xff]),
+        "image/png" => data.starts_with(b"\x89PNG\r\n\x1a\n"),
+        "image/webp" => data.starts_with(b"RIFF") && data.get(8..12) == Some(b"WEBP"),
+        "image/gif" => data.starts_with(b"GIF87a") || data.starts_with(b"GIF89a"),
+        _ => false,
+    };
+    if !valid_image {
+        return Err(VaultError::InvalidPhoto);
+    }
+    Ok(data)
+}
+
 /// Android `LocalPhotoChangeWriter` payload for a photo upsert.
 fn photo_payload(id: &str, entry_id: &str, is_cover: bool, added_at: i64, hash: &str, size: u64, epoch: u64) -> serde_json::Value {
     let mut payload = serde_json::json!({"photo": {
@@ -4809,6 +4896,14 @@ mod tests {
 
         assert!(matches!(vault.save_marked_note(None, "Bad", "Body", None, None,
             NoteMarks { favorite: None, tags: Some("x".repeat(MAX_NOTE_TAGS_BYTES + 1)) }), Err(VaultError::InvalidNote)));
+        // Tags another device wrote, whatever their length, never stop an edit that leaves them out.
+        let long = "x".repeat(MAX_NOTE_TAGS_BYTES + 1);
+        let mut entry = stored(&mut vault);
+        entry["tags"] = long.clone().into();
+        vault.connection().execute("UPDATE local_note_details SET data_json = ?2 WHERE id = ?1",
+            rusqlite::params![note.id, entry.to_string()]).unwrap();
+        vault.save_rich_note(Some(&note.id), "Trip", "Passport only", None, None).unwrap();
+        assert_eq!(stored(&mut vault)["tags"].as_str(), Some(long.as_str()));
         drop(vault);
         fs::remove_dir_all(directory).unwrap();
     }
@@ -5975,6 +6070,66 @@ mod tests {
         assert_eq!(photos.len(), 1);
         vault.delete_entry(entry_id).unwrap();
         assert!(vault.list_entry_photos(entry_id).is_err());
+        drop(vault);
+        fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn notes_hold_photos_placed_by_id_and_rotate_or_crop_keeps_the_id() {
+        let directory = std::env::temp_dir().join(format!("nuvori-note-photos-{}", Uuid::new_v4()));
+        let store = VaultStore::new(&directory);
+        let mut vault = store.create("twelve-character-password").unwrap();
+        let note = vault.save_note(None, "Passport", "Renew in 2031", None).unwrap();
+        let png = |tail: &[u8]| {
+            base64::engine::general_purpose::STANDARD.encode([b"\x89PNG\r\n\x1a\n".as_slice(), tail].concat())
+        };
+        // A note takes photos like any item (note-photo-block.md section 9).
+        let first = vault.add_entry_photo_with_id(&note.id, "image/png", &png(b"one"), None).unwrap();
+        // The editor's id, placed in the note's text before saving, becomes the photo's id.
+        let placed = "3f0c6a52-6c1e-4a8e-9a39-0f1f0b7f2d11";
+        assert_eq!(vault.add_entry_photo_with_id(&note.id, "image/png", &png(b"two"), Some(placed)).unwrap(), placed);
+        assert!(matches!(vault.add_entry_photo_with_id(&note.id, "image/png", &png(b"again"), Some(placed)), Err(VaultError::InvalidPhoto)));
+        assert!(matches!(vault.add_entry_photo_with_id(&note.id, "image/png", &png(b"bad"), Some("../x")), Err(VaultError::InvalidPhoto)));
+        assert!(matches!(vault.add_entry_photo_with_id("no-such-note", "image/png", &png(b"x"), None), Err(VaultError::EntryNotFound)));
+        let photos = vault.list_entry_photos(&note.id).unwrap();
+        assert_eq!(photos.iter().map(|photo| photo.id.as_str()).collect::<Vec<_>>(), [first.as_str(), placed]);
+
+        // Rotate or crop: the same id, the new image, the cover mark kept.
+        vault.replace_entry_photo(placed, "image/png", &png(b"rotated")).unwrap();
+        let photos = vault.list_entry_photos(&note.id).unwrap();
+        let edited = photos.iter().find(|photo| photo.id == placed).unwrap();
+        assert!(edited.data_url.ends_with(&png(b"rotated")) && !edited.is_cover);
+        assert!(matches!(vault.replace_entry_photo(placed, "image/png", "YWJj"), Err(VaultError::InvalidPhoto)));
+        assert!(matches!(vault.replace_entry_photo("no-such-photo", "image/png", &png(b"x")), Err(VaultError::PhotoNotFound)));
+
+        // In a sync group the replaced image travels as a photo upsert with the same id.
+        vault
+            .connection()
+            .execute(
+                "INSERT INTO sync_group_state (vault_id, content_key, transport_secret) VALUES ('android-vault', ?1, ?2)",
+                params![[7_u8; 32].as_slice(), [8_u8; 32].as_slice()],
+            )
+            .unwrap();
+        vault.connection().execute("UPDATE local_sync_settings SET vault_id = 'android-vault' WHERE id = 1", []).unwrap();
+        assert_eq!(vault.publish_unsynced_photos().unwrap(), 2, "a note's photos are published too");
+        let before = ChangeStore::operation_count(vault.connection()).unwrap();
+        vault.replace_entry_photo(&first, "image/png", &png(b"cropped")).unwrap();
+        assert_eq!(ChangeStore::operation_count(vault.connection()).unwrap(), before + 1);
+        let upserts: i64 = vault
+            .connection()
+            .query_row("SELECT count(*) FROM sync_operations WHERE entity_type = 'photo' AND entity_id = ?1", [&first], |row| row.get(0))
+            .unwrap();
+        assert_eq!(upserts, 2);
+
+        // Deleting the note deletes its photos, and the group is told about each one.
+        vault.delete_note(&note.id).unwrap();
+        let left: i64 = vault.connection().query_row("SELECT count(*) FROM local_entry_photos", [], |row| row.get(0)).unwrap();
+        assert_eq!(left, 0);
+        let tombstones: i64 = vault
+            .connection()
+            .query_row("SELECT count(*) FROM sync_tombstones WHERE entity_type = 'photo'", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(tombstones, 2);
         drop(vault);
         fs::remove_dir_all(directory).unwrap();
     }
