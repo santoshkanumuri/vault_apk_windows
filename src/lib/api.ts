@@ -135,7 +135,8 @@ export type TrashedItem = {
 };
 export type VaultGroup = { id: string; name: string; notes: string; folderType: string };
 export type PasskeySummary = { id: string; rpId: string; username: string; displayName: string; createdAt: number };
-export type EntryPhoto = { id: string; mimeType: string; dataUrl: string; isCover?: boolean; addedAt?: number };
+/** `coverWaits`: a cover from before covers in lists that lists on this PC don't show until it is chosen again (Show in lists). */
+export type EntryPhoto = { id: string; mimeType: string; dataUrl: string; isCover?: boolean; addedAt?: number; coverWaits?: boolean };
 /** An item's cover for lists: its small picture (a data URL), or null until the app makes one. */
 export type CoverThumb = { entryId: string; photoId: string; thumb: string | null };
 export type CoverSource = { dataUrl: string; size: number };
@@ -559,6 +560,8 @@ export const api = {
   coverPhotoSource: (photoId: string) => call<CoverSource | null>("cover_photo_source", { photoId }),
   /** Kept only while the cover is still the image read (`size`); false otherwise. */
   saveCoverThumbnail: (photoId: string, size: number, thumb: string) => call<boolean>("save_cover_thumbnail", { photoId, size, thumb }),
+  /** A cover from before covers in lists, chosen again: lists on this PC show it. Nothing syncs. */
+  showCoverInLists: (photoId: string) => call<void>("show_cover_in_lists", { photoId }),
 
   listNotes: () => call<LocalNote[]>("list_notes"),
   /** `rich` replaces the note's formatting ("" makes it plain); leaving it out keeps what the note had. */

@@ -147,6 +147,9 @@ pub struct EntryPhoto {
     pub is_cover: bool,
     /// Unix milliseconds (`VaultPhoto.addedAt`); 0 for photos saved before schema version 1.
     pub added_at: i64,
+    /// A cover from before covers in lists that lists on this PC don't show until the owner chooses
+    /// it again with Show in lists (cover_thumbs.rs). False for every other photo.
+    pub cover_waits: bool,
 }
 
 impl VaultStore {
@@ -1018,10 +1021,11 @@ impl UnlockedVault {
 
     pub fn list_entry_photos(&self, entry_id: &str) -> Result<Vec<EntryPhoto>, VaultError> {
         self.require_entry(entry_id)?;
-        let mut statement = self.connection.prepare(
-            "SELECT id, mime_type, data, is_cover, added_at FROM local_entry_photos
+        let mut statement = self.connection.prepare(&format!(
+            "SELECT id, mime_type, data, is_cover, added_at, {} FROM local_entry_photos p
              WHERE entry_id = ?1 ORDER BY is_cover DESC, added_at, id",
-        )?;
+            crate::cover_thumbs::waits_sql("p")
+        ))?;
         let rows = statement.query_map([entry_id], |row| {
             Ok((
                 row.get::<_, String>(0)?,
@@ -1029,10 +1033,11 @@ impl UnlockedVault {
                 row.get::<_, Vec<u8>>(2)?,
                 row.get::<_, bool>(3)?,
                 row.get::<_, i64>(4)?,
+                row.get::<_, bool>(5)?,
             ))
         })?;
         rows.map(|row| {
-            let (id, mime_type, data, is_cover, added_at) = row?;
+            let (id, mime_type, data, is_cover, added_at, cover_waits) = row?;
             Ok(EntryPhoto {
                 id,
                 data_url: format!(
@@ -1042,6 +1047,7 @@ impl UnlockedVault {
                 mime_type,
                 is_cover,
                 added_at,
+                cover_waits,
             })
         })
         .collect()
@@ -1194,19 +1200,21 @@ impl UnlockedVault {
         let mark = "UPDATE local_entry_photos SET is_cover = (id = ?2) WHERE entry_id = ?1";
         if ChangeStore::record(&self.connection, "photo", photo_id)?.is_none() {
             self.connection.execute(mark, params![entry_id, photo_id])?;
-            return Ok(());
+        } else {
+            let (entry, photo) = (entry_id.clone(), photo_id.to_owned());
+            self.write_change(
+                "photo_cover",
+                &entry_id,
+                ChangeKind::Upsert,
+                serde_json::json!({"coverPhotoId": photo_id}),
+                move |transaction| {
+                    transaction.execute(mark, params![entry, photo])?;
+                    Ok(())
+                },
+            )?;
         }
-        let (entry, photo) = (entry_id.clone(), photo_id.to_owned());
-        self.write_change(
-            "photo_cover",
-            &entry_id,
-            ChangeKind::Upsert,
-            serde_json::json!({"coverPhotoId": photo_id}),
-            move |transaction| {
-                transaction.execute(mark, params![entry, photo])?;
-                Ok(())
-            },
-        )
+        // Chosen here: lists on this PC may show it, however old the photo (cover_thumbs.rs).
+        crate::cover_thumbs::mark_chosen(&self.connection, photo_id)
     }
 
     fn membership_events(&self) -> Result<Vec<crate::membership::MembershipEvent>, VaultError> {
@@ -6159,6 +6167,9 @@ mod tests {
         vault.set_cover_photo(&second).unwrap();
         let photos = vault.list_entry_photos(&entry_id).unwrap();
         assert_eq!((photos[0].id.as_str(), photos[0].is_cover, photos[1].is_cover), (second.as_str(), true, false));
+        // Chosen here: it never waits for Show in lists (covers in lists, cover_thumbs.rs). A card's
+        // cover never shows in lists, so it never waits either.
+        assert!(!photos[0].cover_waits && !photos[1].cover_waits);
         // On its own the choice is kept here: these photos were never part of a signed history.
         assert_eq!(ChangeStore::operation_count(vault.connection()).unwrap(), 1);
         assert!(matches!(vault.set_cover_photo("no-such-photo"), Err(VaultError::PhotoNotFound)));

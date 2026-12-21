@@ -446,7 +446,8 @@ export async function mockInvoke(command: string, args: Record<string, unknown> 
     }
     case "forget_trashed": mockTrash.splice(mockTrash.findIndex((t) => t.id === args.id), 1); return null;
     case "empty_trash": mockTrash.length = 0; return null;
-    case "list_entry_photos": return state.photos.get(String(args.entryId)) ?? [];
+    case "list_entry_photos": return (state.photos.get(String(args.entryId)) ?? []).map((p) => ({ ...p, coverWaits: false }));
+    case "show_cover_in_lists": return null;
     case "add_entry_photo": {
       const list = state.photos.get(String(args.entryId)) ?? [];
       const photoId = typeof args.photoId === "string" ? args.photoId : id();
