@@ -870,30 +870,38 @@ test("logos: the page's own list carries its site's icon as the app sent it, and
   }
 });
 
-test("usual sites: the welcome page gets names, https origins and logos of starred and most used logins, never a username or token", async () => {
+test("usual sites: the welcome page gets names, https origins and logos from the app's own answer, never a username or token", async () => {
   const png = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3, 4]).toString("base64");
-  let reply = { status: "ok", icons: { "github.com": png, "mail.example.com": "nope" }, credentials: [
-    { id: "1", title: "GitHub", username: "octocat", selectionToken: "t1", site: "github.com", favorite: true },
-    { id: "2", title: "GitHub work", username: "work", selectionToken: "t2", site: "www.github.com", mostUsed: true },
-    { id: "3", title: "Mail", username: "alice", selectionToken: "t3", site: "mail.example.com", mostUsed: true },
-    { id: "4", title: "Rarely", username: "r", selectionToken: "t4", site: "rare.example" },
-    { id: "5", title: "App", username: "a", selectionToken: "t5", site: "", mostUsed: true },
-    { id: "6", title: "Bad", username: "b", selectionToken: "t6", site: "evil.example/path", mostUsed: true },
+  let reply = { status: "ok", usualSites: [
+    { name: "GitHub", origin: "https://github.com", icon: png, username: "octocat", selectionToken: "t1" },
+    { name: "GitHub again", origin: "https://github.com" },
+    { name: "Mail\u202e", origin: "https://mail.example.com", icon: "nope" },
+    { name: "", origin: "https://plain.example" },
+    { name: "Bad", origin: "https://evil.example/path" },
+    { name: "Http", origin: "http://router.example" },
+    { name: "Script", origin: "javascript:alert(1)" },
   ] };
-  const state = await worker((request) => request.action === "query_credentials" ? reply : { status: "ok" },
+  const state = await worker((request) => request.action === "usual_sites" ? reply : { status: "ok" },
     { extensionUrl: "chrome-extension://abcdefghijklmnopabcdefghijklmnop/" });
   const welcomePage = { tab: { id: 9 }, frameId: 0, url: "chrome-extension://abcdefghijklmnopabcdefghijklmnop/welcome.html" };
   const answer = await state.send({ action: "usual_sites" }, welcomePage);
   assert.deepEqual(JSON.parse(JSON.stringify(answer)), { status: "ok", sites: [
     { name: "GitHub", origin: "https://github.com", icon: png },
-    { name: "Mail", origin: "https://mail.example.com" }] });
-  const asked = state.requests.filter((request) => request.action === "query_credentials").at(-1);
-  assert.equal(asked.all, true);
-  assert.equal(asked.origin, "https://usual-sites.invalid", "its tokens fill no real site");
-  assert.doesNotMatch(JSON.stringify(answer), /octocat|alice|t1|selectionToken/);
-  // Locked: nothing.
+    { name: "Mail", origin: "https://mail.example.com" },
+    { name: "plain.example", origin: "https://plain.example" }] });
+  const asked = state.requests.filter((request) => request.action === "usual_sites").at(-1);
+  assert.equal(asked.origin, "", "for no site");
+  assert.equal("all" in asked, false);
+  assert.equal(state.requests.some((request) => request.action === "query_credentials"), false, "no login list, so no username or token leaves the app");
+  assert.doesNotMatch(JSON.stringify(answer), /octocat|t1|selectionToken/);
+  // At most eight.
+  reply = { status: "ok", usualSites: Array.from({ length: 20 }, (_, index) => ({ name: `S${index}`, origin: `https://s${index}.example` })) };
+  assert.equal((await state.send({ action: "usual_sites" }, welcomePage)).sites.length, 8);
+  // Locked: nothing. An older app that doesn't know the action: nothing.
   reply = { status: "locked" };
   assert.deepEqual(JSON.parse(JSON.stringify(await state.send({ action: "usual_sites" }, welcomePage))), { status: "locked", sites: [] });
+  reply = { status: "invalid_request", message: "Malformed JSON request." };
+  assert.deepEqual(JSON.parse(JSON.stringify(await state.send({ action: "usual_sites" }, welcomePage))), { status: "error", sites: [] });
   // A web page can't ask.
   assert.notEqual((await state.send({ action: "usual_sites" }, page()))?.status, "ok");
 });

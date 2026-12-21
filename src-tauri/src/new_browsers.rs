@@ -95,6 +95,13 @@ pub fn program_for(entries: &[StartMenuEntry], id: &str) -> Option<PathBuf> {
         .find(|program| crate::browser_ipc::browser_id_from_exe(&program.to_string_lossy()).as_deref() == Some(id))
 }
 
+/// Only a browser's own program: a full path to an existing `.exe` (never a script or a shortcut).
+fn runnable(program: &Path) -> bool {
+    program.is_absolute()
+        && program.extension().is_some_and(|extension| extension.eq_ignore_ascii_case("exe"))
+        && program.is_file()
+}
+
 /// Reads the announced list; `None` when there is no file yet (or it can't be read as a list).
 pub fn parse(text: &str) -> Option<BTreeSet<String>> {
     let value: serde_json::Value = serde_json::from_str(text).ok()?;
@@ -170,7 +177,7 @@ pub fn open_store(resolved: &[Resolved], entries: &[StartMenuEntry], id: &str) -
     let Some(url) = store_of(browser.family).and_then(store_url) else {
         return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, "Unknown browser family"));
     };
-    let Some(program) = program_for(entries, id).filter(|program| program.is_absolute() && program.is_file()) else {
+    let Some(program) = program_for(entries, id).filter(|program| runnable(program)) else {
         return Ok(false);
     };
     std::process::Command::new(program).arg(url).spawn()?;
@@ -245,6 +252,9 @@ mod tests {
         assert_eq!(program_for(&entries, "zen"), Some(PathBuf::from(r"C:\Program Files\Zen Browser\zen.exe")));
         assert_eq!(program_for(&entries, "brave"), Some(PathBuf::from(r"C:\Brave\brave.exe")));
         assert_eq!(program_for(&entries, "chrome"), None);
+        // A script or a relative name never runs.
+        assert!(!runnable(Path::new(r"C:\Brave\brave.cmd")));
+        assert!(!runnable(Path::new("brave.exe")));
     }
 
     #[test]

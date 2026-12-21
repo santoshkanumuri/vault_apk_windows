@@ -14,8 +14,8 @@ import "./p2-screens.css";
 const STORE_NAMES: Record<ExtensionStore, string> = { chrome: text.chromeWebStore, firefox: text.firefoxAddOns };
 
 /**
- * Opens a store page in the default browser. Windows opens web addresses there; the app can't pick
- * another browser, so the list says how to add the extension to a browser that isn't the default.
+ * Opens a store page in the default browser (both stores, when Nuvori has no list of browsers).
+ * A browser's own row opens its store in that browser instead (`useOpenStoreIn`).
  * `open_note_link` checks the address again (https only) before it opens anything.
  */
 function useOpenStore() {

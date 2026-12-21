@@ -191,6 +191,10 @@ pub enum BrowserAction {
     /// "sign_in_methods": remember that the user signed in to the origin's site with a provider.
     /// The extension sends it only after the user chose Save, or for a method already remembered.
     RecordSignIn,
+    /// "usual_sites": the extension's own welcome page asks for the sites of the user's starred and
+    /// most used logins ("Sign back in where you usually do", FILL-1): names, https origins and
+    /// logos only, never a username, a password or a selection token. No origin.
+    UsualSites,
     /// "copy_secret": the app puts a login's password (no `kind`) or a code's current value
     /// (`kind` "code") on the Windows clipboard itself, kept out of clipboard history and the
     /// cloud clipboard, and clears it later (clipboard.rs). Takes the same one-use selection
@@ -480,12 +484,29 @@ pub struct BrowserResponse {
     /// messaging limit. Older extensions ignore it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icons: Option<std::collections::BTreeMap<String, String>>,
+    /// `usual_sites` answers: at most eight sites, best first. Older extensions never ask.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub usual_sites: Option<Vec<UsualSite>>,
     /// "sign_in_methods": `query_sign_ins` and `record_sign_in` answers.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sign_ins: Option<SignInsAnswer>,
     /// "profile_merge": `review_details` of an address. Older extensions ignore it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub profile_merge: Option<ProfileMergeAnswer>,
+}
+
+/// One of the user's usual sites (`usual_sites`): what the welcome page may show and open. Nothing
+/// that signs in or fills.
+#[derive(Debug, Deserialize, Serialize, Clone, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct UsualSite {
+    /// The login's title, as the app lists it.
+    pub name: String,
+    /// The https origin the login is saved for, such as "https://github.com".
+    pub origin: String,
+    /// The site's stored icon (standard base64 PNG), only while "Website icons" is on.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<String>,
 }
 
 #[derive(Debug, Deserialize, Serialize, Clone, PartialEq, Eq)]
@@ -504,7 +525,7 @@ impl BrowserResponse {
             credentials: None,
             credential: None,
             sealed_login: None,
-            features: None, appearance: None, item: None, icon_wanted: false, icon: None, icons: None, sign_ins: None, profile_merge: None,
+            features: None, appearance: None, item: None, icon_wanted: false, icon: None, icons: None, usual_sites: None, sign_ins: None, profile_merge: None,
         }
     }
 
@@ -524,7 +545,7 @@ impl BrowserResponse {
             credentials: None,
             credential: None,
             sealed_login: None,
-            features: None, appearance: None, item: None, icon_wanted: false, icon: None, icons: None, sign_ins: None, profile_merge: None,
+            features: None, appearance: None, item: None, icon_wanted: false, icon: None, icons: None, usual_sites: None, sign_ins: None, profile_merge: None,
         }
     }
 }

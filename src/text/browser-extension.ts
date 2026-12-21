@@ -11,7 +11,7 @@ export const browserExtensionText = {
   addItTo: (name: string) => `Add the extension to ${name} to fill logins there.`,
   edgeAllowOtherStores: "Edge asks you to allow extensions from other stores first.",
   /** Under the list, when a row offers the extension. */
-  opensInDefaultBrowser: "Store pages open in your default browser. For another browser, open its store there and search for Nuvori Password Fill.",
+  opensInDefaultBrowser: "Each browser's button opens its store page in that browser. If Nuvori can't start it, the page opens in your default browser instead: open the store in the right browser and search for Nuvori Password Fill.",
   getButtonLabel: (name: string) => `Get the extension for ${name}`,
   couldntOpen: "Couldn't open the store page.",
   /** Set up the extension, step 1. */
