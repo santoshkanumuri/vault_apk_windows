@@ -4502,6 +4502,9 @@ mod tests {
         assert!(contents.entries.iter().any(|entry| entry["id"] == "gym"), "a backup keeps it");
         assert!(contents.groups.iter().any(|group| group.id == "cards"));
         crate::pvault::metadata(&contents).unwrap();
+        // Deleted on another device: this PC keeps no copy of an item it never showed.
+        crate::local_recovery::keep_deleted(vault.connection(), "gym", 5, true).unwrap();
+        assert!(crate::local_recovery::trashed_items(vault.connection()).unwrap().is_empty());
         drop(vault);
         std::fs::remove_dir_all(directory).unwrap();
     }
