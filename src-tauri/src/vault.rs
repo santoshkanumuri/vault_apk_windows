@@ -2904,6 +2904,14 @@ impl UnlockedVault {
         }
         entry["updatedAt"] = now.into();
         validate_entry(&entry, secret_may_be_blank)?;
+        // WALL-1: a new other card waits until every paired device reads them, whatever screen saves it (the add row
+        // says so too). A device that doesn't would keep it aside and not show it. Editing one already here goes on.
+        if requested_id.is_none() && entry["type"] == crate::item_types::PASS {
+            let waiting = self.devices_without_item_type(crate::item_types::PASS)?;
+            if !waiting.is_empty() {
+                return Err(VaultError::ItemTypeWaiting(crate::item_types::waiting_line(&waiting)));
+            }
+        }
         let id = entry["id"]
             .as_str()
             .ok_or(VaultError::InvalidEntry)?
@@ -4352,6 +4360,9 @@ pub enum VaultError {
     NoteNotFound,
     #[error("entry fields are invalid")]
     InvalidEntry,
+    /// A new item of a type some paired devices don't read yet: the line names them (`item_types::waiting_line`).
+    #[error("{0}")]
+    ItemTypeWaiting(String),
     #[error("linked code is not an authenticator in this vault")]
     LinkedCodeNotFound,
     #[error("photo is invalid or exceeds the size limit")]

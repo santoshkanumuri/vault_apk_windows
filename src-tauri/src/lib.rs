@@ -3988,6 +3988,7 @@ fn public_vault_error(error: VaultError) -> String {
         }
         VaultError::NoteNotFound => "That note no longer exists.".to_owned(),
         VaultError::InvalidEntry => "Check the item fields and try again.".to_owned(),
+        VaultError::ItemTypeWaiting(line) => line,
         VaultError::LinkedCodeNotFound => {
             "Choose a code that is still in this vault, or no code at all.".to_owned()
         }

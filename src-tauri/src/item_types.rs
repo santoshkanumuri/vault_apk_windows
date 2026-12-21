@@ -21,8 +21,20 @@ pub const BASE: [&str; 6] = ["CARD", "QUESTION", "PASSWORD", "NOTE", "AUTHENTICA
 /// Other cards (WALL-1): library, gym, loyalty and transit cards with a barcode (`src/lib/otherCards.ts`).
 pub const WALLET_PASSES_FEATURE: &str = "wallet-passes-v1";
 
+/// The item type of an other card (`src/lib/otherCards.ts`).
+pub const PASS: &str = "PASS";
+
+/// Why adding an other card waits, as Android and `src/lib/otherCards.ts` word it.
+pub fn waiting_line(devices: &[String]) -> String {
+    match devices {
+        [one] => format!("Update Nuvori on {one} to add other cards."),
+        [first, second] => format!("Update Nuvori on {first} and {second} to add other cards."),
+        _ => format!("Update Nuvori on your other {} devices to add other cards.", devices.len()),
+    }
+}
+
 /// Newer item types this build reads, each with the sync feature a device announces when it reads it.
-pub const FEATURES: [(&str, &str); 1] = [("PASS", WALLET_PASSES_FEATURE)];
+pub const FEATURES: [(&str, &str); 1] = [(PASS, WALLET_PASSES_FEATURE)];
 
 /// A type this build reads and shows.
 pub fn is_known(item_type: &str) -> bool {
@@ -116,6 +128,9 @@ mod tests {
         let phone = vec![("phone", Some(vec![WALLET_PASSES_FEATURE.to_owned()])), ("tablet", Some(vec!["unknown-types-v1".to_owned()]))];
         assert_eq!(devices_without("PASS", &phone), vec!["tablet"], "a device without the update keeps adding closed");
         assert!(devices_without("PASS", &phone[..1]).is_empty());
+        assert_eq!(waiting_line(&["Pixel".to_owned()]), "Update Nuvori on Pixel to add other cards.");
+        assert_eq!(waiting_line(&["Pixel".to_owned(), "Tablet".to_owned()]), "Update Nuvori on Pixel and Tablet to add other cards.");
+        assert_eq!(waiting_line(&["a".to_owned(), "b".to_owned(), "c".to_owned()]), "Update Nuvori on your other 3 devices to add other cards.");
     }
 
     #[test]
