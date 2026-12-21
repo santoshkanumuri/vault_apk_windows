@@ -137,7 +137,7 @@ export function Shell() {
         setSearchWindow(hadFocus ? null : front);
         setSearchScope("all");
         setSearchOpen(true);
-      } else if (!hadFocus && searchOpenRef.current) setSearchFromShortcut(true);
+      } else if (!hadFocus && searchOpenRef.current) { setSearchFromShortcut(true); setSearchWindow(front); }
     };
     void handle(false);
     return onQuickSearch((hadFocus) => void handle(hadFocus));

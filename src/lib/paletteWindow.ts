@@ -34,11 +34,15 @@ export function itemsForWindow<T extends WindowCandidate>(entries: readonly T[],
 }
 
 /**
- * The name in the group's heading: the app's own name ("Steam" for steam.exe), or for a browser
- * the best login's name, since "Chrome" says nothing about the site.
+ * The name in the group's heading: the app's own name when its file name reads as one ("Steam"
+ * for steam.exe, "Discord" for Discord.exe), otherwise the best item's name: for a browser, since
+ * "Chrome" says nothing about the site, and for file names like WINWORD.EXE or ms-teams.exe.
  */
 export function windowName(window: PaletteWindow, best: { title: string } | undefined): string {
-  if (isBrowser(window.app)) return best?.title.trim() ?? "";
+  const bestName = best?.title.trim() ?? "";
+  if (isBrowser(window.app)) return bestName;
   const base = appBase(window.app);
-  return base && base === base.toLowerCase() ? base.charAt(0).toUpperCase() + base.slice(1) : base;
+  if (/^[a-z][a-z0-9]*$/.test(base)) return base.charAt(0).toUpperCase() + base.slice(1);
+  if (/^[A-Z][a-z0-9]+(?:[A-Z][a-z0-9]+)*$/.test(base)) return base;
+  return bestName || base;
 }

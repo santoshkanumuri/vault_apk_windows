@@ -149,12 +149,12 @@ export function SearchPalette({ open, onClose, hideAfterCopy = false, fromWindow
       const forWindow = !scope && fromWindow ? itemsForWindow(entries, fromWindow) : [];
       const windowDocs = forWindow.flatMap((entry) => docs.find((doc) => doc.kind === "entry" && doc.id === entry.id) ?? []);
       const inWindow = new Set(windowDocs.map((doc) => doc.id));
-      const toResult = (doc: SearchDoc): Result => ({ kind: "doc", key: `${doc.kind}:${doc.id}`, type: docType(doc) ?? "passwords", score: 0, updatedAt: doc.updatedAt, marks: marksOf(doc), doc });
+      const toResult = (doc: SearchDoc): Result => ({ kind: "doc", key: `${doc.kind}:${doc.id}`, type: docType(doc) ?? "passwords", score: 0, updatedAt: doc.updatedAt, doc });
       const items = (recent.length ? recent : fallback).filter((doc) => !inWindow.has(doc.id)).map(toResult);
       const groups: Group[] = [];
       if (windowDocs.length && fromWindow) {
         const name = windowName(fromWindow, forWindow[0]);
-        groups.push({ key: "window", title: name ? paletteWindowText.forWindow(name) : paletteWindowText.forThisWindow, icon: AppWindow, items: windowDocs.map(toResult) });
+        groups.push({ key: "window", title: name ? paletteWindowText.forWindow(name) : paletteWindowText.forThisWindow, icon: AppWindow, items: windowDocs.map((doc) => ({ ...toResult(doc), marks: marksOf(doc) })) });
       }
       if (items.length) groups.push({ key: "recent", title: recent.length ? searchText.recentlyOpened : codeText.favoritesAndRecent, icon: Clock3, items });
       if (!scope) groups.push({ key: "goto", title: searchText.goTo, icon: ArrowRight, items: commands.slice(0, 7).map((command): Result => ({ kind: "command", key: `cmd:${command.id}`, type: "goto", score: 0, command })) });

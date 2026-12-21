@@ -40,4 +40,8 @@ test("the heading names the app, or for a browser the best login", () => {
   assert.equal(windowName({ title: "Discord", app: "Discord.exe" }, undefined), "Discord");
   assert.equal(windowName({ title: "Sign in · GitHub - Brave", app: "brave.exe" }, { title: "GitHub" }), "GitHub");
   assert.equal(windowName({ title: "New tab - Brave", app: "brave.exe" }, undefined), "");
+  // File names that don't read as a name take the best item's.
+  assert.equal(windowName({ title: "Chat | Microsoft Teams", app: "ms-teams.exe" }, { title: "Microsoft Teams" }), "Microsoft Teams");
+  assert.equal(windowName({ title: "Document1 - Word", app: "WINWORD.EXE" }, { title: "Microsoft 365" }), "Microsoft 365");
+  assert.equal(windowName({ title: "OneDrive", app: "OneDrive.exe" }, { title: "Microsoft" }), "OneDrive");
 });
