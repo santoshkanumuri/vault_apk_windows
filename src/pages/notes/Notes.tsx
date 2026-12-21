@@ -133,7 +133,7 @@ export function NoteDetailPage({ id }: { id: string }) {
 
   const remove = async () => {
     // Recently deleted keeps the note's text and folders, not its photos.
-    const photoCount = photoStore.photos?.length ?? 0;
+    const photoCount = (photoStore.photos ?? (await api.listEntryPhotos(note.id).catch(() => []))).length;
     const message = `${deleteMessage}${photoCount > 0 ? notePhotoText.notePhotosGone(photoCount) : ""}`;
     if (!(await confirm({ title: codeText.delete2(note.title), message, confirmLabel: strings.delete, danger: true }))) return;
     setBusy(true);
