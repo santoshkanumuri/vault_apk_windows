@@ -67,6 +67,21 @@ pub(crate) fn write(directory: &Path, record: &Record) -> io::Result<()> {
     result
 }
 
+/// When "Check my kit" last opened this vault with kit `kit_id` (its printed ID) on this PC, Unix ms; 0 when it
+/// never did, or the kit has changed since. A small file next to the record, local only and never synced; it
+/// holds the public kit ID and a time (Ways back in).
+const CHECKED_FILE: &str = "vault-recovery-checked.json";
+
+pub(crate) fn checked_at(directory: &Path, kit_id: &str) -> u64 {
+    let Ok(text) = fs::read_to_string(directory.join(CHECKED_FILE)) else { return 0 };
+    let Ok(value) = serde_json::from_str::<serde_json::Value>(&text) else { return 0 };
+    if value["kitId"].as_str() == Some(kit_id) { value["at"].as_u64().unwrap_or(0) } else { 0 }
+}
+
+pub(crate) fn mark_checked(directory: &Path, kit_id: &str, at: u64) -> io::Result<()> {
+    fs::write(directory.join(CHECKED_FILE), serde_json::json!({ "kitId": kit_id, "at": at }).to_string())
+}
+
 /// Deletes the record. No record is not an error.
 pub(crate) fn remove(directory: &Path) -> io::Result<()> {
     match fs::remove_file(directory.join(FILE_NAME)) {
@@ -239,6 +254,18 @@ mod tests {
         fs::write(directory.join(FILE_NAME), changed).unwrap();
         assert_eq!(check(&directory, &VAULT_KEY), Kit::None);
         assert!(take_removed_notice());
+        let _ = fs::remove_dir_all(directory);
+    }
+
+    #[test]
+    fn the_check_date_belongs_to_one_kit() {
+        let directory = directory("checked");
+        assert_eq!(checked_at(&directory, "ABCD-EFGH"), 0, "never checked");
+        mark_checked(&directory, "ABCD-EFGH", 1_790_000_000_000).unwrap();
+        assert_eq!(checked_at(&directory, "ABCD-EFGH"), 1_790_000_000_000);
+        assert_eq!(checked_at(&directory, "WXYZ-2345"), 0, "a new kit starts unchecked");
+        fs::write(directory.join(CHECKED_FILE), "not json").unwrap();
+        assert_eq!(checked_at(&directory, "ABCD-EFGH"), 0);
         let _ = fs::remove_dir_all(directory);
     }
 

@@ -24,7 +24,7 @@ import { MasterPasswordMeter, masterPasswordRefusal, useMasterPasswordVerdict } 
  */
 
 /** Whether Windows Hello works on this PC now; `null` while asking, and `false` when it's off. */
-function useHelloAvailable(helloEnabled: boolean, when = true): boolean | null {
+export function useHelloAvailable(helloEnabled: boolean, when = true): boolean | null {
   const [available, setAvailable] = useState<boolean | null>(null);
   useEffect(() => {
     if (!when) return;

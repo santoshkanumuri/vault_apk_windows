@@ -49,6 +49,8 @@ import { forgotPasswordText } from "../text/forgot-password";
 import { MasterPasswordMeter, masterPasswordRefusal, useChangePasswordRequest, useMasterPasswordVerdict } from "./MasterPasswordCheck";
 import { PasswordHealthSettingsRow } from "./PasswordHealth";
 import { SettingsHome } from "./SettingsHome";
+import { WaysBackIn } from "./WaysBackIn";
+import { rememberBackupFile } from "../app/backupFileDate";
 import { browserExtensionText } from "../text/browser-extension";
 import { settingsPagesText as t } from "../text/settings-pages";
 
@@ -68,6 +70,7 @@ export function SettingsPage({ section }: { section?: string }) {
 
   switch (target.page) {
     case null: return <SettingsHome />;
+    case "ways": return <WaysBackIn />;
     case "lock": return <LockSettings request={target.request} />;
     case "kit": return <Subpage><RecoveryKitRows request={target.request === "recovery-kit"} /></Subpage>;
     case "autofill": return <Subpage><BrowserSection><AutoTypeGroup /></BrowserSection></Subpage>;
@@ -165,6 +168,7 @@ function BackupRow() {
       const saved = await api.exportBackup(password, localDate());
       setPassword("");
       if (!saved) return;
+      rememberBackupFile();
       setDialog(false);
       toast.success(codeText.backupSavedAs(saved.fileName));
     } catch (failure) {

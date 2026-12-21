@@ -4,7 +4,8 @@ import { call, type AppSnapshot } from "./api";
 import type { BackupReview } from "./backupFile";
 
 /** This PC's kit: `unsupported` is a kit a newer Nuvori made, kept and not used. */
-export type KitStatus = { state: "none" | "on" | "unsupported"; kitId: string; createdAt: number };
+/** `checkedAt`: when Check the kit last opened this vault with this kit on this PC, or 0 (older backends: missing). */
+export type KitStatus = { state: "none" | "on" | "unsupported"; kitId: string; createdAt: number; checkedAt?: number };
 /** A new kit, shown once. `replaces` is the kit ID it replaces, or "". */
 export type NewKit = { key: string; kitId: string; createdAt: number; deviceName: string; replaces: string };
 export type CheckedKit = { kitId: string; createdAt: number };

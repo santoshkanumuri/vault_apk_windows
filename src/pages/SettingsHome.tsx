@@ -1,4 +1,4 @@
-import { ArchiveRestore, CircleHelp, Database, FileDown, FileUp, Fingerprint, Info, LifeBuoy, LockKeyhole, MonitorSmartphone, Palette, Puzzle, ShieldCheck, SlidersHorizontal } from "lucide-react";
+import { ArchiveRestore, CircleHelp, Database, FileDown, FileUp, Fingerprint, Info, LifeBuoy, LockKeyhole, LogIn, MonitorSmartphone, Palette, Puzzle, ShieldCheck, SlidersHorizontal } from "lucide-react";
 import { SettingsGroup, SettingsRow } from "../components/Display";
 import { StatusChip } from "../components/Status";
 import { useBrowserStatus, useBuildStatus, useCloudStatus, useLastSync, useSyncStatus } from "../app/hooks";
@@ -10,6 +10,7 @@ import type { SettingsPage } from "../lib/settingsSections";
 import { browserIndicator, syncIndicator } from "../lib/syncState";
 import { codeText } from "../strings";
 import { settingsPagesText as t } from "../text/settings-pages";
+import { waysBackInText as waysText } from "../text/ways-back-in";
 import { useKitStatus } from "./RecoveryKit";
 import { UpdateSettingsCard } from "./UpdateReminders";
 
@@ -45,6 +46,7 @@ export function SettingsHome() {
       {build && <UpdateSettingsCard storeBuild={build.storeBuild} />}
 
       <SettingsGroup title={t.groupSecurity} id="settings-group-security">
+        <SettingsRow icon={LogIn} title={waysText.title} description={waysText.row} onClick={() => open("ways")} />
         <SettingsRow icon={LockKeyhole} title={t.lockTitle} description={t.lockRow} onClick={() => open("lock")} />
         <SettingsRow icon={LifeBuoy} title={t.kitTitle} value={kit?.state === "on" ? t.on : kit?.state === "none" ? t.off : undefined} onClick={() => open("kit")} />
       </SettingsGroup>
