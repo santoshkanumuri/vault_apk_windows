@@ -8,7 +8,7 @@ import { useRouter } from "../../app/router";
 import { useVault } from "../../app/vault";
 import { type VaultGroup } from "../../lib/api";
 import { categories, foldersFor, sortItems, type SortMode } from "../../lib/entries";
-import { groupCode, relativeTime } from "../../lib/format";
+import { groupCode } from "../../lib/format";
 import { buildIndex } from "../../lib/search";
 import { iconHints } from "../../lib/siteIcons";
 import { codeText, strings } from "../../strings";
@@ -19,6 +19,8 @@ import { FolderDialog } from "../FolderDialog";
 import { AddButton, FolderPicker, LoginSourcePicker, SortPicker } from "../items/Toolbar";
 import { isAndroidAppLogin, matchesLoginSource, type LoginSource } from "../../lib/appLogins";
 import { PaneListbox, type ListApi } from "./PaneListbox";
+import { NotePreview, NoteProgress, noteAvatar, noteRowLabel, TagPicker, useNotebook } from "../notes/NoteRows";
+import { notebookText } from "../../text/notebook";
 import type { PaneController, PaneRow } from "./rowActions";
 import { useMostUsedLogins, useShowUseCounts, useUseCounts } from "../../app/mostUsed";
 import { mostUsedText } from "../../text/most-used";
@@ -128,27 +130,28 @@ export function EntriesColumn({ category, listKey, controller, apiRef }: ColumnP
   );
 }
 
-function firstLine(body: string): string {
-  return (body.split(/\r?\n/).find((line) => line.trim()) ?? "").slice(0, 140);
-}
-
 /** Notes: the same rows, filters and sorting as the notes page. */
 export function NotesColumn({ listKey, controller, apiRef }: ColumnProps) {
   const { notes, groups, loaded } = useVault();
   const { navigate } = useRouter();
   const [folderId, setFolderId] = useListState(listKey, "folder", "");
   const [sort, setSort] = useListState<SortMode>(listKey, "sort", "recent");
+  const [tag, setTag] = useListState(listKey, "tag", "");
   const [folderDialog, setFolderDialog] = useState<{ folder: VaultGroup | null } | null>(null);
   const folders = foldersFor(groups, "NOTE");
-  const rows = useMemo<PaneRow[]>(() => sortItems(notes.filter((note) => !folderId || note.groupIds?.includes(folderId)), sort).map((note) => ({
-    id: note.id, title: note.title || codeText.untitled, subtitle: `${relativeTime(note.updatedAt)} · ${firstLine(note.body)}`, note,
-    avatar: <Avatar title={note.title || strings.note} icon={FileText} />
-  })), [notes, folderId, sort]);
+  // The same notebook rows as the Notes page (notes/NoteRows.tsx): pinned first, previews, progress.
+  const notebook = useNotebook(notes, folderId, tag, sort);
+  const rows = useMemo<PaneRow[]>(() => notebook.rows.map((row) => ({
+    id: row.note.id, title: row.note.title || codeText.untitled, subtitle: "", note: row.note, caption: row.caption,
+    preview: <NotePreview note={row.note} />, trailing: <NoteProgress note={row.note} />, label: noteRowLabel(row),
+    avatar: noteAvatar(row.note)
+  })), [notebook.rows]);
   const add = () => void navigate({ page: "note-edit" }, { above: listKey });
 
   const toolbar = <>
     <SortPicker value={sort} onChange={setSort} withFavorites={false} />
     <FolderPicker folders={folders} value={folderId} onChange={setFolderId} allLabel={codeText.allFolders} onNew={() => setFolderDialog({ folder: null })} onEdit={() => setFolderDialog({ folder: folders.find((folder) => folder.id === folderId) ?? null })} />
+    <TagPicker tags={notebook.tags} value={notebook.tag} onChange={setTag} />
     <AddButton label={strings.addNote} onClick={add} />
   </>;
 
@@ -156,7 +159,7 @@ export function NotesColumn({ listKey, controller, apiRef }: ColumnProps) {
     <PaneColumn listKey={listKey} title={strings.notes} count={loaded && notes.length ? searchText.count(rows.length, notes.length) : undefined} toolbar={toolbar} editing={controller.editing}>
       {!loaded ? <div className="card card-padded center"><Spinner label={strings.loading} /></div>
         : notes.length === 0 ? <div className="card"><EmptyState icon={FileText} title={strings.noNotesYet} action={<Button variant="primary" icon={Plus} onClick={add}>{strings.addNote}</Button>} /></div>
-        : rows.length === 0 ? <div className="card"><EmptyState icon={SearchX} title={strings.noMatches} action={<Button onClick={() => setFolderId("")}>{strings.clearFilters}</Button>} /></div>
+        : rows.length === 0 ? <div className="card"><EmptyState icon={SearchX} title={notebook.tag && !folderId ? notebookText.noNotesWithTag : strings.noMatches} action={<Button onClick={() => { setFolderId(""); setTag(""); }}>{strings.clearFilters}</Button>} /></div>
         : <PaneListbox rows={rows} label={strings.notes} listKey={listKey} controller={controller} apiRef={apiRef} />}
       <FolderDialog open={folderDialog !== null} folder={folderDialog?.folder} onClose={() => setFolderDialog(null)} scope="NOTE" scopeLabel={strings.notes}
         onSaved={(folder) => { if (!folderDialog?.folder) setFolderId(folder.id); }} onDeleted={(id) => { if (folderId === id) setFolderId(""); }} />

@@ -785,6 +785,7 @@ fn migrate_inventory(
                     updated_at: note.updated_at,
                     group_ids: vec![],
                     rich: String::new(),
+                    ..Default::default()
                 })
             })
         })
@@ -1019,6 +1020,7 @@ fn inventory_items(inventory: &MigrationInventory) -> Vec<(String, Value, bool)>
                     updated_at: note.updated_at,
                     group_ids: vec![],
                     rich: String::new(),
+                    ..Default::default()
                 })
             });
             (note.id.clone(), json, true)

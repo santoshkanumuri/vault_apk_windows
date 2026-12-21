@@ -32,7 +32,7 @@ export function buildIndex(entries: VaultEntry[], notes: LocalNote[], groups: Va
   });
   for (const note of notes) {
     const preview = note.body.split(/\r?\n/).find((line) => line.trim()) ?? "";
-    docs.push({ kind: "note", id: note.id, title: note.title, subtitle: preview.slice(0, 120), favorite: false, updatedAt: note.updatedAt, note, fields: [field(note.title, 10), field(note.body, 2), folders(note.groupIds)].filter((f) => f.text) });
+    docs.push({ kind: "note", id: note.id, title: note.title, subtitle: preview.slice(0, 120), favorite: note.favorite ?? false, updatedAt: note.updatedAt, note, fields: [field(note.title, 10), field((note.tags ?? "").replace(/,/g, " "), 4), field(note.body, 2), folders(note.groupIds)].filter((f) => f.text) });
   }
   return docs;
 }

@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type FormEvent } from "react";
-import { CopyPlus, FileText, Folder, Pencil, Plus, SearchX, Trash2, X } from "lucide-react";
+import { CopyPlus, FileText, Folder, Pencil, Pin, PinOff, Plus, SearchX, Trash2, X } from "lucide-react";
 import { Button, IconButton } from "../../components/Button";
 import { Avatar, EmptyState } from "../../components/Display";
 import { CopyButton } from "../../components/DetailField";
@@ -7,12 +7,13 @@ import { TextField } from "../../components/Field";
 import { ListRow, useNewIds } from "../../components/ListRow";
 import { Spinner } from "../../components/Spinner";
 import { StatusBanner } from "../../components/Status";
+import { TagChips } from "../../components/TagChips";
 import { useConfirm } from "../../app/confirm";
 import { useRouteState, useRouter } from "../../app/router";
 import { useToast } from "../../app/toast";
 import { useVault } from "../../app/vault";
 import { api, type LocalNote, type VaultGroup } from "../../lib/api";
-import { foldersFor, sortItems, type SortMode } from "../../lib/entries";
+import { foldersFor, type SortMode } from "../../lib/entries";
 import { formatDateTime, relativeTime } from "../../lib/format";
 import { deleteMessage, restoreDeleted } from "../../lib/trash";
 import { FolderDialog } from "../FolderDialog";
@@ -20,6 +21,8 @@ import { FolderChecks, useSaveShortcut, useUnsavedGuard } from "../items/ItemEdi
 import { FormActions, FormSection, MoreDetails } from "../../components/FormParts";
 import { itemFormText } from "../../text/item-form";
 import { AddButton, FolderPicker, SortPicker } from "../items/Toolbar";
+import { NotePreview, NoteProgress, noteAvatar, noteRowLabel, TagPicker, useNotebook, type NotebookRow } from "./NoteRows";
+import { notebookText } from "../../text/notebook";
 import { TopbarTools } from "../../app/topbar";
 import { searchText } from "../../text/search";
 import { load, NoteTooLargeError, plainText, sameDocument, storageFields, type Loaded, type RichDocument } from "../../lib/richNote";
@@ -42,39 +45,47 @@ export function NotesListPage() {
   const router = useRouter();
   const [folderId, setFolderId] = useRouteState("folder", "");
   const [sort, setSort] = useRouteState<SortMode>("sort", "recent");
+  const [tag, setTag] = useRouteState("tag", "");
   const [folderDialog, setFolderDialog] = useState<{ folder: VaultGroup | null } | null>(null);
   const folders = foldersFor(groups, "NOTE");
-  const visible = useMemo(() => sortItems(notes.filter((note) => !folderId || note.groupIds?.includes(folderId)), sort), [notes, folderId, sort]);
-  const fresh = useNewIds(visible.map((note) => note.id));
+  const notebook = useNotebook(notes, folderId, tag, sort);
+  const visible = notebook.rows;
+  const fresh = useNewIds(visible.map((row) => row.note.id));
   const add = () => void router.navigate({ page: "note-edit" });
+  // Pinned notes are a group of their own: one card each, under the one heading style.
+  const groupsOfRows = visible.reduce<NotebookRow[][]>((all, row) => {
+    if (row.caption || all.length === 0) all.push([]);
+    all[all.length - 1].push(row);
+    return all;
+  }, []);
 
   return (
     <div className="page">
       <TopbarTools count={loaded && notes.length ? searchText.count(visible.length, notes.length) : undefined}>
         <SortPicker value={sort} onChange={setSort} withFavorites={false} />
         <FolderPicker folders={folders} value={folderId} onChange={setFolderId} allLabel={codeText.allFolders} onNew={() => setFolderDialog({ folder: null })} onEdit={() => setFolderDialog({ folder: folders.find((folder) => folder.id === folderId) ?? null })} />
+        <TagPicker tags={notebook.tags} value={notebook.tag} onChange={setTag} />
         <AddButton label={strings.addNote} onClick={add} />
       </TopbarTools>
       {!loaded ? <div className="card card-padded center"><Spinner label={strings.loading} /></div>
         : notes.length === 0 ? <div className="card"><EmptyState icon={FileText} title={strings.noNotesYet} action={<Button variant="primary" icon={Plus} onClick={add}>{strings.addNote}</Button>} /></div>
-        : visible.length === 0 ? <div className="card"><EmptyState icon={SearchX} title={strings.noMatches} action={<Button onClick={() => setFolderId("")}>{strings.clearFilters}</Button>} /></div>
-        : <>
-          <ul className="card list" aria-label={strings.notes}>
-            {visible.map((note) => (
-              <ListRow key={note.id} id={note.id} title={note.title || codeText.untitled} subtitle={`${relativeTime(note.updatedAt)} · ${firstLine(note.body)}`}
-                leading={<Avatar title={note.title || strings.note} icon={FileText} />} highlighted={router.highlight === note.id} entering={fresh.has(note.id)}
-                onOpen={() => void router.navigate({ page: "note", id: note.id })} openLabel={codeText.open2(note.title)} />
-            ))}
-          </ul>
-        </>}
+        : visible.length === 0 ? <div className="card"><EmptyState icon={SearchX} title={notebook.tag && !folderId ? notebookText.noNotesWithTag : strings.noMatches} action={<Button onClick={() => { setFolderId(""); setTag(""); }}>{strings.clearFilters}</Button>} /></div>
+        : groupsOfRows.map((rows) => (
+          <div className="notebook-group" key={rows[0].note.id}>
+            {rows[0].caption && <h2 className="group-caption">{rows[0].caption}</h2>}
+            <ul className="card list" aria-label={rows[0].caption ?? strings.notes}>
+              {rows.map((row) => (
+                <ListRow key={row.note.id} id={row.note.id} title={row.note.title || codeText.untitled} subtitle={<NotePreview note={row.note} />} twoLines
+                  leading={noteAvatar(row.note)} trailing={<NoteProgress note={row.note} />} highlighted={router.highlight === row.note.id} entering={fresh.has(row.note.id)}
+                  onOpen={() => void router.navigate({ page: "note", id: row.note.id })} openLabel={codeText.open2(noteRowLabel(row))} />
+              ))}
+            </ul>
+          </div>
+        ))}
       <FolderDialog open={folderDialog !== null} folder={folderDialog?.folder} onClose={() => setFolderDialog(null)} scope="NOTE" scopeLabel={strings.notes}
         onSaved={(folder) => { if (!folderDialog?.folder) setFolderId(folder.id); }} onDeleted={(id) => { if (folderId === id) setFolderId(""); }} />
     </div>
   );
-}
-
-function firstLine(body: string): string {
-  return (body.split(/\r?\n/).find((line) => line.trim()) ?? "").slice(0, 140);
 }
 
 export function NoteDetailPage({ id }: { id: string }) {
@@ -87,6 +98,20 @@ export function NoteDetailPage({ id }: { id: string }) {
   const shown = useMemo(() => (note ? loadNote(note) : null), [note]);
   if (!note || !shown) return <div className="page page-narrow">{loaded ? <div className="card"><EmptyState icon={X} title={strings.thisNoteIsnTHereAnymore} action={<Button onClick={() => void router.back()}>{strings.goBack}</Button>} /></div> : <Spinner label={strings.loading} />}</div>;
   const folderNames = groups.filter((group) => note.groupIds?.includes(group.id)).map((group) => group.name);
+
+  // Notes say "Pin" where other items say "favorite"; it's the entry's own `favorite`.
+  const togglePin = async () => {
+    setBusy(true);
+    try {
+      const saved = await api.saveNote({ id: note.id, title: note.title, body: note.body, groupIds: note.groupIds ?? [], favorite: !note.favorite });
+      upsertNote(saved);
+      toast.success(saved.favorite ? notebookText.pinnedDone : notebookText.unpinnedDone);
+    } catch (failure) {
+      toast.error(failure, notebookText.couldNotPin);
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const toggle = async (index: number) => {
     try {
@@ -146,12 +171,13 @@ export function NoteDetailPage({ id }: { id: string }) {
       <section className="detail-hero">
         <Avatar title={note.title} icon={FileText} size="lg" />
         <div className="detail-hero-text">
-          <h2>{note.title || codeText.untitled}</h2>
+          <h2>{note.title || codeText.untitled}{note.favorite && <Pin className="note-pin-mark" aria-label={notebookText.pinned} />}</h2>
           <p>{codeText.noteUpdated(relativeTime(note.updatedAt))}</p>
         </div>
         <div className="detail-hero-actions">
           <CopyButton value={note.body} label={strings.note} />
           <Button icon={Pencil} onClick={() => void router.navigate({ page: "note-edit", id: note.id })}>{strings.edit}</Button>
+          <IconButton label={note.favorite ? notebookText.unpin : notebookText.pin} icon={note.favorite ? PinOff : Pin} onClick={() => void togglePin()} disabled={busy} />
           <IconButton label={strings.duplicate} icon={CopyPlus} onClick={() => void duplicate()} disabled={busy} />
           <IconButton label={strings.delete} icon={Trash2} className="btn-danger-text" onClick={() => void remove()} disabled={busy} />
         </div>
@@ -159,6 +185,7 @@ export function NoteDetailPage({ id }: { id: string }) {
       <FormattingNotice source={shown.source} />
       <article className="card card-padded note-body"><RichNoteView document={shown.document} onToggleCheck={shown.source === "rich" || shown.source === "plain" ? (index) => void toggle(index) : undefined} /></article>
       {folderNames.length > 0 && <div className="tag-list">{folderNames.map((name) => <span className="tag" key={name}><Folder aria-hidden="true" />{name}</span>)}</div>}
+      <TagChips tags={note.tags} />
       <p className="detail-meta">{codeText.updatedCreated(formatDateTime(note.updatedAt), formatDateTime(note.createdAt))}</p>
     </div>
   );
@@ -169,14 +196,14 @@ export function NoteEditorPage({ id }: { id?: string }) {
   const router = useRouter();
   const toast = useToast();
   const existing = id ? notes.find((note) => note.id === id) : undefined;
-  const initial = useMemo(() => ({ title: existing?.title ?? "", groupIds: [...(existing?.groupIds ?? [])] }), [existing?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const initial = useMemo(() => ({ title: existing?.title ?? "", groupIds: [...(existing?.groupIds ?? [])], tags: existing?.tags ?? "" }), [existing?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const opened = useMemo(() => (existing ? loadNote(existing) : load("", "")), [existing?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const [draft, setDraft] = useState(initial);
   const [noteDoc, setNoteDoc] = useState<RichDocument>(opened.document);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [tried, setTried] = useState(false);
-  const [moreOpen, setMoreOpen] = useState(() => initial.groupIds.length > 0);
+  const [moreOpen, setMoreOpen] = useState(() => initial.groupIds.length > 0 || initial.tags.trim() !== "");
   const form = useRef<HTMLFormElement>(null);
   const dirty = JSON.stringify(draft) !== JSON.stringify(initial) || !sameDocument(noteDoc, opened.document);
   useUnsavedGuard(dirty && !busy);
@@ -203,7 +230,7 @@ export function NoteEditorPage({ id }: { id?: string }) {
     }
     setBusy(true); setError("");
     try {
-      const saved = await api.saveNote({ id: existing?.id, title: draft.title.trim(), body, groupIds: draft.groupIds, rich });
+      const saved = await api.saveNote({ id: existing?.id, title: draft.title.trim(), body, groupIds: draft.groupIds, rich, tags: draft.tags.trim() });
       upsertNote(saved);
       toast.success(codeText.noteSaved);
       router.setGuard(null);
@@ -228,11 +255,10 @@ export function NoteEditorPage({ id }: { id?: string }) {
           <RichNoteEditor label={strings.note} initial={opened.document} onChange={setNoteDoc} />
           {bodyProblem && <StatusBanner kind="error">{bodyProblem}</StatusBanner>}
         </FormSection>
-        {folders.length > 0 && (
-          <MoreDetails open={moreOpen} onOpen={setMoreOpen} hint={itemFormText.moreHint([itemFormText.folders])}>
-            <FolderChecks folders={folders} chosen={draft.groupIds} onChange={(groupIds) => setDraft((current) => ({ ...current, groupIds }))} />
-          </MoreDetails>
-        )}
+        <MoreDetails open={moreOpen} onOpen={setMoreOpen} hint={itemFormText.moreHint([itemFormText.tags, ...(folders.length > 0 ? [itemFormText.folders] : [])])}>
+          <TextField label={strings.tags} value={draft.tags} onValue={(tags) => setDraft((current) => ({ ...current, tags }))} placeholder={strings.workTravel} hint={strings.separateWithCommas} maxLength={2000} />
+          {folders.length > 0 && <FolderChecks folders={folders} chosen={draft.groupIds} onChange={(groupIds) => setDraft((current) => ({ ...current, groupIds }))} />}
+        </MoreDetails>
         <FormActions saveLabel={strings.saveNote} busy={busy} onCancel={() => void router.back()} />
       </form>
     </div>

@@ -66,7 +66,8 @@ export type VaultEntry = {
 
 export type EntryDraft = Omit<VaultEntry, "id" | "createdAt" | "updatedAt"> & { id?: string };
 /** `rich` is the note's formatting (lib/richNote.ts), "" for a plain note. */
-export type LocalNote = { id: string; title: string; body: string; createdAt: number; updatedAt: number; groupIds: string[]; rich?: string };
+/** A note. `favorite` is Pin, and `tags` its tags as written; both are the entry's existing fields. */
+export type LocalNote = { id: string; title: string; body: string; createdAt: number; updatedAt: number; groupIds: string[]; rich?: string; favorite?: boolean; tags?: string };
 
 /** What a KeePass file holds (preview), or what an import saved. No secrets. */
 export type KeepassSummary = {
@@ -549,8 +550,9 @@ export const api = {
 
   listNotes: () => call<LocalNote[]>("list_notes"),
   /** `rich` replaces the note's formatting ("" makes it plain); leaving it out keeps what the note had. */
-  saveNote: (note: { id?: string; title: string; body: string; groupIds: string[]; rich?: string }) =>
-    call<LocalNote>("save_note", { id: note.id ?? null, title: note.title, body: note.body, groupIds: note.groupIds, rich: note.rich ?? null }),
+  /** `favorite` (Pin) and `tags` left out keep what the note has. */
+  saveNote: (note: { id?: string; title: string; body: string; groupIds: string[]; rich?: string; favorite?: boolean; tags?: string }) =>
+    call<LocalNote>("save_note", { id: note.id ?? null, title: note.title, body: note.body, groupIds: note.groupIds, rich: note.rich ?? null, favorite: note.favorite ?? null, tags: note.tags ?? null }),
   deleteNote: (id: string) => call<void>("delete_note", { id }),
   /** A new item with the same details and folders, without the item's secrets (`item_copy.rs`). Not for authenticators. */
   duplicateEntry: (id: string) => call<VaultEntry>("duplicate_entry", { id }),

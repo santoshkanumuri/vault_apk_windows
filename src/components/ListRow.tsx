@@ -23,9 +23,11 @@ type ListRowProps = {
   entering?: boolean;
   openLabel?: string;
   chevron?: boolean;
+  /** The subtitle wraps to two lines (a note's preview) instead of one. */
+  twoLines?: boolean;
 };
 
-export function ListRow({ id, title, subtitle, leading, favorite, passkey, mostUsed, onOpen, actions, trailing, highlighted, entering, openLabel, chevron = true }: ListRowProps) {
+export function ListRow({ id, title, subtitle, leading, favorite, passkey, mostUsed, onOpen, actions, trailing, highlighted, entering, openLabel, chevron = true, twoLines = false }: ListRowProps) {
   return (
     <li className={cx("list-row", highlighted && "is-highlighted", entering && "is-entering")} data-row-id={id}>
       <button type="button" className="list-row-main" onClick={onOpen} aria-label={openLabel}>
@@ -37,7 +39,7 @@ export function ListRow({ id, title, subtitle, leading, favorite, passkey, mostU
             {passkey && <span className="passkey-mark" title={strings.aPasskeyForThisAccountIs}><Fingerprint aria-label={strings.passkeySaved} /></span>}
             {mostUsed && <MostUsedMark />}
           </span>
-          {subtitle && <span className="list-row-subtitle truncate">{subtitle}</span>}
+          {subtitle && <span className={cx("list-row-subtitle", twoLines ? "list-row-preview" : "truncate")}>{subtitle}</span>}
         </span>
       </button>
       {actions && <div className="list-row-actions">{actions}</div>}

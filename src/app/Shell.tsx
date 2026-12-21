@@ -103,6 +103,8 @@ export function Shell() {
   const [searchFromShortcut, setSearchFromShortcut] = useState(false);
   // Ctrl+K searches everything, Ctrl+F the page it's pressed on (pages/SearchPalette.tsx).
   const [searchScope, setSearchScope] = useState<SearchScope>("all");
+  // A tag chip opens the palette with the tag typed in.
+  const [searchQuery, setSearchQuery] = useState("");
   const key = routeKey(route);
   const entryCategory = useCallback((id: string) => {
     const entry = entries.find((item) => item.id === id);
@@ -111,8 +113,8 @@ export function Shell() {
   const section = sectionFor(route, entryCategory);
   const bottomSection = bottomNav.some((item) => item.id === section) ? section : "more";
 
-  const openSearch = useCallback((scope: SearchScope = "all") => { setSearchScope(scope); setSearchOpen(true); }, []);
-  const searchApi = useMemo<SearchApi>(() => ({ open: openSearch, scope: searchScope }), [openSearch, searchScope]);
+  const openSearch = useCallback((scope: SearchScope = "all", query = "") => { setSearchScope(scope); setSearchQuery(query); setSearchOpen(true); }, []);
+  const searchApi = useMemo<SearchApi>(() => ({ open: openSearch, scope: searchScope, query: searchQuery }), [openSearch, searchScope, searchQuery]);
 
   // The system-wide quick search shortcut. The app only tells us it was pressed recently (the
   // window is unlocked here, so the lock was never bypassed). Pressed again with the palette open,
@@ -130,6 +132,7 @@ export function Shell() {
       } else if (!document.querySelector("dialog[open]")) {
         setSearchFromShortcut(!hadFocus);
         setSearchScope("all");
+        setSearchQuery("");
         setSearchOpen(true);
       } else if (!hadFocus && searchOpenRef.current) setSearchFromShortcut(true);
     };

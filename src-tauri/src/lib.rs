@@ -3150,6 +3150,8 @@ fn save_note(
     body: String,
     group_ids: Option<Vec<String>>,
     rich: Option<String>,
+    favorite: Option<bool>,
+    tags: Option<String>,
     state: State<'_, ManagedState>,
 ) -> Result<LocalNote, String> {
     let mut app = state.lock().map_err(|_| "Vault state is unavailable")?;
@@ -3157,7 +3159,7 @@ fn save_note(
         .unlocked
         .as_mut()
         .ok_or("Unlock the vault first".to_owned())?
-        .save_rich_note(id.as_deref(), &title, &body, rich.as_deref(), group_ids)
+        .save_marked_note(id.as_deref(), &title, &body, rich.as_deref(), group_ids, vault::NoteMarks { favorite, tags })
         .map_err(public_vault_error)?;
     activity::log(Level::Success, Category::Items, activity::item_saved_message("NOTE", id.is_none()));
     Ok(note)

@@ -5,7 +5,7 @@ import { IconButton } from "../components/Button";
 import { useLock } from "../app/hooks";
 import { readRecent } from "../app/recent";
 import { useRouter, type Route } from "../app/router";
-import { useSearchScope } from "../app/search";
+import { useSearchQuery, useSearchScope } from "../app/search";
 import { showFromSearch } from "../app/searchTarget";
 import { useVault } from "../app/vault";
 import { api, type PasskeySummary, type SignIn } from "../lib/api";
@@ -68,6 +68,7 @@ export function SearchPalette({ open, onClose, hideAfterCopy = false }: { open: 
   const { entries, notes, groups: folders, passkeyIds } = useVault();
   const router = useRouter();
   const askedScope = useSearchScope();
+  const askedQuery = useSearchQuery();
   const lock = useLock();
   const actionsFor = useEntryActions();
   const toast = useToast();
@@ -89,7 +90,7 @@ export function SearchPalette({ open, onClose, hideAfterCopy = false }: { open: 
       setPage(here);
       setScoped(askedScope === "page" && here !== null);
       setShow("all");
-      setQuery("");
+      setQuery(askedQuery);
       setActive(0);
       setAnnouncement("");
       dialog.showModal();

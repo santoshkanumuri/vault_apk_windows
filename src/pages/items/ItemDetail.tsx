@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { CopyPlus, Ellipsis, Folder, History, ImagePlus, Pencil, Star, Trash2, X } from "lucide-react";
 import { Button, IconButton } from "../../components/Button";
+import { TagChips } from "../../components/TagChips";
 import { Avatar, CountdownRing, EmptyState } from "../../components/Display";
 import { CardFace } from "../../components/CardFace";
 import { CopyButton, DetailField } from "../../components/DetailField";
@@ -151,7 +152,7 @@ export function ItemDetailPage({ id }: { id: string }) {
           {entry.tags && (
             <div className="detail-field">
               <div className="detail-field-text"><span className="detail-label">{strings.tags}</span>
-                <span className="tag-list">{entry.tags.split(",").map((tag) => tag.trim()).filter(Boolean).map((tag) => <span className="tag" key={tag}>{tag}</span>)}</span>
+                <TagChips tags={entry.tags} />
               </div>
             </div>
           )}
