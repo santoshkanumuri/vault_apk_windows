@@ -15,6 +15,10 @@ applyTheme(readThemePreference());
 startAppearance();
 // The backend's auto-lock counts input in any Nuvori window as activity.
 startUserActivityReports();
+// Files dropped anywhere but a Photos section or a note's editor do nothing (the window never opens them).
+for (const type of ["dragover", "drop"] as const) {
+  window.addEventListener(type, (event) => { if (event.dataTransfer?.types.includes("Files")) event.preventDefault(); });
+}
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

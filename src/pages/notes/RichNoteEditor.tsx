@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ClipboardEvent as ReactClipboardEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent as ReactClipboardEvent, type DragEvent as ReactDragEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import {
   Baseline, Bold, CheckSquare, ChevronDown, Code, Columns2, Eraser, Heading, Highlighter, Indent, Italic, Link2, List, ListOrdered,
   Minus, Outdent, Quote, Redo2, Rows2, SquareCode, Strikethrough, Table, Trash2, Underline, Undo2, Unlink,
@@ -7,7 +7,9 @@ import { Button } from "../../components/Button";
 import { Dialog } from "../../components/Dialog";
 import { TextField } from "../../components/Field";
 import { cx } from "../../lib/format";
-import { linkFromInput, NOTE_COLORS, plainText, sameDocument, spansText, type Marks, type NoteColor, type RichDocument, type TextKind } from "../../lib/richNote";
+import { isPhotoId, linkFromInput, NOTE_COLORS, placedPhotoIds, plainText, sameDocument, spansText, withoutPhotos, type Marks, type NoteColor, type RichDocument, type TextKind } from "../../lib/richNote";
+import { firstImage, hasFiles } from "../../lib/photoEdit";
+import { notePhotoText } from "../../text/note-photos";
 import {
   activeMarks, backspaceAtLineStart, clearFormatting, collapsed, deleteAtLineEnd, deleteRange, editTable, indent, insertBlock, insertDocument,
   insertText, linkRangeAt, marksAt, newTable, ordered, setLineKind, setLink, slice, slots, splitLine, toggleChecked, toggleMark, updateMarks,
@@ -31,10 +33,29 @@ const TYPING_GROUP_MS = 1200;
 // clipboard gets plain text, and this remembers the formatted copy until something else is copied.
 let lastCopy: { plain: string; document: RichDocument } | null = null;
 
-type Props = { initial: RichDocument; onChange: (document: RichDocument) => void; label: string; autoFocus?: boolean; error?: string };
+type Props = {
+  initial: RichDocument; onChange: (document: RichDocument) => void; label: string; autoFocus?: boolean; error?: string;
+  /** Pictures of the note's photos (its own and the ones waiting to be saved), by id. */
+  photos?: ReadonlyMap<string, string>;
+  /** A pasted or dropped image: returns the id to place in the text, or null when it can't be added. */
+  onImage?: (file: File) => Promise<string | null>;
+};
+
+/**
+ * The editor draws a placed photo as a style rule keyed by its id, so the editor's markup stays a
+ * few bytes per photo (it is compared on every keystroke) and no picture ever comes from markup.
+ */
+function photoRules(photos: ReadonlyMap<string, string> | undefined): string {
+  let css = `.rn-editor{--rn-photo-missing:${JSON.stringify(notePhotoText.notHereYet)}}`;
+  for (const [id, url] of photos ?? []) {
+    if (!isPhotoId(id) || !/^data:image\/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(url)) continue;
+    css += `.rn-editor .rn-photo[data-photo="${id}"]{background-image:url("${url}");height:240px}.rn-editor .rn-photo[data-photo="${id}"]::after{content:none}`;
+  }
+  return css;
+}
 
 /** The rich note editor: a toolbar over an editable page that always reflects the note's document. */
-export function RichNoteEditor({ initial, onChange, label, autoFocus, error }: Props) {
+export function RichNoteEditor({ initial, onChange, label, autoFocus, error, photos, onImage }: Props) {
   const root = useRef<HTMLDivElement>(null);
   const doc = useRef(initial);
   const undo = useRef<Snapshot[]>([]);
@@ -174,7 +195,7 @@ export function RichNoteEditor({ initial, onChange, label, autoFocus, error }: P
   const readBack = () => {
     const editor = root.current;
     if (!editor || composing.current) return;
-    const next = fromNodes(editor as unknown as HtmlNode, { preserveSpace: true });
+    const next = fromNodes(editor as unknown as HtmlNode, { preserveSpace: true, photos: true });
     if (toHtml(next) !== editor.innerHTML) {
       const selection = readSelection();
       doc.current = next;
@@ -434,14 +455,26 @@ export function RichNoteEditor({ initial, onChange, label, autoFocus, error }: P
     if (cut) commit(deleteRange(doc.current, selection), selection);
   };
 
+  /** Places a pasted or dropped image after the line at [selection], once the page has taken it. */
+  const placeImage = async (file: File, selection: Selection) => {
+    const id = await onImage?.(file);
+    if (!id) return;
+    root.current?.focus();
+    commit(insertBlock(doc.current, selection, { type: "photo", id }), selection);
+  };
+
   const onPaste = (event: ReactClipboardEvent<HTMLDivElement>) => {
     event.preventDefault();
     const selection = readSelection();
     if (!selection) return;
     const text = event.clipboardData.getData("text/plain");
     const html = event.clipboardData.getData("text/html");
+    // A screenshot (an image with no text beside it) becomes a photo of the note, placed here.
+    const image = onImage && !text ? firstImage(event.clipboardData.files) : null;
+    if (image) { void placeImage(image, selection); return; }
     let pasted: RichDocument | null = null;
-    if (lastCopy && text === lastCopy.plain) pasted = lastCopy.document;
+    // A copy from another note never carries that note's photos here.
+    if (lastCopy && text === lastCopy.plain) pasted = withoutPhotos(lastCopy.document, placedPhotoIds(lastCopy.document).filter((id) => !photos?.has(id)));
     else if (html) {
       // DOMParser builds an inert document: nothing in it runs or loads.
       const parsed = new DOMParser().parseFromString(html, "text/html");
@@ -460,6 +493,19 @@ export function RichNoteEditor({ initial, onChange, label, autoFocus, error }: P
     root.current?.focus();
     commit(setLink(doc.current, dialog.selection, link, dialog.needsLabel ? label || link : undefined), dialog.selection);
   };
+
+  const onDrop = (event: ReactDragEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    if (!onImage || !hasFiles(event.dataTransfer.types)) return;
+    const file = firstImage(event.dataTransfer.files);
+    if (!file) { const other = event.dataTransfer.files[0]; if (other) void onImage(other); return; }
+    // Where the file was dropped, or else where the caret was.
+    const point = document.caretRangeFromPoint?.(event.clientX, event.clientY);
+    const at = point ? toPosition(point.startContainer, point.startOffset) : null;
+    const selection = at ? { start: at, end: at } : current();
+    if (selection) void placeImage(file, selection);
+  };
+  const rules = useMemo(() => photoRules(photos), [photos]);
 
   const marks = toolbar.marks;
   const tool = (props: { label: string; shortcut?: string; icon: typeof Bold; active?: boolean; onClick: () => void; disabled?: boolean }) => (
@@ -523,10 +569,11 @@ export function RichNoteEditor({ initial, onChange, label, autoFocus, error }: P
       <div ref={root} className="rn-doc rn-editor" contentEditable suppressContentEditableWarning role="textbox" aria-multiline="true"
         aria-labelledby={labelId} spellCheck autoCorrect="off" onInput={readBack} onKeyDown={onKeyDown} onMouseDown={onMouseDown}
         onCopy={(event) => onCopy(event, false)} onCut={(event) => onCopy(event, true)} onPaste={onPaste}
-        onDrop={(event) => event.preventDefault()} onDragStart={(event) => event.preventDefault()}
+        onDrop={onDrop} onDragOver={(event) => { if (onImage && hasFiles(event.dataTransfer.types)) event.preventDefault(); }} onDragStart={(event) => event.preventDefault()}
         onCompositionStart={() => { composing.current = true; }} onCompositionEnd={() => { composing.current = false; readBack(); }}
         onBlur={() => { savedSelection.current = readSelection() ?? savedSelection.current; }} />
       {error && <p className="field-error">{error}</p>}
+      <style>{rules}</style>
       <LinkDialog state={linkDialog} onClose={() => { setLinkDialog(null); root.current?.focus(); }} onSave={saveLink}
         onRemove={() => { const dialog = linkDialog; setLinkDialog(null); root.current?.focus(); if (dialog) commit(setLink(doc.current, dialog.selection, null), dialog.selection); }} />
     </div>

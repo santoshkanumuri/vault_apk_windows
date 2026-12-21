@@ -15,6 +15,25 @@ export const MAX_JSON_BYTES = 512 * 1024;
 export const MAX_STORED_BYTES = 900_000;
 export const MAX_LINK_CHARS = 2048;
 export const DIVIDER_TEXT = "———";
+/** The plain-text line of a photo placed in a note. */
+export const PHOTO_TEXT = "(photo)";
+
+const PHOTO_ID = /^[A-Za-z0-9-]{1,64}$/;
+/** A photo id a photo block may hold (photo ids are UUIDs). */
+export const isPhotoId = (id: unknown): id is string => typeof id === "string" && PHOTO_ID.test(id);
+
+/** The ids of the photos placed in the document, in order, each once. */
+export function placedPhotoIds(document: RichDocument): string[] {
+  const ids: string[] = [];
+  for (const block of document.blocks) if (block.type === "photo" && !ids.includes(block.id)) ids.push(block.id);
+  return ids;
+}
+
+/** The document without the photo blocks for [ids] (a deleted or unsaved photo). */
+export function withoutPhotos(document: RichDocument, ids: Iterable<string>): RichDocument {
+  const drop = new Set(ids);
+  return normalize({ blocks: document.blocks.filter((block) => block.type !== "photo" || !drop.has(block.id)) });
+}
 
 export const NOTE_COLORS = ["gray", "red", "orange", "yellow", "green", "teal", "blue", "purple", "pink"] as const;
 export type NoteColor = (typeof NOTE_COLORS)[number];
@@ -29,7 +48,9 @@ export const TEXT_KINDS: readonly TextKind[] = ["paragraph", "heading", "bullet"
 export type TextBlock = { type: "text"; kind: TextKind; spans: Span[]; level: number; indent: number; checked: boolean };
 export type DividerBlock = { type: "divider" };
 export type TableBlock = { type: "table"; header: boolean; rows: Span[][][] };
-export type Block = TextBlock | DividerBlock | TableBlock;
+/** One of the note's own photos, placed in the text (spec: nuvori-build/top15/spec/note-photo-block.md). */
+export type PhotoBlock = { type: "photo"; id: string };
+export type Block = TextBlock | DividerBlock | TableBlock | PhotoBlock;
 export type RichDocument = { blocks: Block[] };
 export type Source = "rich" | "plain" | "diverged" | "newer";
 export type Loaded = { document: RichDocument; source: Source };
@@ -122,6 +143,8 @@ export function plainText(document: RichDocument): string {
       }
     } else if (block.type === "divider") {
       reset(); lines.push(DIVIDER_TEXT);
+    } else if (block.type === "photo") {
+      reset(); lines.push(PHOTO_TEXT);
     } else {
       reset();
       for (const row of block.rows) lines.push(row.map((cell) => spansText(cell).replace(/\n/g, " ")).join(" | "));
@@ -228,6 +251,8 @@ export function normalize(document: RichDocument): RichDocument {
       }
     } else if (block.type === "divider") {
       blocks.push({ type: "divider" });
+    } else if (block.type === "photo") {
+      if (isPhotoId(block.id)) blocks.push({ type: "photo", id: block.id });
     } else {
       const rows = block.rows.filter((row) => row.length > 0);
       if (!rows.length) continue;
@@ -279,6 +304,7 @@ export function sameBlock(a: Block, b: Block): boolean {
   if (a.type !== b.type) return false;
   if (a.type === "text" && b.type === "text")
     return a.kind === b.kind && a.level === b.level && a.indent === b.indent && a.checked === b.checked && sameSpans(a.spans, b.spans);
+  if (a.type === "photo" && b.type === "photo") return a.id === b.id;
   if (a.type === "table" && b.type === "table")
     return a.header === b.header && a.rows.length === b.rows.length &&
       a.rows.every((row, r) => row.length === b.rows[r].length && row.every((cell, c) => sameSpans(cell, b.rows[r][c])));
@@ -320,6 +346,7 @@ export function encode(document: RichDocument): string {
 
 function blockJson(block: Block): string {
   if (block.type === "divider") return `{"type":"divider"}`;
+  if (block.type === "photo") return `{"type":"photo","id":${jsonString(block.id)}}`;
   if (block.type === "table") {
     const rows = block.rows.map((row) => `[${row.map((cell) => `{"spans":${spansJson(cell)}}`).join(",")}]`);
     return `{"type":"table","header":${block.header},"rows":[${rows.join(",")}]}`;
@@ -385,6 +412,11 @@ export function decode(json: string): Decoded | null {
     if (!isObject(element)) continue;
     const type = str(element, "type");
     if (type === "divider") { blocks.push({ type: "divider" }); continue; }
+    if (type === "photo") {
+      const id = element.id;
+      if (isPhotoId(id)) blocks.push({ type: "photo", id });
+      continue;
+    }
     if (type === "table") {
       const rows = element.rows;
       if (!Array.isArray(rows)) continue;

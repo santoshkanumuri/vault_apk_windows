@@ -22,11 +22,15 @@ import { itemFormText } from "../../text/item-form";
 import { AddButton, FolderPicker, SortPicker } from "../items/Toolbar";
 import { TopbarTools } from "../../app/topbar";
 import { searchText } from "../../text/search";
-import { load, NoteTooLargeError, plainText, sameDocument, storageFields, type Loaded, type RichDocument } from "../../lib/richNote";
+import { load, NoteTooLargeError, placedPhotoIds, plainText, sameDocument, storageFields, withoutPhotos, type Loaded, type RichDocument } from "../../lib/richNote";
 import { toggleChecked } from "../../lib/richNoteEdit";
 import { RichNoteEditor } from "./RichNoteEditor";
 import { RichNoteView } from "./RichNoteView";
 import { codeText, strings } from "../../strings";
+import { Photos, useEntryPhotos } from "../photos/Photos";
+import { notePhotoText } from "../../text/note-photos";
+import { addPlacedPhotos, placedStaged, useStagedPhotos } from "./notePhotos";
+import { firstImage, MAX_PHOTO_BYTES, MAX_PHOTOS } from "../../lib/photoEdit";
 
 const loadNote = (note: LocalNote): Loaded => load(note.body, note.rich ?? "");
 
@@ -85,6 +89,10 @@ export function NoteDetailPage({ id }: { id: string }) {
   const [busy, setBusy] = useState(false);
   const note = notes.find((item) => item.id === id);
   const shown = useMemo(() => (note ? loadNote(note) : null), [note]);
+  // The note's photos: drawn where they're placed in the text, the rest in the Photos section.
+  const photoStore = useEntryPhotos(id);
+  const [viewingPhoto, setViewingPhoto] = useState<string | null>(null);
+  const placed = useMemo(() => new Set(shown?.source === "rich" ? placedPhotoIds(shown.document) : []), [shown]);
   if (!note || !shown) return <div className="page page-narrow">{loaded ? <div className="card"><EmptyState icon={X} title={strings.thisNoteIsnTHereAnymore} action={<Button onClick={() => void router.back()}>{strings.goBack}</Button>} /></div> : <Spinner label={strings.loading} />}</div>;
   const folderNames = groups.filter((group) => note.groupIds?.includes(group.id)).map((group) => group.name);
 
@@ -112,8 +120,22 @@ export function NoteDetailPage({ id }: { id: string }) {
     }
   };
 
+  // A photo deleted here leaves the text too, so no device shows an empty place for it.
+  const photoDeleted = async (photoId: string) => {
+    if (!placed.has(photoId) || shown.source !== "rich") return;
+    try {
+      const [body, rich] = storageFields(withoutPhotos(shown.document, [photoId]));
+      upsertNote(await api.saveNote({ id: note.id, title: note.title, body, groupIds: note.groupIds ?? [], rich }));
+    } catch (failure) {
+      toast.error(failure, codeText.couldnTSaveTheNote);
+    }
+  };
+
   const remove = async () => {
-    if (!(await confirm({ title: codeText.delete2(note.title), message: deleteMessage, confirmLabel: strings.delete, danger: true }))) return;
+    // Recently deleted keeps the note's text and folders, not its photos.
+    const photoCount = photoStore.photos?.length ?? 0;
+    const message = `${deleteMessage}${photoCount > 0 ? notePhotoText.notePhotosGone(photoCount) : ""}`;
+    if (!(await confirm({ title: codeText.delete2(note.title), message, confirmLabel: strings.delete, danger: true }))) return;
     setBusy(true);
     const copy = { ...note };
     try {
@@ -157,7 +179,9 @@ export function NoteDetailPage({ id }: { id: string }) {
         </div>
       </section>
       <FormattingNotice source={shown.source} />
-      <article className="card card-padded note-body"><RichNoteView document={shown.document} onToggleCheck={shown.source === "rich" || shown.source === "plain" ? (index) => void toggle(index) : undefined} /></article>
+      <article className="card card-padded note-body"><RichNoteView document={shown.document} onToggleCheck={shown.source === "rich" || shown.source === "plain" ? (index) => void toggle(index) : undefined}
+        photoUrl={(photoId) => photoStore.photos?.find((photo) => photo.id === photoId)?.dataUrl} onOpenPhoto={setViewingPhoto} /></article>
+      <Photos entryId={note.id} store={photoStore} placed={placed} onDeleted={(photoId) => void photoDeleted(photoId)} viewing={viewingPhoto} onViewing={setViewingPhoto} />
       {folderNames.length > 0 && <div className="tag-list">{folderNames.map((name) => <span className="tag" key={name}><Folder aria-hidden="true" />{name}</span>)}</div>}
       <p className="detail-meta">{codeText.updatedCreated(formatDateTime(note.updatedAt), formatDateTime(note.createdAt))}</p>
     </div>
@@ -178,6 +202,21 @@ export function NoteEditorPage({ id }: { id?: string }) {
   const [tried, setTried] = useState(false);
   const [moreOpen, setMoreOpen] = useState(() => initial.groupIds.length > 0);
   const form = useRef<HTMLFormElement>(null);
+  // Photos: the note's own, and the ones pasted or dropped here, which are added when the note is saved.
+  const { photos: savedPhotos } = useEntryPhotos(existing?.id ?? null);
+  const { staged, stage, version: stagedVersion } = useStagedPhotos();
+  const photoUrls = useMemo(() => {
+    const urls = new Map<string, string>();
+    for (const photo of savedPhotos ?? []) urls.set(photo.id, photo.dataUrl);
+    for (const [photoId, photo] of staged) urls.set(photoId, photo.dataUrl);
+    return urls;
+  }, [savedPhotos, staged, stagedVersion]); // eslint-disable-line react-hooks/exhaustive-deps
+  const takeImage = async (file: File): Promise<string | null> => {
+    if (!firstImage([file])) { toast.warning(notePhotoText.notAnImage); return null; }
+    if (file.size > MAX_PHOTO_BYTES) { toast.warning(codeText.chooseAnImageUnder10Mb); return null; }
+    if ((savedPhotos?.length ?? 0) + placedStaged(noteDoc, staged).length >= MAX_PHOTOS) { toast.warning(notePhotoText.tooMany); return null; }
+    try { return await stage(file); } catch (failure) { toast.error(failure, codeText.couldnTAddThePhoto); return null; }
+  };
   const dirty = JSON.stringify(draft) !== JSON.stringify(initial) || !sameDocument(noteDoc, opened.document);
   useUnsavedGuard(dirty && !busy);
   useSaveShortcut(form);
@@ -203,9 +242,16 @@ export function NoteEditorPage({ id }: { id?: string }) {
     }
     setBusy(true); setError("");
     try {
-      const saved = await api.saveNote({ id: existing?.id, title: draft.title.trim(), body, groupIds: draft.groupIds, rich });
+      let saved = await api.saveNote({ id: existing?.id, title: draft.title.trim(), body, groupIds: draft.groupIds, rich });
+      // The note exists now: add the photos placed in it, under the ids its text already holds.
+      const { added, failed } = await addPlacedPhotos(saved.id, noteDoc, staged);
+      if (failed.length) {
+        const [fixedBody, fixedRich] = storageFields(withoutPhotos(noteDoc, failed));
+        saved = await api.saveNote({ id: saved.id, title: saved.title, body: fixedBody, groupIds: draft.groupIds, rich: fixedRich });
+      }
       upsertNote(saved);
-      toast.success(codeText.noteSaved);
+      if (failed.length) toast.warning(notePhotoText.photosNotAdded(failed.length));
+      else toast.success(added ? notePhotoText.photosAddedWithNote(added) : codeText.noteSaved);
       router.setGuard(null);
       if (existing) await router.back();
       else await router.navigate({ page: "note", id: saved.id }, { replace: true });
@@ -225,7 +271,8 @@ export function NoteEditorPage({ id }: { id?: string }) {
         <FormSection title={itemFormText.noteSection}>
           <TextField label={itemFormText.noteTitle} value={draft.title} onValue={(title) => setDraft((current) => ({ ...current, title }))} error={titleProblem} maxLength={500} autoFocus={!existing} required />
           <FormattingNotice source={opened.source} editing />
-          <RichNoteEditor label={strings.note} initial={opened.document} onChange={setNoteDoc} />
+          <RichNoteEditor label={strings.note} initial={opened.document} onChange={setNoteDoc} photos={photoUrls} onImage={takeImage} />
+          <p className="field-hint">{notePhotoText.editorHint}</p>
           {bodyProblem && <StatusBanner kind="error">{bodyProblem}</StatusBanner>}
         </FormSection>
         {folders.length > 0 && (
