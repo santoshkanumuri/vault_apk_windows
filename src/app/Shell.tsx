@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type SyntheticEvent } from "react";
 import { SearchContext, type SearchApi, type SearchScope } from "./search";
+import { HideCovers } from "./covers";
 import { Activity, ArchiveRestore, ArrowLeft, BookOpen, Clock3, CircleHelp, CreditCard, Ellipsis, FileText, Fingerprint, House, KeyRound, LockKeyhole, LogIn, MonitorSmartphone, Moon, Search, Settings, Sun, UserRound, type LucideIcon } from "lucide-react";
 import { IconButton } from "../components/Button";
 import { api, onQuickSearch } from "../lib/api";
@@ -308,7 +309,10 @@ export function Shell() {
       <MasterPasswordSwitchPrompt />
       <WeakMasterPasswordPrompt />
       <RecoveryKitNotice />
-      <SearchPalette open={searchOpen} hideAfterCopy={searchFromShortcut} onClose={() => { setSearchOpen(false); setSearchFromShortcut(false); }} />
+      {/* Opened over another app, quick search shows no covers: every item keeps its letter. */}
+      <HideCovers hidden={searchFromShortcut}>
+        <SearchPalette open={searchOpen} hideAfterCopy={searchFromShortcut} onClose={() => { setSearchOpen(false); setSearchFromShortcut(false); }} />
+      </HideCovers>
     </SearchContext.Provider>
   );
 }

@@ -1063,30 +1063,28 @@ impl UnlockedVault {
         if count >= 20 {
             return Err(VaultError::InvalidPhoto);
         }
-        let has_cover: bool = self.connection.query_row(
-            "SELECT EXISTS(SELECT 1 FROM local_entry_photos WHERE entry_id = ?1 AND is_cover = 1)",
-            [entry_id],
-            |row| row.get(0),
-        )?;
+        // A new photo is never the cover by itself, as on Android: the owner picks one with Set as
+        // cover, so a passport photo never turns up in a list (covers in lists) unless chosen.
+        let is_cover = false;
         let photo_id = Uuid::new_v4().to_string();
         let added_at = now_millis()?;
         if !self.is_enrolled()? {
             self.connection.execute(
                 "INSERT INTO local_entry_photos (id, entry_id, mime_type, data, is_cover, added_at)
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-                params![photo_id, entry_id, mime_type, data, !has_cover, added_at],
+                params![photo_id, entry_id, mime_type, data, is_cover, added_at],
             )?;
             return Ok(());
         }
         // In a sync group a photo travels like Android's: a signed change plus a shared blob.
         let (hash, size, epoch) = self.create_photo_blob(&photo_id, &data)?;
-        let payload = photo_payload(&photo_id, entry_id, !has_cover, added_at, &hash, size, epoch);
+        let payload = photo_payload(&photo_id, entry_id, is_cover, added_at, &hash, size, epoch);
         let (entry_id, mime_type) = (entry_id.to_owned(), mime_type.to_owned());
         self.write_change("photo", &photo_id.clone(), ChangeKind::Upsert, payload, move |transaction| {
             transaction.execute(
                 "INSERT INTO local_entry_photos (id, entry_id, mime_type, data, is_cover, added_at)
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-                params![photo_id, entry_id, mime_type, data, !has_cover, added_at],
+                params![photo_id, entry_id, mime_type, data, is_cover, added_at],
             )?;
             insert_manifest(transaction, &photo_id, &entry_id, &hash, size)?;
             Ok(())
@@ -3783,6 +3781,7 @@ fn initialize_notes(connection: &Connection) -> Result<(), VaultError> {
     crate::passkey_requests::initialize(connection)?;
     crate::site_icons::initialize(connection)?;
     crate::sign_ins::initialize(connection)?;
+    crate::cover_thumbs::initialize(connection)?;
     migrate_local_schema(connection)
 }
 
@@ -5585,7 +5584,7 @@ mod tests {
             .add_entry_photo(&entry_id, "image/png", &base64::engine::general_purpose::STANDARD.encode(b"\x89PNG\r\n\x1a\nnew"))
             .unwrap();
         let photos = vault.list_entry_photos(&entry_id).unwrap();
-        assert!(photos[0].is_cover && photos[0].added_at > 0, "first photo with metadata becomes the cover");
+        assert!(photos.iter().all(|photo| !photo.is_cover) && photos[1].added_at > 0, "a new photo is never the cover by itself");
         drop(vault);
         // Reopening at the current version is a no-op.
         let vault = store.unlock("correct horse battery staple").unwrap();
@@ -5997,9 +5996,9 @@ mod tests {
         };
         vault.add_entry_photo(&entry_id, "image/png", &png(b"one")).unwrap();
         vault.add_entry_photo(&entry_id, "image/png", &png(b"two")).unwrap();
-        // The first photo covers the item until another is chosen, and the cover is listed first.
+        // A new photo is never the cover by itself: the owner chooses one, and the cover is listed first.
         let photos = vault.list_entry_photos(&entry_id).unwrap();
-        assert_eq!((photos.len(), photos[0].is_cover, photos[1].is_cover), (2, true, false));
+        assert_eq!((photos.len(), photos[0].is_cover, photos[1].is_cover), (2, false, false));
         let (first, second) = (photos[0].id.clone(), photos[1].id.clone());
 
         vault.set_cover_photo(&second).unwrap();

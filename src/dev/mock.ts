@@ -449,8 +449,8 @@ export async function mockInvoke(command: string, args: Record<string, unknown> 
     case "list_entry_photos": return state.photos.get(String(args.entryId)) ?? [];
     case "add_entry_photo": {
       const list = state.photos.get(String(args.entryId)) ?? [];
-      list.push({ id: id(), mimeType: String(args.mimeType), dataUrl: `data:${args.mimeType};base64,${args.data}`,
-        isCover: !list.some((p) => p.isCover) });
+      // As the app: a new photo is never the cover by itself.
+      list.push({ id: id(), mimeType: String(args.mimeType), dataUrl: `data:${args.mimeType};base64,${args.data}`, isCover: false });
       state.photos.set(String(args.entryId), list); return null;
     }
     case "delete_entry_photo": for (const [key, list] of state.photos) state.photos.set(key, list.filter((p) => p.id !== args.photoId)); return null;
@@ -460,6 +460,17 @@ export async function mockInvoke(command: string, args: Record<string, unknown> 
         state.photos.set(key, list.map((p) => ({ ...p, isCover: p.id === args.photoId })));
       }
       return null;
+    // Covers in lists: the mock keeps no pictures, so the page makes them each time.
+    case "list_cover_thumbnails": {
+      requireUnlocked();
+      const coverTypes = new Set(state.notes.map((n) => n.id).concat(state.entries.filter((e) => e.type === "AUTOFILL" || e.type === "QUESTION").map((e) => e.id)));
+      return [...state.photos].flatMap(([entryId, list]) => coverTypes.has(entryId) ? list.filter((p) => p.isCover).map((p) => ({ entryId, photoId: p.id, thumb: null })) : []);
+    }
+    case "cover_photo_source": {
+      for (const list of state.photos.values()) { const found = list.find((p) => p.id === args.photoId && p.isCover); if (found) return { dataUrl: found.dataUrl, size: found.dataUrl.length }; }
+      return null;
+    }
+    case "save_cover_thumbnail": return false;
     case "list_notes": requireUnlocked(); return state.notes.map((n) => ({ ...n }));
     case "save_note": {
       const existing = state.notes.find((n) => n.id === args.id);

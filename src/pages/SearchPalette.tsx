@@ -12,6 +12,7 @@ import { api, type PasskeySummary, type SignIn } from "../lib/api";
 import { categories, categoryOrder, typeLabel, type Category } from "../lib/entries";
 import { helpTopics } from "../lib/help";
 import { iconHints } from "../lib/siteIcons";
+import { coverHint } from "../lib/covers";
 import { paletteCopyFor, paletteCopyTarget } from "../lib/paletteKeys";
 import { providerName } from "../lib/signIns";
 import { useToast } from "../app/toast";
@@ -322,7 +323,7 @@ export function SearchPalette({ open, onClose, hideAfterCopy = false }: { open: 
                   const rowActions = actions.get(result.key) ?? [];
                   return (
                     <div key={result.key} {...rowProps}>
-                      <Avatar title={doc.title || "?"} size="sm" icon={doc.kind === "note" ? FileText : undefined} {...(doc.kind === "entry" ? iconHints(doc.entry, entries) : {})} />
+                      <Avatar title={doc.title || "?"} size="sm" icon={doc.kind === "note" ? FileText : undefined} {...(doc.kind === "entry" ? { ...iconHints(doc.entry, entries), ...coverHint(doc.entry) } : { coverOf: doc.id })} />
                       <span className="palette-text">
                         <span className="palette-title"><span className="truncate"><Highlighted segments={highlight(doc.title || "Untitled", tokens)} /></span>
                           {doc.favorite && <Star className="fav-star" aria-label={strings.favorite} />}

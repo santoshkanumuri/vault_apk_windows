@@ -1,4 +1,7 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { Image as ImageIcon } from "lucide-react";
+import { setShowCovers, useShowCovers } from "../app/covers";
+import { coversText } from "../text/covers";
 import { Activity, Clipboard, CloudUpload, CornerDownLeft, DatabaseBackup, FileKey, FileUp, Fingerprint, Flame, Globe, Info, Keyboard, KeyRound, LogOut, Monitor, Moon, Package, Palette, PlugZap, Puzzle, RefreshCw, RotateCcw, ShieldCheck, Sun, Timer, Trash2 } from "lucide-react";
 import { KeepassImportDialog } from "./KeepassImport";
 import { PasswordImportDialog } from "./PasswordImport";
@@ -266,6 +269,7 @@ function AppearanceSettings() {
       </SettingsGroup>
       <SettingsGroup>
         <SiteIconsRows />
+        <CoversRow />
       </SettingsGroup>
     </Subpage>
   );
@@ -597,6 +601,12 @@ function SiteIconsRows() {
       {enabled && <ActionRow icon={Trash2} title={strings.removeSavedIcons} disabled={busy} onClick={() => void run(() => api.clearSiteIcons(), codeText.savedIconsRemoved)} />}
     </>
   );
+}
+
+/** "Cover photos in lists" (this PC only, app/covers.tsx). */
+function CoversRow() {
+  const show = useShowCovers();
+  return <ToggleRow icon={ImageIcon} title={coversText.showCovers} info={{ title: coversText.showCovers, text: coversText.showCoversInfo }} checked={show} onChange={setShowCovers} />;
 }
 
 function QuickSearchRow() {

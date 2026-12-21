@@ -11,6 +11,7 @@ import { categories, foldersFor, sortItems, type SortMode } from "../../lib/entr
 import { groupCode } from "../../lib/format";
 import { buildIndex } from "../../lib/search";
 import { iconHints } from "../../lib/siteIcons";
+import { coverHint } from "../../lib/covers";
 import { codeText, strings } from "../../strings";
 import { TopbarTools } from "../../app/topbar";
 import { searchText } from "../../text/search";
@@ -99,7 +100,7 @@ export function EntriesColumn({ category, listKey, controller, apiRef }: ColumnP
       return {
         id: entry.id, title: entry.title || codeText.untitled, subtitle: subtitles.get(entry.id) ?? "", favorite: entry.favorite,
         passkey: entry.type === "PASSWORD" && passkeyIds.has(entry.id), mostUsed: entry.type === "PASSWORD" && mostUsed.has(entry.id), entry,
-        avatar: <Avatar title={entry.title || info.label} {...iconHints(entry, entries)} />,
+        avatar: <Avatar title={entry.title || info.label} {...iconHints(entry, entries)} {...coverHint(entry)} />,
         trailing: uses ? <span className="use-count">{mostUsedText.uses(uses)}</span> : undefined,
       };
     });

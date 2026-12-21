@@ -35,9 +35,9 @@ export function useNotebook(notes: LocalNote[], folderId: string, tag: string, s
   return { rows, tags, tag: chosen };
 }
 
-/** A note's picture in lists. */
+/** A note's picture in lists: the cover the owner chose (app/covers.tsx), else the note glyph. */
 export function noteAvatar(note: LocalNote) {
-  return <Avatar title={note.title || strings.note} icon={FileText} />;
+  return <Avatar title={note.title || strings.note} icon={FileText} coverOf={note.id} />;
 }
 
 /** "2 days ago" and up to two lines of the note's text, for the row's second line. */

@@ -169,7 +169,7 @@ export function NoteDetailPage({ id }: { id: string }) {
   return (
     <div className="page page-narrow">
       <section className="detail-hero">
-        <Avatar title={note.title} icon={FileText} size="lg" />
+        <Avatar title={note.title} icon={FileText} size="lg" coverOf={note.id} />
         <div className="detail-hero-text">
           <h2>{note.title || codeText.untitled}{note.favorite && <Pin className="note-pin-mark" aria-label={notebookText.pinned} />}</h2>
           <p>{codeText.noteUpdated(relativeTime(note.updatedAt))}</p>
