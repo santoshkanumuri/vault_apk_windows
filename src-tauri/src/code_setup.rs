@@ -66,7 +66,14 @@ pub fn clipboard_bytes(found: Option<Clipboard>) -> Vec<u8> {
     match found {
         None => Vec::new(),
         Some(Clipboard::Link(text)) => std::iter::once(1u8).chain(text.as_bytes().iter().copied()).collect(),
-        Some(Clipboard::Picture(width, height, rgba)) => std::iter::once(2u8).chain(picture_bytes(width, height, &rgba)).collect(),
+        Some(Clipboard::Picture(width, height, rgba)) => {
+            let rgba = Zeroizing::new(rgba);
+            let mut out = Vec::with_capacity(9 + rgba.len());
+            out.push(2u8);
+            out.extend_from_slice(&picture_bytes(width, height, &[]));
+            out.extend_from_slice(&rgba);
+            out
+        }
     }
 }
 

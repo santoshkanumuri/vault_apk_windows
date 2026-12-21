@@ -3281,8 +3281,9 @@ fn require_unlocked(state: &ManagedState) -> Result<(), String> {
 #[tauri::command]
 fn code_setup_link(link: String, state: State<'_, ManagedState>) -> Result<Option<code_setup::SetupFields>, String> {
     require_unlocked(state.inner())?;
-    let mut link = zeroize::Zeroizing::new(link);
-    Ok(code_setup::parse_link(&std::mem::take(&mut *link)))
+    // The link holds the setup key: wiped once read.
+    let link = zeroize::Zeroizing::new(link);
+    Ok(code_setup::parse_link(&link))
 }
 
 /// Read QR on screen: every screen, captured now into memory and sent as pixels. Never saved.
@@ -3292,8 +3293,9 @@ async fn code_setup_screen(state: State<'_, ManagedState>) -> Result<tauri::ipc:
     let (width, height, pixels) = tauri::async_runtime::spawn_blocking(code_setup::platform::capture_screen)
         .await
         .map_err(|_| "The screen couldn't be read.".to_owned())??;
-    let mut pixels = zeroize::Zeroizing::new(pixels);
-    Ok(tauri::ipc::Response::new(code_setup::picture_bytes(width, height, &std::mem::take(&mut *pixels))))
+    // The screen may show the setup key (and anything else): this copy is wiped once sent.
+    let pixels = zeroize::Zeroizing::new(pixels);
+    Ok(tauri::ipc::Response::new(code_setup::picture_bytes(width, height, &pixels)))
 }
 
 /// Paste QR or link: the clipboard's setup link or picture, read once. Other text stays where it is.
