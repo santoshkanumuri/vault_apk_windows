@@ -27,8 +27,8 @@ import { codeText, driveBackupText, strings } from "../strings";
 import { CloudUpload, Star } from "lucide-react";
 import { useMostUsedLogins } from "../app/mostUsed";
 import { MostUsedMark } from "../components/MostUsedMark";
-import { passwordHealthCommand } from "./PasswordHealth";
 import { PaletteCode } from "./search/PaletteCode";
+import { passwordHealthCommand } from "./PasswordHealth";
 import "./SearchPalette.css";
 import "./p2-screens.css";
 
