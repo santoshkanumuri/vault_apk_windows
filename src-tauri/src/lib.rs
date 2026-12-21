@@ -4199,6 +4199,13 @@ fn take_quick_search_request(search: State<'_, quick_search::QuickSearch>) -> bo
     search.take_request()
 }
 
+/// The window in front when the shortcut was pressed (its title and app name), asked for once right
+/// after [`take_quick_search_request`] said yes, so the palette can show that app's logins first.
+#[tauri::command]
+fn take_quick_search_window(search: State<'_, quick_search::QuickSearch>) -> Option<auto_type::TargetInfo> {
+    search.take_window()
+}
+
 /// Hides the main window to the tray (the shortcut pressed again while the palette is open).
 #[tauri::command]
 fn hide_main_window(app: AppHandle) {
@@ -4543,6 +4550,7 @@ pub fn run() {
             clear_secret_clipboard,
             clipboard::set_browser_clipboard_seconds,
             take_quick_search_request,
+            take_quick_search_window,
             get_appearance,
             set_appearance,
             hide_main_window,

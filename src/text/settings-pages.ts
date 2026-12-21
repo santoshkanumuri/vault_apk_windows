@@ -119,7 +119,7 @@ export const settingsPagesText = {
   startAtSignInDisabledByUser: "Turned off in Windows Settings under Apps > Startup",
   startAtSignInEnabledByPolicy: "Your organization starts Nuvori when you sign in",
   quickSearchRow: "Search from any app",
-  quickSearchInfo: (shortcut: string) => `Press ${shortcut} in any app to open Nuvori's search. A locked vault asks for your password first.`,
+  quickSearchInfo: (shortcut: string) => `Press ${shortcut} in any app to open Nuvori's search, with that app's logins first. A locked vault asks for your password first. Nuvori reads the window's title when you press the shortcut and forgets it when search closes.`,
   useCountsRow: "On this PC only",
   useCountsInfo: "The Passwords list shows how often you used each login, on all your devices. With this off, the Most used flame and the order stay.",
   resetUseCountsRow: "On all your devices",

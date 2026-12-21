@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { Activity, ArrowRight, CircleHelp, Clock3, CornerDownLeft, FileText, Fingerprint, House, LockKeyhole, LogIn, MonitorSmartphone, Plus, Search, Settings, X, type LucideIcon } from "lucide-react";
+import { Activity, AppWindow, ArrowRight, CircleHelp, Clock3, CornerDownLeft, FileText, Fingerprint, House, LockKeyhole, LogIn, MonitorSmartphone, Plus, Search, Settings, X, type LucideIcon } from "lucide-react";
 import { Avatar, Highlighted, Kbd } from "../components/Display";
 import { IconButton } from "../components/Button";
 import { useLock } from "../app/hooks";
@@ -28,6 +28,8 @@ import { CloudUpload, Star } from "lucide-react";
 import { useMostUsedLogins } from "../app/mostUsed";
 import { MostUsedMark } from "../components/MostUsedMark";
 import { passwordHealthCommand } from "./PasswordHealth";
+import { itemsForWindow, windowName, type PaletteWindow } from "../lib/paletteWindow";
+import { paletteWindowText } from "../text/palette-window";
 import "./SearchPalette.css";
 import "./p2-screens.css";
 
@@ -60,8 +62,11 @@ const placeIcon = (place: Place): LucideIcon => place.type === "passkeys" ? Fing
  *
  * `hideAfterCopy`: the quick search shortcut opened the palette from another app, so a copy hides
  * the window again and that app gets the keyboard back (Shell.tsx).
+ *
+ * `fromWindow`: that app's window (title and app name) at the key press. With nothing typed, its
+ * logins and codes show first as "For Steam" (lib/paletteWindow.ts). Shell drops it on close.
  */
-export function SearchPalette({ open, onClose, hideAfterCopy = false }: { open: boolean; onClose: () => void; hideAfterCopy?: boolean }) {
+export function SearchPalette({ open, onClose, hideAfterCopy = false, fromWindow = null }: { open: boolean; onClose: () => void; hideAfterCopy?: boolean; fromWindow?: PaletteWindow | null }) {
   const ref = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
@@ -140,8 +145,17 @@ export function SearchPalette({ open, onClose, hideAfterCopy = false }: { open: 
       // Nothing typed: what was opened lately (in this page's groups when narrowed), and where to go.
       const recent = recentlyOpened(docs, readRecent()).filter((doc) => { const type = docType(doc); return type !== null && (!scope || scope.includes(type)); });
       const fallback = scope ? [] : [...docs].sort((a, b) => Number(b.favorite) - Number(a.favorite) || b.updatedAt - a.updatedAt).slice(0, 6);
-      const items = (recent.length ? recent : fallback).map((doc): Result => ({ kind: "doc", key: `${doc.kind}:${doc.id}`, type: docType(doc) ?? "passwords", score: 0, updatedAt: doc.updatedAt, doc }));
+      // "For Steam": the app the shortcut was pressed in, first. Its rows aren't repeated below.
+      const forWindow = !scope && fromWindow ? itemsForWindow(entries, fromWindow) : [];
+      const windowDocs = forWindow.flatMap((entry) => docs.find((doc) => doc.kind === "entry" && doc.id === entry.id) ?? []);
+      const inWindow = new Set(windowDocs.map((doc) => doc.id));
+      const toResult = (doc: SearchDoc): Result => ({ kind: "doc", key: `${doc.kind}:${doc.id}`, type: docType(doc) ?? "passwords", score: 0, updatedAt: doc.updatedAt, marks: marksOf(doc), doc });
+      const items = (recent.length ? recent : fallback).filter((doc) => !inWindow.has(doc.id)).map(toResult);
       const groups: Group[] = [];
+      if (windowDocs.length && fromWindow) {
+        const name = windowName(fromWindow, forWindow[0]);
+        groups.push({ key: "window", title: name ? paletteWindowText.forWindow(name) : paletteWindowText.forThisWindow, icon: AppWindow, items: windowDocs.map(toResult) });
+      }
       if (items.length) groups.push({ key: "recent", title: recent.length ? searchText.recentlyOpened : codeText.favoritesAndRecent, icon: Clock3, items });
       if (!scope) groups.push({ key: "goto", title: searchText.goTo, icon: ArrowRight, items: commands.slice(0, 7).map((command): Result => ({ kind: "command", key: `cmd:${command.id}`, type: "goto", score: 0, command })) });
       return { shownGroups: groups, chips: [], total: 0, chipOn: "all" as const };
@@ -164,7 +178,7 @@ export function SearchPalette({ open, onClose, hideAfterCopy = false }: { open: 
       shownGroups: arranged.groups.map((group): Group => ({ key: group.type, title: groupTitle(group.type), icon: groupIcon(group.type), total: group.total, items: group.type === "goto" ? group.items.slice(0, 5) : group.items })),
       chips: arranged.chips, total: arranged.total, chipOn: arranged.show,
     };
-  }, [docs, places, tokens, commands, page, scope, show, mostUsed, passkeyIds]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [docs, places, tokens, commands, page, scope, show, mostUsed, passkeyIds, fromWindow]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const flat = useMemo(() => shownGroups.flatMap((group) => group.items), [shownGroups]);
   // Only the rows on screen get their copy buttons.

@@ -3,6 +3,11 @@
 //! shows the normal unlock screen, and the palette opens after a normal unlock if that happens
 //! soon enough. The choice (on or off, and which key) is a device-only preference in
 //! `quick-search.json` next to the vault, because the shortcut must work before any window exists.
+//!
+//! At the key press it also notes the window in front, its title and app name, as auto-type does
+//! (auto_type.rs), so the palette can show that app's logins first. The note is kept in memory only,
+//! never saved or logged, handed to the main window once with the request and then forgotten
+//! here; the palette drops it when it closes.
 
 use std::{
     path::PathBuf,
@@ -16,6 +21,7 @@ use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut,
 
 use crate::{
     activity::{self, Category},
+    auto_type::{self, TargetInfo},
     desktop,
 };
 
@@ -149,6 +155,8 @@ struct Inner {
     registered: Option<Shortcut>,
     state: Registration,
     requested_at: Option<Instant>,
+    /// The window in front at the last key press, until the main window takes it.
+    window: Option<TargetInfo>,
 }
 
 pub struct QuickSearch {
@@ -162,7 +170,7 @@ impl QuickSearch {
         let (settings, moved) = std::fs::read_to_string(&file).map(|text| Settings::load(&text)).unwrap_or_default();
         let search = QuickSearch {
             file,
-            inner: Mutex::new(Inner { settings, registered: None, state: Registration::Off, requested_at: None }),
+            inner: Mutex::new(Inner { settings, registered: None, state: Registration::Off, requested_at: None, window: None }),
         };
         if moved {
             search.save(settings.to_json());
@@ -253,9 +261,12 @@ impl QuickSearch {
         Ok(self.status())
     }
 
-    fn mark_requested(&self) {
+    /// A key press or the tray's Quick search. `window` is the window in front at a key press, and
+    /// `None` from the tray, so an older note is never shown for a newer request.
+    fn mark_requested(&self, window: Option<TargetInfo>) {
         if let Ok(mut inner) = self.inner.lock() {
             inner.requested_at = Some(Instant::now());
+            inner.window = window;
         }
     }
 
@@ -265,21 +276,31 @@ impl QuickSearch {
         let Ok(mut inner) = self.inner.lock() else {
             return false;
         };
-        inner.requested_at.take().is_some_and(|at| request_is_fresh(at.elapsed()))
+        let fresh = inner.requested_at.take().is_some_and(|at| request_is_fresh(at.elapsed()));
+        if !fresh {
+            inner.window = None;
+        }
+        fresh
+    }
+
+    /// The window noted at the key press that [`take_request`](Self::take_request) just answered
+    /// yes for, once; nothing is kept here after this.
+    pub fn take_window(&self) -> Option<TargetInfo> {
+        self.inner.lock().ok()?.window.take()
     }
 }
 
 /// The tray menu's "Quick search", on the main thread: opens the search as the shortcut does,
 /// after the unlock screen when the vault is locked, whether or not the shortcut is on.
 pub fn open(app: &AppHandle) {
-    app.state::<QuickSearch>().mark_requested();
+    app.state::<QuickSearch>().mark_requested(None);
     desktop::show_main(app);
     let _ = app.emit_to(desktop::MAIN_WINDOW, EVENT, false);
 }
 
 /// The key press. Runs off the main thread, so window work goes to the main thread.
 fn pressed(app: &AppHandle) {
-    app.state::<QuickSearch>().mark_requested();
+    app.state::<QuickSearch>().mark_requested(auto_type::foreground_window());
     let app = app.clone();
     let _ = app.clone().run_on_main_thread(move || {
         let had_focus = app
@@ -380,8 +401,23 @@ mod tests {
     fn a_request_is_used_once() {
         let search = QuickSearch::new(std::env::temp_dir().join("nuvori-quick-search-test-none"));
         assert!(!search.take_request());
-        search.mark_requested();
+        search.mark_requested(None);
         assert!(search.take_request());
         assert!(!search.take_request());
+    }
+
+    #[test]
+    fn the_window_noted_at_a_key_press_is_handed_over_once() {
+        let search = QuickSearch::new(std::env::temp_dir().join("nuvori-quick-search-test-window"));
+        let steam = TargetInfo { title: "Steam Sign In".to_owned(), app: "steam.exe".to_owned() };
+        search.mark_requested(Some(steam.clone()));
+        assert!(search.take_request());
+        assert_eq!(search.take_window(), Some(steam.clone()));
+        assert_eq!(search.take_window(), None);
+        // The tray's Quick search notes no window, and replaces an older note.
+        search.mark_requested(Some(steam));
+        search.mark_requested(None);
+        assert!(search.take_request());
+        assert_eq!(search.take_window(), None);
     }
 }

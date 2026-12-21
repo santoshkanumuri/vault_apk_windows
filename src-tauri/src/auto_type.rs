@@ -306,6 +306,13 @@ impl AutoType {
     }
 }
 
+/// The window in front, as quick search notes it (its title and app name), or `None` when it is
+/// one of Nuvori's own. No handle leaves this module.
+pub fn foreground_window() -> Option<TargetInfo> {
+    let (_, process, info) = platform::foreground()?;
+    (process != std::process::id()).then_some(info)
+}
+
 /// The key press. Records the window in front, then shows Nuvori's picker.
 fn pressed(app: &AppHandle) {
     let Some((window, process, info)) = platform::foreground() else { return };
