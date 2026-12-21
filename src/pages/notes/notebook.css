@@ -14,6 +14,7 @@
 
 /* A pinned note's mark beside its title, and tags that open search. */
 .note-pin-mark { width: 16px; height: 16px; margin-left: 8px; color: var(--primary); vertical-align: -2px; }
+.note-pin-mark.is-small { width: 13px; height: 13px; margin-left: 0; flex: none; }
 .tag-button { border: 0; cursor: pointer; font: inherit; font-size: 12px; font-weight: 600; transition: background-color var(--t-fast) var(--ease); }
 .tag-button:hover { background: var(--hover); color: var(--text); }
 .tag-button:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
