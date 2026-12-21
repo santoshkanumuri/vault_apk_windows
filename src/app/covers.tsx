@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
-import { api } from "../lib/api";
+import { api, COVERS_CHANGED } from "../lib/api";
 import { squareCrop } from "../lib/covers";
 import { useVault } from "./vault";
 
@@ -57,7 +57,12 @@ export function CoversProvider({ children }: { children: ReactNode }) {
   const [covers, setCovers] = useState<ReadonlyMap<string, string>>(new Map());
   const [asked, setAsked] = useState(0);
   const refresh = useCallback(() => setAsked((count) => count + 1), []);
-  // Read again when items come or go, after a sync, or when asked (Set as cover).
+  // Set as cover or a deleted photo, on any page (lib/api.ts).
+  useEffect(() => {
+    window.addEventListener(COVERS_CHANGED, refresh);
+    return () => window.removeEventListener(COVERS_CHANGED, refresh);
+  }, [refresh]);
+  // Read again when items come or go, after a sync, or when a cover changes here.
   const itemsKey = `${entries.length}:${notes.length}:${snapshot.revision}`;
 
   useEffect(() => {
@@ -99,11 +104,6 @@ export function useCover(id: string | undefined): string | undefined {
   const { covers } = useContext(CoversContext);
   const shown = useContext(CoversShown);
   return id && shown ? covers.get(id) : undefined;
-}
-
-/** Read the covers again, after Set as cover. */
-export function useRefreshCovers(): () => void {
-  return useContext(CoversContext).refresh;
 }
 
 /** Where covers never show (the quick search over another app), its items keep their letters. */

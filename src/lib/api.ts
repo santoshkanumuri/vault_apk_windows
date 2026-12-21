@@ -449,6 +449,12 @@ export function onAppearanceChanged(handler: (appearance: Appearance) => void): 
   return () => { void pending.then((unlisten) => unlisten()).catch(() => {}); };
 }
 
+/** Lists read the covers again (app/covers.tsx) whenever a photo's cover mark may have changed here. */
+export const COVERS_CHANGED = "nuvori-covers-changed";
+function coversChanged(): void {
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(COVERS_CHANGED));
+}
+
 export const api = {
   snapshot: () => call<AppSnapshot>("app_snapshot"),
   /** `phonePassword`: first run's "I use Nuvori on my phone" sets the phone's existing master password,
@@ -547,9 +553,9 @@ export const api = {
   emptyTrash: () => call<void>("empty_trash"),
   listEntryPhotos: (entryId: string) => call<EntryPhoto[]>("list_entry_photos", { entryId }),
   addEntryPhoto: (entryId: string, mimeType: string, data: string) => call<void>("add_entry_photo", { entryId, mimeType, data }),
-  deleteEntryPhoto: (photoId: string) => call<void>("delete_entry_photo", { photoId }),
+  deleteEntryPhoto: (photoId: string) => call<void>("delete_entry_photo", { photoId }).then(coversChanged),
   /** Makes this photo the one lists and the item's page show first, on every paired device. */
-  setCoverPhoto: (photoId: string) => call<void>("set_cover_photo", { photoId }),
+  setCoverPhoto: (photoId: string) => call<void>("set_cover_photo", { photoId }).then(coversChanged),
   /** Covers in lists (src-tauri/src/cover_thumbs.rs): every cover that may show, with its small picture once made. */
   listCoverThumbnails: () => call<CoverThumb[]>("list_cover_thumbnails"),
   coverPhotoSource: (photoId: string) => call<CoverSource | null>("cover_photo_source", { photoId }),

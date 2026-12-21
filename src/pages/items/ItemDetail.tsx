@@ -20,7 +20,6 @@ import { birthDateLabel, categoryForType, profileFields, profileFrom, typeLabel 
 import { codeLabel, linkedCode } from "../../lib/linkedCode";
 import { iconHints } from "../../lib/siteIcons";
 import { coverHint } from "../../lib/covers";
-import { useRefreshCovers } from "../../app/covers";
 import { LoginWebsites } from "../../components/LinkedWebsites";
 import { formatDateTime, groupCardNumber, groupCode, hostFromUrl, maskCard, relativeTime } from "../../lib/format";
 import { totpAt } from "../../lib/totp";
@@ -305,8 +304,6 @@ function Photos({ entryId }: { entryId: string }) {
   const toast = useToast();
   const confirm = useConfirm();
   const [photos, setPhotos] = useState<EntryPhoto[] | null>(null);
-  // Lists show the cover (app/covers.tsx); they read it again when it changes here.
-  const refreshCovers = useRefreshCovers();
   const [busy, setBusy] = useState(false);
   const [viewing, setViewing] = useState<EntryPhoto | null>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -349,7 +346,6 @@ function Photos({ entryId }: { entryId: string }) {
     try {
       await api.setCoverPhoto(photo.id);
       setPhotos(await api.listEntryPhotos(entryId));
-      refreshCovers();
       toast.success(codeText.coverPhotoSet);
     } catch (failure) {
       toast.error(failure, codeText.couldnTSetTheCoverPhoto);
@@ -364,7 +360,6 @@ function Photos({ entryId }: { entryId: string }) {
     try {
       await api.deleteEntryPhoto(photo.id);
       setPhotos((current) => current?.filter((item) => item.id !== photo.id) ?? null);
-      if (photo.isCover) refreshCovers();
       setViewing(null);
       toast.success(codeText.photoDeleted);
     } catch (failure) {
