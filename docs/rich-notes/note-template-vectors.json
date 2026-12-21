@@ -1,5 +1,5 @@
 {
-  "templatesSha256": "5286460a24fcbbb4d93f5d5333e10ade3fbfb1fcc553ba43de6209fb730f37eb",
+  "templatesSha256": "6d232817a4258f6ee66e6df6824f10cb27fc7240fb1546ef5e7376081843b2d8",
   "expiryValues": [
     {
       "input": "2031-04-30",
@@ -99,6 +99,38 @@
     {
       "input": "  30   Apr   2031  ",
       "date": "2031-04-30"
+    },
+    {
+      "input": "30 Apr 2031",
+      "date": "2031-04-30"
+    },
+    {
+      "input": "२०३१-०४-३०"
+    },
+    {
+      "input": "2031/04/30"
+    },
+    {
+      "input": "12/25",
+      "month": "2025-12"
+    },
+    {
+      "input": "31.12.2031",
+      "date": "2031-12-31"
+    },
+    {
+      "input": "Sept. 30, 2031",
+      "date": "2031-09-30"
+    },
+    {
+      "input": "APRIL 2031",
+      "month": "2031-04"
+    },
+    {
+      "input": "30 Apr 31"
+    },
+    {
+      "input": "2031-4-30"
     }
   ],
   "expiryNotes": [
@@ -255,6 +287,38 @@
       "count": 11,
       "label": "28 Feb 2029",
       "text": "Expires in 11 months · 28 Feb 2029"
+    },
+    {
+      "today": "2026-01-31",
+      "date": "2026-04-30",
+      "kind": "months",
+      "count": 2,
+      "label": "30 Apr 2026",
+      "text": "Expires in 2 months · 30 Apr 2026"
+    },
+    {
+      "today": "2026-12-31",
+      "month": "2026-12",
+      "kind": "today",
+      "count": 0,
+      "label": "Dec 2026",
+      "text": "Expires today"
+    },
+    {
+      "today": "2027-03-01",
+      "date": "2027-04-30",
+      "kind": "months",
+      "count": 1,
+      "label": "30 Apr 2027",
+      "text": "Expires in 1 month · 30 Apr 2027"
+    },
+    {
+      "today": "2026-12-21",
+      "month": "2027-02",
+      "kind": "months",
+      "count": 2,
+      "label": "Feb 2027",
+      "text": "Expires in 2 months · Feb 2027"
     }
   ],
   "untick": [
