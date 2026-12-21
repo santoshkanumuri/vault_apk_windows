@@ -70,7 +70,7 @@ pub(crate) fn write(directory: &Path, record: &Record) -> io::Result<()> {
 /// When "Check my kit" last opened this vault with kit `kit_id` (its printed ID) on this PC, Unix ms; 0 when it
 /// never did, or the kit has changed since. A small file next to the record, local only and never synced; it
 /// holds the public kit ID and a time (Ways back in).
-const CHECKED_FILE: &str = "vault-recovery-checked.json";
+pub(crate) const CHECKED_FILE: &str = "vault-recovery-checked.json";
 
 pub(crate) fn checked_at(directory: &Path, kit_id: &str) -> u64 {
     let Ok(text) = fs::read_to_string(directory.join(CHECKED_FILE)) else { return 0 };
