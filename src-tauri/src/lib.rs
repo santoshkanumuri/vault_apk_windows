@@ -4033,6 +4033,13 @@ fn public_vault_error(error: VaultError) -> String {
 
 /// Sync page: how often phones check in on Wi-Fi in the background (`sync_schedule.rs`), and
 /// whether this PC may change it.
+/// WALL-1: the paired devices that must update before an item of `item_type` can be added (`item_types.rs`).
+#[tauri::command]
+fn devices_without_item_type(item_type: String, state: State<'_, ManagedState>) -> Result<Vec<String>, String> {
+    let app = state.lock().map_err(|_| "Vault state is unavailable")?;
+    app.unlocked.as_ref().ok_or("Unlock the vault first")?.devices_without_item_type(&item_type).map_err(public_vault_error)
+}
+
 #[tauri::command]
 fn vault_sync_schedule(state: State<'_, ManagedState>) -> Result<sync_schedule::View, String> {
     let app = state.lock().map_err(|_| "Vault state is unavailable")?;
@@ -4430,6 +4437,7 @@ pub fn run() {
             configure_sync,
             set_sync_schedule,
             vault_sync_schedule,
+            devices_without_item_type,
             set_vault_sync_schedule,
             sync_window_status,
             set_sync_on_open,

@@ -67,6 +67,7 @@ export function ItemEditorPage({ id, category }: { id?: string; category: Catego
   useSaveShortcut(form);
 
   if (existing?.type === "CARD") return <CardEditorPage id={id} />;
+  if (existing?.type === "PASS") return <OtherCardEditRedirect id={existing.id} />;
   if (id && !existing) {
     return <div className="page page-narrow"><StatusBanner kind="warning" title={strings.thisItemIsnTAvailable}>{strings.itMayHaveBeenDeletedOn}</StatusBanner></div>;
   }
@@ -242,8 +243,15 @@ function ProfileFields({ draft, set, say, isNew }: FieldsProps) {
   </>;
 }
 
+/** An other card is edited in the wallet, beside its face; this form doesn't know its fields. */
+function OtherCardEditRedirect({ id }: { id: string }) {
+  const router = useRouter();
+  useEffect(() => { void router.navigate({ page: "list", category: "cards", card: id }, { replace: true }); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
+  return null;
+}
+
 function categoryFromType(type: EntryDraft["type"]): Category {
-  return ({ PASSWORD: "logins", CARD: "cards", AUTHENTICATOR: "codes", QUESTION: "questions", AUTOFILL: "autofill" } as const)[type];
+  return ({ PASSWORD: "logins", CARD: "cards", AUTHENTICATOR: "codes", QUESTION: "questions", AUTOFILL: "autofill", PASS: "cards" } as const)[type];
 }
 
 function capitalize(value: string) { return value.charAt(0).toUpperCase() + value.slice(1); }

@@ -1,0 +1,115 @@
+{
+  "about": "Other cards (WALL-1): what each barcode format holds for a card's number, shared by Android (OtherCardRules.kt, zxing) and Windows (src/lib/otherCards.ts). text null: the number doesn't fit that format. modules: one row of a 1D barcode with no quiet zone, 1 for a bar, as zxing 3.5.3 draws it; Code 128 may pick other code sets and still read the same.",
+  "type": "PASS",
+  "feature": "wallet-passes-v1",
+  "fields": {
+    "primaryValue": "number",
+    "secondaryValue": "member name",
+    "tertiaryValue": "expiry (optional, MM/YY)",
+    "fourthValue": "barcode format token, or empty for none",
+    "network": "issuer"
+  },
+  "cases": [
+    {
+      "format": "CODE_128",
+      "number": "123456789012",
+      "text": "123456789012",
+      "modules": "11010011100101100111001000101100011100010110110000101001101111011010110011100111010110001100011101011"
+    },
+    {
+      "format": "CODE_128",
+      "number": "LIB-00042",
+      "text": "LIB-00042",
+      "modules": "110100100001000110111011000100010100010110001001101110010011101100101110111101101100110010110111000111010001101100011101011"
+    },
+    {
+      "format": "CODE_128",
+      "number": "A1",
+      "text": "A1",
+      "modules": "110100100001010001100010011100110100001001101100011101011"
+    },
+    {
+      "format": "CODE_128",
+      "number": "00012345AB",
+      "text": "00012345AB",
+      "modules": "1101001110011011001100110011011001110110111010111011000101111011101010001100010001011000111000101101100011101011"
+    },
+    {
+      "format": "CODE_128",
+      "number": "über",
+      "text": null
+    },
+    {
+      "format": "CODE_39",
+      "number": "AB12-34",
+      "text": "AB12-34",
+      "modules": "10010110110101101010010110101101001011011010010101101011001010110100101011011011011001010101010011010110100101101101"
+    },
+    {
+      "format": "CODE_39",
+      "number": "ab12",
+      "text": "AB12",
+      "modules": "10010110110101101010010110101101001011011010010101101011001010110100101101101"
+    },
+    {
+      "format": "CODE_39",
+      "number": "A_B",
+      "text": null
+    },
+    {
+      "format": "CODABAR",
+      "number": "40050012345",
+      "text": "40050012345",
+      "modules": "10110010010101101001010101001101010100110110101001010101001101010100110101011001010100101101100101010101101001011010100101011001001"
+    },
+    {
+      "format": "CODABAR",
+      "number": "A123",
+      "text": null
+    },
+    {
+      "format": "EAN_13",
+      "number": "590123412345",
+      "text": "5901234123457",
+      "modules": "10100010110100111011001100100110111101001110101010110011011011001000010101110010011101000100101"
+    },
+    {
+      "format": "EAN_13",
+      "number": "5901234123457",
+      "text": "5901234123457",
+      "modules": "10100010110100111011001100100110111101001110101010110011011011001000010101110010011101000100101"
+    },
+    {
+      "format": "EAN_13",
+      "number": "5901234123458",
+      "text": null
+    },
+    {
+      "format": "EAN_13",
+      "number": "59012",
+      "text": null
+    },
+    {
+      "format": "UPC_A",
+      "number": "03600029145",
+      "text": "036000291452",
+      "modules": "10100011010111101010111100011010001101000110101010110110011101001100110101110010011101101100101"
+    },
+    {
+      "format": "UPC_A",
+      "number": "036000291452",
+      "text": "036000291452",
+      "modules": "10100011010111101010111100011010001101000110101010110110011101001100110101110010011101101100101"
+    },
+    {
+      "format": "UPC_A",
+      "number": "036000291453",
+      "text": null
+    },
+    {
+      "format": "QR_CODE",
+      "number": "MEMBER 0042",
+      "text": "MEMBER 0042"
+    }
+  ]
+}

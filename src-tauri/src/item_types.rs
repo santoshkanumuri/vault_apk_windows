@@ -18,8 +18,11 @@ pub const UNKNOWN_TYPES_FEATURE: &str = "unknown-types-v1";
 /// The types every Nuvori version reads.
 pub const BASE: [&str; 6] = ["CARD", "QUESTION", "PASSWORD", "NOTE", "AUTHENTICATOR", "AUTOFILL"];
 
+/// Other cards (WALL-1): library, gym, loyalty and transit cards with a barcode (`src/lib/otherCards.ts`).
+pub const WALLET_PASSES_FEATURE: &str = "wallet-passes-v1";
+
 /// Newer item types this build reads, each with the sync feature a device announces when it reads it.
-pub const FEATURES: [(&str, &str); 0] = [];
+pub const FEATURES: [(&str, &str); 1] = [("PASS", WALLET_PASSES_FEATURE)];
 
 /// A type this build reads and shows.
 pub fn is_known(item_type: &str) -> bool {
@@ -75,8 +78,6 @@ pub fn devices_without<'a>(item_type: &str, others: &[(&'a str, Option<Vec<Strin
 
 /// "Do all my devices support `item_type`": the IDs of the other active devices of this vault's sync group
 /// that don't (empty when they all do, or when this PC isn't in a group).
-// Read by the add flow of a newer item type, which ships after this groundwork.
-#[allow(dead_code)]
 pub(crate) fn devices_without_in_vault(db: &Connection, membership: &VerifiedMembership, local_device: &str,
     item_type: &str) -> Vec<String> {
     let others: Vec<(&str, Option<Vec<String>>)> = membership
@@ -98,6 +99,7 @@ mod tests {
             assert!(is_known(known) && !is_set_aside(known));
         }
         assert!(is_set_aside("FUTURE") && is_set_aside("LOYALTY_CARD2"));
+        assert!(is_known("PASS"), "other cards are read here");
         for invalid in ["", "pass", "Pass", "9PASS", "PASS-CARD", " PASS", &"A".repeat(33)] {
             assert!(!is_set_aside(invalid) && !is_accepted(invalid), "{invalid}");
         }
@@ -111,6 +113,9 @@ mod tests {
         assert!(devices_without("PASSWORD", &others).is_empty(), "every device reads the base types");
         assert_eq!(devices_without("FUTURE", &others), vec!["phone", "tablet"], "a type with no feature is read nowhere else");
         assert!(devices_without("FUTURE", &[]).is_empty(), "alone, nothing to wait for");
+        let phone = vec![("phone", Some(vec![WALLET_PASSES_FEATURE.to_owned()])), ("tablet", Some(vec!["unknown-types-v1".to_owned()]))];
+        assert_eq!(devices_without("PASS", &phone), vec!["tablet"], "a device without the update keeps adding closed");
+        assert!(devices_without("PASS", &phone[..1]).is_empty());
     }
 
     #[test]

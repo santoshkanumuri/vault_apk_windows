@@ -203,7 +203,7 @@ export function SearchPalette({ open, onClose, hideAfterCopy = false }: { open: 
     if (result.kind === "place") { openPlace(result.place); return; }
     const { doc } = result;
     if (doc.kind === "note") go({ page: "note", id: doc.id });
-    else if (doc.entry.type === "CARD") go({ page: "list", category: "cards", card: doc.id });
+    else if (doc.entry.type === "CARD" || doc.entry.type === "PASS") go({ page: "list", category: "cards", card: doc.id });
     else go({ page: "item", id: doc.id });
   };
 

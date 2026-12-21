@@ -2,6 +2,7 @@ import { CircleHelp, Clock3, CreditCard, KeyRound, UserRound, type LucideIcon } 
 import type { EntryDraft, EntryType, VaultEntry, VaultGroup } from "./api";
 import { cardLast4, hostFromUrl, maskCard } from "./format";
 import { codeText, strings } from "../strings.ts";
+import { lastFour as otherLastFour } from "./otherCards.ts";
 
 export type Category = "logins" | "cards" | "codes" | "questions" | "autofill";
 
@@ -24,7 +25,8 @@ export const categories: Record<Category, CategoryInfo> = {
 export const categoryOrder: Category[] = ["cards", "logins", "codes", "questions", "autofill"];
 
 export function categoryForType(type: EntryType): Category {
-  return ({ PASSWORD: "logins", CARD: "cards", AUTHENTICATOR: "codes", QUESTION: "questions", AUTOFILL: "autofill" } as const)[type];
+  // Other cards live in the Cards wallet.
+  return ({ PASSWORD: "logins", CARD: "cards", AUTHENTICATOR: "codes", QUESTION: "questions", AUTOFILL: "autofill", PASS: "cards" } as const)[type];
 }
 
 /** A contact profile. `birthDate` is "YYYY-MM-DD" or empty; keys this version doesn't know are kept as they are. */
@@ -63,11 +65,13 @@ export function entrySubtitle(entry: VaultEntry): string {
     case "AUTHENTICATOR": return entry.primaryValue || "Authenticator";
     case "QUESTION": return entry.primaryValue || codeText.securityQuestion;
     case "AUTOFILL": { const p = profileFrom(entry.primaryValue); return [p.name, p.email].filter(Boolean).join(" · ") || codeText.contactProfile; }
+    // Never the whole number: the issuer and the last four.
+    case "PASS": { const last = otherLastFour(entry.primaryValue); return [entry.network, last && `ending ${last}`].filter(Boolean).join(" · ") || "Other card"; }
   }
 }
 
 export function typeLabel(type: EntryType): string {
-  return ({ PASSWORD: "Password", CARD: "Card", AUTHENTICATOR: "Code", QUESTION: "Question", AUTOFILL: "Autofill" } as const)[type];
+  return ({ PASSWORD: "Password", CARD: "Card", AUTHENTICATOR: "Code", QUESTION: "Question", AUTOFILL: "Autofill", PASS: "Other card" } as const)[type];
 }
 
 export function foldersFor(groups: VaultGroup[], type: EntryType | "NOTE"): VaultGroup[] {

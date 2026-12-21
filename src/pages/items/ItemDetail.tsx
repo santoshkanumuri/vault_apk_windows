@@ -30,6 +30,8 @@ import { codeText, strings } from "../../strings";
 import { StatusBanner } from "../../components/Status";
 import { cardExpiryKind } from "../../lib/cardExpiry";
 import { p2EntryText } from "../../text/p2-entry";
+import { otherCardsText } from "../../text/other-cards";
+import { barcodeLabel, groupedNumber } from "../../lib/otherCards";
 import "./p2-entry.css";
 
 export function ItemDetailPage({ id }: { id: string }) {
@@ -134,7 +136,8 @@ export function ItemDetailPage({ id }: { id: string }) {
         </div>
         <div className="detail-hero-actions">
           <IconButton label={entry.favorite ? codeText.removeFromFavorites : codeText.addToFavorites} icon={Star} className={entry.favorite ? "is-favorite" : undefined} aria-pressed={entry.favorite} onClick={() => void toggleFavorite()} disabled={busy} />
-          <Button icon={Pencil} onClick={() => void router.navigate({ page: "edit", id: entry.id, category })}>{strings.edit}</Button>
+          {/* An other card is edited in the wallet, beside its face. */}
+          <Button icon={Pencil} onClick={() => void router.navigate(entry.type === "PASS" ? { page: "list", category: "cards", card: entry.id } : { page: "edit", id: entry.id, category })}>{strings.edit}</Button>
           <Menu label={p2EntryText.moreActions} items={moreItems}
             trigger={(props) => <IconButton {...props} ref={(element) => { props.ref(element); moreButton.current = element; }}
               label={p2EntryText.moreActions} icon={Ellipsis} disabled={busy} />} />
@@ -275,6 +278,12 @@ function EntryFields({ entry, entries }: { entry: VaultEntry; entries: VaultEntr
       const filled = profileFields.filter(([key]) => profile[key].trim());
       return filled.length ? <>{filled.map(([key, label]) => <DetailField key={key} label={label} value={key === "birthDate" ? birthDateLabel(profile[key]) : profile[key]} />)}</> : <DetailField label={strings.details} value="" copy={false} />;
     }
+    case "PASS": return <>
+      <DetailField label={otherCardsText.number} value={entry.primaryValue.trim()} mono display={groupedNumber(entry.primaryValue)} />
+      <DetailField label={otherCardsText.member} value={entry.secondaryValue} />
+      <DetailField label={otherCardsText.issuer} value={entry.network} copy={false} />
+      <DetailField label={otherCardsText.barcode} value={barcodeLabel(entry.fourthValue) ?? otherCardsText.numberOnlyFormat} copy={false} />
+    </>;
   }
 }
 

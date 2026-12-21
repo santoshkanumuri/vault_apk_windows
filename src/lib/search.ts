@@ -27,6 +27,8 @@ export function buildIndex(entries: VaultEntry[], notes: LocalNote[], groups: Va
       case "AUTHENTICATOR": fields.push(field(entry.primaryValue, 5)); break;
       case "QUESTION": fields.push(field(entry.primaryValue, 4)); break;
       case "AUTOFILL": { const p = profileFrom(entry.primaryValue); fields.push(field(p.name, 5), field(p.email, 5), field(p.phone, 3), field(p.city, 2)); break; }
+      // Other cards: the name (above) and the issuer, never the number.
+      case "PASS": fields.push(field(entry.network, 4)); break;
     }
     return { kind: "entry", id: entry.id, title: entry.title, subtitle: entrySubtitle(entry), favorite: entry.favorite, updatedAt: entry.updatedAt, entry, fields: fields.filter((f) => f.text) };
   });
