@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { decode, encode, load, mentionText, normalize, plainText, sanitizeText, span, storageFields, textBlock } from "./richNote.ts";
 import { fromNodes, toHtml } from "./richNoteHtml.ts";
-import { clearFormatting, deleteRange, insertMention, insertText, marksAt, splitLine, toggleMark } from "./richNoteEdit.ts";
+import { clearFormatting, deleteRange, insertMention, insertText, marksAt, slice, splitLine, toggleMark } from "./richNoteEdit.ts";
 import { mentionIndex, mentionIndexOf, mentionedIds, withCurrentNames } from "./noteMentions.ts";
 import { parse } from "./richNoteHtml.test.mjs";
 
@@ -183,4 +183,10 @@ test("the editor chips' style rules take only checked values", async () => {
   assert.ok(css.includes(`url("data:image/png;base64,iVBORw0KGgo=")`));
   assert.ok(css.includes("data:image/svg+xml,"));
   for (const left of ["gone-0000", "bad id", "d0000000", "e0000000", "f0000000", "example.com", "script"]) assert.equal(css.includes(left), false, left);
+});
+
+test("copying part of a mention copies all of it", () => {
+  const document = doc(p(span("Use "), mention(), span(" now")));
+  const part = slice(document, sel(at(0, 2), at(0, 9)));
+  assert.deepEqual(texts(part), [["e ", ""], ["Airline login", A]]);
 });

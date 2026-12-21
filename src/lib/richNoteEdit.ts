@@ -247,19 +247,24 @@ export function insertText(document: RichDocument, at: Position, text: string, m
   return { document: next, selection: caret({ slot: position.slot, offset: position.offset + clean.length }) };
 }
 
-/** Removes the selected text. Whole lines, tables and dividers between the ends go too. */
-export function deleteRange(document: RichDocument, selection: Selection): Edited {
+/** [selection] in order, its ends moved out to the edges of any mention they sit inside: a mention is one piece. */
+function overMentions(document: RichDocument, selection: Selection): { start: Position; end: Position } {
   const range = ordered(selection);
-  if (comparePositions(range.start, range.end) === 0) return { document, selection: caret(range.start) };
   const refs = slots(document);
-  // A selection that covers part of a mention takes all of it.
   const widen = (position: Position, toEnd: boolean): Position => {
     const ref = refs[position.slot];
     const around = ref ? mentionAround(slotSpans(document, ref), position.offset) : null;
     return around ? { slot: position.slot, offset: around[toEnd ? 1 : 0] } : position;
   };
-  const start = widen(range.start, false);
-  const end = widen(range.end, true);
+  return { start: widen(range.start, false), end: widen(range.end, true) };
+}
+
+/** Removes the selected text. Whole lines, tables and dividers between the ends go too. */
+export function deleteRange(document: RichDocument, selection: Selection): Edited {
+  if (comparePositions(ordered(selection).start, ordered(selection).end) === 0) return { document, selection: caret(ordered(selection).start) };
+  const refs = slots(document);
+  // A selection that covers part of a mention takes all of it.
+  const { start, end } = overMentions(document, selection);
   const a = refs[start.slot];
   const b = refs[end.slot];
   if (!a || !b) return { document, selection: caret(start) };
@@ -479,7 +484,8 @@ export function insertMention(document: RichDocument, selection: Selection, id: 
 
 /** The selected part of the document, for copying inside the editor. */
 export function slice(document: RichDocument, selection: Selection): RichDocument {
-  const { start, end } = ordered(selection);
+  // A copy never holds part of a mention: it takes the whole name, as deleting does.
+  const { start, end } = overMentions(document, selection);
   const refs = slots(document);
   const a = refs[start.slot];
   const b = refs[end.slot];
