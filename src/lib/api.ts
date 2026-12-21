@@ -322,6 +322,9 @@ export type PhotoSyncStatus = { waiting: number; transferredBytes: number; total
 /** True when running in a plain browser during development (no Tauri runtime). */
 export const usingDevMock = import.meta.env.DEV && !("__TAURI_INTERNALS__" in window) && !window.location.search.includes("nomock");
 
+/** A setup link's fields for the Add code form (code_setup.rs `SetupFields`). */
+export type CodeSetupFields = { issuer: string; account: string; secret: string; algorithm: string; digits: number; period: number };
+
 export async function call<T>(command: string, args?: Record<string, unknown>): Promise<T> {
   // The whole branch is statically false in production builds, so the mock module is never bundled.
   if (import.meta.env.DEV && usingDevMock) {
@@ -503,6 +506,12 @@ export const api = {
   deleteEntry: (id: string) => call<void>("delete_entry", { id }),
   /** Opens a KeePass file (base64) in memory and lists what an import would add. */
   authenticatorsPreview: (sources: AuthenticatorSource[]) => call<AuthenticatorReview>("authenticators_preview", { sources }),
+  /** Add code from a site's setup QR or link (code_setup.rs). A link comes back as the form's fields, or null. */
+  codeSetupLink: (link: string) => call<CodeSetupFields | null>("code_setup_link", { link }),
+  /** Every screen, captured now into memory, as raw pixels (lib/codeSetup.ts `readPicture`). Never saved. */
+  codeSetupScreen: () => call<ArrayBuffer>("code_setup_screen"),
+  /** The clipboard's setup link or picture, read once (lib/codeSetup.ts `readClipboardFind`). */
+  codeSetupClipboard: () => call<ArrayBuffer>("code_setup_clipboard"),
   authenticatorsImport: (sources: AuthenticatorSource[]) => call<AuthenticatorSummary>("authenticators_import", { sources }),
   keepassPreview: (data: string, password: string, keyFile: string | null) => call<KeepassSummary>("keepass_preview", { data, password, keyFile }),
   keepassImport: (data: string, password: string, keyFile: string | null) => call<KeepassSummary>("keepass_import", { data, password, keyFile }),

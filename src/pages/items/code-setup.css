@@ -1,0 +1,6 @@
+/* Add code from a site's setup QR or link (CodeSetup.tsx). The wrapper only catches a pasted or
+   dropped QR; the sections inside keep the form's own spacing. */
+.code-setup { display: contents; }
+.new-code { padding: 0; border: 0; }
+.new-code .code-value { font-size: 34px; }
+.new-code-link { display: grid; gap: 8px; padding-top: var(--s3); border-top: 1px solid var(--hairline); }

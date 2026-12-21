@@ -365,6 +365,14 @@ export async function mockInvoke(command: string, args: Record<string, unknown> 
       if (gone) mockTrash.unshift({ id: id(), itemId: gone.id, kind: "entry", itemType: gone.type, title: gone.title, deletedAt: Date.now(), deletedElsewhere: false, expiresAt: Date.now() + 30 * 86_400_000, data: gone });
       state.entries = state.entries.filter((e) => e.id !== args.id); state.revision++; log("info", "items", "Item deleted"); return null;
     }
+    case "code_setup_link": {
+      requireUnlocked();
+      const link = String(args.link ?? "");
+      if (!link.toLowerCase().startsWith("otpauth://totp/")) return null;
+      return { issuer: "GitHub", account: "octocat", secret: "JBSWY3DPEHPK3PXP", algorithm: "SHA1", digits: 6, period: 30 };
+    }
+    case "code_setup_screen": requireUnlocked(); throw "Reading the screen works in the Windows app only.";
+    case "code_setup_clipboard": requireUnlocked(); return new ArrayBuffer(0);
     case "authenticators_preview": case "authenticators_import": {
       requireUnlocked();
       const sources = (args.sources ?? []) as Array<{ kind: string; text: string; password?: string }>;

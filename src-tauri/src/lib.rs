@@ -3,6 +3,7 @@ mod auto_lock;
 mod auto_type;
 mod backup_health;
 mod backup_check;
+mod code_setup;
 pub mod appearance;
 pub mod authenticator_import;
 pub mod browser;
@@ -3268,6 +3269,43 @@ async fn authenticators_preview(
     .map_err(|_| "The authenticator export couldn't be read.".to_owned())?
 }
 
+// Adding a code from a site's setup QR or link at the PC (CODE-3). The reading lives in
+// `code_setup.rs`; pictures are read in the main window by the zxing it already bundles.
+
+fn require_unlocked(state: &ManagedState) -> Result<(), String> {
+    let app = state.lock().map_err(|_| "Vault state is unavailable".to_owned())?;
+    app.unlocked.as_ref().map(|_| ()).ok_or_else(|| "Unlock the vault first".to_owned())
+}
+
+/// A setup link given to the Add code form, as its fields, or nothing when it isn't one Nuvori can use.
+#[tauri::command]
+fn code_setup_link(link: String, state: State<'_, ManagedState>) -> Result<Option<code_setup::SetupFields>, String> {
+    require_unlocked(state.inner())?;
+    let mut link = zeroize::Zeroizing::new(link);
+    Ok(code_setup::parse_link(&std::mem::take(&mut *link)))
+}
+
+/// Read QR on screen: every screen, captured now into memory and sent as pixels. Never saved.
+#[tauri::command]
+async fn code_setup_screen(state: State<'_, ManagedState>) -> Result<tauri::ipc::Response, String> {
+    require_unlocked(state.inner())?;
+    let (width, height, pixels) = tauri::async_runtime::spawn_blocking(code_setup::platform::capture_screen)
+        .await
+        .map_err(|_| "The screen couldn't be read.".to_owned())??;
+    let mut pixels = zeroize::Zeroizing::new(pixels);
+    Ok(tauri::ipc::Response::new(code_setup::picture_bytes(width, height, &std::mem::take(&mut *pixels))))
+}
+
+/// Paste QR or link: the clipboard's setup link or picture, read once. Other text stays where it is.
+#[tauri::command]
+async fn code_setup_clipboard(state: State<'_, ManagedState>) -> Result<tauri::ipc::Response, String> {
+    require_unlocked(state.inner())?;
+    let found = tauri::async_runtime::spawn_blocking(code_setup::platform::read_clipboard)
+        .await
+        .map_err(|_| "The clipboard couldn't be read.".to_owned())??;
+    Ok(tauri::ipc::Response::new(code_setup::clipboard_bytes(found)))
+}
+
 #[tauri::command]
 async fn authenticators_import(
     sources: Vec<authenticator_import::Source>,
@@ -4415,6 +4453,9 @@ pub fn run() {
             restore_trashed,
             authenticators_preview,
             authenticators_import,
+            code_setup_link,
+            code_setup_screen,
+            code_setup_clipboard,
             forget_trashed,
             empty_trash,
             export_backup,
