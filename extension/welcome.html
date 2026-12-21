@@ -45,6 +45,27 @@
         <p id="check-message" class="message" role="status" aria-live="polite"></p>
       </section>
 
+      <!-- "Ready in Zen" (ready.js): shown while Nuvori is connected and unlocked. -->
+      <section id="ready" class="card welcome-ready" aria-labelledby="state-title" hidden>
+        <label class="switch-row welcome-ready-row">
+          <span>
+            <span id="ready-saving-title" class="row-title">Let Nuvori save passwords instead of the browser</span>
+            <span class="row-sub">Turns off the browser's “Save password?” prompts. The extension's Settings can turn them back on.</span>
+          </span>
+          <input id="ready-saving" type="checkbox" role="switch" />
+        </label>
+        <p id="ready-saving-note" class="pending-state" data-tone="warning" role="status" hidden></p>
+        <div class="welcome-ready-row">
+          <span class="row-title">Pin Nuvori to the toolbar</span>
+          <span id="ready-pin" class="row-sub"></span>
+        </div>
+        <div id="ready-sites-row" class="welcome-ready-row" hidden>
+          <span class="row-title" id="ready-sites-title">Sign back in where you usually do</span>
+          <span class="row-sub">Each site opens in a new tab. Your logins wait under its sign-in field.</span>
+          <ul id="ready-sites" class="welcome-sites" aria-labelledby="ready-sites-title"></ul>
+        </div>
+      </section>
+
       <section class="card group welcome-about" aria-labelledby="about-title">
         <h3 id="about-title">How it works</h3>
         <ul class="welcome-points">
@@ -57,6 +78,9 @@
     <script src="appearance-palette.js"></script>
     <script src="appearance.js"></script>
     <script src="connect.js"></script>
+    <script src="avatar.js"></script>
+    <script src="browsersettings.js"></script>
+    <script src="ready.js"></script>
     <script src="welcome.js"></script>
   </body>
 </html>

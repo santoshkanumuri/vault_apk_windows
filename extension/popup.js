@@ -1340,62 +1340,23 @@ async function loadSettings() {
 // Browser password manager: chrome.privacy (optional "privacy" permission, asked for on click).
 // Turning a switch off clears our value, which hands control back to the browser.
 
-const BROWSER_SETTINGS = { saving: ["passwordSavingEnabled"], autofill: ["autofillAddressEnabled", "autofillCreditCardEnabled"] };
-const BLOCKED_TEXT = {
-  not_controllable: "Your organization controls this setting, so Nuvori can't change it.",
-  controlled_by_other_extensions: "Another extension controls this setting, so Nuvori can't change it.",
-};
+// The rules live in browsersettings.js, shared with the welcome page.
+const BrowserSettings = NuvoriBrowserSettings;
+const BROWSER_SETTINGS = BrowserSettings.GROUPS;
+const BLOCKED_TEXT = BrowserSettings.BLOCKED_TEXT;
 const PASSWORD_SETTINGS = { chrome: "chrome://password-manager/settings", brave: "brave://password-manager/settings", edge: "edge://wallet/passwords", firefox: "about:logins" };
-const IS_FIREFOX = String(chrome.runtime.getURL?.("") || "").startsWith("moz-extension:");
+const IS_FIREFOX = BrowserSettings.isFirefox();
 const browserSavingToggle = $("#browser-saving-toggle");
 const browserAutofillToggle = $("#browser-autofill-toggle");
 const browserNote = $("#browser-pm-note");
-
-function browserKind() {
-  if (IS_FIREFOX) return "firefox";
-  const brands = (navigator.userAgentData?.brands || []).map((entry) => entry.brand);
-  if (navigator.brave || brands.includes("Brave")) return "brave";
-  if (brands.includes("Microsoft Edge") || /Edg\//.test(navigator.userAgent || "")) return "edge";
-  return "chrome";
-}
-
-const privacySetting = (name) => chrome.privacy?.services?.[name];
-
-async function hasPrivacyPermission() {
-  try { return Boolean(await chrome.permissions.contains({ permissions: ["privacy"] })); } catch { return false; }
-}
-
-async function readPrivacy(name) {
-  const setting = privacySetting(name);
-  if (!setting) return null;
-  try { return await setting.get({}); } catch { return null; }
-}
+const browserKind = BrowserSettings.browserKind;
+const hasPrivacyPermission = BrowserSettings.hasPrivacyPermission;
+const readPrivacy = BrowserSettings.readPrivacy;
+const applyBrowserSettings = BrowserSettings.applyBrowserSettings;
 
 function browserMessage(text) {
   browserNote.textContent = text;
   browserNote.hidden = !text;
-}
-
-/** Set (enable) or clear one group of browser settings. Never reports success it didn't get. */
-async function applyBrowserSettings(group, enable) {
-  const names = BROWSER_SETTINGS[group];
-  if (!enable) {
-    for (const name of names) { try { await privacySetting(name)?.clear({}); } catch { /* already the browser's */ } }
-    return "cleared";
-  }
-  for (const name of names) {
-    const state = await readPrivacy(name);
-    if (!state) return "unavailable";
-    if (BLOCKED_TEXT[state.levelOfControl]) return state.levelOfControl;
-  }
-  for (const name of names) {
-    try { await privacySetting(name).set({ value: false }); } catch { return "error"; }
-  }
-  for (const name of names) {
-    const state = await readPrivacy(name);
-    if (state?.levelOfControl !== "controlled_by_this_extension" || state.value !== false) return BLOCKED_TEXT[state?.levelOfControl] ? state.levelOfControl : "error";
-  }
-  return "ok";
 }
 
 async function renderBrowserState() {
@@ -1441,8 +1402,7 @@ browserSavingToggle.addEventListener("change", async () => {
   const enable = Boolean(browserSavingToggle.checked);
   if (enable) {
     // Asked for from the click itself: no install-time warning, and only if the user wants this.
-    let granted = false;
-    try { granted = await chrome.permissions.request({ permissions: ["privacy"] }); } catch { granted = false; }
+    const granted = await BrowserSettings.requestPrivacyPermission();
     if (!granted) {
       reportBrowserResult("saving", true, "denied");
       await renderBrowserState();

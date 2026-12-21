@@ -2233,7 +2233,46 @@ async function handlePageMessage(page, message) {
 
 // The welcome page (welcome.html) is the extension's own page, but it runs in a tab: it may check the
 // connection and ask for the unlock window, and nothing else that needs the extension's pages.
-const WELCOME_ACTIONS = ["connection_status", "unlock_app"];
+const WELCOME_ACTIONS = ["connection_status", "unlock_app", "usual_sites"];
+
+// "Sign back in where you usually do" on the welcome page (FILL-1): the sites of the user's starred and
+// most used logins, best first, as names, https origins and logos. The app's listing of every login
+// ("all_logins") is read here and dropped: the page never gets a username, a token or a password,
+// and gets nothing while Nuvori is locked. The listing asks for a reserved origin that no page has,
+// so its one-use tokens can fill nowhere.
+const USUAL_SITES_MAX = 8;
+const USUAL_SITES_ORIGIN = "https://usual-sites.invalid";
+
+/** Up to `max` sites from the app's listing of every login (already in star, flame, use order). */
+function usualSitesFrom(credentials, icons, max = USUAL_SITES_MAX) {
+  const sites = [];
+  const seen = new Set();
+  for (const choice of Array.isArray(credentials) ? credentials : []) {
+    if (choice?.favorite !== true && choice?.mostUsed !== true) continue;
+    const label = typeof choice.site === "string" && choice.site.length <= 260 ? choice.site.toLowerCase() : "";
+    if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+(:\d{1,5})?$/.test(label)) continue;
+    const host = label.replace(/:\d+$/, "").replace(/^www\./, "");
+    if (seen.has(host)) continue;
+    seen.add(host);
+    const name = typeof choice.title === "string" ? choice.title.replace(/[\p{Cc}\p{Cf}]/gu, "").trim().slice(0, 80) : "";
+    const icon = icons && typeof icons === "object" ? siteIconText(icons[label]) : "";
+    sites.push({ name: name || host, origin: `https://${label}`, ...(icon ? { icon } : {}) });
+    if (sites.length >= max) break;
+  }
+  return sites;
+}
+
+async function usualSites() {
+  let response;
+  try {
+    response = await native("query_credentials", USUAL_SITES_ORIGIN, { all: true });
+  } catch (error) {
+    return { status: hostErrorStatus(error), sites: [] };
+  }
+  if (response?.status === "locked") return { status: "locked", sites: [] };
+  if (response?.status !== "ok" || !Array.isArray(response.credentials)) return { status: "error", sites: [] };
+  return { status: "ok", sites: usualSitesFrom(response.credentials, response.icons) };
+}
 
 function welcomePageMessage(message, sender) {
   const page = chrome.runtime.getURL?.("welcome.html");
@@ -2366,6 +2405,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     let origin = "";
     try { origin = typeof event.origin === "string" && event.origin.startsWith("https://") ? new URL(event.origin).origin : ""; } catch { /* ignore */ }
     logEvent(event.action, event.status, origin).then(() => sendResponse({ status: "ok" }));
+    return true;
+  }
+  if (message?.action === "usual_sites") {
+    usualSites().then(sendResponse, () => sendResponse({ status: "error", sites: [] }));
     return true;
   }
   if (message?.action === "host_features" || message?.action === "connection_status") {

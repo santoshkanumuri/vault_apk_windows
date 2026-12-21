@@ -7,6 +7,8 @@ import { api, type Browser } from "../lib/api";
 import { asksForOtherStores, EXTENSION_STORE_URLS, offerExtension, type ExtensionStore } from "../lib/extensionStores";
 import { browserExtensionText as text } from "../text/browser-extension";
 import { p2ScreensText as p2 } from "../text/p2-screens";
+import { newBrowserText } from "../text/new-browser";
+import { useOpenStoreIn } from "./NewBrowser";
 import "./p2-screens.css";
 
 const STORE_NAMES: Record<ExtensionStore, string> = { chrome: text.chromeWebStore, firefox: text.firefoxAddOns };
@@ -27,16 +29,19 @@ function useOpenStore() {
   };
 }
 
-/** Under a connected browser that hasn't used the extension yet: a button to get it from the right store. */
+/**
+ * Under a connected browser that hasn't used the extension yet: "Add Nuvori to Zen" opens the right
+ * store page in that browser (FILL-1), or in the default browser when it can't be started from here.
+ */
 export function GetExtensionLine({ browser }: { browser: Browser }) {
-  const open = useOpenStore();
+  const open = useOpenStoreIn();
   const store = offerExtension(browser);
   if (!store) return null;
-  // The button names the store; Edge's extra step is behind (i).
+  // The button names the browser; the store is its tooltip, and Edge's extra step is behind (i).
   return (
     <div className="row-sub-actions">
-      <Button size="sm" icon={ExternalLink} aria-label={text.getButtonLabel(browser.name)} title={STORE_NAMES[store]}
-        onClick={() => void open(store)}>{text.getTheExtension}</Button>
+      <Button size="sm" icon={ExternalLink} title={STORE_NAMES[store]}
+        onClick={() => void open(browser, store)}>{newBrowserText.add(browser.name)}</Button>
       {asksForOtherStores(browser) && <InfoButton topic={text.getButtonLabel(browser.name)} title={text.getTheExtension}>{text.edgeAllowOtherStores}</InfoButton>}
     </div>
   );

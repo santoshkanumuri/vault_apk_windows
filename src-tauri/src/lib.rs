@@ -9,6 +9,7 @@ pub mod browser;
 pub mod browser_ipc;
 mod browser_setup;
 mod browsers;
+mod new_browsers;
 mod backup_export;
 mod drive_account;
 mod drive_account_rules;
@@ -1087,6 +1088,52 @@ async fn set_browser(
         std::io::ErrorKind::InvalidInput => "That browser is no longer installed.".to_owned(),
         std::io::ErrorKind::NotFound => "The browser host is missing. Reinstall Nuvori.".to_owned(),
         _ => "Couldn't write the browser registration. Try again.".to_owned(),
+    })
+}
+
+/// After an unlock that heads for Home: a browser installed since the last check, to offer Nuvori in
+/// ("Zen is new on this PC"). Once per browser; nothing to show is `None`.
+#[tauri::command]
+async fn take_new_browser(state: State<'_, ManagedState>) -> Result<Option<new_browsers::NewBrowser>, String> {
+    if state.lock().map(|app| app.unlocked.is_none()).unwrap_or(true) {
+        return Ok(None);
+    }
+    tauri::async_runtime::spawn_blocking(|| {
+        let (resolved, _) = browser_setup::detected()?;
+        new_browsers::take(&resolved)
+    })
+    .await
+    .map_err(|_| "Couldn't check for new browsers".to_owned())?
+    .map_err(|error| {
+        activity::diagnostic(Category::Browser, "Could not check for new browsers", error);
+        "Couldn't check for new browsers".to_owned()
+    })
+}
+
+/// The "new on this PC" notice for browser `id` showed: it doesn't show again.
+#[tauri::command]
+async fn new_browser_shown(id: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || new_browsers::announce(&id))
+        .await
+        .map_err(|_| "Couldn't save that".to_owned())?
+        .map_err(|_| "Couldn't save that".to_owned())
+}
+
+/// "Add Nuvori to Zen": connects the browsers (so the new one finds Nuvori), then opens the
+/// extension's store page in that browser. False when the browser can't be started from here; the
+/// page then opens the store in the default browser.
+#[tauri::command]
+async fn open_extension_store(id: String) -> Result<bool, String> {
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        log_browser_connect(browser_setup::connect(), false);
+        let (resolved, entries) = browser_setup::detected()?;
+        new_browsers::open_store(&resolved, &entries, &id)
+    })
+    .await
+    .map_err(|_| "Couldn't open the store".to_owned())?;
+    result.map_err(|error| match error.kind() {
+        std::io::ErrorKind::InvalidInput => "That browser is no longer installed.".to_owned(),
+        _ => "Couldn't start that browser.".to_owned(),
     })
 }
 
@@ -4265,6 +4312,7 @@ pub fn run() {
             // Installed and Store builds connect the browser extension by themselves. A
             // development build leaves the registration alone; use Settings to connect it.
             browsers::install(&directory);
+            new_browsers::install(&directory);
             browser_ipc::set_browser_hooks(browser_ipc::BrowserHooks {
                 seen: Box::new(|id| {
                     if let Some(store) = browsers::installed() {
@@ -4514,6 +4562,9 @@ pub fn run() {
             connect_browsers,
             list_browsers,
             set_browser,
+            take_new_browser,
+            new_browser_shown,
+            open_extension_store,
             build_status,
             update_check::update_check_status,
             update_check::check_for_updates,
