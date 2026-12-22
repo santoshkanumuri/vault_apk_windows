@@ -16,7 +16,8 @@ export type ResultType = "passwords" | "cards" | "codes" | "questions" | "autofi
 /** The groups in the order they show when nothing else decides it. */
 export const RESULT_TYPES: readonly ResultType[] = ["passwords", "cards", "codes", "questions", "autofill", "notes", "passkeys", "signins", "settings", "help", "goto"];
 
-const ENTRY_TYPES: Readonly<Record<string, ResultType>> = { PASSWORD: "passwords", CARD: "cards", AUTHENTICATOR: "codes", QUESTION: "questions", AUTOFILL: "autofill" };
+// Other cards are found with the cards, in the wallet.
+const ENTRY_TYPES: Readonly<Record<string, ResultType>> = { PASSWORD: "passwords", CARD: "cards", AUTHENTICATOR: "codes", QUESTION: "questions", AUTOFILL: "autofill", PASS: "cards" };
 const CATEGORY_TYPES: Readonly<Record<string, ResultType>> = { logins: "passwords", cards: "cards", codes: "codes", questions: "questions", autofill: "autofill" };
 
 /** The group of a vault item's type (VaultEntry.type). */

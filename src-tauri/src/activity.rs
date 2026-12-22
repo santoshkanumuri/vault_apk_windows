@@ -179,6 +179,7 @@ pub fn entry_kind(entry_type: &str) -> &'static str {
         "QUESTION" => "security question",
         "AUTOFILL" => "autofill profile",
         "NOTE" => "note",
+        "PASS" => "other card",
         _ => "item",
     }
 }

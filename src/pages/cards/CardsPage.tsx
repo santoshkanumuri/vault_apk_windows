@@ -28,6 +28,7 @@ import { CardPanel, RENEW_EXPIRY_ID } from "./CardPanel";
 import { cardTitle, faceLabel, renewalReason } from "./labels";
 import { useCardCodeAccess, useCodeMoment } from "./SecurityCodeGate";
 import { WalletFace } from "./WalletFace";
+import { OtherCardForm, OtherCardPanel, OtherCardsSection, useOtherCardsWaiting } from "./OtherCards";
 import "./cards.css";
 import { InfoButton } from "../../components/InfoButton";
 import { p2ScreensText as p2 } from "../../text/p2-screens";
@@ -81,6 +82,10 @@ export function CardsPage({ card: openCard }: { card?: string }) {
   const [roving, setRoving] = useState("");
   const [folderDialog, setFolderDialog] = useState<{ folder: VaultGroup | null } | null>(null);
   const [message, setMessage] = useState("");
+  // An other card (WALL-1) in the panel: its details, or the form that adds or edits one.
+  const [other, setOther] = useReturnState<{ mode: "detail" | "add" | "edit"; id?: string } | null>("other", null);
+  const [otherDirty, setOtherDirty] = useState(false);
+  const otherWaiting = useOtherCardsWaiting();
   const titleId = useId();
   const galleryRef = useRef<HTMLDivElement>(null);
   const ghostRef = useRef<HTMLDivElement>(null);
@@ -92,6 +97,9 @@ export function CardsPage({ card: openCard }: { card?: string }) {
   const flashTimer = useRef<number | undefined>(undefined);
 
   const cards = useMemo(() => entries.filter((entry) => entry.type === "CARD"), [entries]);
+  const allOthers = useMemo(() => entries.filter((entry) => entry.type === "PASS"), [entries]);
+  const others = useMemo(() => sortItems(allOthers.filter((entry) => !folderId || entry.groupIds?.includes(folderId)), sort), [allOthers, folderId, sort]);
+  const otherEntry = other?.id ? allOthers.find((entry) => entry.id === other.id) : undefined;
   const unlinked = useMemo(() => readUnlinked(), [prefsVersion]); // eslint-disable-line react-hooks/exhaustive-deps
   const renewals = useMemo(() => renewalMap(cards, now, unlinked), [cards, now, unlinked]);
   const kept = useMemo(() => new Set(cards.filter((card) => isKeptForRecords(card)).map((card) => card.id)), [cards, prefsVersion]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -100,7 +108,8 @@ export function CardsPage({ card: openCard }: { card?: string }) {
   const selected = selectedId ? cards.find((card) => card.id === selectedId) : undefined;
   const adding = addDraft !== null;
   const panelMode = adding ? "add" : detailOpen && selected ? "detail" : null;
-  useUnsavedGuard(addDraft !== null && isAddDirty(addDraft));
+  const otherEditing = other !== null && other.mode !== "detail";
+  useUnsavedGuard((addDraft !== null && isAddDirty(addDraft)) || (otherEditing && otherDirty));
 
   const announce = useCallback((next: string) => {
     setMessage("");
@@ -130,15 +139,19 @@ export function CardsPage({ card: openCard }: { card?: string }) {
   });
 
   const leaveAdd = useCallback(async () => {
-    if (!addDraft || !isAddDirty(addDraft)) return true;
-    return confirm({ title: text.discardTitle, message: text.discardBody, confirmLabel: text.discard, cancelLabel: text.keepEditing, danger: true });
-  }, [addDraft, confirm]);
+    const dirty = (addDraft !== null && isAddDirty(addDraft)) || (otherEditing && otherDirty);
+    if (!dirty) return true;
+    const ok = await confirm({ title: text.discardTitle, message: text.discardBody, confirmLabel: text.discard, cancelLabel: text.keepEditing, danger: true });
+    if (ok) setOtherDirty(false);
+    return ok;
+  }, [addDraft, otherEditing, otherDirty, confirm]);
 
   const openDetail = useCallback(async (id: string, options: { focus?: "panel" | "renew" | "face"; quiet?: boolean } = {}) => {
     if (!(await leaveAdd())) return false;
     const card = cards.find((item) => item.id === id);
     if (!card) return false;
     setAddDraft(null);
+    setOther(null);
     setSelectedId(id);
     setDetailOpen(true);
     markUsed(id);
@@ -151,15 +164,27 @@ export function CardsPage({ card: openCard }: { card?: string }) {
 
   const closePanel = useCallback(async () => {
     if (!(await leaveAdd())) return;
-    const back = !adding && selectedId ? navFor(selectedId) : null;
+    const back = other ? (other.id ? `other:${other.id}` : null) : !adding && selectedId ? navFor(selectedId) : null;
     setAddDraft(null);
+    setOther(null);
     setDetailOpen(false);
     if (back) setRoving(back);
     pendingFocus.current = () => (back ? galleryItem(back) : null) ?? addButtonRef.current ?? galleryRef.current?.querySelector<HTMLElement>(".cw-slot");
-  }, [leaveAdd, adding, selectedId, navFor, setDetailOpen]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [leaveAdd, adding, selectedId, navFor, setDetailOpen, other, setOther]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const openOther = useCallback(async (next: { mode: "detail" | "add" | "edit"; id?: string }) => {
+    if (!(await leaveAdd())) return;
+    setAddDraft(null);
+    setDetailOpen(false);
+    setOtherDirty(false);
+    setOther(next);
+    if (next.id) { setRoving(`other:${next.id}`); markUsed(next.id); }
+    pendingFocus.current = next.mode === "detail" || overlay ? panelTitle : () => document.querySelector<HTMLElement>(".oc-form input");
+  }, [leaveAdd, setDetailOpen, setOther, overlay]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const openAdd = useCallback(async (prefill: AddPrefill | null = null) => {
     if (!(await leaveAdd())) return;
+    setOther(null);
     setAddDraft(newAddDraft(prefill, cards.map((card) => card.color ?? DEFAULT_CARD_COLOR)));
     pendingFocus.current = () => document.querySelector<HTMLElement>(".cw-add input");
   }, [leaveAdd, cards]);
@@ -179,7 +204,7 @@ export function CardsPage({ card: openCard }: { card?: string }) {
     if (cards.some((card) => card.id === openCard)) {
       setRoving(navFor(openCard));
       void openDetail(openCard, { focus: overlay ? "panel" : "face", quiet: true });
-    }
+    } else if (allOthers.some((entry) => entry.id === openCard)) void openOther({ mode: "detail", id: openCard });
   }, [openCard, router.route, loaded]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const copyNumber = (entry: VaultEntry) => {
@@ -213,7 +238,7 @@ export function CardsPage({ card: openCard }: { card?: string }) {
     }
     if (event.key === "Escape" && !event.defaultPrevented && target?.tagName !== "SELECT") {
       if (code.escape()) { event.preventDefault(); return; }
-      if (panelMode) { event.preventDefault(); void closePanel(); }
+      if (panelMode || other) { event.preventDefault(); void closePanel(); }
     }
   };
   // Ctrl+N adds a card here, in the panel, instead of opening the old editor.
@@ -264,7 +289,8 @@ export function CardsPage({ card: openCard }: { card?: string }) {
     next.focus();
     next.scrollIntoView({ block: "nearest" });
     const id = next.dataset.card;
-    if (id && panelMode === "detail" && !overlay && id !== selectedId) void openDetail(id, { quiet: true });
+    if (id && panelMode === "detail" && !overlay && id !== selectedId && cards.some((card) => card.id === id)) void openDetail(id, { quiet: true });
+    else if (id && other?.mode === "detail" && !overlay && id !== other.id && allOthers.some((entry) => entry.id === id)) void openOther({ mode: "detail", id });
   };
 
   const onKeep = (entry: VaultEntry, keep: boolean) => {
@@ -320,8 +346,10 @@ export function CardsPage({ card: openCard }: { card?: string }) {
     const handoffs = (list: VaultEntry[]) => spread || !isStack(list.length);
     groupsOf.expiredOpen.forEach((card) => add(card, handoffs(groupsOf.expiredOpen)));
     groupsOf.expiredKept.forEach((card) => add(card, handoffs(groupsOf.expiredKept)));
+    others.forEach((entry) => keys.push(`other:${entry.id}`));
+    if (otherWaiting === "") keys.push("other:add");
     return keys;
-  }, [groupsOf, renewals, spread, navFor]);
+  }, [groupsOf, renewals, spread, navFor, others, otherWaiting]);
   const activeNav = navOrder.includes(roving) ? roving : navOrder.find((key) => !groupsOf.expiredKept.some((card) => key.endsWith(`:${card.id}`))) ?? navOrder[0] ?? "";
 
   const attention = useMemo(() => attentionCard(cards, now, renewals, (card) => kept.has(card.id)), [cards, now, renewals, kept]);
@@ -468,15 +496,30 @@ export function CardsPage({ card: openCard }: { card?: string }) {
     </section>
   );
 
-  const panelContent = panelMode === "add" && addDraft ? (
+  const otherPanel = other?.mode === "add" ? (
+    <OtherCardForm entry={null} titleId={titleId} colors={allOthers.map((entry) => entry.color ?? DEFAULT_CARD_COLOR)} onClose={() => void closePanel()} onDirty={setOtherDirty}
+      onSaved={(entry) => { setOther({ mode: "detail", id: entry.id }); setRoving(`other:${entry.id}`); flash(entry.id); pendingFocus.current = panelTitle; }} />
+  ) : other?.mode === "edit" && otherEntry ? (
+    <OtherCardForm key={otherEntry.id} entry={otherEntry} titleId={titleId} colors={allOthers.map((entry) => entry.color ?? DEFAULT_CARD_COLOR)} onDirty={setOtherDirty}
+      onClose={() => void (async () => { if (await leaveAdd()) { setOther({ mode: "detail", id: otherEntry.id }); pendingFocus.current = panelTitle; } })()}
+      onSaved={(entry) => { setOther({ mode: "detail", id: entry.id }); flash(entry.id); pendingFocus.current = panelTitle; }} />
+  ) : other?.mode === "detail" && otherEntry ? (
+    <OtherCardPanel entry={otherEntry} now={now} titleId={titleId} onClose={() => void closePanel()} onEdit={() => void openOther({ mode: "edit", id: otherEntry.id })}
+      onDeleted={() => { setOther(null); pendingFocus.current = () => addButtonRef.current; }} />
+  ) : null;
+  const panelContent = otherPanel ?? (panelMode === "add" && addDraft ? (
     <AddCardPanel draft={addDraft} onDraft={updateDraft} titleId={titleId} now={now} onClose={() => void closePanel()} onSaved={onSaved} />
   ) : panelMode === "detail" && selected ? (
     <CardPanel entry={selected} now={now} renewal={renewals.get(selected.id) ?? null} kept={kept.has(selected.id)} access={access} code={code} helloAvailable={helloAvailable}
       titleId={titleId} renewRequest={renewRequest} onClose={() => void closePanel()} onOpenCard={(id) => void openDetail(id, { focus: "panel" })}
       onAddFrom={onAddFrom} onKeep={onKeep} onUnlink={onUnlink} onUpdated={onUpdated} onDeleted={onDeleted} />
-  ) : null;
+  ) : null);
 
-  const empty = loaded && cards.length === 0;
+  const otherSection = (
+    <OtherCardsSection list={others} waiting={otherWaiting} selectedId={other?.mode === "detail" ? other.id ?? null : null} flashId={flashId ?? router.highlight ?? null}
+      navProps={navProps} onOpen={(id) => void openOther({ mode: "detail", id })} onAdd={() => void openOther({ mode: "add" })} />
+  );
+  const empty = loaded && cards.length === 0 && allOthers.length === 0;
   const total = groupsOf.use.length + groupsOf.soon.length + groupsOf.expiredOpen.length + groupsOf.expiredKept.length;
   return (
     <div className="page cw-page">
@@ -492,7 +535,7 @@ export function CardsPage({ card: openCard }: { card?: string }) {
         </>}
         <Button ref={addButtonRef} variant="primary" size="sm" icon={Plus} onClick={() => void openAdd()} className="toolbar-add" title={text.addCard} aria-label={text.addCard}>{text.addCard}</Button>
       </TopbarTools>
-      {!empty && loaded && <div className="cw-top">
+      {!empty && loaded && cards.length > 0 && <div className="cw-top">
         <CalmLine count={cards.length} attention={attention} onShow={(card, expired) => expired ? requestRenew(card.id) : void openDetail(card.id, { focus: "panel" })} />
       </div>}
 
@@ -500,8 +543,11 @@ export function CardsPage({ card: openCard }: { card?: string }) {
         <div className="cw-gallery" ref={galleryRef} onKeyDown={onGalleryKey}>
           <div className="cw-ghosts" ref={ghostRef} aria-hidden="true" inert />
           {!loaded ? <div className="card card-padded center"><Spinner label={text.cardsLabel} /></div>
-            : empty ? <EmptyWallet checked={access.checked} onAdd={() => void openAdd()} />
-            : total === 0 ? (
+            : empty ? <>
+              <EmptyWallet checked={access.checked} onAdd={() => void openAdd()} />
+              {otherSection}
+            </>
+            : total + others.length === 0 ? (
               <div className="card"><EmptyState icon={SearchX} title={text.noMatches}
                 action={<Button onClick={() => setFolderId("")}>{text.clearFilter}</Button>} /></div>
             ) : <>
@@ -519,6 +565,7 @@ export function CardsPage({ card: openCard }: { card?: string }) {
                   </div>
                 )}
               </>)}
+              {otherSection}
             </>}
         </div>
         {panelContent && !overlay && <aside className="cw-panel" id="cw-panel" aria-labelledby={titleId}>{panelContent}</aside>}

@@ -3020,6 +3020,14 @@ impl UnlockedVault {
         }
         entry["updatedAt"] = now.into();
         validate_entry(&entry, secret_may_be_blank)?;
+        // WALL-1: a new other card waits until every paired device reads them, whatever screen saves it (the add row
+        // says so too). A device that doesn't would keep it aside and not show it. Editing one already here goes on.
+        if requested_id.is_none() && entry["type"] == crate::item_types::PASS {
+            let waiting = self.devices_without_item_type(crate::item_types::PASS)?;
+            if !waiting.is_empty() {
+                return Err(VaultError::ItemTypeWaiting(crate::item_types::waiting_line(&waiting)));
+            }
+        }
         let id = entry["id"]
             .as_str()
             .ok_or(VaultError::InvalidEntry)?
@@ -3751,9 +3759,10 @@ fn default_entry(id: &str, now: i64) -> serde_json::Value {
 /// answer, as on Android, and the copy's secret is entered later. Every other save needs it.
 fn validate_entry(entry: &serde_json::Value, secret_may_be_blank: bool) -> Result<(), VaultError> {
     let entry_type = entry["type"].as_str().ok_or(VaultError::InvalidEntry)?;
+    // PASS: an other card (WALL-1). Only a device whose whole group reads it offers adding one.
     if !matches!(
         entry_type,
-        "CARD" | "PASSWORD" | "QUESTION" | "AUTHENTICATOR" | "AUTOFILL"
+        "CARD" | "PASSWORD" | "QUESTION" | "AUTHENTICATOR" | "AUTOFILL" | "PASS"
     ) {
         return Err(VaultError::InvalidEntry);
     }
@@ -3808,6 +3817,8 @@ fn validate_entry(entry: &serde_json::Value, secret_may_be_blank: bool) -> Resul
         "CARD" => secret_may_be_blank || !primary.trim().is_empty(),
         "PASSWORD" => secret_may_be_blank || !secondary.trim().is_empty(),
         "AUTHENTICATOR" => !secondary.trim().is_empty(),
+        // An other card needs only its name; the number and barcode are optional.
+        "PASS" => true,
         "QUESTION" => !primary.trim().is_empty() && (secret_may_be_blank || !secondary.trim().is_empty()),
         "AUTOFILL" => serde_json::from_str::<serde_json::Value>(primary)
             .ok()
@@ -4113,6 +4124,21 @@ impl UnlockedVault {
 /// check in on Wi-Fi in the background. This PC dials in every window whatever the value; it shows
 /// the value, and writes a new one only while it is the managing device.
 impl UnlockedVault {
+    /// "Do all my devices support `item_type`" (`item_types.rs`): the names of the other active devices that don't
+    /// read it yet. Empty when they all do, or when this PC isn't in a sync group.
+    pub fn devices_without_item_type(&self, item_type: &str) -> Result<Vec<String>, VaultError> {
+        if !self.is_enrolled()? {
+            return Ok(Vec::new());
+        }
+        let Some(local) = self.local_device_id() else { return Ok(Vec::new()) };
+        // A membership that doesn't verify keeps adding closed.
+        let Ok(verified) = crate::membership::verify(&self.membership_events()?) else { return Ok(vec!["your other devices".to_owned()]) };
+        Ok(crate::item_types::devices_without_in_vault(&self.connection, &verified, &local, item_type)
+            .iter()
+            .map(|device| self.member_name(device).unwrap_or_else(|| "a paired device".to_owned()))
+            .collect())
+    }
+
     /// The interval in force and whether this PC may change it. Keeps the value it reads as the one
     /// last seen here, which counts while the managing device has no choice of its own (a transfer).
     /// Writes only when that value changed.
@@ -4497,6 +4523,9 @@ pub enum VaultError {
     NoteNotFound,
     #[error("entry fields are invalid")]
     InvalidEntry,
+    /// A new item of a type some paired devices don't read yet: the line names them (`item_types::waiting_line`).
+    #[error("{0}")]
+    ItemTypeWaiting(String),
     #[error("linked code is not an authenticator in this vault")]
     LinkedCodeNotFound,
     #[error("photo is invalid or exceeds the size limit")]

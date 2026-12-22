@@ -28,7 +28,7 @@ export type PaneLayout = {
   editing: boolean;
 };
 
-const kindOfType: Record<string, PaneKind | "cards"> = { PASSWORD: "logins", QUESTION: "questions", AUTOFILL: "autofill", AUTHENTICATOR: "codes", CARD: "cards" };
+const kindOfType: Record<string, PaneKind | "cards"> = { PASSWORD: "logins", QUESTION: "questions", AUTOFILL: "autofill", AUTHENTICATOR: "codes", CARD: "cards", PASS: "cards" };
 const entryKinds = new Set<string>(["logins", "questions", "autofill", "codes"]);
 
 /** The list a route shows, or null for every other page (Cards included). */

@@ -10,6 +10,7 @@ import { totpAt } from "../../lib/totp";
 import { markUsed } from "../../app/recent";
 import { recordLoginUse } from "../../app/mostUsed";
 import { codeText, strings } from "../../strings";
+import { otherCardsText } from "../../text/other-cards";
 
 export type QuickAction = { key: string; label: string; icon: typeof Copy; run: () => Promise<boolean> };
 
@@ -36,6 +37,10 @@ function useListedEntryActions() {
         const profile = profileFrom(entry.primaryValue);
         return profile.email ? [{ key: "email", label: codeText.copyEmail, icon: Mail, run: () => copy(profile.email, { label: codeText.email }) }] : [];
       }
+      // An other card's number, for a library or airline website. Not a secret, but never in the extension or autofill.
+      case "PASS": return entry.primaryValue.trim()
+        ? [{ key: "number", label: otherCardsText.copyNumber, icon: CreditCard, run: () => copy(entry.primaryValue.trim(), { label: otherCardsText.number }) }]
+        : [];
     }
   }, [copy]);
 }

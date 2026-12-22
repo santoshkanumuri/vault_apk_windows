@@ -31,7 +31,8 @@ export type AppSnapshot = {
 
 export type { AuthenticatorReview, AuthenticatorSource, AuthenticatorSummary } from "./authenticatorImport";
 import type { AuthenticatorReview, AuthenticatorSource, AuthenticatorSummary } from "./authenticatorImport";
-export type EntryType = "CARD" | "PASSWORD" | "AUTHENTICATOR" | "QUESTION" | "AUTOFILL";
+/** PASS: an other card (library, gym, loyalty, transit) with the barcode on the back (lib/otherCards.ts). */
+export type EntryType = "CARD" | "PASSWORD" | "AUTHENTICATOR" | "QUESTION" | "AUTOFILL" | "PASS";
 
 export type VaultEntry = {
   id: string;
@@ -601,6 +602,8 @@ export const api = {
     call<void>("set_sync_schedule", { wifiSeconds: schedule.wifiSeconds ?? null, driveSeconds: schedule.driveSeconds ?? null }),
   /** The background Wi-Fi interval phones use, set by the managing device. */
   vaultSyncSchedule: () => call<VaultSyncSchedule>("vault_sync_schedule"),
+  /** Paired devices that haven't said they read `itemType` yet (older versions), by name. Empty when all do. */
+  devicesWithoutItemType: (itemType: string) => call<string[]>("devices_without_item_type", { itemType }),
   /** On the managing PC: a new background interval for every phone, in 15-minute windows. */
   setVaultSyncSchedule: (everyWindows: 1 | 2 | 4) => call<VaultSyncSchedule>("set_vault_sync_schedule", { everyWindows }),
   /** When phones next check in at `everyWindows`, the last window this PC dialed in, and the clock setting. Read-only. */

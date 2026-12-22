@@ -1,0 +1,55 @@
+/* Other cards (WALL-1): library, gym and loyalty cards beside the bank cards, with the barcode on the back. */
+
+.oc-face .wf-body { justify-content: space-between; }
+.oc-face-icon { width: clamp(14px, 5.6cqw, 24px); height: clamp(14px, 5.6cqw, 24px); opacity: .72; }
+.oc-face-issuer { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: clamp(11px, 3.6cqw, 15px); opacity: .82; }
+.oc-face .wf-bottom { display: flex; align-items: flex-end; justify-content: space-between; gap: 3cqw; }
+.oc-face .wf-holder { font-size: clamp(11px, 3cqw, 13px); font-weight: 600; opacity: .7; }
+.oc-face .wf-value { font-size: clamp(12px, 4.4cqw, 18px); letter-spacing: .06em; }
+
+/* The face turns over when pressed. The button takes no look of its own. */
+.oc-turn { display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; border-radius: 16px; }
+.oc-turn:focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; }
+.oc-turn .wf-flip { display: grid; }
+
+/* The back: a white strip with black bars, which a till scanner reads in any theme. */
+.oc-back-body { padding: 0; justify-content: center; }
+.oc-strip { margin: 0 5cqw; padding: 3.6cqw 4cqw 2.6cqw; display: grid; justify-items: center; gap: 1.6cqw; border-radius: 2.4cqw; background: #ffffff; color: #151515; }
+.oc-strip .oc-linear { height: 24cqw; }
+.oc-strip .oc-qr { height: 34cqw; }
+.oc-strip-number { font-size: clamp(11px, 3.6cqw, 15px); letter-spacing: .08em; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.oc-number-only { font-size: clamp(12px, 3.6cqw, 15px); color: #444444; padding: 4cqw 0; }
+
+.oc-code { display: block; width: 100%; background: #ffffff; }
+.oc-code svg { display: block; width: 100%; height: 100%; }
+.oc-qr { width: auto; aspect-ratio: 1; }
+.oc-qr svg { width: auto; }
+
+.oc-actions { display: flex; justify-content: center; }
+.oc-form-code { padding: 10px 12px; border-radius: 10px; background: #ffffff; border: 1px solid var(--hairline); }
+.oc-form-code .oc-linear { height: 72px; }
+.oc-form-code .oc-qr { height: 120px; margin: 0 auto; }
+.oc-form-actions { display: flex; justify-content: flex-end; gap: 8px; padding-top: 4px; }
+
+.oc-group .cw-group-head { align-items: center; }
+.oc-slot-waiting { cursor: default; opacity: .9; }
+.oc-slot-waiting:hover { background: transparent; border-color: var(--outline); color: var(--muted); }
+.oc-waiting { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px; font-weight: 400; font-size: 12.5px; color: var(--muted); }
+
+/* Show at the counter: full screen, white, the barcode as large as it fits. */
+.oc-show { position: fixed; inset: 0; width: 100vw; height: 100vh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: #ffffff; color: #151515; }
+.oc-show::backdrop { background: #ffffff; }
+.oc-show-inner { box-sizing: border-box; height: 100%; display: grid; align-content: center; justify-items: center; gap: 18px; padding: 32px 6vw; text-align: center; }
+.oc-show-title { font-size: 22px; font-weight: 600; }
+.oc-show .oc-linear.is-large { width: min(88vw, 900px); height: min(32vh, 260px); }
+.oc-show .oc-qr.is-large { height: min(56vh, 480px); }
+.oc-show-number { font-size: clamp(20px, 3.4vw, 34px); letter-spacing: .1em; overflow-wrap: anywhere; }
+.oc-show-member { font-size: 16px; color: #444444; }
+.oc-show-hint { font-size: 13px; color: #555555; }
+.oc-show-close { margin-top: 8px; }
+
+@media (prefers-reduced-motion: reduce) { .oc-turn .wf-flip { transition: none; } }
+@media (forced-colors: active) {
+  /* Bars stay black on white for the scanner, whatever the system colors. */
+  .oc-code, .oc-code svg, .oc-strip, .oc-show { forced-color-adjust: none; }
+}
