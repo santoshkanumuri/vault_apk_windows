@@ -29,6 +29,7 @@ import { load, NoteTooLargeError, placedPhotoIds, plainText, sameDocument, stora
 import { toggleChecked } from "../../lib/richNoteEdit";
 import { RichNoteEditor } from "./RichNoteEditor";
 import { RichNoteView } from "./RichNoteView";
+import { OnYourDevices } from "../items/OnYourDevices";
 import { codeText, strings } from "../../strings";
 import { Photos, useEntryPhotos } from "../photos/Photos";
 import { notePhotoText } from "../../text/note-photos";
@@ -234,6 +235,7 @@ export function NoteDetailPage({ id }: { id: string }) {
       {folderNames.length > 0 && <div className="tag-list">{folderNames.map((name) => <span className="tag" key={name}><Folder aria-hidden="true" />{name}</span>)}</div>}
       <TagChips tags={note.tags} />
       <p className="detail-meta">{codeText.updatedCreated(formatDateTime(note.updatedAt), formatDateTime(note.createdAt))}</p>
+      <OnYourDevices id={note.id} updatedAt={note.updatedAt} />
     </div>
   );
 }

@@ -34,6 +34,7 @@ pub mod hello;
 pub mod hello_window;
 mod forgot_password;
 pub mod identity;
+pub mod item_devices;
 pub mod incoming;
 pub mod incoming_apply;
 pub mod incoming_store;
@@ -908,6 +909,18 @@ fn membership_status(state: State<'_, ManagedState>) -> Result<membership_exit::
         .as_ref()
         .ok_or("Unlock the vault first")?
         .membership_status()
+        .map_err(public_vault_error)
+}
+
+/// "On your devices" under an item: what sync already stores about its latest change (`item_devices.rs`).
+/// Async, so the reads it repeats every 15 seconds while an item is open run off the window's thread.
+#[tauri::command]
+async fn item_devices(id: String, state: State<'_, ManagedState>) -> Result<Option<item_devices::ItemDeviceFacts>, String> {
+    let app = state.lock().map_err(|_| "Vault state is unavailable")?;
+    app.unlocked
+        .as_ref()
+        .ok_or("Unlock the vault first")?
+        .item_devices(&id)
         .map_err(public_vault_error)
 }
 
@@ -4661,6 +4674,7 @@ pub fn run() {
             resolve_conflict,
             photo_sync_status,
             membership_status,
+            item_devices,
             rename_this_device,
             mark_manager_lost,
             leave_group,

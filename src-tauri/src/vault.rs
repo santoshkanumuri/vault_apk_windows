@@ -1488,6 +1488,19 @@ impl UnlockedVault {
         Ok(status)
     }
 
+    /// "On your devices" for one item (`item_devices.rs`); `None` outside a sync group.
+    pub fn item_devices(&self, id: &str) -> Result<Option<crate::item_devices::ItemDeviceFacts>, VaultError> {
+        if !self.identity_store.exists() || !self.is_enrolled()? {
+            return Ok(None);
+        }
+        let Ok(verified) = crate::membership::verify(&self.membership_events()?) else {
+            return Ok(None);
+        };
+        let local = self.identity_store.get_or_create()?.device_id;
+        let names = verified.members.keys().filter_map(|device| self.member_name(device).map(|name| (device.clone(), name))).collect();
+        Ok(Some(crate::item_devices::facts(&self.connection, &verified, &local, &names, id)?))
+    }
+
     /// Leaves now and queues a signed `leave1` request for the managing phone (SPEC3 B).
     /// The request is signed with this device's identity before the local vault ID changes.
     pub fn leave_group(&mut self, keep_items: bool) -> Result<(), VaultError> {

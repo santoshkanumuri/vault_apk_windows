@@ -1,0 +1,3 @@
+/* "On your devices" (OnYourDevices.tsx): the detail-meta line with its (i) beside it. */
+.item-devices { display: flex; align-items: center; justify-content: center; gap: 2px; flex-wrap: wrap; }
+.item-devices-waiting { color: var(--info-accent); }

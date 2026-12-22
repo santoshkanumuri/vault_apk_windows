@@ -27,6 +27,7 @@ import { markUsed } from "../../app/recent";
 import { recordLoginUse, useShowUseCounts, useUseCounts } from "../../app/mostUsed";
 import { mostUsedText } from "../../text/most-used";
 import { LoginSignIns } from "../signins/SignInsPage";
+import { OnYourDevices } from "./OnYourDevices";
 import { codeText, strings } from "../../strings";
 import { StatusBanner } from "../../components/Status";
 import { cardExpiryKind } from "../../lib/cardExpiry";
@@ -179,6 +180,7 @@ export function ItemDetailPage({ id }: { id: string }) {
 
       {entry.type === "PASSWORD" && <UseCountLine id={entry.id} />}
       <p className="detail-meta">{codeText.updatedCreated(formatDateTime(entry.updatedAt), formatDateTime(entry.createdAt))}</p>
+      <OnYourDevices id={entry.id} updatedAt={entry.updatedAt} />
     </div>
   );
 }

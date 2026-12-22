@@ -1,0 +1,1330 @@
+{
+ "rule": "item-devices-v1",
+ "about": "On your devices under an item: Android ItemDevicesRules, Windows src/lib/itemDevices.ts. 'applied' lists only devices that reported verified progress. 'expect' null means no line.",
+ "cases": [
+  {
+   "name": "changed here, both other devices applied it",
+   "localId": "phone",
+   "members": [
+    {
+     "deviceId": "phone",
+     "name": "Pixel 8",
+     "active": true
+    },
+    {
+     "deviceId": "laptop",
+     "name": "Laptop",
+     "active": true
+    },
+    {
+     "deviceId": "tablet",
+     "name": "Tablet",
+     "active": true
+    }
+   ],
+   "state": {
+    "laptop": 1,
+    "phone": 2
+   },
+   "changes": [
+    {
+     "deviceId": "laptop",
+     "sequence": 3,
+     "delete": false,
+     "version": {
+      "laptop": 1
+     },
+     "at": 1789999995000
+    },
+    {
+     "deviceId": "phone",
+     "sequence": 11,
+     "delete": false,
+     "version": {
+      "laptop": 1,
+      "phone": 1
+     },
+     "at": 1789999996000
+    },
+    {
+     "deviceId": "phone",
+     "sequence": 12,
+     "delete": false,
+     "version": {
+      "laptop": 1,
+      "phone": 2
+     },
+     "at": 1790000000000
+    }
+   ],
+   "applied": {
+    "laptop": {
+     "phone": 12,
+     "laptop": 3
+    },
+    "tablet": {
+     "phone": 15,
+     "laptop": 3
+    }
+   },
+   "expect": {
+    "changedHere": true,
+    "changedBy": null,
+    "at": 1790000000000,
+    "has": [
+     "Laptop",
+     "Tablet"
+    ],
+    "missing": [],
+    "notChecked": [],
+    "all": true,
+    "waiting": false,
+    "devices": "on Laptop and Tablet"
+   }
+  },
+  {
+   "name": "changed here, the laptop reported but hasn't applied it yet",
+   "localId": "phone",
+   "members": [
+    {
+     "deviceId": "phone",
+     "name": "Pixel 8",
+     "active": true
+    },
+    {
+     "deviceId": "laptop",
+     "name": "Laptop",
+     "active": true
+    },
+    {
+     "deviceId": "tablet",
+     "name": "Tablet",
+     "active": true
+    }
+   ],
+   "state": {
+    "laptop": 1,
+    "phone": 2
+   },
+   "changes": [
+    {
+     "deviceId": "laptop",
+     "sequence": 3,
+     "delete": false,
+     "version": {
+      "laptop": 1
+     },
+     "at": 1789999995000
+    },
+    {
+     "deviceId": "phone",
+     "sequence": 11,
+     "delete": false,
+     "version": {
+      "laptop": 1,
+      "phone": 1
+     },
+     "at": 1789999996000
+    },
+    {
+     "deviceId": "phone",
+     "sequence": 12,
+     "delete": false,
+     "version": {
+      "laptop": 1,
+      "phone": 2
+     },
+     "at": 1790000000000
+    }
+   ],
+   "applied": {
+    "laptop": {
+     "phone": 11,
+     "laptop": 3
+    },
+    "tablet": {
+     "phone": 12
+    }
+   },
+   "expect": {
+    "changedHere": true,
+    "changedBy": null,
+    "at": 1790000000000,
+    "has": [
+     "Tablet"
+    ],
+    "missing": [
+     "Laptop"
+    ],
+    "notChecked": [],
+    "all": false,
+    "waiting": true,
+    "devices": "on Tablet · Laptop hasn't got it yet"
+   }
+  },
+  {
+   "name": "a device that never reported reads not checked yet, never has it",
+   "localId": "phone",
+   "members": [
+    {
+     "deviceId": "phone",
+     "name": "Pixel 8",
+     "active": true
+    },
+    {
+     "deviceId": "laptop",
+     "name": "Laptop",
+     "active": true
+    },
+    {
+     "deviceId": "tablet",
+     "name": "Tablet",
+     "active": true
+    }
+   ],
+   "state": {
+    "laptop": 1,
+    "phone": 2
+   },
+   "changes": [
+    {
+     "deviceId": "laptop",
+     "sequence": 3,
+     "delete": false,
+     "version": {
+      "laptop": 1
+     },
+     "at": 1789999995000
+    },
+    {
+     "deviceId": "phone",
+     "sequence": 11,
+     "delete": false,
+     "version": {
+      "laptop": 1,
+      "phone": 1
+     },
+     "at": 1789999996000
+    },
+    {
+     "deviceId": "phone",
+     "sequence": 12,
+     "delete": false,
+     "version": {
+      "laptop": 1,
+      "phone": 2
+     },
+     "at": 1790000000000
+    }
+   ],
+   "applied": {
+    "laptop": {
+     "phone": 12
+    }
+   },
+   "expect": {
+    "changedHere": true,
+    "changedBy": null,
+    "at": 1790000000000,
+    "has": [
+     "Laptop"
+    ],
+    "missing": [],
+    "notChecked": [
+     "Tablet"
+    ],
+    "all": false,
+    "waiting": false,
+    "devices": "on Laptop · not checked yet on Tablet"
+   }
+  },
+  {
+   "name": "no device reported",
+   "localId": "phone",
+   "members": [
+    {
+     "deviceId": "phone",
+     "name": "Pixel 8",
+     "active": true
+    },
+    {
+     "deviceId": "laptop",
+     "name": "Laptop",
+     "active": true
+    },
+    {
+     "deviceId": "tablet",
+     "name": "Tablet",
+     "active": true
+    }
+   ],
+   "state": {
+    "laptop": 1,
+    "phone": 2
+   },
+   "changes": [
+    {
+     "deviceId": "laptop",
+     "sequence": 3,
+     "delete": false,
+     "version": {
+      "laptop": 1
+     },
+     "at": 1789999995000
+    },
+    {
+     "deviceId": "phone",
+     "sequence": 11,
+     "delete": false,
+     "version": {
+      "laptop": 1,
+      "phone": 1
+     },
+     "at": 1789999996000
+    },
+    {
+     "deviceId": "phone",
+     "sequence": 12,
+     "delete": false,
+     "version": {
+      "laptop": 1,
+      "phone": 2
+     },
+     "at": 1790000000000
+    }
+   ],
+   "applied": {},
+   "expect": {
+    "changedHere": true,
+    "changedBy": null,
+    "at": 1790000000000,
+    "has": [],
+    "missing": [],
+    "notChecked": [
+     "Laptop",
+     "Tablet"
+    ],
+    "all": false,
+    "waiting": false,
+    "devices": "not checked yet on Laptop and Tablet"
+   }
+  },
+  {
+   "name": "changed on the laptop with two devices: on all your devices",
+   "localId": "phone",
+   "members": [
+    {
+     "deviceId": "phone",
+     "name": "Pixel 8",
+     "active": true
+    },
+    {
+     "deviceId": "laptop",
+     "name": "Laptop",
+     "active": true
+    }
+   ],
+   "state": {
+    "laptop": 1
+   },
+   "changes": [
+    {
+     "deviceId": "laptop",
+     "sequence": 3,
+     "delete": false,
+     "version": {
+      "laptop": 1
+     },
+     "at": 1789999995000
+    }
+   ],
+   "applied": {
+    "laptop": {
+     "laptop": 3
+    }
+   },
+   "expect": {
+    "changedHere": false,
+    "changedBy": "Laptop",
+    "at": 1789999995000,
+    "has": [],
+    "missing": [],
+    "notChecked": [],
+    "all": true,
+    "waiting": false,
+    "devices": "on all your devices"
+   }
+  },
+  {
+   "name": "changed on the laptop: the author isn't listed, the tablet is",
+   "localId": "phone",
+   "members": [
+    {
+     "deviceId": "phone",
+     "name": "Pixel 8",
+     "active": true
+    },
+    {
+     "deviceId": "laptop",
+     "name": "Laptop",
+     "active": true
+    },
+    {
+     "deviceId": "tablet",
+     "name": "Tablet",
+     "active": true
+    }
+   ],
+   "state": {
+    "laptop": 1
+   },
+   "changes": [
+    {
+     "deviceId": "laptop",
+     "sequence": 3,
+     "delete": false,
+     "version": {
+      "laptop": 1
+     },
+     "at": 1789999995000
+    }
+   ],
+   "applied": {
+    "tablet": {
+     "laptop": 2
+    }
+   },
+   "expect": {
+    "changedHere": false,
+    "changedBy": "Laptop",
+    "at": 1789999995000,
+    "has": [],
+    "missing": [
+     "Tablet"
+    ],
+    "notChecked": [],
+    "all": false,
+    "waiting": true,
+    "devices": "Tablet hasn't got it yet"
+   }
+  },
+  {
+   "name": "removed devices aren't counted",
+   "localId": "phone",
+   "members": [
+    {
+     "deviceId": "phone",
+     "name": "Pixel 8",
+     "active": true
+    },
+    {
+     "deviceId": "laptop",
+     "name": "Laptop",
+     "active": true
+    },
+    {
+     "deviceId": "old",
+     "name": "Old phone",
+     "active": false
+    }
+   ],
+   "state": {
+    "laptop": 1,
+    "phone": 2
+   },
+   "changes": [
+    {
+     "deviceId": "laptop",
+     "sequence": 3,
+     "delete": false,
+     "version": {
+      "laptop": 1
+     },
+     "at": 1789999995000
+    },
+    {
+     "deviceId": "phone",
+     "sequence": 11,
+     "delete": false,
+     "version": {
+      "laptop": 1,
+      "phone": 1
+     },
+     "at": 1789999996000
+    },
+    {
+     "deviceId": "phone",
+     "sequence": 12,
+     "delete": false,
+     "version": {
+      "laptop": 1,
+      "phone": 2
+     },
+     "at": 1790000000000
+    }
+   ],
+   "applied": {
+    "laptop": {
+     "phone": 12
+    },
+    "old": {
+     "phone": 1
+    }
+   },
+   "expect": {
+    "changedHere": true,
+    "changedBy": null,
+    "at": 1790000000000,
+    "has": [
+     "Laptop"
+    ],
+    "missing": [],
+    "notChecked": [],
+    "all": true,
+    "waiting": false,
+    "devices": "on Laptop"
+   }
+  },
+  {
+   "name": "no other active device: no line",
+   "localId": "phone",
+   "members": [
+    {
+     "deviceId": "phone",
+     "name": "Pixel 8",
+     "active": true
+    },
+    {
+     "deviceId": "old",
+     "name": "Old phone",
+     "active": false
+    }
+   ],
+   "state": {
+    "laptop": 1,
+    "phone": 2
+   },
+   "changes": [
+    {
+     "deviceId": "laptop",
+     "sequence": 3,
+     "delete": false,
+     "version": {
+      "laptop": 1
+     },
+     "at": 1789999995000
+    },
+    {
+     "deviceId": "phone",
+     "sequence": 11,
+     "delete": false,
+     "version": {
+      "laptop": 1,
+      "phone": 1
+     },
+     "at": 1789999996000
+    },
+    {
+     "deviceId": "phone",
+     "sequence": 12,
+     "delete": false,
+     "version": {
+      "laptop": 1,
+      "phone": 2
+     },
+     "at": 1790000000000
+    }
+   ],
+   "applied": {
+    "old": {
+     "phone": 12
+    }
+   },
+   "expect": null
+  },
+  {
+   "name": "no held change equals the state: no line, never a guess",
+   "localId": "phone",
+   "members": [
+    {
+     "deviceId": "phone",
+     "name": "Pixel 8",
+     "active": true
+    },
+    {
+     "deviceId": "laptop",
+     "name": "Laptop",
+     "active": true
+    },
+    {
+     "deviceId": "tablet",
+     "name": "Tablet",
+     "active": true
+    }
+   ],
+   "state": {
+    "laptop": 1,
+    "phone": 3
+   },
+   "changes": [
+    {
+     "deviceId": "laptop",
+     "sequence": 3,
+     "delete": false,
+     "version": {
+      "laptop": 1
+     },
+     "at": 1789999995000
+    },
+    {
+     "deviceId": "phone",
+     "sequence": 11,
+     "delete": false,
+     "version": {
+      "laptop": 1,
+      "phone": 1
+     },
+     "at": 1789999996000
+    },
+    {
+     "deviceId": "phone",
+     "sequence": 12,
+     "delete": false,
+     "version": {
+      "laptop": 1,
+      "phone": 2
+     },
+     "at": 1790000000000
+    }
+   ],
+   "applied": {
+    "laptop": {
+     "phone": 99
+    },
+    "tablet": {
+     "phone": 99
+    }
+   },
+   "expect": null
+  },
+  {
+   "name": "no state: no line",
+   "localId": "phone",
+   "members": [
+    {
+     "deviceId": "phone",
+     "name": "Pixel 8",
+     "active": true
+    },
+    {
+     "deviceId": "laptop",
+     "name": "Laptop",
+     "active": true
+    },
+    {
+     "deviceId": "tablet",
+     "name": "Tablet",
+     "active": true
+    }
+   ],
+   "state": null,
+   "changes": [
+    {
+     "deviceId": "laptop",
+     "sequence": 3,
+     "delete": false,
+     "version": {
+      "laptop": 1
+     },
+     "at": 1789999995000
+    },
+    {
+     "deviceId": "phone",
+     "sequence": 11,
+     "delete": false,
+     "version": {
+      "laptop": 1,
+      "phone": 1
+     },
+     "at": 1789999996000
+    },
+    {
+     "deviceId": "phone",
+     "sequence": 12,
+     "delete": false,
+     "version": {
+      "laptop": 1,
+      "phone": 2
+     },
+     "at": 1790000000000
+    }
+   ],
+   "applied": {
+    "laptop": {
+     "phone": 99
+    }
+   },
+   "expect": null
+  },
+  {
+   "name": "history cleanup kept only the witness: the same answer",
+   "localId": "phone",
+   "members": [
+    {
+     "deviceId": "phone",
+     "name": "Pixel 8",
+     "active": true
+    },
+    {
+     "deviceId": "laptop",
+     "name": "Laptop",
+     "active": true
+    },
+    {
+     "deviceId": "tablet",
+     "name": "Tablet",
+     "active": true
+    }
+   ],
+   "state": {
+    "laptop": 1,
+    "phone": 2
+   },
+   "changes": [
+    {
+     "deviceId": "phone",
+     "sequence": 12,
+     "delete": false,
+     "version": {
+      "laptop": 1,
+      "phone": 2
+     },
+     "at": 1790000000000
+    }
+   ],
+   "applied": {
+    "laptop": {
+     "phone": 12,
+     "laptop": 3
+    },
+    "tablet": {
+     "phone": 15,
+     "laptop": 3
+    }
+   },
+   "expect": {
+    "changedHere": true,
+    "changedBy": null,
+    "at": 1790000000000,
+    "has": [
+     "Laptop",
+     "Tablet"
+    ],
+    "missing": [],
+    "notChecked": [],
+    "all": true,
+    "waiting": false,
+    "devices": "on Laptop and Tablet"
+   }
+  },
+  {
+   "name": "history cleanup with no change left: no line",
+   "localId": "phone",
+   "members": [
+    {
+     "deviceId": "phone",
+     "name": "Pixel 8",
+     "active": true
+    },
+    {
+     "deviceId": "laptop",
+     "name": "Laptop",
+     "active": true
+    },
+    {
+     "deviceId": "tablet",
+     "name": "Tablet",
+     "active": true
+    }
+   ],
+   "state": {
+    "laptop": 1,
+    "phone": 2
+   },
+   "changes": [],
+   "applied": {
+    "laptop": {
+     "phone": 99
+    },
+    "tablet": {
+     "phone": 99
+    }
+   },
+   "expect": null
+  },
+  {
+   "name": "a delete with the same version is no witness",
+   "localId": "phone",
+   "members": [
+    {
+     "deviceId": "phone",
+     "name": "Pixel 8",
+     "active": true
+    },
+    {
+     "deviceId": "laptop",
+     "name": "Laptop",
+     "active": true
+    },
+    {
+     "deviceId": "tablet",
+     "name": "Tablet",
+     "active": true
+    }
+   ],
+   "state": {
+    "phone": 2
+   },
+   "changes": [
+    {
+     "deviceId": "phone",
+     "sequence": 12,
+     "delete": true,
+     "version": {
+      "phone": 2
+     },
+     "at": 1790000000000
+    }
+   ],
+   "applied": {
+    "laptop": {
+     "phone": 99
+    }
+   },
+   "expect": null
+  },
+  {
+   "name": "versions compare with missing counters as zero",
+   "localId": "phone",
+   "members": [
+    {
+     "deviceId": "phone",
+     "name": "Pixel 8",
+     "active": true
+    },
+    {
+     "deviceId": "laptop",
+     "name": "Laptop",
+     "active": true
+    },
+    {
+     "deviceId": "tablet",
+     "name": "Tablet",
+     "active": true
+    }
+   ],
+   "state": {
+    "laptop": 1,
+    "phone": 2,
+    "tablet": 0
+   },
+   "changes": [
+    {
+     "deviceId": "laptop",
+     "sequence": 3,
+     "delete": false,
+     "version": {
+      "laptop": 1
+     },
+     "at": 1789999995000
+    },
+    {
+     "deviceId": "phone",
+     "sequence": 11,
+     "delete": false,
+     "version": {
+      "laptop": 1,
+      "phone": 1
+     },
+     "at": 1789999996000
+    },
+    {
+     "deviceId": "phone",
+     "sequence": 12,
+     "delete": false,
+     "version": {
+      "laptop": 1,
+      "phone": 2
+     },
+     "at": 1790000000000
+    }
+   ],
+   "applied": {
+    "laptop": {
+     "phone": 12
+    },
+    "tablet": {
+     "phone": 12
+    }
+   },
+   "expect": {
+    "changedHere": true,
+    "changedBy": null,
+    "at": 1790000000000,
+    "has": [
+     "Laptop",
+     "Tablet"
+    ],
+    "missing": [],
+    "notChecked": [],
+    "all": true,
+    "waiting": false,
+    "devices": "on Laptop and Tablet"
+   }
+  },
+  {
+   "name": "equal versions: the largest device ID, then sequence, is the witness",
+   "localId": "phone",
+   "members": [
+    {
+     "deviceId": "phone",
+     "name": "Pixel 8",
+     "active": true
+    },
+    {
+     "deviceId": "laptop",
+     "name": "Laptop",
+     "active": true
+    },
+    {
+     "deviceId": "tablet",
+     "name": "Tablet",
+     "active": true
+    }
+   ],
+   "state": {
+    "phone": 1
+   },
+   "changes": [
+    {
+     "deviceId": "laptop",
+     "sequence": 7,
+     "delete": false,
+     "version": {
+      "phone": 1
+     },
+     "at": 1789999998000
+    },
+    {
+     "deviceId": "tablet",
+     "sequence": 4,
+     "delete": false,
+     "version": {
+      "phone": 1
+     },
+     "at": 1789999999000
+    }
+   ],
+   "applied": {
+    "laptop": {
+     "tablet": 4
+    }
+   },
+   "expect": {
+    "changedHere": false,
+    "changedBy": "Tablet",
+    "at": 1789999999000,
+    "has": [
+     "Laptop"
+    ],
+    "missing": [],
+    "notChecked": [],
+    "all": true,
+    "waiting": false,
+    "devices": "on Laptop"
+   }
+  },
+  {
+   "name": "an unknown author still counts devices by its sequence",
+   "localId": "phone",
+   "members": [
+    {
+     "deviceId": "phone",
+     "name": "Pixel 8",
+     "active": true
+    },
+    {
+     "deviceId": "laptop",
+     "name": "Laptop",
+     "active": true
+    },
+    {
+     "deviceId": "tablet",
+     "name": "Tablet",
+     "active": true
+    }
+   ],
+   "state": {
+    "ghost": 1
+   },
+   "changes": [
+    {
+     "deviceId": "ghost",
+     "sequence": 9,
+     "delete": false,
+     "version": {
+      "ghost": 1
+     },
+     "at": 1790000000000
+    }
+   ],
+   "applied": {
+    "laptop": {
+     "ghost": 9
+    },
+    "tablet": {
+     "ghost": 8
+    }
+   },
+   "expect": {
+    "changedHere": false,
+    "changedBy": null,
+    "at": 1790000000000,
+    "has": [
+     "Laptop"
+    ],
+    "missing": [
+     "Tablet"
+    ],
+    "notChecked": [],
+    "all": false,
+    "waiting": true,
+    "devices": "on Laptop · Tablet hasn't got it yet"
+   }
+  },
+  {
+   "name": "three or more devices with it: on all your devices",
+   "localId": "phone",
+   "members": [
+    {
+     "deviceId": "phone",
+     "name": "Pixel 8",
+     "active": true
+    },
+    {
+     "deviceId": "laptop",
+     "name": "Laptop",
+     "active": true
+    },
+    {
+     "deviceId": "tablet",
+     "name": "Tablet",
+     "active": true
+    },
+    {
+     "deviceId": "desk",
+     "name": "Desk PC",
+     "active": true
+    },
+    {
+     "deviceId": "work",
+     "name": "Work phone",
+     "active": true
+    }
+   ],
+   "state": {
+    "laptop": 1,
+    "phone": 2
+   },
+   "changes": [
+    {
+     "deviceId": "laptop",
+     "sequence": 3,
+     "delete": false,
+     "version": {
+      "laptop": 1
+     },
+     "at": 1789999995000
+    },
+    {
+     "deviceId": "phone",
+     "sequence": 11,
+     "delete": false,
+     "version": {
+      "laptop": 1,
+      "phone": 1
+     },
+     "at": 1789999996000
+    },
+    {
+     "deviceId": "phone",
+     "sequence": 12,
+     "delete": false,
+     "version": {
+      "laptop": 1,
+      "phone": 2
+     },
+     "at": 1790000000000
+    }
+   ],
+   "applied": {
+    "laptop": {
+     "phone": 12
+    },
+    "tablet": {
+     "phone": 12
+    },
+    "desk": {
+     "phone": 12
+    },
+    "work": {
+     "phone": 12
+    }
+   },
+   "expect": {
+    "changedHere": true,
+    "changedBy": null,
+    "at": 1790000000000,
+    "has": [
+     "Desk PC",
+     "Laptop",
+     "Tablet",
+     "Work phone"
+    ],
+    "missing": [],
+    "notChecked": [],
+    "all": true,
+    "waiting": false,
+    "devices": "on all your devices"
+   }
+  },
+  {
+   "name": "three or more without it: a count",
+   "localId": "phone",
+   "members": [
+    {
+     "deviceId": "phone",
+     "name": "Pixel 8",
+     "active": true
+    },
+    {
+     "deviceId": "laptop",
+     "name": "Laptop",
+     "active": true
+    },
+    {
+     "deviceId": "tablet",
+     "name": "Tablet",
+     "active": true
+    },
+    {
+     "deviceId": "desk",
+     "name": "Desk PC",
+     "active": true
+    },
+    {
+     "deviceId": "work",
+     "name": "Work phone",
+     "active": true
+    }
+   ],
+   "state": {
+    "laptop": 1,
+    "phone": 2
+   },
+   "changes": [
+    {
+     "deviceId": "laptop",
+     "sequence": 3,
+     "delete": false,
+     "version": {
+      "laptop": 1
+     },
+     "at": 1789999995000
+    },
+    {
+     "deviceId": "phone",
+     "sequence": 11,
+     "delete": false,
+     "version": {
+      "laptop": 1,
+      "phone": 1
+     },
+     "at": 1789999996000
+    },
+    {
+     "deviceId": "phone",
+     "sequence": 12,
+     "delete": false,
+     "version": {
+      "laptop": 1,
+      "phone": 2
+     },
+     "at": 1790000000000
+    }
+   ],
+   "applied": {
+    "laptop": {
+     "phone": 12
+    },
+    "tablet": {
+     "phone": 1
+    },
+    "desk": {},
+    "work": {
+     "phone": 11
+    }
+   },
+   "expect": {
+    "changedHere": true,
+    "changedBy": null,
+    "at": 1790000000000,
+    "has": [
+     "Laptop"
+    ],
+    "missing": [
+     "Desk PC",
+     "Tablet",
+     "Work phone"
+    ],
+    "notChecked": [],
+    "all": false,
+    "waiting": true,
+    "devices": "on Laptop · 3 devices haven't got it yet"
+   }
+  },
+  {
+   "name": "two without it",
+   "localId": "phone",
+   "members": [
+    {
+     "deviceId": "phone",
+     "name": "Pixel 8",
+     "active": true
+    },
+    {
+     "deviceId": "laptop",
+     "name": "Laptop",
+     "active": true
+    },
+    {
+     "deviceId": "tablet",
+     "name": "Tablet",
+     "active": true
+    }
+   ],
+   "state": {
+    "laptop": 1,
+    "phone": 2
+   },
+   "changes": [
+    {
+     "deviceId": "laptop",
+     "sequence": 3,
+     "delete": false,
+     "version": {
+      "laptop": 1
+     },
+     "at": 1789999995000
+    },
+    {
+     "deviceId": "phone",
+     "sequence": 11,
+     "delete": false,
+     "version": {
+      "laptop": 1,
+      "phone": 1
+     },
+     "at": 1789999996000
+    },
+    {
+     "deviceId": "phone",
+     "sequence": 12,
+     "delete": false,
+     "version": {
+      "laptop": 1,
+      "phone": 2
+     },
+     "at": 1790000000000
+    }
+   ],
+   "applied": {
+    "laptop": {},
+    "tablet": {
+     "phone": 10
+    }
+   },
+   "expect": {
+    "changedHere": true,
+    "changedBy": null,
+    "at": 1790000000000,
+    "has": [],
+    "missing": [
+     "Laptop",
+     "Tablet"
+    ],
+    "notChecked": [],
+    "all": false,
+    "waiting": true,
+    "devices": "Laptop and Tablet haven't got it yet"
+   }
+  },
+  {
+   "name": "names that differ only in case: then by device ID",
+   "localId": "phone",
+   "members": [
+    {
+     "deviceId": "phone",
+     "name": "Pixel 8",
+     "active": true
+    },
+    {
+     "deviceId": "pc-b",
+     "name": "laptop",
+     "active": true
+    },
+    {
+     "deviceId": "pc-a",
+     "name": "Laptop",
+     "active": true
+    }
+   ],
+   "state": {
+    "phone": 1
+   },
+   "changes": [
+    {
+     "deviceId": "phone",
+     "sequence": 4,
+     "delete": false,
+     "version": {
+      "phone": 1
+     },
+     "at": 1790000000000
+    }
+   ],
+   "applied": {
+    "pc-a": {
+     "phone": 4
+    },
+    "pc-b": {
+     "phone": 4
+    }
+   },
+   "expect": {
+    "changedHere": true,
+    "changedBy": null,
+    "at": 1790000000000,
+    "has": [
+     "Laptop",
+     "laptop"
+    ],
+    "missing": [],
+    "notChecked": [],
+    "all": true,
+    "waiting": false,
+    "devices": "on Laptop and laptop"
+   }
+  }
+ ]
+}

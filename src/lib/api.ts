@@ -3,6 +3,7 @@ import { listen } from "@tauri-apps/api/event";
 import type { SignInsState } from "./signIns";
 import type { HelloUnlock } from "./helloWindow";
 import type { BackupReview } from "./backupFile";
+import type { ItemDeviceFacts } from "./itemDevices";
 
 export type { SignIn, SignInsState } from "./signIns";
 
@@ -652,6 +653,8 @@ export const api = {
   resolveConflict: (id: string, keep: "local" | "remote") => call<AppSnapshot>("resolve_conflict", { id, keep }),
   photoSyncStatus: () => call<PhotoSyncStatus>("photo_sync_status"),
   membershipStatus: () => call<MembershipStatus>("membership_status"),
+  /** "On your devices" under an item (item_devices.rs); null outside a sync group. */
+  itemDevices: (id: string) => call<ItemDeviceFacts | null>("item_devices", { id }),
   leaveGroup: (keepItems = true) => call<AppSnapshot>("leave_group", { keepItems }),
   dismissRemovedNotice: () => call<void>("dismiss_removed_notice"),
   markManagerLost: (lost: boolean) => call<MembershipStatus>("mark_manager_lost", { lost }),

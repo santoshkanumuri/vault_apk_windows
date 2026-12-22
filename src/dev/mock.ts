@@ -637,6 +637,8 @@ export async function mockInvoke(command: string, args: Record<string, unknown> 
       log("success", "sync", `Conflict resolved (kept ${args.keep === "local" ? "this PC's" : "the phone's"} version)`);
       return snapshot();
     }
+    // "On your devices": this PC changed the item a few minutes ago; the phone has it, the tablet hasn't reported.
+    case "item_devices": requireUnlocked(); return state.enrolled ? { localId: "dev-pc", members: [{ deviceId: "dev-pixel", name: "Pixel 8", active: true }, { deviceId: "dev-pc", name: state.deviceName, active: true }, { deviceId: "dev-tab", name: "Galaxy Tab", active: true }], state: { "dev-pc": 1 }, changes: [{ deviceId: "dev-pc", sequence: 3, delete: false, version: { "dev-pc": 1 }, at: Date.now() - 4 * 60_000 }], applied: { "dev-pixel": { "dev-pc": 3 } } } : null;
     case "membership_status": {
       requireUnlocked();
       const status: MembershipStatus = {
