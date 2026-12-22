@@ -5257,9 +5257,10 @@ mod tests {
     #[test]
     fn an_unreadable_change_is_set_aside_and_the_rest_still_apply() {
         let synthetic = synthetic_vault(0);
-        // An item of a type this version can't store (a blank title applies with Android's fallback, L6).
+        // An item whose type is not a well-formed type name (a blank title applies with Android's fallback, L6).
+        // A well-formed unknown type, such as "FUTURE", is kept instead (unknown-types-v1, `item_types.rs`).
         let mut unreadable = login_entry("bad", "Broken");
-        unreadable["type"] = "NOT_A_TYPE".into();
+        unreadable["type"] = "not a type".into();
         let blank = phone_op(1, GENESIS_HASH, "entry", "bad", RecordVersion::from_entries([("phone", 1)]), 0,
             serde_json::json!({"entry": unreadable, "groupIds": []}));
         let good = phone_op(2, &blank.hash, "entry", "good", RecordVersion::from_entries([("phone", 2)]), 0,

@@ -1700,7 +1700,13 @@ mod tests {
         drop(vault);
         let mut reopened = store.unlock("twelve-character-password").unwrap();
         assert_eq!(reopened.list_notes().unwrap()[0].group_ids, vec!["group-a"]);
-        assert_eq!(reopened.local_change_count().unwrap(), 0);
+        // The import writes no change of its own. The phone never published its note's photo (the
+        // snapshot has no record of it), so unlocking publishes it, as it does an item's photo.
+        assert_eq!(reopened.local_change_count().unwrap(), 1);
+        let published: String = reopened.connection()
+            .query_row("SELECT entity_type || ':' || entity_id FROM sync_operations", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(published, "photo:photo-a");
         reopened
             .save_note(Some("note-a"), "Phone note", "Edited on Windows", None)
             .unwrap();
