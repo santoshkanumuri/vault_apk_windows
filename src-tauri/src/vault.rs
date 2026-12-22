@@ -84,7 +84,7 @@ pub struct UnlockedVault {
     master_password_switch: Option<crate::master_password::PendingSwitch>,
 }
 
-#[derive(Clone, Debug, Deserialize, Serialize)]
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LocalNote {
     pub id: String,
@@ -96,7 +96,23 @@ pub struct LocalNote {
     /// Rich note formatting (docs/RICH-NOTES-PLAN.md), kept in the entry's `fourthValue`; empty for plain notes.
     #[serde(default)]
     pub rich: String,
+    /// Pinned: the entry's existing `favorite` field, which notes call Pin.
+    #[serde(default)]
+    pub favorite: bool,
+    /// The entry's existing `tags` field: tags as written, separated by commas.
+    #[serde(default)]
+    pub tags: String,
 }
+
+/// What a note save changes besides its text: `None` keeps what the note has.
+#[derive(Clone, Debug, Default)]
+pub struct NoteMarks {
+    pub favorite: Option<bool>,
+    pub tags: Option<String>,
+}
+
+/// Tags are short labels; this keeps one note's from filling a sync payload.
+const MAX_NOTE_TAGS_BYTES: usize = 2_000;
 
 /// Rich note JSON is at most 512 KiB, and with the text it must fit one sync payload.
 const MAX_RICH_NOTE_BYTES: usize = 512 * 1024;
@@ -745,8 +761,11 @@ impl UnlockedVault {
                 created_at: row.get(3)?,
                 updated_at: row.get(4)?,
                 group_ids: Vec::new(),
-                rich: rich_from_details(row.get::<_, Option<String>>(5)?.as_deref()),
-            })
+                rich: String::new(),
+                favorite: false,
+                tags: String::new(),
+            }
+            .with_details(row.get::<_, Option<String>>(5)?.as_deref()))
         })?;
         let mut notes = notes.collect::<Result<Vec<_>, _>>()?;
         for note in &mut notes {
@@ -775,21 +794,47 @@ impl UnlockedVault {
         rich: Option<&str>,
         group_ids: Option<Vec<String>>,
     ) -> Result<LocalNote, VaultError> {
+        self.save_marked_note(id, title, body, rich, group_ids, NoteMarks::default())
+    }
+
+    /// [Self::save_rich_note] that can also pin the note or change its tags ([NoteMarks]).
+    pub fn save_marked_note(
+        &mut self,
+        id: Option<&str>,
+        title: &str,
+        body: &str,
+        rich: Option<&str>,
+        group_ids: Option<Vec<String>>,
+        marks: NoteMarks,
+    ) -> Result<LocalNote, VaultError> {
         let title = title.trim();
         let body = body.trim();
         if title.is_empty() || body.is_empty() || title.len() > 500 || body.len() > 1_048_576 {
             return Err(VaultError::InvalidNote);
         }
-        let rich = match (rich, id) {
-            (Some(rich), _) => rich.to_owned(),
-            (None, Some(id)) => {
+        let stored = match id {
+            Some(id) => {
                 let details: Option<String> = self
                     .connection
                     .query_row("SELECT data_json FROM local_note_details WHERE id = ?1", [id], |row| row.get(0))
                     .optional()?;
-                rich_from_details(details.as_deref())
+                LocalNote::default().with_details(details.as_deref())
             }
-            (None, None) => String::new(),
+            None => LocalNote::default(),
+        };
+        let rich = rich.map(str::to_owned).unwrap_or(stored.rich);
+        let favorite = marks.favorite.unwrap_or(stored.favorite);
+        // Only new tags are checked: tags another device wrote are kept as they are, so a note whose
+        // tags came from the phone can still be edited here.
+        let tags = match marks.tags {
+            Some(tags) => {
+                let tags = tags.trim().to_owned();
+                if tags.len() > MAX_NOTE_TAGS_BYTES || tags.chars().any(char::is_control) {
+                    return Err(VaultError::InvalidNote);
+                }
+                tags
+            }
+            None => stored.tags,
         };
         if rich.len() > MAX_RICH_NOTE_BYTES
             || body.len() + rich.len() > MAX_NOTE_PAYLOAD_BYTES
@@ -844,6 +889,8 @@ impl UnlockedVault {
                 updated_at: now,
                 group_ids: group_ids.clone(),
                 rich: rich.clone(),
+                favorite,
+                tags: tags.clone(),
             }
         } else {
             LocalNote {
@@ -854,6 +901,8 @@ impl UnlockedVault {
                 updated_at: now,
                 group_ids: group_ids.clone(),
                 rich: rich.clone(),
+                favorite,
+                tags: tags.clone(),
             }
         };
         self.write_note_change(&note, ChangeKind::Upsert, |transaction| {
@@ -887,6 +936,8 @@ impl UnlockedVault {
                         updated_at: row.get(4)?,
                         group_ids: Vec::new(),
                         rich: String::new(),
+                        favorite: false,
+                        tags: String::new(),
                     })
                 },
             )
@@ -930,8 +981,8 @@ impl UnlockedVault {
         self.save_entry_checked(draft, true)
     }
 
-    /// Saves a copy of note `id` as a new note: "<title> copy", with the same text, formatting
-    /// and folders.
+    /// Saves a copy of note `id` as a new note: "<title> copy", with the same text, formatting,
+    /// folders and tags, not pinned.
     pub fn duplicate_note(&mut self, id: &str) -> Result<LocalNote, VaultError> {
         let (title, body): (String, String) = self
             .connection
@@ -942,9 +993,11 @@ impl UnlockedVault {
             .connection
             .query_row("SELECT data_json FROM local_note_details WHERE id = ?1", [id], |row| row.get(0))
             .optional()?;
-        let rich = rich_from_details(details.as_deref());
+        // The same tags as the note; the copy isn't pinned, as a copied item isn't a favorite (item_copy).
+        let stored = LocalNote::default().with_details(details.as_deref());
         let group_ids = self.group_ids(id)?;
-        self.save_rich_note(None, &crate::item_copy::copy_title(&title), &body, Some(&rich), Some(group_ids))
+        self.save_marked_note(None, &crate::item_copy::copy_title(&title), &body, Some(&stored.rich), Some(group_ids),
+            NoteMarks { favorite: Some(false), tags: Some(stored.tags) })
     }
 
     pub fn list_entries(&self) -> Result<Vec<serde_json::Value>, VaultError> {
@@ -2268,6 +2321,8 @@ impl UnlockedVault {
                         updated_at: row.get(4)?,
                         group_ids: Vec::new(),
                         rich: String::new(),
+                        favorite: false,
+                        tags: String::new(),
                     },
                     row.get::<_, Option<String>>(5)?,
                 ))
@@ -3387,6 +3442,8 @@ impl UnlockedVault {
             entry["title"] = note.title.clone().into();
             entry["notes"] = note.body.clone().into();
             entry["fourthValue"] = note.rich.clone().into();
+            entry["favorite"] = note.favorite.into();
+            entry["tags"] = note.tags.clone().into();
             entry["createdAt"] = note.created_at.into();
             entry["updatedAt"] = note.updated_at.into();
             serde_json::json!({"entry": entry, "groupIds": note.group_ids})
@@ -3607,6 +3664,26 @@ fn insert_manifest(transaction: &Transaction<'_>, photo_id: &str, entry_id: &str
     Ok(())
 }
 
+impl LocalNote {
+    /// The note with what its stored entry JSON holds beyond the text: formatting (`fourthValue`), Pin
+    /// (`favorite`) and `tags`. A missing or unreadable value stays as it was.
+    fn with_details(mut self, details: Option<&str>) -> Self {
+        let Some(entry) = details.and_then(|json| serde_json::from_str::<serde_json::Value>(json).ok()) else {
+            return self;
+        };
+        if let Some(rich) = entry.get("fourthValue").and_then(|value| value.as_str()) {
+            self.rich = rich.to_owned();
+        }
+        if let Some(favorite) = entry.get("favorite").and_then(|value| value.as_bool()) {
+            self.favorite = favorite;
+        }
+        if let Some(tags) = entry.get("tags").and_then(|value| value.as_str()) {
+            self.tags = tags.to_owned();
+        }
+        self
+    }
+}
+
 /// A note's formatting from its stored entry JSON (`fourthValue`), or "" when it has none.
 fn rich_from_details(details: Option<&str>) -> String {
     details
@@ -3622,7 +3699,7 @@ pub(crate) fn note_sync_json(note: &LocalNote) -> serde_json::Value {
         "cardKind": "CREDIT", "network": "", "totpAlgorithm": "SHA1", "totpDigits": 6,
         "totpPeriod": 30, "linkedApps": "", "autofillSignatures": "", "autofillOrigins": "",
         "linkedAuthenticatorId": "", "notes": note.body, "color": 0xFF08704A_u64,
-        "tags": "", "favorite": false, "lastOpenedAt": 0, "sortOrder": note.created_at,
+        "tags": note.tags, "favorite": note.favorite, "lastOpenedAt": 0, "sortOrder": note.created_at,
         "createdAt": note.created_at, "updatedAt": note.updated_at
     })
 }
@@ -4782,6 +4859,52 @@ mod tests {
         for bad in ["not json", "[1,2]", &"x".repeat(MAX_RICH_NOTE_BYTES + 1)] {
             assert!(matches!(vault.save_rich_note(None, "Bad", "Body", Some(bad), None), Err(VaultError::InvalidNote)));
         }
+        drop(vault);
+        fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn a_note_keeps_its_pin_and_tags_in_the_entry_every_app_reads() {
+        let directory = std::env::temp_dir().join(format!("nuvori-note-marks-{}", Uuid::new_v4()));
+        let store = VaultStore::new(&directory);
+        let mut vault = store.create("synthetic-test-password").unwrap();
+        let note = vault.save_marked_note(None, "Trip", "Passport", Some(""), None,
+            NoteMarks { favorite: Some(true), tags: Some("  Travel, Lisbon ".into()) }).unwrap();
+        assert!(note.favorite);
+        assert_eq!(note.tags, "Travel, Lisbon");
+        let stored = |vault: &mut UnlockedVault| -> serde_json::Value {
+            let json: String = vault.connection().query_row("SELECT data_json FROM local_note_details WHERE id = ?1", [&note.id], |row| row.get(0)).unwrap();
+            serde_json::from_str(&json).unwrap()
+        };
+        // The phone reads Pin as the entry's `favorite` and the tags as its `tags`.
+        assert_eq!((stored(&mut vault)["favorite"].as_bool(), stored(&mut vault)["tags"].as_str()), (Some(true), Some("Travel, Lisbon")));
+        let listed = &vault.list_notes().unwrap()[0];
+        assert_eq!((listed.favorite, listed.tags.as_str()), (true, "Travel, Lisbon"));
+
+        // A save that sends neither (an older build, a checklist tick) keeps both.
+        vault.save_rich_note(Some(&note.id), "Trip", "Passport, tickets", None, None).unwrap();
+        let listed = &vault.list_notes().unwrap()[0];
+        assert_eq!((listed.favorite, listed.tags.as_str()), (true, "Travel, Lisbon"));
+        // Unpin and clear the tags.
+        vault.save_marked_note(Some(&note.id), "Trip", "Passport, tickets", None, None,
+            NoteMarks { favorite: Some(false), tags: Some(String::new()) }).unwrap();
+        assert_eq!((stored(&mut vault)["favorite"].as_bool(), stored(&mut vault)["tags"].as_str()), (Some(false), Some("")));
+        // A copy keeps the tags but isn't pinned.
+        vault.save_marked_note(Some(&note.id), "Trip", "Passport, tickets", None, None,
+            NoteMarks { favorite: Some(true), tags: Some("Travel".into()) }).unwrap();
+        let copy = vault.duplicate_note(&note.id).unwrap();
+        assert_eq!((copy.favorite, copy.tags.as_str()), (false, "Travel"));
+
+        assert!(matches!(vault.save_marked_note(None, "Bad", "Body", None, None,
+            NoteMarks { favorite: None, tags: Some("x".repeat(MAX_NOTE_TAGS_BYTES + 1)) }), Err(VaultError::InvalidNote)));
+        // Tags another device wrote, whatever their length, never stop an edit that leaves them out.
+        let long = "x".repeat(MAX_NOTE_TAGS_BYTES + 1);
+        let mut entry = stored(&mut vault);
+        entry["tags"] = long.clone().into();
+        vault.connection().execute("UPDATE local_note_details SET data_json = ?2 WHERE id = ?1",
+            rusqlite::params![note.id, entry.to_string()]).unwrap();
+        vault.save_rich_note(Some(&note.id), "Trip", "Passport only", None, None).unwrap();
+        assert_eq!(stored(&mut vault)["tags"].as_str(), Some(long.as_str()));
         drop(vault);
         fs::remove_dir_all(directory).unwrap();
     }

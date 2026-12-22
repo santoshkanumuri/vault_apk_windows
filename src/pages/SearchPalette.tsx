@@ -5,7 +5,7 @@ import { IconButton } from "../components/Button";
 import { useLock } from "../app/hooks";
 import { readRecent } from "../app/recent";
 import { useRouter, type Route } from "../app/router";
-import { useSearchScope } from "../app/search";
+import { useSearchQuery, useSearchScope } from "../app/search";
 import { showFromSearch } from "../app/searchTarget";
 import { useVault } from "../app/vault";
 import { api, type PasskeySummary, type SignIn } from "../lib/api";
@@ -24,7 +24,8 @@ import { buildIndex, fold, highlight, scoreDoc, tokenize, type SearchDoc } from 
 import { arrange, entryResultType, helpPlaces, pageScope, passkeyPlaces, recentlyOpened, scoreFields, settingsPlaces, signInPlaces, type PageScope, type Place, type ResultType } from "../lib/searchEverything";
 import { useEntryActions, type QuickAction } from "./items/actions";
 import { codeText, driveBackupText, strings } from "../strings";
-import { CloudUpload, Star } from "lucide-react";
+import { CloudUpload, Pin, Star } from "lucide-react";
+import { notebookText } from "../text/notebook";
 import { useMostUsedLogins } from "../app/mostUsed";
 import { MostUsedMark } from "../components/MostUsedMark";
 import { passwordHealthCommand } from "./PasswordHealth";
@@ -68,6 +69,7 @@ export function SearchPalette({ open, onClose, hideAfterCopy = false }: { open: 
   const { entries, notes, groups: folders, passkeyIds } = useVault();
   const router = useRouter();
   const askedScope = useSearchScope();
+  const askedQuery = useSearchQuery();
   const lock = useLock();
   const actionsFor = useEntryActions();
   const toast = useToast();
@@ -89,7 +91,7 @@ export function SearchPalette({ open, onClose, hideAfterCopy = false }: { open: 
       setPage(here);
       setScoped(askedScope === "page" && here !== null);
       setShow("all");
-      setQuery("");
+      setQuery(askedQuery);
       setActive(0);
       setAnnouncement("");
       dialog.showModal();
@@ -324,7 +326,7 @@ export function SearchPalette({ open, onClose, hideAfterCopy = false }: { open: 
                       <Avatar title={doc.title || "?"} size="sm" icon={doc.kind === "note" ? FileText : undefined} {...(doc.kind === "entry" ? iconHints(doc.entry, entries) : {})} />
                       <span className="palette-text">
                         <span className="palette-title"><span className="truncate"><Highlighted segments={highlight(doc.title || "Untitled", tokens)} /></span>
-                          {doc.favorite && <Star className="fav-star" aria-label={strings.favorite} />}
+                          {doc.favorite && (doc.kind === "note" ? <Pin className="note-pin-mark is-small" aria-label={notebookText.pinned} /> : <Star className="fav-star" aria-label={strings.favorite} />)}
                           {isLogin(doc) && passkeyIds.has(doc.id) && <span className="passkey-mark" title={strings.aPasskeyForThisAccountIs}><Fingerprint aria-label={strings.passkeySaved} /></span>}
                           {isLogin(doc) && mostUsed.has(doc.id) && <MostUsedMark />}
                         </span>

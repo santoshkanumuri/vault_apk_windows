@@ -28,6 +28,12 @@ export type PaneRow = {
   mostUsed?: boolean;
   /** Shown before the copy buttons, e.g. a code's live value. */
   trailing?: ReactNode;
+  /** A note's preview: the subtitle wraps to two lines and may be any content. */
+  preview?: ReactNode;
+  /** A group's caption ("Pinned"), drawn above this row, the first of its group. */
+  caption?: string;
+  /** Read by a screen reader in place of the title and marks, when the row has more to say ("Trip, Pinned, 4 of 12 checked"). */
+  label?: string;
   urgent?: boolean;
   entry?: VaultEntry;
   note?: LocalNote;

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type MutableRefObject } from "react";
+import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type MutableRefObject } from "react";
 import { Fingerprint, Star } from "lucide-react";
 import { IconButton } from "../../components/Button";
 import { useNewIds } from "../../components/ListRow";
@@ -195,9 +195,12 @@ export function PaneListbox({ rows, label, listKey, controller, apiRef }: { rows
           const subtitleId = `${baseId}-${index}`;
           const actions = row.entry ? actionsFor(row.entry).slice(0, 2) : [];
           return (
-            <li key={row.id} role="option" aria-selected={selected} tabIndex={index === stop ? 0 : -1} data-pane-row={row.id}
-              aria-label={[row.title, row.favorite ? strings.favorite : "", row.passkey ? strings.passkeySaved : "", row.mostUsed ? mostUsedText.mostUsed : ""].filter(Boolean).join(", ")}
-              aria-describedby={row.subtitle ? subtitleId : undefined}
+            <Fragment key={row.id}>
+            {/* A group's caption (a note list's "Pinned"); each row of the group says so in its own label. */}
+            {row.caption && <li className="pane-group-caption" role="presentation" aria-hidden="true">{row.caption}</li>}
+            <li role="option" aria-selected={selected} tabIndex={index === stop ? 0 : -1} data-pane-row={row.id}
+              aria-label={row.label ?? [row.title, row.favorite ? strings.favorite : "", row.passkey ? strings.passkeySaved : "", row.mostUsed ? mostUsedText.mostUsed : ""].filter(Boolean).join(", ")}
+              aria-describedby={row.subtitle || row.preview ? subtitleId : undefined}
               className={cx("list-row pane-row", selected && "is-selected", highlight === row.id && "is-highlighted", fresh.has(row.id) && "is-entering", row.urgent && "is-urgent")}
               onFocus={() => remember({ id: row.id, index })}
               onClick={() => { cancelFollow(); void controller.select(row.id); }}>
@@ -209,7 +212,8 @@ export function PaneListbox({ rows, label, listKey, controller, apiRef }: { rows
                   {row.passkey && <span className="passkey-mark" title={strings.aPasskeyForThisAccountIs}><Fingerprint aria-hidden="true" /></span>}
                   {row.mostUsed && <MostUsedMark labelled={false} />}
                 </span>
-                {row.subtitle && <span className="list-row-subtitle truncate" id={subtitleId}>{row.subtitle}</span>}
+                {row.preview ? <span className="list-row-subtitle list-row-preview" id={subtitleId}>{row.preview}</span>
+                  : row.subtitle && <span className="list-row-subtitle truncate" id={subtitleId}>{row.subtitle}</span>}
               </span>
               {row.trailing}
               {actions.length > 0 && (
@@ -223,6 +227,7 @@ export function PaneListbox({ rows, label, listKey, controller, apiRef }: { rows
                 </span>
               )}
             </li>
+            </Fragment>
           );
         })}
       </ul>

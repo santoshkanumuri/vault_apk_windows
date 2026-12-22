@@ -1,0 +1,24 @@
+/* The Notes list as a notebook (NoteRows.tsx), on the Notes page and in the two-pane list. */
+.notebook-group { display: grid; gap: 6px; min-width: 0; }
+
+/* A note's second line: when it changed, then up to two lines of its text. */
+.list-row-preview { color: var(--muted); font-size: 13px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
+  overflow: hidden; white-space: pre-line; overflow-wrap: anywhere; }
+.note-when { font-weight: 600; margin-right: 6px; }
+/* "4 of 12" at the end of a checklist's row. */
+.note-progress { flex: none; margin-left: 8px; color: var(--muted); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* The two-pane list keeps one list box, so its groups' captions sit inside the card. */
+.pane-group-caption { padding: 10px 14px 4px; font-size: 13px; font-weight: 600; color: var(--primary); }
+.list-row + .pane-group-caption { border-top: 1px solid var(--hairline); }
+
+/* A pinned note's mark beside its title, and tags that open search. */
+.note-pin-mark { width: 16px; height: 16px; margin-left: 8px; color: var(--primary); vertical-align: -2px; }
+.note-pin-mark.is-small { width: 13px; height: 13px; margin-left: 0; flex: none; }
+.tag-button { border: 0; cursor: pointer; font: inherit; font-size: 12px; font-weight: 600; transition: background-color var(--t-fast) var(--ease); }
+.tag-button:hover { background: var(--hover); color: var(--text); }
+.tag-button:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+
+@media (forced-colors: active) {
+  .tag-button { border: 1px solid ButtonText; }
+}

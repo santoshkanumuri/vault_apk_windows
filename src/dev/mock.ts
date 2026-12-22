@@ -468,7 +468,8 @@ export async function mockInvoke(command: string, args: Record<string, unknown> 
     case "list_notes": requireUnlocked(); return state.notes.map((n) => ({ ...n }));
     case "save_note": {
       const existing = state.notes.find((n) => n.id === args.id);
-      const saved: LocalNote = { id: (args.id as string) ?? id(), title: String(args.title), body: String(args.body), groupIds: (args.groupIds as string[]) ?? [], createdAt: existing?.createdAt ?? Date.now(), updatedAt: Date.now(), rich: typeof args.rich === "string" ? args.rich : existing?.rich ?? "" };
+      const saved: LocalNote = { id: (args.id as string) ?? id(), title: String(args.title), body: String(args.body), groupIds: (args.groupIds as string[]) ?? [], createdAt: existing?.createdAt ?? Date.now(), updatedAt: Date.now(), rich: typeof args.rich === "string" ? args.rich : existing?.rich ?? "",
+        favorite: typeof args.favorite === "boolean" ? args.favorite : existing?.favorite ?? false, tags: typeof args.tags === "string" ? args.tags.trim() : existing?.tags ?? "" };
       state.notes = [saved, ...state.notes.filter((n) => n.id !== saved.id)]; state.revision++; log("success", "items", "Note saved"); return saved;
     }
     case "open_note_link": return null;
@@ -489,7 +490,7 @@ export async function mockInvoke(command: string, args: Record<string, unknown> 
       requireUnlocked();
       const source = state.notes.find((n) => n.id === args.id);
       if (!source) throw "That note no longer exists.";
-      const copy: LocalNote = { ...source, id: id(), title: `${source.title} copy`, createdAt: Date.now(), updatedAt: Date.now(), groupIds: [...(source.groupIds ?? [])] };
+      const copy: LocalNote = { ...source, id: id(), title: `${source.title} copy`, createdAt: Date.now(), updatedAt: Date.now(), groupIds: [...(source.groupIds ?? [])], favorite: false };
       state.notes = [copy, ...state.notes]; state.revision++; log("success", "items", "Note saved"); return copy;
     }
     case "delete_note": {
