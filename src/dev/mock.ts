@@ -449,10 +449,15 @@ export async function mockInvoke(command: string, args: Record<string, unknown> 
     case "list_entry_photos": return state.photos.get(String(args.entryId)) ?? [];
     case "add_entry_photo": {
       const list = state.photos.get(String(args.entryId)) ?? [];
-      list.push({ id: id(), mimeType: String(args.mimeType), dataUrl: `data:${args.mimeType};base64,${args.data}`,
+      const photoId = typeof args.photoId === "string" ? args.photoId : id();
+      list.push({ id: photoId, mimeType: String(args.mimeType), dataUrl: `data:${args.mimeType};base64,${args.data}`,
         isCover: !list.some((p) => p.isCover) });
-      state.photos.set(String(args.entryId), list); return null;
+      state.photos.set(String(args.entryId), list); return photoId;
     }
+    case "replace_entry_photo":
+      for (const [key, list] of state.photos) state.photos.set(key, list.map((p) => p.id === args.photoId
+        ? { ...p, mimeType: String(args.mimeType), dataUrl: `data:${args.mimeType};base64,${args.data}` } : p));
+      return null;
     case "delete_entry_photo": for (const [key, list] of state.photos) state.photos.set(key, list.filter((p) => p.id !== args.photoId)); return null;
     case "set_cover_photo":
       for (const [key, list] of state.photos) {

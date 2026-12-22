@@ -6,6 +6,7 @@ import { cx } from "../../lib/format";
 import type { RichDocument, Span, TextBlock } from "../../lib/richNote";
 import { listNumbers } from "../../lib/richNoteHtml";
 import { codeText, strings } from "../../strings";
+import { notePhotoText } from "../../text/note-photos";
 
 /** Opens a note's link only after the person sees the full address and confirms. */
 export function useOpenNoteLink() {
@@ -45,8 +46,17 @@ function SpanView({ span, onLink }: { span: Span; onLink: (link: string) => void
 const spansView = (spans: Span[], onLink: (link: string) => void) =>
   spans.length ? spans.map((span, index) => <SpanView key={index} span={span} onLink={onLink} />) : <br />;
 
+type ViewProps = {
+  document: RichDocument;
+  onToggleCheck?: (blockIndex: number) => void;
+  className?: string;
+  /** The picture of one of this note's own photos, by id; nothing else is ever drawn for a photo block. */
+  photoUrl?: (photoId: string) => string | undefined;
+  onOpenPhoto?: (photoId: string) => void;
+};
+
 /** A note's formatted text, read-only. Checklist boxes can be ticked when [onToggleCheck] is given. */
-export function RichNoteView({ document, onToggleCheck, className }: { document: RichDocument; onToggleCheck?: (blockIndex: number) => void; className?: string }) {
+export function RichNoteView({ document, onToggleCheck, className, photoUrl, onOpenPhoto }: ViewProps) {
   const openLink = useOpenNoteLink();
   const onLink = (link: string) => void openLink(link);
   const numbers = listNumbers(document);
@@ -87,6 +97,15 @@ export function RichNoteView({ document, onToggleCheck, className }: { document:
       {document.blocks.map((block, index) => {
         if (block.type === "text") return line(block, index);
         if (block.type === "divider") return <hr key={index} />;
+        if (block.type === "photo") {
+          const url = photoUrl?.(block.id);
+          if (!url) return <p key={index} className="rn-photo-missing">{notePhotoText.notHereYet}</p>;
+          return (
+            <button key={index} type="button" className="rn-photo-view" onClick={() => onOpenPhoto?.(block.id)} aria-label={notePhotoText.photoInNote}>
+              <img src={url} alt="" />
+            </button>
+          );
+        }
         return (
           <div key={index} className="rn-table-scroll">
             <table className="rn-table">
