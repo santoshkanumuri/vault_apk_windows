@@ -21,9 +21,12 @@ class FakeElement {
   }
   addEventListener(type, callback) { this.listeners[type] = callback; }
   replaceChildren(...nodes) { this.children = nodes; }
+  append(...nodes) { this.children.push(...nodes); }
+  setAttribute(name, value) { (this.attributes ||= {})[name] = String(value); }
+  allText() { return [this.textContent, ...this.children.map((child) => child.allText?.() ?? "")].join(" "); }
 }
 
-async function welcome({ os = "win", replies = [{ status: "ok", features: [] }], unlock = { status: "locked" } } = {}) {
+async function welcome({ os = "win", replies = [{ status: "ok", features: [] }], unlock = { status: "locked" }, ready = null } = {}) {
   const elements = {};
   const element = (selector) => (elements[selector] ||= new FakeElement(selector));
   const messages = [];
@@ -43,9 +46,11 @@ async function welcome({ os = "win", replies = [{ status: "ok", features: [] }],
     chrome: {
       runtime: {
         getPlatformInfo: async () => ({ os }),
+        ...(ready?.runtime || {}),
         sendMessage: async (message) => {
           messages.push(message);
           if (message.action === "unlock_app") return unlock;
+          if (message.action === "usual_sites") return ready?.sites ?? { status: "locked", sites: [] };
           const next = replies[Math.min(reply, replies.length - 1)];
           reply++;
           if (next instanceof Error) throw next;
@@ -55,6 +60,11 @@ async function welcome({ os = "win", replies = [{ status: "ok", features: [] }],
     },
   });
   vm.runInContext(read("connect.js"), context);
+  if (ready) {
+    Object.assign(context, { navigator: ready.navigator || {}, browser: ready.browser, atob });
+    Object.assign(context.chrome, ready.chrome || {});
+    for (const name of ["avatar.js", "browsersettings.js", "ready.js"]) vm.runInContext(read(name), context);
+  }
   vm.runInContext(read("welcome.js"), context);
   await settle();
   const pings = () => messages.filter((message) => message.action === "connection_status").length;
@@ -351,4 +361,50 @@ test("background: a restarted service worker remembers the last answer", async (
   await state.send({ action: "connection_seen", status: "host_missing" });
   await settle();
   assert.equal(state.badge.global.text, undefined, "already known: no badge call");
+});
+
+// --- Ready in this browser (ready.js) ------------------------------------------------------------
+
+const LOGO = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13]).toString("base64");
+
+test("welcome: connected and unlocked reads Ready in Zen, with saving, pinning and the usual sites", async () => {
+  const page = await welcome({ ready: {
+    browser: { runtime: { getBrowserInfo: async () => ({ name: "Zen" }) } },
+    runtime: { getURL: (path) => `moz-extension://abc/${path}` },
+    sites: { status: "ok", sites: [
+      { name: "GitHub", origin: "https://github.com", icon: LOGO },
+      { name: "Mail", origin: "https://mail.example.com" },
+      { name: "Bad", origin: "javascript:alert(1)" },
+    ] },
+  } });
+  await settle();
+  assert.equal(page.text("#state-title"), "Ready in Zen");
+  assert.equal(page.text("#state-lead"), "Your vault is the same here.");
+  assert.equal(page.elements["#ready"].hidden, false);
+  assert.equal(page.elements["#state-note"].hidden, true, "pinning is a row of its own");
+  assert.equal(page.text("#ready-saving-title"), "Let Nuvori save passwords instead of Zen");
+  assert.match(page.text("#ready-pin"), /gear next to Nuvori Password Fill/);
+  const links = page.elements["#ready-sites"].children.map((item) => item.children[0]);
+  assert.deepEqual(links.map((link) => link.href), ["https://github.com/", "https://mail.example.com/"]);
+  assert.ok(links.every((link) => link.target === "_blank" && link.rel === "noopener noreferrer"));
+  assert.equal(links[0].children[0].children[0].src, `data:image/png;base64,${LOGO}`);
+  assert.equal(links[1].children[0].textContent, "M");
+  assert.match(links[1].allText(), /Mail.*mail\.example\.com/);
+  assert.equal(page.elements["#ready-sites-row"].hidden, false);
+  assert.equal(page.messages.filter((message) => message.action === "usual_sites").length, 1);
+});
+
+test("welcome: while locked there is no Ready card and no usual sites", async () => {
+  const page = await welcome({ replies: [{ status: "locked" }], ready: { navigator: { userAgentData: { brands: [{ brand: "Not A(Brand" }, { brand: "Brave" }] } } } });
+  await settle();
+  assert.equal(page.elements["#ready"].hidden, true);
+  assert.equal(page.messages.some((message) => message.action === "usual_sites"), false);
+});
+
+test("welcome: Chromium browsers are named by their brand, and a locked answer hides the sites row", async () => {
+  const page = await welcome({ ready: { navigator: { userAgentData: { brands: [{ brand: "Chromium" }, { brand: "Microsoft Edge" }] } } } });
+  await settle();
+  assert.equal(page.text("#state-title"), "Ready in Edge");
+  assert.match(page.text("#ready-pin"), /the eye next to/);
+  assert.equal(page.elements["#ready-sites-row"].hidden, true);
 });

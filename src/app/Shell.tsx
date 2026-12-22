@@ -27,6 +27,8 @@ import { TrashPage } from "../pages/TrashPage";
 import { BackupsPage } from "../pages/Backups";
 import { CheckForUpdatesPage, UpdateReminderPage } from "../pages/UpdateReminders";
 import { updateRemindersText } from "../text/update-reminders";
+import { NewBrowserPage } from "../pages/NewBrowser";
+import { newBrowserText } from "../text/new-browser";
 import { codeText, driveBackupText } from "../strings";
 import { AutoTypePicker } from "../components/AutoTypePicker";
 import { MasterPasswordSwitchPrompt } from "../pages/sync/MasterPasswordSwitch";
@@ -86,7 +88,7 @@ function sectionFor(route: Route, entryCategory: (id: string) => Category | unde
     case "notes": case "note": case "note-edit": return "notes";
     case "conflicts": return "sync";
     case "updates": return "settings";
-    case "update-reminder": return "home";
+    case "update-reminder": case "new-browser": return "home";
     default: return route.page;
   }
 }
@@ -340,6 +342,7 @@ function PageFor({ route }: { route: Route }): ReactNode {
     case "health": return <PasswordHealthPage />;
     case "updates": return <CheckForUpdatesPage />;
     case "update-reminder": return <UpdateReminderPage source={route.source} version={route.version} current={route.current} />;
+    case "new-browser": return <NewBrowserPage id={route.id} name={route.name} store={route.store} />;
   }
 }
 
@@ -373,5 +376,6 @@ function useRouteTitle(route: Route): string {
     case "health": return passwordHealthText.title;
     case "updates": return updateRemindersText.pageTitle;
     case "update-reminder": return updateRemindersText.screenTitle;
+    case "new-browser": return newBrowserText.screenTitle;
   }
 }

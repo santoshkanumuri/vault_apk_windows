@@ -145,7 +145,7 @@ fn unlock_prompt(request: BrowserRequest) -> BrowserResponse {
                 credentials: None,
                 credential: None,
                 sealed_login: None,
-                features: None, appearance: None, item: None, icon_wanted: false, icon: None, icons: None, sign_ins: None, profile_merge: None,
+                features: None, appearance: None, item: None, icon_wanted: false, icon: None, icons: None, usual_sites: None, sign_ins: None, profile_merge: None,
             },
             Err(_) => BrowserResponse::unavailable(request_id),
         },
@@ -199,8 +199,9 @@ fn validate(request: &BrowserRequest) -> Result<(), &'static str> {
     use browser::BrowserAction as Action;
     let status = matches!(request.action, Action::Status);
     let unlock = matches!(request.action, Action::UnlockPrompt);
-    // "status_no_origin": only a status ping may leave the origin empty. "unlock_prompt" never has one.
-    if unlock {
+    // "status_no_origin": only a status ping may leave the origin empty. "unlock_prompt" and
+    // "usual_sites" (the welcome page's list, for no site) never have one.
+    if unlock || matches!(request.action, Action::UsualSites) {
         if !request.origin.is_empty() {
             return Err("The browser request is incomplete.");
         }
@@ -328,6 +329,11 @@ fn validate(request: &BrowserRequest) -> Result<(), &'static str> {
             request.credential_id.is_none() && request.selection_token.is_none() && no_secrets(request)
                 && request.title.is_none() && request.all.is_none()
         }
+        // "usual_sites": names, origins and logos only; nothing rides along.
+        Action::UsualSites => {
+            request.credential_id.is_none() && request.selection_token.is_none() && no_secrets(request)
+                && request.title.is_none() && request.all.is_none()
+        }
         // Only a second app launch sends these, never the extension.
         Action::ShowApp | Action::HandOver => false,
     };
@@ -358,7 +364,7 @@ fn seal_login(mut request: BrowserRequest) -> Result<BrowserResponse, Box<dyn st
         message: String::new(),
         credentials: None,
         credential: None,
-        sealed_login: Some(sealed), features: None, appearance: None, item: None, icon_wanted: false, icon: None, icons: None, sign_ins: None, profile_merge: None,
+        sealed_login: Some(sealed), features: None, appearance: None, item: None, icon_wanted: false, icon: None, icons: None, usual_sites: None, sign_ins: None, profile_merge: None,
     })
 }
 
@@ -383,7 +389,7 @@ fn seal_details(mut request: BrowserRequest) -> Result<BrowserResponse, Box<dyn 
         message: String::new(),
         credentials: None,
         credential: None,
-        sealed_login: Some(sealed), features: None, appearance: None, item: None, icon_wanted: false, icon: None, icons: None, sign_ins: None, profile_merge: None,
+        sealed_login: Some(sealed), features: None, appearance: None, item: None, icon_wanted: false, icon: None, icons: None, usual_sites: None, sign_ins: None, profile_merge: None,
     })
 }
 
@@ -536,6 +542,16 @@ mod tests {
 
     fn parse(json: &str) -> BrowserRequest {
         serde_json::from_str(json).unwrap()
+    }
+
+    #[test]
+    fn usual_sites_carry_nothing_and_name_no_site() {
+        let ok = |json: &str| validate(&parse(json)).is_ok();
+        assert!(ok(r#"{"version":2,"requestId":"r","action":"usual_sites","origin":""}"#));
+        assert!(!ok(r#"{"version":2,"requestId":"r","action":"usual_sites","origin":"https://a.example"}"#));
+        assert!(!ok(r#"{"version":2,"requestId":"r","action":"usual_sites","origin":"","all":true}"#));
+        assert!(!ok(r#"{"version":2,"requestId":"r","action":"usual_sites","origin":"","credentialId":"x","selectionToken":"t"}"#));
+        assert!(!ok(r#"{"version":2,"requestId":"r","action":"usual_sites","origin":"","username":"u"}"#));
     }
 
     #[test]

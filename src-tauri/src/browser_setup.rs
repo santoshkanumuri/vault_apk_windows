@@ -503,6 +503,15 @@ pub fn list() -> std::io::Result<Vec<Browser>> {
     Ok(list_with(&WindowsRegistry, &Env::current().ok_or_else(no_environment)?, settings()))
 }
 
+/// "Zen is new on this PC" (new_browsers.rs): the detected browsers with the user's choices, and the
+/// StartMenuInternet entries they were read from.
+pub fn detected() -> std::io::Result<(Vec<Resolved>, Vec<StartMenuEntry>)> {
+    let env = Env::current().ok_or_else(no_environment)?;
+    let entries = WindowsRegistry.start_menu();
+    let found = browsers::detect(&entries, &env.local, &env.roaming);
+    Ok((browsers::resolve(&found, &settings().entries()), entries))
+}
+
 /// Settings > Browser extension: change one browser's choices.
 pub fn set(id: &str, connected: Option<bool>, ask_at_start: Option<bool>, family: Option<Family>) -> std::io::Result<Vec<Browser>> {
     set_with(&WindowsRegistry, &Env::current().ok_or_else(no_environment)?, settings(), id, connected, ask_at_start, family)

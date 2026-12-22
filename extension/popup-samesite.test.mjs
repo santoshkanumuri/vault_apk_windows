@@ -76,6 +76,7 @@ async function popup(hostReply, { features = ["same_site_logins"], pending = { p
     },
   });
   vm.runInContext(sameSiteSource, context);
+  vm.runInContext(readFileSync(new URL("./browsersettings.js", import.meta.url), "utf8"), context);
   vm.runInContext(source, context);
   for (let turn = 0; turn < 5; turn++) await new Promise(setImmediate);
   return { context, elements, requests, messages, injections };

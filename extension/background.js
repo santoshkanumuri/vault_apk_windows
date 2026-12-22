@@ -2233,7 +2233,43 @@ async function handlePageMessage(page, message) {
 
 // The welcome page (welcome.html) is the extension's own page, but it runs in a tab: it may check the
 // connection and ask for the unlock window, and nothing else that needs the extension's pages.
-const WELCOME_ACTIONS = ["connection_status", "unlock_app"];
+const WELCOME_ACTIONS = ["connection_status", "unlock_app", "usual_sites"];
+
+// "Sign back in where you usually do" on the welcome page (FILL-1): the sites of the user's starred and
+// most used logins, best first, as names, https origins and logos. The app answers "usual_sites" with
+// nothing else (no username, password or selection token), and nothing while Nuvori is locked. This
+// checks the answer again, so the page only ever gets a short list of names and https origins.
+const USUAL_SITES_MAX = 8;
+
+/** Up to `max` sites from the app's `usualSites` answer, each a plain name and an https origin. */
+function usualSitesFrom(answer, max = USUAL_SITES_MAX) {
+  const sites = [];
+  const seen = new Set();
+  for (const site of Array.isArray(answer) ? answer.slice(0, 64) : []) {
+    const origin = typeof site?.origin === "string" ? site.origin.toLowerCase() : "";
+    if (origin.length > 270 || !/^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)+(:\d{1,5})?$/.test(origin) || seen.has(origin)) continue;
+    seen.add(origin);
+    const host = origin.slice("https://".length);
+    const name = typeof site.name === "string" ? site.name.replace(/[\p{Cc}\p{Cf}]/gu, "").trim().slice(0, 80) : "";
+    const icon = siteIconText(site.icon);
+    sites.push({ name: name || host, origin, ...(icon ? { icon } : {}) });
+    if (sites.length >= max) break;
+  }
+  return sites;
+}
+
+async function usualSites() {
+  let response;
+  try {
+    response = await native("usual_sites", "");
+  } catch (error) {
+    return { status: hostErrorStatus(error), sites: [] };
+  }
+  if (response?.status === "locked") return { status: "locked", sites: [] };
+  // An app older than "usual_sites" refuses the action: the row stays hidden.
+  if (response?.status !== "ok" || !Array.isArray(response.usualSites)) return { status: "error", sites: [] };
+  return { status: "ok", sites: usualSitesFrom(response.usualSites) };
+}
 
 function welcomePageMessage(message, sender) {
   const page = chrome.runtime.getURL?.("welcome.html");
@@ -2366,6 +2402,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     let origin = "";
     try { origin = typeof event.origin === "string" && event.origin.startsWith("https://") ? new URL(event.origin).origin : ""; } catch { /* ignore */ }
     logEvent(event.action, event.status, origin).then(() => sendResponse({ status: "ok" }));
+    return true;
+  }
+  if (message?.action === "usual_sites") {
+    usualSites().then(sendResponse, () => sendResponse({ status: "error", sites: [] }));
     return true;
   }
   if (message?.action === "host_features" || message?.action === "connection_status") {

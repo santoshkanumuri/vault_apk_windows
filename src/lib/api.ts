@@ -638,6 +638,12 @@ export const api = {
   openWindowsSettings: (page: "passkeys" | "apps" | "dateandtime") => call<void>("open_windows_settings", { page }),
   /** Opens a web or mail link from a note, after the person confirmed it. */
   openNoteLink: (link: string) => call<void>("open_note_link", { link }),
+  /** After unlock: a browser installed since the last check (new_browsers.rs), once. */
+  takeNewBrowser: () => call<{ id: string; name: string; store: string } | null>("take_new_browser"),
+  /** Opens the extension's store page in that browser; false when it can't be started from here. */
+  openExtensionStore: (id: string) => call<boolean>("open_extension_store", { id }),
+  /** That browser's notice showed: it doesn't show again. */
+  newBrowserShown: (id: string) => call<void>("new_browser_shown", { id }),
   /** "Open website" on a login: an http or https address, in the default browser (website_links.rs). */
   openWebsite: (address: string) => call<void>("open_website", { address }),
   /** The website that lists an Android app as its own, as "https://hulu.com", or null (app_websites.rs). */

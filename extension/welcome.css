@@ -12,3 +12,17 @@ body.welcome { width: auto; min-height: 100vh; max-height: none; overflow-y: vis
 .welcome-card .message { margin: 0; }
 .welcome-about { margin-top: 16px; }
 .welcome-points { margin: 0; padding-left: 20px; display: grid; gap: 6px; color: var(--muted); font-size: 13px; }
+/* "Ready in Zen" (ready.js): three rows under the connected state. */
+.welcome-ready { margin-top: 16px; padding: 4px 20px; }
+.welcome-ready-row { display: grid; gap: 4px; padding: 14px 0; }
+.welcome-ready-row.switch-row { display: flex; }
+.welcome-ready-row + .welcome-ready-row, .welcome-ready .pending-state + .welcome-ready-row { border-top: 1px solid var(--hairline); }
+.welcome-ready .pending-state { margin: 0 0 12px; }
+.welcome-sites { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; }
+.welcome-site { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 8px 10px; border: 1px solid var(--hairline); border-radius: 8px; color: var(--text); text-decoration: none; }
+.welcome-site:hover { background: var(--hover); }
+.welcome-site:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.welcome-site-text { display: grid; min-width: 0; }
+.welcome-site-text span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.welcome-site-name { font-size: 14px; font-weight: 600; }
+.welcome-site-host { color: var(--muted); font-size: 12px; }

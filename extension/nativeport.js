@@ -24,7 +24,7 @@
   "use strict";
 
   /** Requests that change nothing, so sending one again after a host stopped is safe. */
-  const READ_ONLY = new Set(["status", "query_credentials", "query_items", "query_sign_ins"]);
+  const READ_ONLY = new Set(["status", "query_credentials", "query_items", "query_sign_ins", "usual_sites"]);
 
   function create(runtime, hostName, options = {}) {
     const maxPorts = Math.max(1, options.maxPorts ?? 3);

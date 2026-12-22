@@ -24,6 +24,8 @@ export type Route =
   | { page: "updates" }
   /** After unlock, in place of Home, when an update is waiting (pages/UpdateReminders.tsx). */
   | { page: "update-reminder"; source: "store" | "github"; version: string | null; current: string }
+  /** After unlock, in the update reminder's place when none is waiting: a browser new on this PC (pages/NewBrowser.tsx). */
+  | { page: "new-browser"; id: string; name: string; store: "chrome" | "firefox" }
   | { page: "help" }
   | { page: "more" };
 

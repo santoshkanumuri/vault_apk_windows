@@ -88,6 +88,7 @@ async function popup(frameResults, hostReply, url = "https://www.seedr.cc/", { l
   if (search) vm.runInContext(searchSource, context);
   if (avatars) vm.runInContext(avatarSource, context);
   vm.runInContext(connectSource, context);
+  vm.runInContext(readFileSync(new URL("./browsersettings.js", import.meta.url), "utf8"), context);
   vm.runInContext(source, context);
   await new Promise(setImmediate);
   return { context, elements, requests, injections, timers, events, messages, clipboard, local, session };

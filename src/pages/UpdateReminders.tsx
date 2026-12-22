@@ -18,6 +18,7 @@ import { githubCard, githubReminder, latestLine, parseSkipped, storeCard, type S
 import { updateRemindersText as text } from "../text/update-reminders";
 import { pagesCleanupText as t } from "../text/pages-cleanup";
 import { BrandMark } from "./Unlock";
+import { newBrowserRoute, takeNewBrowser } from "./NewBrowser";
 import { UpdateCheckRows } from "./UpdateCheck";
 import "./UpdateReminders.css";
 import "./pages-cleanup.css";
@@ -68,6 +69,14 @@ export function reminderRoute(reminder: UpdateReminder): Route {
   return { page: "update-reminder", source: reminder.source, version: reminder.version, current: reminder.current };
 }
 
+/** The one screen after unlock: an update first; else a browser new on this PC (asked only then, so the two never stack). */
+async function takeUnlockRoute(): Promise<Route | null> {
+  const reminder = await takeUpdateReminder().catch(() => null);
+  if (reminder) return reminderRoute(reminder);
+  const browser = await takeNewBrowser();
+  return browser ? newBrowserRoute(browser) : null;
+}
+
 /**
  * After unlock, before Home: asks once for an update to remind about and, when there is one,
  * opens the reminder in place of Home. Returns false until Home may show, so Home doesn't flash
@@ -83,7 +92,7 @@ export function useUpdateReminderAtUnlock(unlocked: boolean): boolean {
   // unlock that opens Home.
   const headedHome = () => routerRef.current.stack.length === 1 && routerRef.current.route.page === "home" && !hasLastScreen();
   // One question per unlock, also when React runs the effect twice in development.
-  const asked = useRef<Promise<UpdateReminder | null> | null>(null);
+  const asked = useRef<Promise<Route | null> | null>(null);
   const shown = useRef(false);
   const [ready, setReady] = useState(false);
 
@@ -105,10 +114,10 @@ export function useUpdateReminderAtUnlock(unlocked: boolean): boolean {
       return () => { live = false; };
     }
     const timer = window.setTimeout(show, WAIT_MS);
-    asked.current ??= takeUpdateReminder().catch(() => null);
+    asked.current ??= takeUnlockRoute().catch(() => null);
     void asked.current
-      .then(async (reminder) => {
-        if (live && reminder && !shown.current && headedHome()) await routerRef.current.navigate(reminderRoute(reminder), { replace: true });
+      .then(async (route) => {
+        if (live && route && !shown.current && headedHome()) await routerRef.current.navigate(route, { replace: true });
       })
       .catch(() => undefined)
       .finally(() => {
