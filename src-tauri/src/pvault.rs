@@ -89,8 +89,6 @@ const OUTPUT_PREFIX_RAW: u64 = 3;
 
 /// The most `vault.json` may hold, as on Android.
 const MAX_METADATA: usize = 16 * 1024 * 1024;
-/// The entry types a backup holds, as Android's `EntryType`.
-const ENTRY_TYPES: [&str; 6] = ["CARD", "QUESTION", "PASSWORD", "NOTE", "AUTHENTICATOR", "AUTOFILL"];
 
 #[derive(Debug, Error)]
 pub enum BackupError {
@@ -610,8 +608,8 @@ pub fn metadata(contents: &Contents) -> Result<Metadata, BackupError> {
         let (Some(id), Some(entry_type)) = (entry["id"].as_str(), entry["type"].as_str()) else {
             return Err(BackupError::InvalidItem);
         };
-        // An item of a newer type that this PC keeps aside goes into the backup as it came (`item_types.rs`).
-        if id.is_empty() || !(ENTRY_TYPES.contains(&entry_type) || crate::item_types::is_set_aside(entry_type))
+        // Every type this version reads, and an item of a newer type that this PC keeps aside, as it came (`item_types.rs`).
+        if id.is_empty() || !crate::item_types::is_accepted(entry_type)
             || types.insert(id, entry_type).is_some() {
             return Err(BackupError::InvalidItem);
         }
@@ -1381,6 +1379,30 @@ mod tests {
         assert_eq!(metadata.photo_ids, ["p-1"]);
         assert_eq!(root["groups"][1], json!({"id": "logins", "name": "logins", "notes": "", "folderType": "PASSWORD"}));
         assert_eq!(root["passkeys"], json!([{"id": "pk", "rpId": "example.com"}]));
+    }
+
+    /// Every type this version reads, and a newer one it keeps aside, goes in with its typed folder.
+    #[test]
+    fn every_item_type_goes_into_a_backup_with_its_folder() {
+        let kinds: Vec<&str> = crate::item_types::every_known().chain(["FUTURE"]).collect();
+        assert!(kinds.contains(&crate::item_types::PASS));
+        for kind in &kinds {
+            let one = Contents {
+                vault_id: "vault-1".into(),
+                entries: vec![entry("item", kind)],
+                groups: vec![group("folder", kind)],
+                links: vec![("item".into(), "folder".into())],
+                photos: vec![Photo { id: "p-1".into(), entry_id: "item".into(), is_cover: true, added_at: 5 }],
+                passkeys: Vec::new(),
+                appearance: None,
+            };
+            let metadata = metadata(&one).unwrap_or_else(|error| panic!("{kind}: {error}"));
+            let root: Value = serde_json::from_slice(&metadata.json).unwrap();
+            assert_eq!(root["entries"], json!([entry("item", kind)]), "{kind}");
+            assert_eq!(root["groups"][0]["folderType"], *kind);
+            assert_eq!(root["links"], json!([{"entryId": "item", "groupId": "folder"}]), "{kind}");
+            assert_eq!(metadata.photo_ids, ["p-1"], "{kind}");
+        }
     }
 
     #[test]
