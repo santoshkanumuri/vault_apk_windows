@@ -1,0 +1,54 @@
+{
+  "format": "nuvori-group-suggestions-v1",
+  "cases": [
+    { "name": "name word in title and host", "group": "Northbank", "members": [], "candidates": [
+      {"id":"a","title":"Netflix","host":"netflix.com","linkedCodeId":""},
+      {"id":"b","title":"Northbank Visa","host":"","linkedCodeId":""},
+      {"id":"c","title":"Net banking","host":"online.northbank.example","linkedCodeId":""},
+      {"id":"d","title":"Security question","host":"","linkedCodeId":""}], "suggested": ["b","c"] },
+    { "name": "prefix of a longer word, four letters or more", "group": "Nort", "members": [], "candidates": [
+      {"id":"a","title":"Northbank","host":"","linkedCodeId":""},
+      {"id":"b","title":"Snorty","host":"","linkedCodeId":""}], "suggested": ["a"] },
+    { "name": "three letters match whole words only", "group": "Air", "members": [], "candidates": [
+      {"id":"a","title":"Airbnb","host":"airbnb.com","linkedCodeId":""},
+      {"id":"b","title":"Air miles","host":"","linkedCodeId":""}], "suggested": ["b"] },
+    { "name": "stop words never match", "group": "My bank cards", "members": [], "candidates": [
+      {"id":"a","title":"Bank of Example","host":"","linkedCodeId":""},
+      {"id":"b","title":"Travel card","host":"","linkedCodeId":""}], "suggested": [] },
+    { "name": "a single two-letter name works", "group": "BT", "members": [], "candidates": [
+      {"id":"a","title":"BT broadband","host":"","linkedCodeId":""},
+      {"id":"b","title":"Subtle","host":"","linkedCodeId":""}], "suggested": ["a"] },
+    { "name": "accents and case fold", "group": "CAFÉ", "members": [], "candidates": [
+      {"id":"a","title":"Cafe Münster","host":"","linkedCodeId":""}], "suggested": ["a"] },
+    { "name": "www and the last label are ignored", "group": "Com", "members": [], "candidates": [
+      {"id":"a","title":"Shop","host":"www.shop.com","linkedCodeId":""}], "suggested": [] },
+    { "name": "same host as a member", "group": "Trip", "members": [
+      {"id":"m","title":"Hotel","host":"stay.example","linkedCodeId":""}], "candidates": [
+      {"id":"a","title":"Second login","host":"stay.example","linkedCodeId":""},
+      {"id":"b","title":"Other","host":"","linkedCodeId":""}], "suggested": ["a"] },
+    { "name": "linked codes both ways", "group": "Dev", "members": [
+      {"id":"m1","title":"Forge","host":"","linkedCodeId":"c1"},
+      {"id":"c2","title":"Cloud code","host":"","linkedCodeId":""}], "candidates": [
+      {"id":"c1","title":"Something","host":"","linkedCodeId":""},
+      {"id":"p2","title":"Console","host":"","linkedCodeId":"c2"},
+      {"id":"x","title":"Nothing","host":"","linkedCodeId":""}], "suggested": ["c1","p2"] },
+    { "name": "first word shared with a member", "group": "Money", "members": [
+      {"id":"m","title":"Northbank Visa","host":"","linkedCodeId":""}], "candidates": [
+      {"id":"a","title":"Northbank login","host":"","linkedCodeId":""},
+      {"id":"b","title":"Visa help","host":"","linkedCodeId":""}], "suggested": ["a"] },
+    { "name": "name matches come first, members never, at most eight", "group": "Acme", "members": [
+      {"id":"m","title":"Acme card","host":"acme.example","linkedCodeId":""}], "candidates": [
+      {"id":"h","title":"Portal","host":"acme.example","linkedCodeId":""},
+      {"id":"m","title":"Acme card","host":"acme.example","linkedCodeId":""},
+      {"id":"s","title":"Side","host":"","linkedCodeId":"m"},
+      {"id":"1","title":"Acme 1","host":"","linkedCodeId":""},
+      {"id":"2","title":"Acme 2","host":"","linkedCodeId":""},
+      {"id":"3","title":"Acme 3","host":"","linkedCodeId":""},
+      {"id":"4","title":"Acme 4","host":"","linkedCodeId":""},
+      {"id":"5","title":"Acme 5","host":"","linkedCodeId":""},
+      {"id":"6","title":"Acme 6","host":"","linkedCodeId":""},
+      {"id":"7","title":"Acme 7","host":"","linkedCodeId":""}], "suggested": ["h","1","2","3","4","5","6","7"] },
+    { "name": "an empty or stop-word name suggests nothing by name", "group": "Cards", "members": [], "candidates": [
+      {"id":"a","title":"Cards and cash","host":"","linkedCodeId":""}], "suggested": [] }
+  ]
+}

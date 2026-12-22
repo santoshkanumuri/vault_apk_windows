@@ -34,6 +34,9 @@ type VaultValue = {
   removeEntry: (id: string) => void;
   upsertNote: (note: LocalNote) => void;
   removeNote: (id: string) => void;
+  upsertGroup: (group: VaultGroup) => void;
+  /** Show a saved change of a group's items (api.setGroupItems) at once. Refresh after it. */
+  applyGroupItems: (groupId: string, add: readonly string[], remove: readonly string[]) => void;
 };
 
 const VaultContext = createContext<VaultValue | null>(null);
@@ -111,10 +114,27 @@ export function VaultProvider({ children }: { children: ReactNode }) {
   const removeEntry = useCallback((id: string) => setEntries((current) => current.filter((item) => item.id !== id)), []);
   const upsertNote = useCallback((note: LocalNote) => setNotes((current) => [note, ...current.filter((item) => item.id !== note.id)]), []);
   const removeNote = useCallback((id: string) => setNotes((current) => current.filter((item) => item.id !== id)), []);
+  // Both make a load already on its way out of date: it read the lists before the change. The refresh after reads them again.
+  const upsertGroup = useCallback((group: VaultGroup) => {
+    loadToken.current++;
+    setGroups((current) => [...current.filter((item) => item.id !== group.id), group]);
+  }, []);
+  const applyGroupItems = useCallback((groupId: string, add: readonly string[], remove: readonly string[]) => {
+    loadToken.current++;
+    const added = new Set(add);
+    const removed = new Set(remove);
+    const change = <T extends { id: string; groupIds: string[] }>(item: T): T => {
+      const ids = item.groupIds ?? [];
+      if (added.has(item.id) && !ids.includes(groupId)) return { ...item, groupIds: [...ids, groupId] };
+      return removed.has(item.id) && ids.includes(groupId) ? { ...item, groupIds: ids.filter((id) => id !== groupId) } : item;
+    };
+    setEntries((current) => current.map(change));
+    setNotes((current) => current.map(change));
+  }, []);
 
   const value = useMemo<VaultValue>(() => ({
-    ready, snapshot, unlocked, entries, notes, groups, passkeyIds, loaded, loadError, setSnapshot, refresh, upsertEntry, removeEntry, upsertNote, removeNote
-  }), [ready, snapshot, unlocked, entries, notes, groups, passkeyIds, loaded, loadError, setSnapshot, refresh, upsertEntry, removeEntry, upsertNote, removeNote]);
+    ready, snapshot, unlocked, entries, notes, groups, passkeyIds, loaded, loadError, setSnapshot, refresh, upsertEntry, removeEntry, upsertNote, removeNote, upsertGroup, applyGroupItems
+  }), [ready, snapshot, unlocked, entries, notes, groups, passkeyIds, loaded, loadError, setSnapshot, refresh, upsertEntry, removeEntry, upsertNote, removeNote, upsertGroup, applyGroupItems]);
 
   return <VaultContext.Provider value={value}>{children}</VaultContext.Provider>;
 }

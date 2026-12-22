@@ -135,6 +135,7 @@ export type TrashedItem = {
   /** "join": the group had another version when this PC joined, so this PC's version waits here for review. */
   reason?: "" | "join" | "removal";
 };
+/** A folder of one list (`folderType`: an entry type or "NOTE"), or a group of different things (blank). See lib/groups.ts. */
 export type VaultGroup = { id: string; name: string; notes: string; folderType: string };
 export type PasskeySummary = { id: string; rpId: string; username: string; displayName: string; createdAt: number };
 /** `coverWaits`: a cover from before covers in lists that lists on this PC don't show until it is chosen again (Show in lists). */
@@ -597,6 +598,11 @@ export const api = {
   saveGroup: (group: { id?: string; name: string; notes: string; folderType: string }) =>
     call<VaultGroup>("save_group", { id: group.id, name: group.name, notes: group.notes, folderType: group.folderType }),
   deleteGroup: (id: string) => call<void>("delete_group", { id }),
+  /**
+   * Puts items and notes in a group and takes others out, all in one go. Only ids travel: the backend saves each
+   * stored item with its new groups, and its "updated" date stays. Ids that are gone are skipped.
+   */
+  setGroupItems: (groupId: string, add: string[], remove: string[]) => call<void>("set_group_items", { groupId, add, remove }),
 
   listPasskeys: () => call<PasskeySummary[]>("list_passkeys"),
   /** Ids of the logins with a passkey for the same site and username ("passkey_mark"). */

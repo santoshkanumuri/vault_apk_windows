@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ReactNode } from "react";
+import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { cx } from "../lib/format";
 import { IconButton } from "./Button";
@@ -16,10 +16,12 @@ type DialogProps = {
   /** Prevent closing with Esc / backdrop while something is in progress. */
   locked?: boolean;
   initialFocus?: string;
+  /** Keys pressed anywhere in the dialog. */
+  onKeyDown?: (event: KeyboardEvent<HTMLDialogElement>) => void;
 };
 
 /** Modal built on the native <dialog>, which makes the rest of the app inert and traps focus. */
-export function Dialog({ open, title, description, onClose, children, footer, size = "sm", className, locked, initialFocus }: DialogProps) {
+export function Dialog({ open, title, description, onClose, children, footer, size = "sm", className, locked, initialFocus, onKeyDown }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const descriptionId = useId();
@@ -46,6 +48,7 @@ export function Dialog({ open, title, description, onClose, children, footer, si
       aria-labelledby={titleId}
       aria-describedby={description ? descriptionId : undefined}
       onCancel={(event) => { event.preventDefault(); if (!locked) onCloseRef.current(); }}
+      onKeyDown={onKeyDown}
       onMouseDown={(event) => { if (event.target === ref.current && !locked) onCloseRef.current(); }}
     >
       {open && <div className="dialog-surface">

@@ -1,15 +1,17 @@
-import { Activity, ArchiveRestore, CircleHelp, FileText, Fingerprint, LogIn, MonitorSmartphone, LockKeyhole, Settings, UserRound } from "lucide-react";
+import { Activity, ArchiveRestore, CircleHelp, FileText, Fingerprint, Layers, LogIn, MonitorSmartphone, LockKeyhole, Settings, UserRound } from "lucide-react";
 import { SettingsGroup, SettingsRow } from "../components/Display";
 import { useLock } from "../app/hooks";
 import { useRouter } from "../app/router";
 import { useVault } from "../app/vault";
 import { helpText } from "../lib/help";
 import { plural } from "../lib/format";
+import { isGroup } from "../lib/groups";
+import { groupsText } from "../text/groups";
 import { codeText, strings } from "../strings";
 
 export function MorePage() {
   const router = useRouter();
-  const { snapshot } = useVault();
+  const { snapshot, groups } = useVault();
   const lock = useLock();
   return (
     <div className="page page-narrow">
@@ -19,6 +21,7 @@ export function MorePage() {
         <SettingsRow icon={UserRound} title={strings.autofillDetails} description={plural(snapshot.counts.autofill, "saved profile")} onClick={() => void router.navigate({ page: "list", category: "autofill" })} />
         <SettingsRow icon={LogIn} title={strings.signIns} onClick={() => void router.navigate({ page: "signins" })} />
         <SettingsRow icon={Fingerprint} title={strings.passkeys} onClick={() => void router.navigate({ page: "passkeys" })} />
+        <SettingsRow icon={Layers} title={groupsText.title} description={groupsText.count(groups.filter(isGroup).length)} onClick={() => void router.navigate({ page: "groups" })} />
       </SettingsGroup>
       <SettingsGroup title={strings.manageNuvori}>
         <SettingsRow icon={MonitorSmartphone} title={codeText.devicesSync} description={snapshot.enrolled ? undefined : strings.pairWithYourPhone} onClick={() => void router.navigate({ page: "sync" })} />
