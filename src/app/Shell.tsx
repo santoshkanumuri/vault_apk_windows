@@ -3,7 +3,7 @@ import { SearchContext, type SearchApi, type SearchScope } from "./search";
 import { HideCovers } from "./covers";
 import { Activity, ArchiveRestore, ArrowLeft, BookOpen, Clock3, CircleHelp, CreditCard, Ellipsis, FileText, Fingerprint, House, KeyRound, LockKeyhole, LogIn, MonitorSmartphone, Moon, Search, Settings, Sun, UserRound, type LucideIcon } from "lucide-react";
 import { IconButton } from "../components/Button";
-import { api, onQuickSearch } from "../lib/api";
+import { api, onQuickSearch, type AutoTypeTarget } from "../lib/api";
 import { Kbd } from "../components/Display";
 import { BrandMark } from "../pages/Unlock";
 import { HomePage } from "../pages/Home";
@@ -104,6 +104,9 @@ export function Shell() {
   const [searchOpen, setSearchOpen] = useState(false);
   // The quick search shortcut opened the palette from another app: a copy hides the window again.
   const [searchFromShortcut, setSearchFromShortcut] = useState(false);
+  // The window in front at that key press, for the palette's "For Steam" group. Memory only, and
+  // dropped when the palette closes (lib/paletteWindow.ts).
+  const [searchWindow, setSearchWindow] = useState<AutoTypeTarget | null>(null);
   // Ctrl+K searches everything, Ctrl+F the page it's pressed on (pages/SearchPalette.tsx).
   const [searchScope, setSearchScope] = useState<SearchScope>("all");
   // A tag chip opens the palette with the tag typed in.
@@ -116,7 +119,7 @@ export function Shell() {
   const section = sectionFor(route, entryCategory);
   const bottomSection = bottomNav.some((item) => item.id === section) ? section : "more";
 
-  const openSearch = useCallback((scope: SearchScope = "all", query = "") => { setSearchScope(scope); setSearchQuery(query); setSearchOpen(true); }, []);
+  const openSearch = useCallback((scope: SearchScope = "all", query = "") => { setSearchScope(scope); setSearchQuery(query); setSearchWindow(null); setSearchOpen(true); }, []);
   const searchApi = useMemo<SearchApi>(() => ({ open: openSearch, scope: searchScope, query: searchQuery }), [openSearch, searchScope, searchQuery]);
 
   // The system-wide quick search shortcut. The app only tells us it was pressed recently (the
@@ -128,16 +131,19 @@ export function Shell() {
     const handle = async (hadFocus: boolean) => {
       const requested = await api.takeQuickSearchRequest().catch(() => false);
       if (!requested) return;
+      const front = await api.takeQuickSearchWindow().catch(() => null);
       if (hadFocus && searchOpenRef.current) {
         setSearchOpen(false);
         setSearchFromShortcut(false);
+        setSearchWindow(null);
         void api.hideMainWindow().catch(() => {});
       } else if (!document.querySelector("dialog[open]")) {
         setSearchFromShortcut(!hadFocus);
+        setSearchWindow(hadFocus ? null : front);
         setSearchScope("all");
         setSearchQuery("");
         setSearchOpen(true);
-      } else if (!hadFocus && searchOpenRef.current) setSearchFromShortcut(true);
+      } else if (!hadFocus && searchOpenRef.current) { setSearchFromShortcut(true); setSearchWindow(front); }
     };
     void handle(false);
     return onQuickSearch((hadFocus) => void handle(hadFocus));
@@ -313,7 +319,7 @@ export function Shell() {
       <RecoveryKitNotice />
       {/* Opened over another app, quick search shows no covers: every item keeps its letter. */}
       <HideCovers hidden={searchFromShortcut}>
-        <SearchPalette open={searchOpen} hideAfterCopy={searchFromShortcut} onClose={() => { setSearchOpen(false); setSearchFromShortcut(false); }} />
+        <SearchPalette open={searchOpen} hideAfterCopy={searchFromShortcut} fromWindow={searchWindow} onClose={() => { setSearchOpen(false); setSearchFromShortcut(false); setSearchWindow(null); }} />
       </HideCovers>
     </SearchContext.Provider>
   );

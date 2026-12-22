@@ -497,6 +497,8 @@ export const api = {
   setQuickSearch: (enabled: boolean, preset?: string) => call<QuickSearchStatus>("set_quick_search", { enabled, preset: preset ?? null }),
   quickSearchNoticeSeen: () => call<void>("quick_search_notice_seen"),
   takeQuickSearchRequest: () => call<boolean>("take_quick_search_request"),
+  /** The window in front at the shortcut press (quick_search.rs), once, right after a yes from takeQuickSearchRequest. */
+  takeQuickSearchWindow: () => call<AutoTypeTarget | null>("take_quick_search_window"),
   autoTypeStatus: () => call<AutoTypeStatus>("auto_type_status"),
   setAutoType: (enabled: boolean, preset?: string, pressEnter?: boolean) =>
     call<AutoTypeStatus>("set_auto_type", { enabled, preset: preset ?? null, pressEnter: pressEnter ?? null }),

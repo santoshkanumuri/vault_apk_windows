@@ -321,6 +321,7 @@ export async function mockInvoke(command: string, args: Record<string, unknown> 
       return quickSearch();
     case "quick_search_notice_seen": mockMoved.quickSearch = null; return null;
     case "take_quick_search_request": return false;
+    case "take_quick_search_window": return null;
     case "auto_type_status": return mockAutoType();
     case "set_auto_type":
       mockAutoTypeState.enabled = args.enabled === true;
