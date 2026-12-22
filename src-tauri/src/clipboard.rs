@@ -41,6 +41,11 @@ pub fn copy_secret(text: String, clear_after_seconds: u32) -> Result<(), String>
     write_secret(text, clear_after_seconds, None)
 }
 
+/// `copy_secret`, unless the vault locked since `ticket` ([`copy_ticket`], taken before the secret was read).
+pub fn copy_secret_since(text: String, clear_after_seconds: u32, ticket: u64) -> Result<(), String> {
+    write_secret(text, clear_after_seconds, Some(ticket))
+}
+
 /// `ticket`: a browser copy is written only if no clear on lock or exit came after it (`copy_ticket`).
 fn write_secret(mut text: String, clear_after_seconds: u32, ticket: Option<u64>) -> Result<(), String> {
     if clear_after_seconds > MAX_CLEAR_SECONDS {

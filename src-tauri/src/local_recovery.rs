@@ -124,8 +124,10 @@ pub struct TrashedItem {
 }
 
 /// Before an entry is written here: keeps a replaced password, stamped after the login's last clear
-/// (`password_history_sync::stamp_replaced`), and it waits to be synced.
+/// (`password_history_sync::stamp_replaced`), and it waits to be synced. A replaced PIN goes to
+/// Recently deleted ([`keep_replaced_pin`]).
 pub fn note_local_entry_write(connection: &Connection, id: &str, new_entry: &serde_json::Value, now: i64) -> rusqlite::Result<()> {
+    keep_replaced_pin(connection, id, new_entry, now)?;
     if keep_replaced(connection, id, new_entry, |cleared_at| Some(crate::password_history_sync::stamp_replaced(now, cleared_at)))? {
         crate::password_history_sync::mark_dirty(connection, id)?;
     }
@@ -141,6 +143,47 @@ pub fn note_entry_write(connection: &Connection, id: &str, new_entry: &serde_jso
     keep_replaced(connection, id, new_entry, |cleared_at| {
         crate::password_history_sync::keeps_received(now, cleared_at, clock).then_some(now)
     })
+}
+
+/// When a PIN is replaced here, keeps the old one in this PC's Recently deleted, as "<name> (old)", for
+/// [`TRASH_DAYS`]. PINs have no history of their own, and a mistyped new one would otherwise lose the old.
+fn keep_replaced_pin(connection: &Connection, id: &str, new_entry: &serde_json::Value, now: i64) -> rusqlite::Result<()> {
+    if new_entry["type"] != crate::item_types::PIN {
+        return Ok(());
+    }
+    initialize(connection)?;
+    let old: Option<String> = connection
+        .query_row("SELECT data_json FROM local_entries WHERE id = ?1 AND type = 'PIN'", [id], |row| row.get(0))
+        .optional()?;
+    let old = old.map(zeroize::Zeroizing::new);
+    let Some(mut old) = old.and_then(|json| serde_json::from_str::<serde_json::Value>(&json).ok()) else {
+        return Ok(());
+    };
+    let replaced = old["secondaryValue"].as_str().is_some_and(|pin| !pin.is_empty() && new_entry["secondaryValue"] != pin);
+    if !replaced {
+        return Ok(());
+    }
+    let title = format!("{} (old)", old["title"].as_str().unwrap_or_default());
+    old["title"] = title.as_str().into();
+    let data = zeroize::Zeroizing::new(old.to_string());
+    connection.execute(
+        "INSERT INTO local_trash (id, item_id, kind, item_type, title, data_json, group_ids, deleted_at, deleted_elsewhere)
+         VALUES (?1, ?2, 'entry', ?3, ?4, ?5, '[]', ?6, 0)",
+        params![Uuid::new_v4().to_string(), id, crate::item_types::PIN, title, data.as_str(), now],
+    )?;
+    Ok(())
+}
+
+/// The copies of PINs in Recently deleted follow a card or login that got a new ID, as the saved PINs do
+/// (`pins::move_links`). This PC only: Recently deleted never syncs.
+pub fn move_trashed_pin_links(connection: &Connection, from: &str, to: &str) -> rusqlite::Result<()> {
+    initialize(connection)?;
+    connection.execute(
+        "UPDATE local_trash SET data_json = json_set(data_json, '$.tertiaryValue', ?2)
+         WHERE item_type = 'PIN' AND CASE WHEN json_valid(data_json) THEN json_extract(data_json, '$.tertiaryValue') = ?1 ELSE 0 END",
+        params![from, to],
+    )?;
+    Ok(())
 }
 
 /// When a login's password changes, keeps the old one at the time `at` gives for the login's last clear

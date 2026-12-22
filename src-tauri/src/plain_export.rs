@@ -1,5 +1,5 @@
 //! Unencrypted exports in Settings > Backup (PWD-3, PK-4): logins as a CSV in Bitwarden's layout,
-//! and 2FA codes as `otpauth://totp` links, one per line. Cards and notes are never exported.
+//! and 2FA codes as `otpauth://totp` links, one per line. Cards, PINs and notes are never exported.
 //!
 //! Bitwarden's layout, not a bare `name,url,username,password,note,totp`, because it is the one
 //! most password managers and browsers already read, it carries a favorite, several websites and
@@ -309,7 +309,10 @@ mod tests {
             code("c1", "Example", "me@example.com", KEY),
             json!({"id": "3", "type": "CARD", "title": "Visa", "primaryValue": "4111111111111111"}),
             json!({"id": "4", "type": "NOTE", "title": "Note", "notes": "private"}),
+            // The list a vault gives never has a PIN (pins.rs); one here would be left out too.
+            json!({"id": "5", "type": "PIN", "title": "Visa PIN", "secondaryValue": "4821*77#", "tertiaryValue": "3"}),
         ];
+        assert!(!codes_text(&entries).contents.contains("4821"));
         let plain = logins_csv(&entries, &[], false);
         assert_eq!((plain.count, plain.skipped), (2, 0));
         let lines: Vec<&str> = plain.contents.split("\r\n").collect();
@@ -317,7 +320,7 @@ mod tests {
         assert_eq!(lines[1], ",,login,\"'=cmd|' /C calc'!A0\",,,0,,@me,=secret,", "sorted by title; the name is defused");
         assert_eq!(lines[2], ",1,login,Work mail,\"'- first\n- second\",\"Tags: Work, Mail\",0,\"https://mail.example.com/login,https://login.example.com\",me@example.com,\"p,w\"\"1\",",
             "the notes keep their line break inside quotes; no code unless asked");
-        assert!(!plain.contents.contains("4111") && !plain.contents.contains("private") && !plain.contents.contains("otpauth"));
+        assert!(!plain.contents.contains("4111") && !plain.contents.contains("4821") && !plain.contents.contains("private") && !plain.contents.contains("otpauth"));
         let with_codes = logins_csv(&entries, &[], true);
         assert!(with_codes.contents.contains(",me@example.com,\"p,w\"\"1\",otpauth://totp/Example:me%40example.com?secret=JBSWY3DPEHPK3PXP&issuer=Example&algorithm=SHA1&digits=6&period=30\r\n"));
         assert!(with_codes.contents.contains(",\"Tags: Work, Mail\",0,\"https://mail.example.com/login,https://login.example.com\","));
