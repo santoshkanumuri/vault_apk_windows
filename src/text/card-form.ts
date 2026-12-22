@@ -11,7 +11,7 @@ export const cardFormText = {
   detailsSection: "Card details",
   lookSection: "Name and look",
   moreDetails: "More details",
-  moreDetailsHint: "Notes, tags, folders and favorite",
+  moreDetailsHint: "Notes, tags, groups and favorite",
 
   // Number
   numberHint: "Spaces are added for you.",

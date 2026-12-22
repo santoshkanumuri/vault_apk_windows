@@ -10,12 +10,12 @@ import { DEFAULT_CARD_COLOR, css, toHex, usedColors } from "../../lib/cardColors
 import { networkMark } from "../../lib/cardFace";
 import { checkCard, draftNetwork, hasProblems, networkFieldOpen, suggestedName, typeCode, type CardDraft } from "../../lib/cardForm";
 import { detectNetwork, expiryState, groupDigits, networkKey, networkWord, parseExpiry, securityCodeLength, typeExpiry } from "../../lib/cardRules";
-import { foldersFor } from "../../lib/entries";
 import { cx } from "../../lib/format";
 import { strings } from "../../strings";
 import { cardCodeText } from "../../text/card-code";
 import { cardFormText as f } from "../../text/card-form";
 import { cardsText as text } from "../../text/cards";
+import { GroupsField } from "../groups/ItemGroups";
 import { useCardSecurityCode } from "../items/CardSecurityCode";
 import { WalletBack, WalletFace } from "./WalletFace";
 import "./cards.css";
@@ -54,7 +54,7 @@ function MarkPlate({ network }: { network: string }) {
  * for a second Save. The security code stays dots in the preview, which turns over while the code is typed.
  */
 export function CardForm({ draft, onDraft, layout, now, persist, onCancel, previewLabel, autoFocusNumber }: Props) {
-  const { entries, groups } = useVault();
+  const { entries } = useVault();
   const toast = useToast();
   const access = useCardSecurityCode();
   const ids = useId();
@@ -67,7 +67,6 @@ export function CardForm({ draft, onDraft, layout, now, persist, onCancel, previ
   const [revealing, setRevealing] = useState(false);
 
   const otherColors = useMemo(() => entries.filter((entry) => entry.type === "CARD" && entry.id !== draft.id).map((entry) => entry.color ?? DEFAULT_CARD_COLOR), [entries, draft.id]);
-  const folders = foldersFor(groups, "CARD");
   const detected = detectNetwork(draft.number);
   const network = draftNetwork(draft);
   const word = networkWord(network);
@@ -261,15 +260,7 @@ export function CardForm({ draft, onDraft, layout, now, persist, onCancel, previ
         <MoreDetails open={draft.moreOpen} onOpen={(open) => onDraft({ moreOpen: open })} hint={f.moreDetailsHint}>
             <TextArea label={strings.notes} value={draft.notes} onValue={(value) => onDraft({ notes: value })} rows={3} />
             <TextField label={strings.tags} value={draft.tags} onValue={(value) => onDraft({ tags: value })} placeholder={strings.workTravel} hint={strings.separateWithCommas} />
-            {folders.length > 0 && (
-              <fieldset className="fieldset">
-                <legend>{strings.folders}</legend>
-                <div className="check-grid">
-                  {folders.map((folder) => <Checkbox key={folder.id} label={folder.name} checked={draft.groupIds.includes(folder.id)}
-                    onChange={(checked) => onDraft((current) => ({ groupIds: checked ? [...current.groupIds, folder.id] : current.groupIds.filter((id) => id !== folder.id) }))} />)}
-                </div>
-              </fieldset>
-            )}
+            <GroupsField itemTitle={draft.title} start={draft.start.groupIds} value={draft.groupIds} onChange={(groupIds) => onDraft({ groupIds })} />
             <Checkbox label={strings.favorite} checked={draft.favorite} onChange={(value) => onDraft({ favorite: value })} />
           </MoreDetails>
 

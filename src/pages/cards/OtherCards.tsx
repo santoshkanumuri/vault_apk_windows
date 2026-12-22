@@ -14,11 +14,13 @@ import { api, type EntryDraft, type VaultEntry } from "../../lib/api";
 import { DEFAULT_CARD_COLOR, css, inkFor, needsOutline, toHex, usedColors } from "../../lib/cardColors";
 import { expiryState, formatExpiry, typeExpiry } from "../../lib/cardRules";
 import { emptyEntry } from "../../lib/entries";
+import { idsToSave } from "../../lib/groups";
 import { cx, formatDateTime } from "../../lib/format";
 import { BARCODES, MAX_NUMBER, OTHER_CARD_TYPE, barcodeLabel, barcodeModules, barcodeOf, barcodeText, fits, groupedNumber, lastFour, waitingLine, type OtherCardBarcode } from "../../lib/otherCards";
 import { deleteMessage, restoreDeleted } from "../../lib/trash";
 import { cardsText } from "../../text/cards";
 import { otherCardsText as text } from "../../text/other-cards";
+import { AddToGroupButton, GroupsField, ItemGroupsField, useItemGroups } from "../groups/ItemGroups";
 import "./other-cards.css";
 
 /** Show at the counter closes itself after two minutes without a key or the pointer, as on the phone. */
@@ -198,6 +200,7 @@ export function OtherCardPanel({ entry, now, titleId, onClose, onEdit, onDeleted
   const toast = useToast();
   const confirm = useConfirm();
   const copy = useCopy();
+  const { inGroups, openGroups, groupsDialog } = useItemGroups(entry, OTHER_CARD_TYPE);
   const [back, setBack] = useState(false);
   const [showing, setShowing] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -267,30 +270,37 @@ export function OtherCardPanel({ entry, now, titleId, onClose, onEdit, onDeleted
         <Row label={text.barcode} value={barcodeLabel(entry.fourthValue) ?? text.numberOnlyFormat} />
         {expiry && <Row label={text.expiry} value={expired ? text.expiredOn(expiry) : text.expiresOn(expiry)} />}
       </div>
-      {entry.notes.trim() && <div className="card fields"><Row label={text.notes} value={entry.notes.trim()} /></div>}
+      {(entry.notes.trim() || inGroups) && (
+        <div className="card fields">
+          {entry.notes.trim() && <Row label={text.notes} value={entry.notes.trim()} />}
+          <ItemGroupsField groupIds={entry.groupIds} onChange={openGroups} />
+        </div>
+      )}
       <div className="cw-more">
         <Button variant="ghost" size="sm" icon={Images} onClick={() => void router.navigate({ page: "item", id: entry.id })}>{text.photosAndMore}</Button>
+        <AddToGroupButton inGroups={inGroups} onClick={openGroups} />
         <InfoButton topic={text.infoTitle} title={text.infoTitle}>{text.info}</InfoButton>
       </div>
       <p className="detail-meta">{cardsText.meta(formatDateTime(entry.updatedAt), formatDateTime(entry.createdAt))}</p>
       {showing && <OtherCardShow entry={entry} onClose={() => setShowing(false)} />}
+      {groupsDialog}
     </div>
   );
 }
 
-type Draft = { title: string; issuer: string; number: string; format: string; member: string; expiry: string; color: number; notes: string };
+type Draft = { title: string; issuer: string; number: string; format: string; member: string; expiry: string; color: number; notes: string; groupIds: string[] };
 
 function draftFrom(entry: VaultEntry | null, colors: number[]): Draft {
-  if (!entry) return { title: "", issuer: "", number: "", format: "CODE_128", member: "", expiry: "", color: SWATCHES[0], notes: "" };
+  if (!entry) return { title: "", issuer: "", number: "", format: "CODE_128", member: "", expiry: "", color: SWATCHES[0], notes: "", groupIds: [] };
   return { title: entry.title, issuer: entry.network, number: entry.primaryValue, format: entry.fourthValue.trim(), member: entry.secondaryValue,
-    expiry: formatExpiry(entry.tertiaryValue), color: entry.color ?? colors[0] ?? SWATCHES[0], notes: entry.notes };
+    expiry: formatExpiry(entry.tertiaryValue), color: entry.color ?? colors[0] ?? SWATCHES[0], notes: entry.notes, groupIds: entry.groupIds ?? [] };
 }
 
 type FormProps = { entry: VaultEntry | null; titleId: string; colors: number[]; onClose: () => void; onSaved: (entry: VaultEntry) => void; onDirty: (dirty: boolean) => void };
 
 /** Adds or edits an other card in the panel. The number is never required; a barcode needs a number that fits it. */
 export function OtherCardForm({ entry, titleId, colors, onClose, onSaved, onDirty }: FormProps) {
-  const { upsertEntry, refresh } = useVault();
+  const { groups, upsertEntry, refresh } = useVault();
   const toast = useToast();
   const [draft, setDraft] = useState<Draft>(() => draftFrom(entry, colors));
   const [tried, setTried] = useState(false);
@@ -323,7 +333,7 @@ export function OtherCardForm({ entry, titleId, colors, onClose, onSaved, onDirt
     setTried(true);
     if (!draft.title.trim() && !draft.issuer.trim()) return;
     if (formatError) return;
-    const base: EntryDraft = entry ? { ...entry, groupIds: [...(entry.groupIds ?? [])] } : emptyEntry(OTHER_CARD_TYPE);
+    const base: EntryDraft = entry ?? emptyEntry(OTHER_CARD_TYPE);
     const next: EntryDraft = {
       ...base,
       type: OTHER_CARD_TYPE,
@@ -335,6 +345,7 @@ export function OtherCardForm({ entry, titleId, colors, onClose, onSaved, onDirt
       fourthValue: draft.format,
       color: draft.color,
       notes: draft.notes,
+      groupIds: idsToSave({ start: start.groupIds, draft: draft.groupIds, latest: entry?.groupIds, groups, type: OTHER_CARD_TYPE }),
     };
     setBusy(true);
     try {
@@ -390,6 +401,7 @@ export function OtherCardForm({ entry, titleId, colors, onClose, onSaved, onDirt
           </div>
         </fieldset>
         <TextArea label={text.notes} value={draft.notes} onValue={(value) => set({ notes: value })} rows={3} />
+        <GroupsField itemTitle={draft.title} start={start.groupIds} value={draft.groupIds} onChange={(groupIds) => set({ groupIds })} />
         <div className="oc-form-actions">
           <Button variant="ghost" onClick={onClose} disabled={busy}>{text.cancel}</Button>
           <Button variant="primary" type="submit" busy={busy}>{entry ? text.saveChanges : text.save}</Button>

@@ -30,11 +30,11 @@ type Props = {
 
 /** Add card beside the gallery: the shared card form under the panel's heading. */
 export function AddCardPanel({ draft, onDraft, titleId, now, onClose, onSaved }: Props) {
-  const { upsertEntry, refresh } = useVault();
+  const { groups, upsertEntry, refresh } = useVault();
   const toast = useToast();
 
   const persist = async (title: string) => {
-    const saved = await api.saveEntry(cardToSave(draft, emptyEntry("CARD"), title));
+    const saved = await api.saveEntry(cardToSave(draft, emptyEntry("CARD"), title, groups));
     upsertEntry(saved);
     toast.success(text.cardSaved);
     onSaved(saved);

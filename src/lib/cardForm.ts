@@ -1,9 +1,10 @@
 // The add and edit card form: its draft, what stops Save, what only asks for a second Save, the name a card gets
 // when none is typed, and what Save writes. Plain logic, tested in cardForm.test.mjs. The saved fields are the
 // same ones the old forms wrote, so stored items and sync stay as they were.
-import type { EntryDraft, VaultEntry } from "./api";
+import type { EntryDraft, VaultEntry, VaultGroup } from "./api";
 import { defaultCardColor } from "./cardColors.ts";
 import { detectNetwork, digitsOf, expiryEnd, formatExpiry, luhnValid, networkWord, parseExpiry } from "./cardRules.ts";
+import { idsToSave } from "./groups.ts";
 
 /** Fewer digits than this is not a card number. Card numbers have 12 to 19 digits. */
 export const MIN_DIGITS = 12;
@@ -29,7 +30,7 @@ export type CardDraft = CardFields & {
   /** The Network field is open even though the number shows the network. */
   changingNetwork: boolean;
   moreColors: boolean;
-  /** "More details" (notes, tags, folders, favorite) is open. */
+  /** "More details" (notes, tags, groups, favorite) is open. */
   moreOpen: boolean;
   /** Save was selected once: missing fields are named from then on. */
   attempted: boolean;
@@ -152,12 +153,14 @@ export function networkFieldOpen(draft: Pick<CardDraft, "changingNetwork" | "typ
  * What Save writes. A new card from the draft alone; an edit keeps everything else on the saved entry, and keeps
  * the saved number and expiry exactly as stored when the user didn't change them. The security code goes only
  * when typed: an edit sends it with `securityCodeChanged`, and an empty code with no flag keeps the saved one.
+ * `groups` are all of the vault's (idsToSave).
  */
-export function cardToSave(draft: CardDraft, base: EntryDraft, title: string): EntryDraft {
+export function cardToSave(draft: CardDraft, base: EntryDraft, title: string, groups: readonly VaultGroup[]): EntryDraft {
   const editing = draft.id !== undefined;
   const save: EntryDraft = {
     ...base, title, cardKind: draft.kind, secondaryValue: draft.holder, network: draftNetwork(draft).trim(), color: draft.color,
-    notes: draft.notes, tags: draft.tags, groupIds: [...draft.groupIds], favorite: draft.favorite,
+    notes: draft.notes, tags: draft.tags, favorite: draft.favorite,
+    groupIds: idsToSave({ start: draft.start.groupIds, draft: draft.groupIds, latest: editing ? base.groupIds : undefined, groups, type: "CARD" }),
     primaryValue: editing && draft.number === draft.start.number ? base.primaryValue : draft.number,
     tertiaryValue: editing && draft.expiry === draft.start.expiry ? base.tertiaryValue : draft.expiry,
     fourthValue: editing ? (draft.codeChanged ? draft.code : "") : draft.code,

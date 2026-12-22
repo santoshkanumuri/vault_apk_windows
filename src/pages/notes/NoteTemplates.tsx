@@ -7,6 +7,7 @@ import { noteTemplates } from "../../lib/noteTemplateList";
 import { noteExpiryText, type NoteTemplate } from "../../lib/noteTemplates";
 import { noteTemplateText as text } from "../../text/note-templates";
 import { p2EntryText } from "../../text/p2-entry";
+import { groupsButton } from "../groups/ItemGroups";
 import "./noteTemplates.css";
 
 /** The template's Lucide icon, the same glyph Android draws (spec: note-templates.md). */
@@ -39,19 +40,20 @@ export function NoteExpiryLine({ plain }: { plain: string }) {
 }
 
 /**
- * A note page's More actions menu, beside Duplicate: Use as template, and Untick all when [onUntick] is given (the
- * note has a ticked line). Delete stays last, in red, outside it.
+ * A note page's More actions menu, beside Duplicate: its [groups], Use as template, and Untick all when [onUntick]
+ * is given (the note has a ticked line). Delete stays last, in red, outside it.
  */
-export function NoteMoreMenu({ onUseAsTemplate, onUntick, disabled }: { onUseAsTemplate: () => void; onUntick?: () => void; disabled?: boolean }) {
+export function NoteMoreMenu({ groups, onUseAsTemplate, onUntick, disabled }: { groups: MenuItem; onUseAsTemplate: () => void; onUntick?: () => void; disabled?: boolean }) {
   const button = useRef<HTMLButtonElement | null>(null);
   const items: MenuItem[] = [
+    groups,
     { key: "template", label: text.useAsTemplate, hint: text.useAsTemplateHint, icon: LayoutTemplate, onSelect: onUseAsTemplate },
     ...(onUntick ? [{ key: "untick", label: text.untickAll, icon: ListChecks, onSelect: () => { button.current?.focus(); onUntick(); } }] : []),
   ];
   return (
     <Menu label={p2EntryText.moreActions} items={items}
       trigger={(props) => <IconButton {...props} ref={(element) => { props.ref(element); button.current = element; }}
-        label={p2EntryText.moreActions} icon={Ellipsis} disabled={disabled} />} />
+        label={p2EntryText.moreActions} icon={Ellipsis} disabled={disabled} {...groupsButton} />} />
   );
 }
 

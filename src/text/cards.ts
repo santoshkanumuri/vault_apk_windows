@@ -6,7 +6,6 @@ const cardCount = (count: number) => `${count} ${count === 1 ? "card" : "cards"}
 
 export const cardsText = {
   // Toolbar and groups
-  allFolders: "All folders",
   spread: "Spread",
   stack: "Stack",
   cardsStacked: "Cards stacked",
@@ -128,9 +127,7 @@ export const cardsText = {
   keysHint: "copies the number.",
   keysHintCode: "copies the security code.",
   keysHintCodeChecked: "copies the security code after you confirm it's you.",
-  notesTagsFolders: "Notes, tags and folders",
   notes: "Notes",
-  tagsAndFolders: "Tags and folders",
   photosAndMore: "Photos and more",
   meta: (updated: string, created: string) => `Updated ${updated}. Created ${created}.`,
 

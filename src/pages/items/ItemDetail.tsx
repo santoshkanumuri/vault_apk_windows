@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { CopyPlus, Ellipsis, Folder, History, Pencil, Star, Trash2, X } from "lucide-react";
+import { CopyPlus, Ellipsis, History, Pencil, Star, Trash2, X } from "lucide-react";
 import { Button, IconButton } from "../../components/Button";
 import { TagChips } from "../../components/TagChips";
 import { Avatar, CountdownRing, EmptyState } from "../../components/Display";
@@ -37,13 +37,15 @@ import { barcodeLabel, groupedNumber } from "../../lib/otherCards";
 import "./p2-entry.css";
 import { Photos } from "../photos/Photos";
 import { MentionedIn } from "../notes/NoteMentions";
+import { groupsButton, ItemFolderField, ItemGroupsField, useItemGroups } from "../groups/ItemGroups";
 
 export function ItemDetailPage({ id }: { id: string }) {
-  const { entries, groups, loaded, upsertEntry, removeEntry, refresh } = useVault();
+  const { entries, loaded, upsertEntry, removeEntry, refresh } = useVault();
   const router = useRouter();
   const toast = useToast();
   const confirm = useConfirm();
   const entry = entries.find((item) => item.id === id);
+  const { inGroups, folder, openGroups, groupsAction, groupsDialog } = useItemGroups(entry, entry?.type ?? "");
   const [busy, setBusy] = useState(false);
   // The More actions button: an action picked in its menu starts from it, so a dialog closed with Cancel gives focus back to it.
   const moreButton = useRef<HTMLButtonElement | null>(null);
@@ -54,7 +56,6 @@ export function ItemDetailPage({ id }: { id: string }) {
   }
 
   const category = categoryForType(entry.type);
-  const folderNames = groups.filter((group) => entry.groupIds?.includes(group.id)).map((group) => group.name);
 
   const toggleFavorite = async () => {
     setBusy(true);
@@ -124,6 +125,7 @@ export function ItemDetailPage({ id }: { id: string }) {
 
   // Edit stays a button; the rarer actions sit in one menu beside it, Delete last and red.
   const moreItems: MenuItem[] = [
+    groupsAction,
     ...(entry.type !== "AUTHENTICATOR" ? [{ key: "duplicate", label: strings.duplicate, icon: CopyPlus, onSelect: () => { moreButton.current?.focus(); void duplicate(); } }] : []),
     { key: "delete", label: strings.delete, icon: Trash2, danger: true, onSelect: () => { moreButton.current?.focus(); void remove(); } }
   ];
@@ -144,7 +146,7 @@ export function ItemDetailPage({ id }: { id: string }) {
           <Button icon={Pencil} onClick={() => void router.navigate(entry.type === "PASS" ? { page: "list", category: "cards", card: entry.id } : { page: "edit", id: entry.id, category })}>{strings.edit}</Button>
           <Menu label={p2EntryText.moreActions} items={moreItems}
             trigger={(props) => <IconButton {...props} ref={(element) => { props.ref(element); moreButton.current = element; }}
-              label={p2EntryText.moreActions} icon={Ellipsis} disabled={busy} />} />
+              label={p2EntryText.moreActions} icon={Ellipsis} disabled={busy} {...groupsButton} />} />
         </div>
       </section>
 
@@ -152,7 +154,7 @@ export function ItemDetailPage({ id }: { id: string }) {
         <EntryFields entry={entry} entries={entries} />
       </div>
 
-      {(entry.notes || entry.tags || folderNames.length > 0) && (
+      {(entry.notes || entry.tags || folder || inGroups) && (
         <div className="card fields">
           {entry.notes && <DetailField label={strings.notes} value={entry.notes} multiline />}
           {entry.tags && (
@@ -162,13 +164,8 @@ export function ItemDetailPage({ id }: { id: string }) {
               </div>
             </div>
           )}
-          {folderNames.length > 0 && (
-            <div className="detail-field">
-              <div className="detail-field-text"><span className="detail-label">{strings.folders}</span>
-                <span className="tag-list">{folderNames.map((name) => <span className="tag" key={name}><Folder aria-hidden="true" />{name}</span>)}</span>
-              </div>
-            </div>
-          )}
+          <ItemFolderField name={folder} />
+          <ItemGroupsField groupIds={entry.groupIds} onChange={openGroups} />
         </div>
       )}
 
@@ -181,6 +178,7 @@ export function ItemDetailPage({ id }: { id: string }) {
       {entry.type === "PASSWORD" && <UseCountLine id={entry.id} />}
       <p className="detail-meta">{codeText.updatedCreated(formatDateTime(entry.updatedAt), formatDateTime(entry.createdAt))}</p>
       <OnYourDevices id={entry.id} updatedAt={entry.updatedAt} />
+      {groupsDialog}
     </div>
   );
 }

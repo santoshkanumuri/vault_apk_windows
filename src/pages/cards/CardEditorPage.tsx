@@ -17,7 +17,7 @@ import { CardForm, type DraftChange } from "./CardForm";
  * The same form as the Add panel, with the preview beside it.
  */
 export function CardEditorPage({ id }: { id?: string }) {
-  const { entries, upsertEntry, refresh } = useVault();
+  const { entries, groups, upsertEntry, refresh } = useVault();
   const router = useRouter();
   const toast = useToast();
   const existing = id ? entries.find((entry) => entry.id === id) : undefined;
@@ -38,7 +38,7 @@ export function CardEditorPage({ id }: { id?: string }) {
 
   const onDraft = (change: DraftChange) => setDraft((current) => current ? { ...current, ...(typeof change === "function" ? change(current) : change) } : current);
   const persist = async (title: string) => {
-    const saved = await api.saveEntry(cardToSave(draft, existing ?? emptyEntry("CARD"), title));
+    const saved = await api.saveEntry(cardToSave(draft, existing ?? emptyEntry("CARD"), title, groups));
     upsertEntry(saved);
     setDone(true);
     router.setGuard(null);

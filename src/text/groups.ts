@@ -39,7 +39,6 @@ export const groupsText = {
   showLess: "Show less",
   open: (title: string) => `Open ${title}`,
   noNumber: "No number",
-  removeFromGroup: "Remove from group",
   removeItem: (title: string) => `Remove ${title} from group`,
   removed: (group: string) => `Removed from ${group}`,
   addedBack: (group: string) => `Back in ${group}`,
@@ -88,9 +87,5 @@ export const groupsText = {
   // Lists: a folder is one of theirs, a group only filters them
   group: "Group",
   allCards: "All cards",
-  folder: "Folder",
   noFolder: "No folder",
-  /** In the "More details" line of the forms. */
-  hintFolder: "folder",
-  hintGroups: "groups",
 } as const;
