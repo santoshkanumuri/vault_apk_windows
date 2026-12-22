@@ -4072,6 +4072,26 @@ fn save_group(
     Ok(group)
 }
 
+/// Puts items in a group and takes others out, all in one go. Only IDs come from the window; the items are
+/// written again from the vault as they are stored, with their edit time kept.
+#[tauri::command]
+fn set_group_items(group_id: String, add: Vec<String>, remove: Vec<String>, state: State<'_, ManagedState>) -> Result<(), String> {
+    let mut app = state.lock().map_err(|_| "Vault state is unavailable")?;
+    let changed = app
+        .unlocked
+        .as_mut()
+        .ok_or("Unlock the vault first".to_owned())?
+        .set_group_items(&group_id, &add, &remove)
+        .map_err(|error| match error {
+            VaultError::GroupNotFound => "That group no longer exists.".to_owned(),
+            error => public_vault_error(error),
+        })?;
+    if changed > 0 {
+        activity::log(Level::Success, Category::Items, "Updated a group's items");
+    }
+    Ok(())
+}
+
 #[tauri::command]
 fn delete_group(id: String, state: State<'_, ManagedState>) -> Result<(), String> {
     let mut app = state.lock().map_err(|_| "Vault state is unavailable")?;
@@ -4171,6 +4191,7 @@ fn public_vault_error(error: VaultError) -> String {
         VaultError::PhotoNotFound => "That photo no longer exists.".to_owned(),
         VaultError::InvalidGroup => "Check the folder name and type.".to_owned(),
         VaultError::GroupNotFound => "That folder no longer exists.".to_owned(),
+        VaultError::TooManyGroups => "An item can be in at most 100 groups.".to_owned(),
         VaultError::Passkey(_) => "That passkey has invalid key material.".to_owned(),
         VaultError::PasskeyAlreadyExists => "That passkey already exists.".to_owned(),
         VaultError::PasskeyNotFound => "That passkey no longer exists.".to_owned(),
@@ -4685,6 +4706,7 @@ pub fn run() {
             set_cover_photo,
             list_groups,
             save_group,
+            set_group_items,
             delete_group,
             list_passkeys,
             passkey_login_ids,
