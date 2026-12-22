@@ -1101,7 +1101,7 @@ export const codeText = {
   offTurnOnToFillLogins: "Off. Turn on to fill logins into desktop apps, not only the browser.",
   couldnTSaveTheSetting: "Couldn't save the setting.",
   couldnTChangeWebsiteIcons: "Couldn't change website icons.",
-  logosForPopularSitesAreBuilt: "Logos for popular sites are built in. The browser extension adds the icon of a site you sign in to, fetched from that site without cookies, and sync shares it with your other devices.",
+  logosForPopularSitesAreBuilt: "Logos for popular sites are built in. The browser extension adds the icon of a site you sign in to, fetched from that site without cookies, and sync shares it with your other devices. The extension's fill lists show them too. Off shows letters everywhere, the extension included.",
   offItemsShowTheirFirstLetter: "Off. Items show their first letter.",
   websiteIconsOn: "Website icons on",
   websiteIconsOff: "Website icons off",

@@ -145,7 +145,7 @@ fn unlock_prompt(request: BrowserRequest) -> BrowserResponse {
                 credentials: None,
                 credential: None,
                 sealed_login: None,
-                features: None, appearance: None, item: None, icon_wanted: false, sign_ins: None, profile_merge: None,
+                features: None, appearance: None, item: None, icon_wanted: false, icon: None, icons: None, sign_ins: None, profile_merge: None,
             },
             Err(_) => BrowserResponse::unavailable(request_id),
         },
@@ -358,7 +358,7 @@ fn seal_login(mut request: BrowserRequest) -> Result<BrowserResponse, Box<dyn st
         message: String::new(),
         credentials: None,
         credential: None,
-        sealed_login: Some(sealed), features: None, appearance: None, item: None, icon_wanted: false, sign_ins: None, profile_merge: None,
+        sealed_login: Some(sealed), features: None, appearance: None, item: None, icon_wanted: false, icon: None, icons: None, sign_ins: None, profile_merge: None,
     })
 }
 
@@ -383,7 +383,7 @@ fn seal_details(mut request: BrowserRequest) -> Result<BrowserResponse, Box<dyn 
         message: String::new(),
         credentials: None,
         credential: None,
-        sealed_login: Some(sealed), features: None, appearance: None, item: None, icon_wanted: false, sign_ins: None, profile_merge: None,
+        sealed_login: Some(sealed), features: None, appearance: None, item: None, icon_wanted: false, icon: None, icons: None, sign_ins: None, profile_merge: None,
     })
 }
 

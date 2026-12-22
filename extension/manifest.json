@@ -33,6 +33,7 @@
         "profiles.js",
         "appearance-palette.js",
         "signins.js",
+        "avatar.js",
         "suggestions.js"
       ],
       "all_frames": true,

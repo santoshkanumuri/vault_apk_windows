@@ -833,8 +833,35 @@ function accountRow(choice, fill = fillSelected) {
     choice.sameSite ? null : iconButton("copy", "Copy password", () => copyPassword(choice)),
     textButton("Fill", "btn primary small", () => fill(choice)),
   ].filter(Boolean));
-  item.append(iconNode("key", "avatar"), text, actions);
+  item.append(loginAvatar(choice), text, actions);
   return item;
+}
+
+const Avatars = typeof NuvoriAvatar === "object" ? NuvoriAvatar : null;
+
+/**
+ * A login's avatar: the site's own logo when the app sent one with the list (`logo`, never while
+ * "Website icons" is off or Nuvori is locked), else the tinted letter the apps draw for this login.
+ */
+function loginAvatar(choice) {
+  if (!Avatars) return iconNode("key", "avatar");
+  const tile = document.createElement("span");
+  tile.setAttribute("aria-hidden", "true");
+  const name = Avatars.nameOf(choice);
+  const letter = () => {
+    tile.className = `avatar tint-${Avatars.tintIndex(name)}`;
+    tile.textContent = Avatars.monogram(name);
+  };
+  const logo = Avatars.iconText(choice.logo);
+  if (!logo) { letter(); return tile; }
+  tile.className = "avatar avatar-site";
+  const image = document.createElement("img");
+  image.alt = "";
+  image.draggable = false;
+  image.addEventListener("error", letter, { once: true });
+  image.src = `data:image/png;base64,${logo}`;
+  tile.append(image);
+  return tile;
 }
 
 /**
@@ -906,11 +933,14 @@ async function loadSearchListing() {
       throw new Error(response?.status === "locked" ? "Unlock Nuvori on Windows to search your logins."
         : response?.message || "Could not search your logins.");
     }
+    // Logos by saved site (apps with "Website icons" on; older apps never send them).
+    const logos = Avatars ? Avatars.iconMap(response.icons) : new Map();
     searchListing = response.credentials
       .filter((choice) => typeof choice?.id === "string" && typeof choice.selectionToken === "string")
       .map((choice) => ({ id: choice.id, title: String(choice.title || ""), username: String(choice.username || ""),
         site: typeof choice.site === "string" ? choice.site : "", selectionToken: choice.selectionToken, searched: true,
-        mostUsed: choice.mostUsed === true, favorite: choice.favorite === true, passkey: choice.passkey === true }));
+        mostUsed: choice.mostUsed === true, favorite: choice.favorite === true, passkey: choice.passkey === true,
+        logo: typeof choice.site === "string" ? logos.get(choice.site.toLowerCase()) : undefined }));
     searchListingFor = forOrigin;
     return searchListing;
   })().finally(() => { searchLoading = null; });
@@ -1000,6 +1030,8 @@ async function loadSameSite(forOrigin) {
   const response = await callHost(makeRequest("query_credentials", forOrigin, { sameSite: true }));
   const rows = SameSite.listing(response);
   if (rows === null) throw new Error(SameSite.statusText(null, response));
+  // The site's logo: every row is saved for this same site.
+  for (const row of rows) row.logo = response.icon;
   return rows;
 }
 
@@ -1251,7 +1283,8 @@ async function findAccounts() {
       return;
     }
     showMessage("");
-    choices.append(...usable.map(accountRow));
+    // Each row gets the site's logo the app sent with this page's list, if any.
+    choices.append(...usable.map((choice) => accountRow({ ...choice, logo: response.icon })));
     // Rows drawn while another action runs wait for it like the rest.
     if (busy) for (const button of choices.querySelectorAll("button")) button.disabled = true;
   } catch (error) {

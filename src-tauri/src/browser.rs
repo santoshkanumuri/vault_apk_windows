@@ -469,6 +469,17 @@ pub struct BrowserResponse {
     /// so an older app never sends it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub icon_wanted: bool,
+    /// `query_credentials` for one page (and `sameSite`): the stored icon of that page's site
+    /// (`site_icons::for_origin`), standard base64 of a validated PNG of 32 KB or less, so the
+    /// suggestion rows show the site's logo. Only with at least one login, and only while "Website
+    /// icons" is on. Never another site's icon. Older extensions ignore it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<String>,
+    /// `query_credentials` with `all` (the popup's search, never a page): stored icons keyed by the
+    /// `site` label of the listed logins, within a size budget so the answer stays under the native
+    /// messaging limit. Older extensions ignore it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icons: Option<std::collections::BTreeMap<String, String>>,
     /// "sign_in_methods": `query_sign_ins` and `record_sign_in` answers.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sign_ins: Option<SignInsAnswer>,
@@ -493,7 +504,7 @@ impl BrowserResponse {
             credentials: None,
             credential: None,
             sealed_login: None,
-            features: None, appearance: None, item: None, icon_wanted: false, sign_ins: None, profile_merge: None,
+            features: None, appearance: None, item: None, icon_wanted: false, icon: None, icons: None, sign_ins: None, profile_merge: None,
         }
     }
 
@@ -513,7 +524,7 @@ impl BrowserResponse {
             credentials: None,
             credential: None,
             sealed_login: None,
-            features: None, appearance: None, item: None, icon_wanted: false, sign_ins: None, profile_merge: None,
+            features: None, appearance: None, item: None, icon_wanted: false, icon: None, icons: None, sign_ins: None, profile_merge: None,
         }
     }
 }
