@@ -54,6 +54,22 @@ impl VaultPasskey {
         Ok(())
     }
 
+    /// Whether the phone takes a passkey for this site (Android `PasskeyCrypto.validateStored`): a host
+    /// name with a dot, of letters, digits and inner hyphens, whose last part starts with a letter. So
+    /// not localhost. Checked only for a new passkey, since a phone that refuses one holds back this
+    /// PC's later changes; one saved earlier still signs in here.
+    pub fn phone_reads_site(&self) -> bool {
+        let labels: Vec<&str> = self.rp_id.split('.').collect();
+        labels.len() > 1
+            && labels.iter().all(|label| {
+                (1..=63).contains(&label.len())
+                    && label.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+                    && !label.starts_with('-')
+                    && !label.ends_with('-')
+            })
+            && labels.last().is_some_and(|label| label.as_bytes()[0].is_ascii_alphabetic())
+    }
+
     pub fn sign_assertion(
         &self,
         origin: &str,
@@ -197,6 +213,18 @@ mod tests {
             key.sign_assertion("https://other.example", client),
             Err(PasskeyError::InvalidRequest)
         ));
+    }
+
+    #[test]
+    fn a_new_passkey_is_only_for_a_site_the_phone_takes() {
+        let site = |rp_id: &str| VaultPasskey { rp_id: rp_id.to_owned(), ..key(1) };
+        for taken in ["example.com", "login.example.co.uk", "xn--bcher-kva.example", "a-1.example"] {
+            assert!(site(taken).phone_reads_site(), "{taken}");
+        }
+        for refused in ["localhost", "my_app.example.com", "-a.example.com", "a-.example.com", "a..example", "example.1com", ""] {
+            assert!(!site(refused).phone_reads_site(), "{refused}");
+        }
+        site("localhost").validate().unwrap();
     }
 
     #[test]

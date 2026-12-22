@@ -24,10 +24,6 @@ function decodeBase32(secret: string): Uint8Array | null {
   return bytes.length ? new Uint8Array(bytes) : null;
 }
 
-export function isValidSecret(secret: string): boolean {
-  return /^[A-Z2-7]+=*$/.test(secret) && decodeBase32(secret) !== null;
-}
-
 /** Code for the time step that contains `nowMillis`, shifted by `stepOffset` steps (1 = next code). */
 export async function totpAt(entry: TotpEntry, nowMillis = Date.now(), stepOffset = 0): Promise<TotpCode | null> {
   try {

@@ -72,6 +72,18 @@ mod tests {
         assert_eq!(code_at(SHA1_KEY, "SHA1", 6, 30, 59).unwrap(), ("287082".to_owned(), 1));
     }
 
+    /// Keys already saved, however they are spelled (Android `SetupKeyTest` reads the same file).
+    #[test]
+    fn a_saved_key_gives_the_same_code_as_on_android() {
+        let vectors: serde_json::Value = serde_json::from_str(include_str!("../fixtures/setup-key-v1.json")).unwrap();
+        for item in vectors["read"].as_array().unwrap() {
+            let number = |name: &str| item[name].as_u64().unwrap();
+            let code = code_at(item["secret"].as_str().unwrap(), item["algorithm"].as_str().unwrap(),
+                number("digits") as u32, number("period"), number("time"));
+            assert_eq!(code.map(|(value, _)| value).as_deref(), item["code"].as_str(), "{}", item["name"]);
+        }
+    }
+
     #[test]
     fn rejects_bad_keys_and_settings() {
         assert!(code_at("not base32!", "SHA1", 6, 30, 0).is_none());

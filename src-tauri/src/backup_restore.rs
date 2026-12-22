@@ -617,9 +617,8 @@ fn entry_type(name: &str) -> Option<String> {
 }
 
 /// An authenticator this PC shows codes for (totp.rs): a Base32 setup key, SHA1, SHA256 or SHA512,
-/// 6 to 8 digits, 1 to 300 seconds. Android's own check (`Totp.validate`) is stricter, with a key
-/// of at least 16 letters, so every backup Android makes passes, and so does one this PC made
-/// with a shorter key that its editor accepted.
+/// 6 to 8 digits, 1 to 300 seconds. New keys follow a stricter rule (`normalize_secret`), but a
+/// backup may hold a shorter key that an earlier version's editor accepted.
 fn valid_totp(secret: &str, algorithm: &str, digits: i64, period: i64) -> bool {
     const MAX_SECRET: usize = 4096;
     match (u32::try_from(digits), u64::try_from(period)) {
