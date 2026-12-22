@@ -121,10 +121,8 @@ pub fn read(connection: &Connection) -> Result<MigrationInventory, InventoryErro
                 || entry["id"] != id
                 || entry["type"] != kind
                 || entry["updatedAt"].as_i64() != Some(updated_at)
-                || !(matches!(
-                    kind.as_str(),
-                    "CARD" | "PASSWORD" | "QUESTION" | "AUTHENTICATOR" | "AUTOFILL"
-                ) || crate::item_types::is_set_aside(&kind))
+                || kind == "NOTE"
+                || !crate::item_types::is_accepted(&kind)
             {
                 return Err(InventoryError::InvalidData);
             }

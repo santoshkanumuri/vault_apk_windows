@@ -1,0 +1,61 @@
+{
+  "about": "PINs, shared by Android (pins/PinRules.kt) and Windows (src/lib/pins.ts and src-tauri/src/pins.rs). normalize: the text typed, the PIN saved (null: refused, with the reason). label: how a PIN is named on its linked item's page. icon: the drawing for a PIN that isn't linked, by its name (\"\": the brand logo or the keypad). waiting: why adding waits.",
+  "type": "PIN",
+  "feature": "pins-v1",
+  "fields": { "title": "name", "secondaryValue": "the PIN", "tertiaryValue": "ID of the linked card or login, or empty" },
+  "limits": { "nameMax": 120, "pinMin": 3, "pinMax": 16, "shownSeconds": 15, "grantSeconds": 20, "clipboardMaxSeconds": 30, "wrongPasswords": 5, "maskedSlots": 4 },
+  "normalize": [
+    { "typed": "4821", "pin": "4821" },
+    { "typed": " 48 21 ", "pin": "4821" },
+    { "typed": "12-34-56", "pin": "123456" },
+    { "typed": "0007", "pin": "0007" },
+    { "typed": "A41*52#", "pin": "A41*52#" },
+    { "typed": "aB9", "pin": "aB9" },
+    { "typed": "1234567890123456", "pin": "1234567890123456" },
+    { "typed": "", "pin": null, "reason": "empty" },
+    { "typed": "  - ", "pin": null, "reason": "empty" },
+    { "typed": "12", "pin": null, "reason": "short" },
+    { "typed": "12345678901234567", "pin": null, "reason": "long" },
+    { "typed": "12.4", "pin": null, "reason": "character" },
+    { "typed": "१२३४", "pin": null, "reason": "character" },
+    { "typed": "12é4", "pin": null, "reason": "character" }
+  ],
+  "label": [
+    { "title": "HDFC Regalia PIN", "linked": "HDFC Regalia", "label": "PIN" },
+    { "title": "HDFC Regalia Mobile PIN", "linked": "HDFC Regalia", "label": "Mobile PIN" },
+    { "title": "hdfc regalia atm pin", "linked": "HDFC Regalia", "label": "atm pin" },
+    { "title": "HDFC Regalia", "linked": "HDFC Regalia", "label": "PIN" },
+    { "title": "HDFC Regaliaplus PIN", "linked": "HDFC Regalia", "label": "HDFC Regaliaplus PIN" },
+    { "title": "ATM", "linked": "HDFC Regalia", "label": "ATM" },
+    { "title": "ATM", "linked": "", "label": "ATM" }
+  ],
+  "iconWords": {
+    "door": ["door", "gate", "entrance", "office"],
+    "phone": ["phone", "iphone", "pixel", "galaxy", "mobile", "tablet", "ipad"],
+    "sim": ["sim", "esim", "puk"],
+    "lock": ["lock", "padlock", "locker", "safe", "luggage", "suitcase", "bike"],
+    "bank": ["bank", "atm", "upi", "netbanking"],
+    "tv": ["tv", "television"],
+    "car": ["car", "garage", "parking"],
+    "computer": ["computer", "laptop", "windows", "pc"],
+    "home": ["home", "house", "alarm"]
+  },
+  "iconOrder": ["sim", "door", "lock", "car", "tv", "computer", "phone", "bank", "home"],
+  "icon": [
+    { "title": "Front door", "icon": "door" },
+    { "title": "Pixel 9", "icon": "phone" },
+    { "title": "Phone SIM", "icon": "sim" },
+    { "title": "Home alarm", "icon": "home" },
+    { "title": "Garage door", "icon": "door" },
+    { "title": "Work laptop", "icon": "computer" },
+    { "title": "Gym locker", "icon": "lock" },
+    { "title": "UPI", "icon": "bank" },
+    { "title": "Carrefour", "icon": "" },
+    { "title": "Splitwise", "icon": "" }
+  ],
+  "waiting": [
+    { "devices": ["Pixel"], "line": "Update Nuvori on Pixel to add PINs." },
+    { "devices": ["Pixel", "Tablet"], "line": "Update Nuvori on Pixel and Tablet to add PINs." },
+    { "devices": ["a", "b", "c"], "line": "Update Nuvori on your other 3 devices to add PINs." }
+  ]
+}

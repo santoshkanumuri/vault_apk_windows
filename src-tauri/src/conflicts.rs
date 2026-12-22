@@ -249,6 +249,9 @@ fn summary(entity_type: &str, local: Option<&Value>, remote: Option<&Value>) -> 
                         ("secondaryValue", "AUTHENTICATOR") => "Code setup key",
                         ("fourthValue", "NOTE") => "Formatting",
                         ("notes", "NOTE") => "Note text",
+                        ("title", "PIN") => "Name",
+                        ("secondaryValue", "PIN") => "PIN",
+                        ("tertiaryValue", "PIN") => "Linked item",
                         _ => label,
                     });
                 }
@@ -781,6 +784,24 @@ mod tests {
                 receive(&mut phone, operation);
             }
             assert_eq!((title(&phone), open_count(&phone)), ("Windows name".to_owned(), 0));
+        }
+    }
+
+    /// A PIN's own words, and never a value (`docs/pins/pins.json`).
+    #[test]
+    fn a_pins_differences_are_named_without_its_values() {
+        let side = |title: &str, pin: &str, linked: &str| {
+            let mut side = entry(title, pin);
+            side["entry"]["type"] = "PIN".into();
+            side["entry"]["tertiaryValue"] = linked.into();
+            side
+        };
+        let line = summary("entry", Some(&side("Gym", "4821", "card-a")), Some(&side("Locker", "5520", "card-b")));
+        for word in ["Name", "PIN", "Linked item"] {
+            assert!(line.contains(word), "{line}");
+        }
+        for value in ["Gym", "Locker", "4821", "5520", "card-a", "card-b", "Secret value"] {
+            assert!(!line.contains(value), "{line}");
         }
     }
 

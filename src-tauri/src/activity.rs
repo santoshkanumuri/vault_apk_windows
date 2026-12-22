@@ -180,6 +180,7 @@ pub fn entry_kind(entry_type: &str) -> &'static str {
         "AUTOFILL" => "autofill profile",
         "NOTE" => "note",
         "PASS" => "other card",
+        "PIN" => "PIN",
         _ => "item",
     }
 }

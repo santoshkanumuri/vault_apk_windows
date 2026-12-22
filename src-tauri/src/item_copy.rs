@@ -22,7 +22,7 @@ pub fn copy_title(title: &str) -> String {
 
 /// The draft of a copy of the stored item `stored` (its `data_json`), for `save_entry` without
 /// an ID. `None` for an authenticator: each one is added with its own setup key, so a copy would
-/// only show the same codes twice.
+/// only show the same codes twice. `None` for a PIN too: without its PIN nothing would be left of it.
 ///
 /// Kept: the type, the username or other first value (not a card's number), the website or card
 /// expiry, notes, tags, color, folders (`group_ids`) and the site and app links. Left empty: a
@@ -32,7 +32,7 @@ pub fn copy_title(title: &str) -> String {
 /// with the original.
 pub fn entry_copy(stored: &Value, group_ids: &[String], now: i64) -> Option<Value> {
     let entry_type = stored["type"].as_str()?;
-    if entry_type == "AUTHENTICATOR" {
+    if entry_type == "AUTHENTICATOR" || entry_type == crate::item_types::PIN {
         return None;
     }
     let mut copy = stored.as_object()?.clone();
@@ -119,6 +119,7 @@ mod tests {
     fn an_authenticator_is_not_copied() {
         assert!(entry_copy(&stored("AUTHENTICATOR"), &[], 1_000).is_none());
         assert!(entry_copy(&json!({"title": "no type"}), &[], 1_000).is_none());
+        assert!(entry_copy(&stored("PIN"), &[], 1_000).is_none(), "a PIN has no copy either");
     }
 
     #[test]

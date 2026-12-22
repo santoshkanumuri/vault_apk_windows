@@ -24,17 +24,32 @@ pub const WALLET_PASSES_FEATURE: &str = "wallet-passes-v1";
 /// The item type of an other card (`src/lib/otherCards.ts`).
 pub const PASS: &str = "PASS";
 
+/// PINs (`pins.rs`, `docs/pins/pins.json`): a name, the PIN and one linked card or login.
+pub const PINS_FEATURE: &str = "pins-v1";
+
+/// The item type of a PIN. The PIN itself never enters a list (`UnlockedVault::list_entries`).
+pub const PIN: &str = "PIN";
+
 /// Why adding an other card waits, as Android and `src/lib/otherCards.ts` word it.
 pub fn waiting_line(devices: &[String]) -> String {
+    waiting_to_add(devices, "other cards")
+}
+
+/// Why adding a PIN waits, as Android and `src/lib/pins.ts` word it.
+pub fn pins_waiting_line(devices: &[String]) -> String {
+    waiting_to_add(devices, "PINs")
+}
+
+fn waiting_to_add(devices: &[String], what: &str) -> String {
     match devices {
-        [one] => format!("Update Nuvori on {one} to add other cards."),
-        [first, second] => format!("Update Nuvori on {first} and {second} to add other cards."),
-        _ => format!("Update Nuvori on your other {} devices to add other cards.", devices.len()),
+        [one] => format!("Update Nuvori on {one} to add {what}."),
+        [first, second] => format!("Update Nuvori on {first} and {second} to add {what}."),
+        _ => format!("Update Nuvori on your other {} devices to add {what}.", devices.len()),
     }
 }
 
 /// Newer item types this build reads, each with the sync feature a device announces when it reads it.
-pub const FEATURES: [(&str, &str); 1] = [(PASS, WALLET_PASSES_FEATURE)];
+pub const FEATURES: [(&str, &str); 2] = [(PASS, WALLET_PASSES_FEATURE), (PIN, PINS_FEATURE)];
 
 /// A type this build reads and shows.
 pub fn is_known(item_type: &str) -> bool {
@@ -112,6 +127,7 @@ mod tests {
         }
         assert!(is_set_aside("FUTURE") && is_set_aside("LOYALTY_CARD2"));
         assert!(is_known("PASS"), "other cards are read here");
+        assert!(is_known("PIN") && is_accepted("PIN") && !is_set_aside("PIN"), "PINs are read here");
         for invalid in ["", "pass", "Pass", "9PASS", "PASS-CARD", " PASS", &"A".repeat(33)] {
             assert!(!is_set_aside(invalid) && !is_accepted(invalid), "{invalid}");
         }
@@ -128,6 +144,9 @@ mod tests {
         let phone = vec![("phone", Some(vec![WALLET_PASSES_FEATURE.to_owned()])), ("tablet", Some(vec!["unknown-types-v1".to_owned()]))];
         assert_eq!(devices_without("PASS", &phone), vec!["tablet"], "a device without the update keeps adding closed");
         assert!(devices_without("PASS", &phone[..1]).is_empty());
+        assert_eq!(devices_without("PIN", &phone), vec!["phone", "tablet"], "reading other cards doesn't mean reading PINs");
+        let both = vec![("phone", Some(vec![WALLET_PASSES_FEATURE.to_owned(), PINS_FEATURE.to_owned()]))];
+        assert!(devices_without("PIN", &both).is_empty() && devices_without("PASS", &both).is_empty());
         assert_eq!(waiting_line(&["Pixel".to_owned()]), "Update Nuvori on Pixel to add other cards.");
         assert_eq!(waiting_line(&["Pixel".to_owned(), "Tablet".to_owned()]), "Update Nuvori on Pixel and Tablet to add other cards.");
         assert_eq!(waiting_line(&["a".to_owned(), "b".to_owned(), "c".to_owned()]), "Update Nuvori on your other 3 devices to add other cards.");

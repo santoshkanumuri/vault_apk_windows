@@ -89,8 +89,6 @@ const OUTPUT_PREFIX_RAW: u64 = 3;
 
 /// The most `vault.json` may hold, as on Android.
 const MAX_METADATA: usize = 16 * 1024 * 1024;
-/// The entry types a backup holds, as Android's `EntryType`.
-const ENTRY_TYPES: [&str; 6] = ["CARD", "QUESTION", "PASSWORD", "NOTE", "AUTHENTICATOR", "AUTOFILL"];
 
 #[derive(Debug, Error)]
 pub enum BackupError {
@@ -611,7 +609,7 @@ pub fn metadata(contents: &Contents) -> Result<Metadata, BackupError> {
             return Err(BackupError::InvalidItem);
         };
         // An item of a newer type that this PC keeps aside goes into the backup as it came (`item_types.rs`).
-        if id.is_empty() || !(ENTRY_TYPES.contains(&entry_type) || crate::item_types::is_set_aside(entry_type))
+        if id.is_empty() || !crate::item_types::is_accepted(entry_type)
             || types.insert(id, entry_type).is_some() {
             return Err(BackupError::InvalidItem);
         }
