@@ -135,7 +135,11 @@ export type TrashedItem = {
 };
 export type VaultGroup = { id: string; name: string; notes: string; folderType: string };
 export type PasskeySummary = { id: string; rpId: string; username: string; displayName: string; createdAt: number };
-export type EntryPhoto = { id: string; mimeType: string; dataUrl: string; isCover?: boolean; addedAt?: number };
+/** `coverWaits`: a cover from before covers in lists that lists on this PC don't show until it is chosen again (Show in lists). */
+export type EntryPhoto = { id: string; mimeType: string; dataUrl: string; isCover?: boolean; addedAt?: number; coverWaits?: boolean };
+/** An item's cover for lists: its small picture (a data URL), or null until the app makes one. */
+export type CoverThumb = { entryId: string; photoId: string; thumb: string | null };
+export type CoverSource = { dataUrl: string; size: number };
 /**
  * One request Windows passed to Nuvori's passkey provider. `create` is a new passkey, otherwise a
  * sign-in; `site` is empty when the request never named one; `reason` is why Nuvori didn't offer a
@@ -446,6 +450,12 @@ export function onAppearanceChanged(handler: (appearance: Appearance) => void): 
   return () => { void pending.then((unlisten) => unlisten()).catch(() => {}); };
 }
 
+/** Lists read the covers again (app/covers.tsx) whenever a photo's cover mark may have changed here. */
+export const COVERS_CHANGED = "nuvori-covers-changed";
+function coversChanged(): void {
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(COVERS_CHANGED));
+}
+
 export const api = {
   snapshot: () => call<AppSnapshot>("app_snapshot"),
   /** `phonePassword`: first run's "I use Nuvori on my phone" sets the phone's existing master password,
@@ -547,10 +557,17 @@ export const api = {
   addEntryPhoto: (entryId: string, mimeType: string, data: string, photoId?: string) =>
     call<string>("add_entry_photo", { entryId, mimeType, data, photoId: photoId ?? null }),
   /** Rotate and crop: the photo keeps its id and gets the new image, on every paired device. */
-  replaceEntryPhoto: (photoId: string, mimeType: string, data: string) => call<void>("replace_entry_photo", { photoId, mimeType, data }),
-  deleteEntryPhoto: (photoId: string) => call<void>("delete_entry_photo", { photoId }),
+  replaceEntryPhoto: (photoId: string, mimeType: string, data: string) => call<void>("replace_entry_photo", { photoId, mimeType, data }).then(coversChanged),
+  deleteEntryPhoto: (photoId: string) => call<void>("delete_entry_photo", { photoId }).then(coversChanged),
   /** Makes this photo the one lists and the item's page show first, on every paired device. */
-  setCoverPhoto: (photoId: string) => call<void>("set_cover_photo", { photoId }),
+  setCoverPhoto: (photoId: string) => call<void>("set_cover_photo", { photoId }).then(coversChanged),
+  /** Covers in lists (src-tauri/src/cover_thumbs.rs): every cover that may show, with its small picture once made. */
+  listCoverThumbnails: () => call<CoverThumb[]>("list_cover_thumbnails"),
+  coverPhotoSource: (photoId: string) => call<CoverSource | null>("cover_photo_source", { photoId }),
+  /** Kept only while the cover is still the image read (`size`); false otherwise. */
+  saveCoverThumbnail: (photoId: string, size: number, thumb: string) => call<boolean>("save_cover_thumbnail", { photoId, size, thumb }),
+  /** A cover from before covers in lists, chosen again: lists on this PC show it. Nothing syncs. */
+  showCoverInLists: (photoId: string) => call<void>("show_cover_in_lists", { photoId }).then(coversChanged),
 
   listNotes: () => call<LocalNote[]>("list_notes"),
   /** `rich` replaces the note's formatting ("" makes it plain); leaving it out keeps what the note had. */

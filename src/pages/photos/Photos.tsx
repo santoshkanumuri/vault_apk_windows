@@ -6,6 +6,7 @@ import { Spinner } from "../../components/Spinner";
 import { useConfirm } from "../../app/confirm";
 import { useToast } from "../../app/toast";
 import { useVault } from "../../app/vault";
+import { coversText } from "../../text/covers";
 import { api, type EntryPhoto } from "../../lib/api";
 import { cx } from "../../lib/format";
 import {
@@ -140,13 +141,16 @@ export function Photos({ entryId, store, placed, onDeleted, viewing: viewingProp
   };
 
   const chooseCover = async (photo: EntryPhoto) => {
+    // A cover from before this update (older versions made the first photo the cover by themselves)
+    // waits for the owner to choose it for lists, so an ID scan never turns up there by accident.
+    const forLists = !!photo.isCover && !!photo.coverWaits;
     setBusy(true);
     try {
-      await api.setCoverPhoto(photo.id);
+      await (forLists ? api.showCoverInLists(photo.id) : api.setCoverPhoto(photo.id));
       await reload();
-      toast.success(codeText.coverPhotoSet);
+      toast.success(forLists ? coversText.shownInLists : codeText.coverPhotoSet);
     } catch (failure) {
-      toast.error(failure, codeText.couldnTSetTheCoverPhoto);
+      toast.error(failure, forLists ? coversText.couldNotShow : codeText.couldnTSetTheCoverPhoto);
     } finally {
       setBusy(false);
     }
@@ -321,7 +325,7 @@ export function PhotoViewer({ photos, photo, busy, showing, onShow, onClose, onC
           {photos.length > 1 && <span className="photo-viewer-note small" aria-live="polite">{notePhotoText.photoCount(index + 1, photos.length)}</span>}
           <Button size="sm" icon={RotateCw} busy={saving} disabled={locked} onClick={() => void save(1, null)}>{notePhotoText.rotate}</Button>
           <Button size="sm" icon={CropIcon} disabled={locked} onClick={() => { setCrop(FULL_CROP); setCropping(true); }}>{notePhotoText.crop}</Button>
-          <Button size="sm" disabled={locked || !!photo.isCover} onClick={onCover}>{photo.isCover ? notePhotoText.coverPhoto : notePhotoText.setAsCover}</Button>
+          <Button size="sm" disabled={locked || (!!photo.isCover && !photo.coverWaits)} onClick={onCover} title={photo.isCover && photo.coverWaits ? coversText.showInListsHint : undefined}>{photo.isCover ? (photo.coverWaits ? coversText.showInLists : notePhotoText.coverPhoto) : notePhotoText.setAsCover}</Button>
           <Button size="sm" variant="danger" icon={Trash2} disabled={locked} onClick={onDelete}>{strings.delete}</Button>
         </>}
       </div>}

@@ -20,6 +20,7 @@ pub mod change_store;
 pub mod checkpoint;
 mod card_code;
 pub mod compaction;
+mod cover_thumbs;
 pub mod conflicts;
 pub mod drive_refill;
 mod desktop;
@@ -3892,6 +3893,39 @@ fn set_cover_photo(photo_id: String, state: State<'_, ManagedState>) -> Result<(
     Ok(())
 }
 
+/// Covers in lists: every cover that may show (notes, contact details, security questions), with
+/// its small picture once one was made (cover_thumbs.rs).
+#[tauri::command]
+fn list_cover_thumbnails(state: State<'_, ManagedState>) -> Result<Vec<cover_thumbs::CoverThumb>, String> {
+    let mut app = state.lock().map_err(|_| "Vault state is unavailable")?;
+    let vault = app.unlocked.as_mut().ok_or("Unlock the vault first".to_owned())?;
+    cover_thumbs::list(vault.connection()).map_err(public_vault_error)
+}
+
+/// A cover's image, for the webview to make its small picture from. Only covers that may show.
+#[tauri::command]
+fn cover_photo_source(photo_id: String, state: State<'_, ManagedState>) -> Result<Option<cover_thumbs::CoverSource>, String> {
+    let mut app = state.lock().map_err(|_| "Vault state is unavailable")?;
+    let vault = app.unlocked.as_mut().ok_or("Unlock the vault first".to_owned())?;
+    cover_thumbs::source(vault.connection(), &photo_id).map_err(public_vault_error)
+}
+
+/// Show in lists: a cover from before covers in lists, chosen again on this PC (nothing syncs).
+#[tauri::command]
+fn show_cover_in_lists(photo_id: String, state: State<'_, ManagedState>) -> Result<(), String> {
+    let mut app = state.lock().map_err(|_| "Vault state is unavailable")?;
+    let vault = app.unlocked.as_mut().ok_or("Unlock the vault first".to_owned())?;
+    cover_thumbs::show_in_lists(vault.connection(), &photo_id).map_err(public_vault_error)
+}
+
+/// Keeps a cover's small picture in the encrypted vault on this PC, when the cover is unchanged.
+#[tauri::command]
+fn save_cover_thumbnail(photo_id: String, size: i64, thumb: String, state: State<'_, ManagedState>) -> Result<bool, String> {
+    let mut app = state.lock().map_err(|_| "Vault state is unavailable")?;
+    let vault = app.unlocked.as_mut().ok_or("Unlock the vault first".to_owned())?;
+    cover_thumbs::save(vault.connection(), &photo_id, size, &thumb).map_err(public_vault_error)
+}
+
 #[tauri::command]
 fn list_groups(state: State<'_, ManagedState>) -> Result<Vec<LocalGroup>, String> {
     let app = state.lock().map_err(|_| "Vault state is unavailable")?;
@@ -4509,6 +4543,10 @@ pub fn run() {
             delete_entry,
             list_entry_photos,
             add_entry_photo,
+            list_cover_thumbnails,
+            cover_photo_source,
+            save_cover_thumbnail,
+            show_cover_in_lists,
             replace_entry_photo,
             delete_entry_photo,
             set_cover_photo,

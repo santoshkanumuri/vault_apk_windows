@@ -13,6 +13,7 @@ import { searchText } from "../../text/search";
 import type { VaultGroup } from "../../lib/api";
 import { categories, foldersFor, sortItems, type Category, type SortMode } from "../../lib/entries";
 import { iconHints } from "../../lib/siteIcons";
+import { coverHint } from "../../lib/covers";
 import { cx } from "../../lib/format";
 import { buildIndex } from "../../lib/search";
 import { FolderDialog } from "../FolderDialog";
@@ -95,7 +96,7 @@ export function ItemsListPage({ category }: { category: Exclude<Category, "codes
                 return (
                   <ListRow key={entry.id} id={entry.id} title={entry.title || codeText.untitled} subtitle={subtitle} favorite={entry.favorite}
                     passkey={entry.type === "PASSWORD" && passkeyIds.has(entry.id)} mostUsed={entry.type === "PASSWORD" && mostUsed.has(entry.id)}
-                    leading={<Avatar title={entry.title || info.label} cardColor={entry.type === "CARD" ? entry.color : undefined} {...iconHints(entry, entries)} />}
+                    leading={<Avatar title={entry.title || info.label} cardColor={entry.type === "CARD" ? entry.color : undefined} {...iconHints(entry, entries)} {...coverHint(entry)} />}
                     highlighted={router.highlight === entry.id}
                     entering={fresh.has(entry.id)}
                     openLabel={codeText.open2(entry.title)}

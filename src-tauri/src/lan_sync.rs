@@ -4397,7 +4397,8 @@ mod tests {
             let operation = ChangeRecord::create("vault-a", "", 1, GENESIS_HASH, mutation, "photo", &photo.id,
                 ChangeKind::Upsert, 0, RecordVersion::default(), "", ciphertext, nonce, "");
             let payload: serde_json::Value = serde_json::from_slice(&crate::payload::decrypt(&[4; 32], &operation).unwrap()).unwrap();
-            assert_eq!((payload["photo"]["entryId"].as_str(), payload["photo"]["isCover"].as_bool()), (Some(id.as_str()), Some(true)));
+            // A new photo is never the cover by itself (covers in lists show only chosen ones).
+            assert_eq!((payload["photo"]["entryId"].as_str(), payload["photo"]["isCover"].as_bool()), (Some(id.as_str()), Some(false)));
             let hash = payload["photo"]["blobHash"].as_str().unwrap().to_owned();
             let size = payload["photo"]["blobSize"].as_u64().unwrap();
             assert_eq!(&*vault.photo_blobs().decrypt(&[4; 32], "vault-a", &photo.id, &hash, size).unwrap(), image.as_slice());

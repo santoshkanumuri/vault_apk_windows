@@ -18,6 +18,7 @@ import { deleteMessage, restoreDeleted } from "../../lib/trash";
 import { birthDateLabel, categoryForType, profileFields, profileFrom, typeLabel } from "../../lib/entries";
 import { codeLabel, linkedCode } from "../../lib/linkedCode";
 import { iconHints } from "../../lib/siteIcons";
+import { coverHint } from "../../lib/covers";
 import { LoginWebsites } from "../../components/LinkedWebsites";
 import { formatDateTime, groupCardNumber, groupCode, hostFromUrl, maskCard, relativeTime } from "../../lib/format";
 import { totpAt } from "../../lib/totp";
@@ -129,7 +130,7 @@ export function ItemDetailPage({ id }: { id: string }) {
       {entry.type === "CARD" && <div className="detail-card"><CardFace entry={entry} size="lg" /></div>}
       {entry.type === "CARD" && <CardExpiryBanner expiry={entry.tertiaryValue} />}
       <section className="detail-hero">
-        {entry.type !== "CARD" && <Avatar title={entry.title} size="lg" {...iconHints(entry, entries)} />}
+        {entry.type !== "CARD" && <Avatar title={entry.title} size="lg" {...iconHints(entry, entries)} {...coverHint(entry)} />}
         <div className="detail-hero-text">
           <h2>{entry.title || codeText.untitled}</h2>
           <p>{typeLabel(entry.type)}{entry.type === "CARD" && entry.network ? ` · ${entry.network}` : ""}{entry.type === "PASSWORD" && entry.tertiaryValue ? ` · ${hostFromUrl(entry.tertiaryValue)}` : ""}</p>

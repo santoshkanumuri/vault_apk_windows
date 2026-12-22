@@ -4,6 +4,7 @@ import { InfoButton, type InfoContent } from "./InfoButton";
 import { css, inkFor } from "../lib/cardColors";
 import { cx, hashIndex, monogram } from "../lib/format";
 import { useSiteIcon } from "../app/siteIcons";
+import { useCover } from "../app/covers";
 import { glyphColor, needsBorder } from "../lib/siteIcons";
 import { codeText } from "../strings";
 
@@ -11,11 +12,23 @@ import { codeText } from "../strings";
  * A letter avatar. `cardColor` (a card's own ARGB color) paints it in that card's color.
  * `site` (a login's website or a passkey's RP ID) swaps the letter for the site's icon when one is known.
  */
-/** [site]: a website or RP ID whose icon replaces the letter. [brand]: a code's issuer name, tried after [site]. */
-export function Avatar({ title, icon: Icon, size = "md", cardColor, site, brand }: { title: string; icon?: LucideIcon; size?: "sm" | "md" | "lg"; cardColor?: number; site?: string; brand?: string }) {
+/**
+ * [site]: a website or RP ID whose icon replaces the letter. [brand]: a code's issuer name, tried after [site].
+ * [coverOf]: the item (a note, contact details or a security question) whose chosen cover photo replaces it
+ * (app/covers.tsx); pass it only where lists, search and item pages draw the item.
+ */
+export function Avatar({ title, icon: Icon, size = "md", cardColor, site, brand, coverOf }: { title: string; icon?: LucideIcon; size?: "sm" | "md" | "lg"; cardColor?: number; site?: string; brand?: string; coverOf?: string }) {
   const found = useSiteIcon(cardColor === undefined ? site : undefined, cardColor === undefined ? brand : undefined);
+  const cover = useCover(cardColor === undefined ? coverOf : undefined);
   const tint = hashIndex(title.toLocaleLowerCase(), 6);
   const card = cardColor !== undefined ? { background: css(cardColor), color: inkFor(cardColor) } : undefined;
+  if (cover) {
+    return (
+      <span className={cx("avatar", `avatar-${size}`, "avatar-cover")} aria-hidden="true">
+        <img src={cover} alt="" draggable={false} />
+      </span>
+    );
+  }
   if (found?.kind === "captured") {
     return (
       <span className={cx("avatar", `avatar-${size}`, "avatar-site-image")} aria-hidden="true">

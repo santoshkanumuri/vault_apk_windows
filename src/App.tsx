@@ -8,6 +8,7 @@ import { Shell } from "./app/Shell";
 import { ThemeProvider } from "./app/theme";
 import { ToastProvider } from "./app/toast";
 import { SiteIconsProvider } from "./app/siteIcons";
+import { CoversProvider } from "./app/covers";
 import { useVault, VaultProvider } from "./app/vault";
 import { readLastScreen } from "./lib/lastScreen";
 import { SplashScreen, UnlockPage } from "./pages/Unlock";
@@ -38,11 +39,13 @@ export default function App() {
           <ConfirmProvider>
             <VaultProvider>
               <SiteIconsProvider>
-                <CardCodeCheckProvider>
-                  <RouterProvider>
-                    <Gate />
-                  </RouterProvider>
-                </CardCodeCheckProvider>
+                <CoversProvider>
+                  <CardCodeCheckProvider>
+                    <RouterProvider>
+                      <Gate />
+                    </RouterProvider>
+                  </CardCodeCheckProvider>
+                </CoversProvider>
               </SiteIconsProvider>
             </VaultProvider>
           </ConfirmProvider>

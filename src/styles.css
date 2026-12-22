@@ -986,6 +986,9 @@ details[open]::details-content { block-size: auto; }
 /* Website icons: same tile as the letter avatar. Captured icons sit on a neutral tile; built-in glyphs on the brand color. */
 .avatar.avatar-site-image { background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--hairline); }
 .avatar.avatar-site-image img { width: 70%; height: 70%; object-fit: contain; display: block; }
+/* A cover photo the owner chose (app/covers.tsx), cropped to fill the same tile. */
+.avatar.avatar-cover { overflow: hidden; background: var(--surface-2); outline: 1px solid var(--hairline); outline-offset: -1px; }
+.avatar.avatar-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .avatar.avatar-site-brand svg, .avatar-sm.avatar-site-brand svg, .avatar-lg.avatar-site-brand svg { width: 56%; height: 56%; }
 .avatar.avatar-site-brand { box-shadow: inset 0 0 0 1px rgb(128 128 128 / .2); }
 .avatar.avatar-site-brand.has-border { box-shadow: inset 0 0 0 1px rgb(0 0 0 / .14); }
