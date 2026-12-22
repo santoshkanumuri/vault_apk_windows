@@ -422,6 +422,7 @@ impl VaultStore {
             BOOTSTRAP_FILE,
             crate::unlock_throttle::FILE_NAME,
             crate::recovery_kit::FILE_NAME,
+            crate::recovery_kit_record::CHECKED_FILE,
         ].into_iter().map(str::to_owned).chain(crate::locked_sync::all_files()) {
             let path = self.directory.join(name);
             if path.exists() {

@@ -378,20 +378,26 @@ pub(crate) struct KitStatus {
     kit_id: String,
     /// When the kit was made, in milliseconds since 1970, when `on`.
     created_at: u64,
+    /// When "Check my kit" last opened this vault with this kit on this PC (Ways back in), or 0.
+    checked_at: u64,
 }
 
 fn kit_status(kit: &Kit) -> KitStatus {
     match kit {
-        Kit::Verified { slot, created_at } => KitStatus { state: "on", kit_id: recovery_kit::kit_id_text(&slot.id), created_at: *created_at },
-        Kit::Unsupported => KitStatus { state: "unsupported", kit_id: String::new(), created_at: 0 },
-        Kit::None => KitStatus { state: "none", kit_id: String::new(), created_at: 0 },
+        Kit::Verified { slot, created_at } => KitStatus { state: "on", kit_id: recovery_kit::kit_id_text(&slot.id), created_at: *created_at, checked_at: 0 },
+        Kit::Unsupported => KitStatus { state: "unsupported", kit_id: String::new(), created_at: 0, checked_at: 0 },
+        Kit::None => KitStatus { state: "none", kit_id: String::new(), created_at: 0, checked_at: 0 },
     }
 }
 
 fn current_status(state: &ManagedState) -> Result<KitStatus, String> {
     let app = lock(state)?;
     let vault = app.unlocked.as_ref().ok_or(UNLOCK_FIRST)?;
-    Ok(kit_status(&record::current(app.store.directory(), vault.key_for_hello())))
+    let mut status = kit_status(&record::current(app.store.directory(), vault.key_for_hello()));
+    if status.state == "on" {
+        status.checked_at = record::checked_at(app.store.directory(), &status.kit_id);
+    }
+    Ok(status)
 }
 
 #[tauri::command]
@@ -636,7 +642,12 @@ fn check_kit(state: &ManagedState, text: &str) -> Result<CheckedKit, String> {
     if !same(&*opened, vault.key_for_hello()) {
         return Err(STALE_RECORD.to_owned());
     }
-    Ok(CheckedKit { kit_id: recovery_kit::kit_id_text(&record.kit_id()), created_at: record.created_at() })
+    let kit_id = recovery_kit::kit_id_text(&record.kit_id());
+    // Ways back in and the Recovery Kit page show when the kit last opened this vault. Only a date is lost if this fails.
+    if let Err(error) = record::mark_checked(app.store.directory(), &kit_id, now()) {
+        activity::diagnostic(Category::Security, "Could not remember when the Recovery Kit was checked", error);
+    }
+    Ok(CheckedKit { kit_id, created_at: record.created_at() })
 }
 
 /// "Remove" (spec 6.5), after its confirmation: the kit opens nothing here any more, and the Drive

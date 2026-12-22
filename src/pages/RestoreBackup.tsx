@@ -15,6 +15,7 @@ import { recoveryKitApi as kitApi } from "../lib/recoveryKitApi";
 import { recoveryKitText as kitText } from "../text/recovery-kit";
 import { AddRestoredKitDialog, KitKeyField, kitReady, useKitScreenProtection } from "./RecoveryKit";
 import { settingsPagesText } from "../text/settings-pages";
+import { rememberBackupFile } from "../app/backupFileDate";
 
 /**
  * Restore from backup (backup_restore.rs), as Nuvori for Android restores: choose a .pvault file,
@@ -102,7 +103,7 @@ export function RestoreBackupRow() {
     setBusy("save"); setError("");
     try {
       const done = await api.exportBackup(password, localDate());
-      if (done) setSaved(done.fileName);
+      if (done) { rememberBackupFile(); setSaved(done.fileName); }
     } catch (failure) {
       setPassword("");
       setError(humanError(failure, restoreText.couldntSave));

@@ -141,6 +141,7 @@ export function signInPlaces(items: readonly SignInLike[], providerName: (id: st
  * the pages Settings opens (Recently deleted, Check for updates).
  */
 const SETTINGS_PLACES: ReadonlyArray<[keyof typeof settingsPlacesText, PlaceTarget]> = [
+  ["waysBackIn", { kind: "settings", page: "settings", section: "ways" }],
   ["security", { kind: "settings", page: "settings", section: "lock" }],
   ["hello", { kind: "settings", page: "settings", section: "lock" }],
   ["masterPassword", { kind: "settings", page: "settings", section: "lock" }],

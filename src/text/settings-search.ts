@@ -4,6 +4,7 @@
  * merges simple.
  */
 export const settingsPlacesText = {
+  waysBackIn: { title: "Ways back in", hint: "What brings your vault back on a bad day", words: "ways back in lost pc forgot master password backup recovery restore" },
   security: { title: "Lock & unlock", hint: "Windows Hello, auto-lock and copied secrets", words: "security lock locking protect protection unlock" },
   hello: { title: "Windows Hello", hint: "Unlock with your face, fingerprint or PIN", words: "hello fingerprint face pin biometric unlock" },
   masterPassword: { title: "Change master password", hint: "In Lock & unlock", words: "master password change new forgot" },

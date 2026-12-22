@@ -18,6 +18,8 @@ import { recoveryKitApi as kitApi, type KitStatus, type NewKit } from "../lib/re
 import { strings } from "../strings";
 import { recoveryKitText as text } from "../text/recovery-kit";
 import { settingsPagesText as pagesText } from "../text/settings-pages";
+import { kitCheckLine } from "../lib/waysBackIn";
+import { waysBackInText as waysText } from "../text/ways-back-in";
 import "./RecoveryKit.css";
 
 /**
@@ -219,7 +221,7 @@ function MakeKitDialog({ open, replacing, onClose, onDone }: { open: boolean; re
 }
 
 /** Check my kit (spec 6.3): no password, nothing written. */
-function CheckKitDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+function CheckKitDialog({ open, onClose, onChecked }: { open: boolean; onClose: () => void; onChecked?: () => void }) {
   const [key, setKey] = useState("");
   const [submitted, setSubmitted] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -237,6 +239,7 @@ function CheckKitDialog({ open, onClose }: { open: boolean; onClose: () => void 
       const checked = await kitApi.check(key);
       setKey(""); setSubmitted(false);
       setResult(text.checked(checked.kitId, kitDate(checked.createdAt)));
+      onChecked?.();
     } catch (failure) {
       setError(humanError(failure, text.failed));
     } finally {
@@ -380,19 +383,24 @@ export function RecoveryKitRows({ request = false }: { request?: boolean }) {
     : status.state === "on" ? pagesText.kitOn(status.kitId, kitDate(status.createdAt))
     : status.state === "unsupported" ? text.rowNewer : pagesText.kitOff;
 
+  // After about a year without a check, one line with Check the kit (Ways back in), as the backup check after 6 months.
+  const due = on ? kitCheckLine(status.createdAt, status.checkedAt ?? 0, Date.now()) : null;
+
   return (
     <>
+      {due && <StatusBanner kind="info" action={<Button size="sm" onClick={() => setOpen("check")}>{pagesText.kitCheck}</Button>}>{due}</StatusBanner>}
       <SettingsGroup>
         <SettingsRow icon={KeyRound} title={text.title} description={description} id={`settings-${RECOVERY_KIT_SECTION}`}
           info={{ title: text.title, text: pagesText.kitInfo }}
           control={none ? <Button size="sm" variant="primary" icon={LifeBuoy} onClick={() => setOpen("make")}>{text.make}</Button> : undefined} />
-        {on && <ActionRow icon={Check} title={pagesText.kitCheck} onClick={() => setOpen("check")} />}
+        {on && <ActionRow icon={Check} title={pagesText.kitCheck} onClick={() => setOpen("check")}
+          description={status.checkedAt ? waysText.kitLastCheck(kitDate(status.checkedAt)) : waysText.kitNeverChecked} />}
         {on && <ActionRow icon={LifeBuoy} title={text.makeNew} onClick={() => setOpen("make")} />}
         {none && <ActionRow icon={Plus} title={text.addExisting} onClick={() => setOpen("add")} />}
         {on && <DangerRow icon={Trash2} title={pagesText.kitRemove} onClick={() => setOpen("remove")} />}
       </SettingsGroup>
       <MakeKitDialog open={open === "make"} replacing={on ? status.kitId : ""} onClose={() => setOpen("")} onDone={done} />
-      <CheckKitDialog open={open === "check"} onClose={() => setOpen("")} />
+      <CheckKitDialog open={open === "check"} onClose={() => setOpen("")} onChecked={() => void kitApi.status().then(setStatus).catch(() => {})} />
       <RemoveKitDialog open={open === "remove"} onClose={() => setOpen("")} onDone={done} />
       <AddKitDialog open={open === "add"} replacing={on ? status.kitId : ""} onClose={() => setOpen("")} onDone={done} />
     </>
