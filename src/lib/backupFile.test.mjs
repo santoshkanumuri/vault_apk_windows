@@ -21,3 +21,11 @@ test("a vault that locked to finish the restore says so", () => {
   assert.equal(restoredMessage({ items: 3 }, true), "Restored 3 items from the backup.");
   assert.equal(restoredMessage({ items: 1 }, false), "Restored 1 item from the backup. Unlock Nuvori to finish.");
 });
+
+test("items of a newer type are named only when the backup has some, as Android words it", () => {
+  assert.equal(backupContents({ items: 4, codes: 0, folders: 0, photos: 0, passkeys: 0, keptAside: 1 }),
+    "The backup has 4 items. 1 item needs a newer version of Nuvori. It's kept and shows after you update.");
+  assert.equal(backupContents({ items: 4, codes: 0, folders: 1, photos: 0, passkeys: 0, keptAside: 2 }),
+    "The backup has 4 items. It also has 1 folder. 2 items need a newer version of Nuvori. They're kept and show after you update.");
+  assert.equal(backupContents({ items: 4, codes: 0, folders: 0, photos: 0, passkeys: 0, keptAside: 0 }), "The backup has 4 items.");
+});

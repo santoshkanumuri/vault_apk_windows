@@ -659,6 +659,8 @@ fn insert_snapshot(
         "UPDATE local_sync_settings SET vault_id = ?1 WHERE id = 1",
         [&metadata.vault_id],
     )?;
+    // unknown-types-v1: item changes the host kept aside, unapplied in its history, apply here on the next pass.
+    crate::lan_sync::hold_unapplied_items(transaction, &metadata.vault_id)?;
     Ok(())
 }
 

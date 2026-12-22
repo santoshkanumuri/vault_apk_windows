@@ -196,6 +196,10 @@ pub fn keep_deleted(connection: &Connection, id: &str, now: i64, elsewhere: bool
         .query_row("SELECT type, data_json FROM local_entries WHERE id = ?1", [id], |row| Ok((row.get(0)?, row.get(1)?)))
         .optional()?;
     let (kind, item_type, title, data) = if let Some((item_type, data)) = entry {
+        // unknown-types-v1: an item of a type this version doesn't read was never shown here; its delete leaves no copy.
+        if crate::item_types::is_set_aside(&item_type) {
+            return Ok(());
+        }
         let title = serde_json::from_str::<serde_json::Value>(&data).ok()
             .and_then(|value| value["title"].as_str().map(str::to_owned))
             .unwrap_or_default();
@@ -360,7 +364,9 @@ pub fn trashed_items(connection: &Connection) -> rusqlite::Result<Vec<TrashedIte
                 reason,
             })
         })?
-        .collect()
+        .collect::<rusqlite::Result<Vec<TrashedItem>>>()
+        // unknown-types-v1: a copy of an item of a type this version doesn't read isn't shown.
+        .map(|items| items.into_iter().filter(|item| item.kind != "entry" || !crate::item_types::is_set_aside(&item.item_type)).collect())
 }
 
 /// A trashed item, as stored: (item ID, kind, data JSON, folder IDs).

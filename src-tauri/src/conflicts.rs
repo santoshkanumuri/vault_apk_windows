@@ -304,6 +304,14 @@ pub fn list(db: &Connection, content_key: &[u8]) -> Result<Vec<SyncConflict>, Co
         let local = (sides.local.kind == ChangeKind::Upsert).then(|| decrypt(content_key, &sides.local)).transpose()?;
         let remote = (sides.remote.kind == ChangeKind::Upsert).then(|| decrypt(content_key, &sides.remote)).transpose()?;
         let shown = local.as_ref().or(remote.as_ref());
+        // unknown-types-v1: an item or folder of a type this version doesn't read isn't shown, so it isn't offered for
+        // review here; a device that reads it, or this PC after an update, settles it.
+        if [local.as_ref(), remote.as_ref()].into_iter().flatten().any(|value| {
+            value["entry"]["type"].as_str().is_some_and(crate::item_types::is_set_aside)
+                || value["group"]["folderType"].as_str().is_some_and(crate::item_types::is_set_aside)
+        }) {
+            continue;
+        }
         let entity_type = match conflict.entity_type.as_str() {
             "entry" if shown.is_some_and(|value| value["entry"]["type"] == "NOTE") => "note",
             "entry" => "entry",

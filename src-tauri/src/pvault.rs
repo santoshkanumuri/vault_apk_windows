@@ -610,14 +610,16 @@ pub fn metadata(contents: &Contents) -> Result<Metadata, BackupError> {
         let (Some(id), Some(entry_type)) = (entry["id"].as_str(), entry["type"].as_str()) else {
             return Err(BackupError::InvalidItem);
         };
-        if id.is_empty() || !ENTRY_TYPES.contains(&entry_type) || types.insert(id, entry_type).is_some() {
+        // An item of a newer type that this PC keeps aside goes into the backup as it came (`item_types.rs`).
+        if id.is_empty() || !(ENTRY_TYPES.contains(&entry_type) || crate::item_types::is_set_aside(entry_type))
+            || types.insert(id, entry_type).is_some() {
             return Err(BackupError::InvalidItem);
         }
     }
     let mut folders = HashMap::new();
     for group in &contents.groups {
         if group.id.is_empty()
-            || !(group.folder_type.is_empty() || ENTRY_TYPES.contains(&group.folder_type.as_str()))
+            || !(group.folder_type.is_empty() || crate::item_types::is_accepted(&group.folder_type))
             || folders.insert(group.id.as_str(), group.folder_type.as_str()).is_some()
         {
             return Err(BackupError::InvalidItem);
@@ -1387,13 +1389,13 @@ mod tests {
         duplicate.entries.push(entry("login", "CARD"));
         assert!(matches!(metadata(&duplicate), Err(BackupError::InvalidItem)));
         let mut unknown = contents();
-        unknown.entries.push(entry("x", "WIFI"));
+        unknown.entries.push(entry("x", "wifi"));
         assert!(matches!(metadata(&unknown), Err(BackupError::InvalidItem)));
         let mut photo = contents();
         photo.photos[0].id = "../vault.json".into();
         assert!(matches!(metadata(&photo), Err(BackupError::InvalidItem)));
         let mut folder = contents();
-        folder.groups.push(group("odd", "WIFI"));
+        folder.groups.push(group("odd", "wifi"));
         assert!(matches!(metadata(&folder), Err(BackupError::InvalidItem)));
         let mut no_vault = contents();
         no_vault.vault_id = " ".into();

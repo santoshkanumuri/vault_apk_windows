@@ -695,6 +695,9 @@ export const restoreText = {
   holds: (items: string) => `The backup has ${items}.`,
   holdsWithCodes: (items: string, codes: string) => `The backup has ${items}, including ${codes}.`,
   alsoHolds: (others: string) => `It also has ${others}.`,
+  keptAside: (count: number) => count === 1
+    ? "1 item needs a newer version of Nuvori. It's kept and shows after you update."
+    : `${count} items need a newer version of Nuvori. They're kept and show after you update.`,
   restored: (items: string) => `Restored ${items} from the backup.`,
   restoredThenLocked: (items: string) => `Restored ${items} from the backup. Unlock Nuvori to finish.`,
   item: "item",

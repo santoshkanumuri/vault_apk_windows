@@ -1,0 +1,123 @@
+//! Item types (an entry's `type`, a folder's `folderType`) across app versions. Shared with Android
+//! (`ItemTypes.kt`).
+//!
+//! - An item of a type this version doesn't know is set aside, never refused: it is stored as it came
+//!   (`local_entries` or `local_groups`), counted as applied so its author's later changes still apply,
+//!   kept in backups and pairing copies, and not shown ([`is_known`] filters every list). An update
+//!   that knows the type shows it. Released builds set such a change aside as unreadable and warned.
+//! - Each device announces the item types it reads beyond [`BASE`] as sync features ([`FEATURES`]). A
+//!   build offers a newer type only while every other active device announced it ([`devices_without`]).
+
+use rusqlite::Connection;
+
+use crate::membership::VerifiedMembership;
+
+/// This build sets aside items of an unknown type instead of refusing them.
+pub const UNKNOWN_TYPES_FEATURE: &str = "unknown-types-v1";
+
+/// The types every Nuvori version reads.
+pub const BASE: [&str; 6] = ["CARD", "QUESTION", "PASSWORD", "NOTE", "AUTHENTICATOR", "AUTOFILL"];
+
+/// Newer item types this build reads, each with the sync feature a device announces when it reads it.
+pub const FEATURES: [(&str, &str); 0] = [];
+
+/// A type this build reads and shows.
+pub fn is_known(item_type: &str) -> bool {
+    BASE.contains(&item_type) || FEATURES.iter().any(|(known, _)| *known == item_type)
+}
+
+/// A type name a newer version could have written: `[A-Z][A-Z0-9_]{0,31}`.
+pub fn is_well_formed(item_type: &str) -> bool {
+    let bytes = item_type.as_bytes();
+    !bytes.is_empty()
+        && bytes.len() <= 32
+        && bytes[0].is_ascii_uppercase()
+        && bytes.iter().all(|byte| byte.is_ascii_uppercase() || byte.is_ascii_digit() || *byte == b'_')
+}
+
+/// A well-formed type this build doesn't read: such an item is kept and not shown.
+pub fn is_set_aside(item_type: &str) -> bool {
+    is_well_formed(item_type) && !is_known(item_type)
+}
+
+/// A type an incoming item or a backup may carry: one this build reads, or one it sets aside.
+pub fn is_accepted(item_type: &str) -> bool {
+    is_known(item_type) || is_set_aside(item_type)
+}
+
+/// A folder type this build shows: a plain folder (blank) or a folder of a type it reads.
+pub fn is_shown_folder(folder_type: &str) -> bool {
+    folder_type.is_empty() || is_known(folder_type)
+}
+
+/// The feature a device announces when it reads `item_type`, if it is a newer type.
+fn feature_of(item_type: &str) -> Option<&'static str> {
+    FEATURES.iter().find(|(known, _)| *known == item_type).map(|(_, feature)| *feature)
+}
+
+/// The other active devices (by ID) that did not announce they read `item_type`: `(device, announced)`,
+/// with `None` for a device that announced nothing. Empty when every device reads it, so this device may add
+/// items of that type. A [`BASE`] type is read everywhere; a type without a feature nowhere else.
+pub fn devices_without<'a>(item_type: &str, others: &[(&'a str, Option<Vec<String>>)]) -> Vec<&'a str> {
+    if BASE.contains(&item_type) {
+        return Vec::new();
+    }
+    let feature = feature_of(item_type);
+    others
+        .iter()
+        .filter(|(_, announced)| match (feature, announced) {
+            (Some(feature), Some(announced)) => !announced.iter().any(|it| it == feature),
+            _ => true,
+        })
+        .map(|(device, _)| *device)
+        .collect()
+}
+
+/// "Do all my devices support `item_type`": the IDs of the other active devices of this vault's sync group
+/// that don't (empty when they all do, or when this PC isn't in a group).
+// Read by the add flow of a newer item type, which ships after this groundwork.
+#[allow(dead_code)]
+pub(crate) fn devices_without_in_vault(db: &Connection, membership: &VerifiedMembership, local_device: &str,
+    item_type: &str) -> Vec<String> {
+    let others: Vec<(&str, Option<Vec<String>>)> = membership
+        .members
+        .values()
+        .filter(|member| member.active && member.device_id != local_device)
+        .map(|member| (member.device_id.as_str(), crate::appearance::peer_features(db, &membership.vault_id, &member.device_id)))
+        .collect();
+    devices_without(item_type, &others).into_iter().map(str::to_owned).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_well_formed_unknown_type_is_set_aside() {
+        for known in BASE {
+            assert!(is_known(known) && !is_set_aside(known));
+        }
+        assert!(is_set_aside("FUTURE") && is_set_aside("LOYALTY_CARD2"));
+        for invalid in ["", "pass", "Pass", "9PASS", "PASS-CARD", " PASS", &"A".repeat(33)] {
+            assert!(!is_set_aside(invalid) && !is_accepted(invalid), "{invalid}");
+        }
+        assert!(is_well_formed(&"A".repeat(32)));
+        assert!(is_shown_folder("") && is_shown_folder("CARD") && !is_shown_folder("FUTURE"));
+    }
+
+    #[test]
+    fn a_newer_type_needs_every_other_device_to_announce_it() {
+        let others = vec![("phone", Some(vec!["appearance-v1".to_owned()])), ("tablet", None)];
+        assert!(devices_without("PASSWORD", &others).is_empty(), "every device reads the base types");
+        assert_eq!(devices_without("FUTURE", &others), vec!["phone", "tablet"], "a type with no feature is read nowhere else");
+        assert!(devices_without("FUTURE", &[]).is_empty(), "alone, nothing to wait for");
+    }
+
+    #[test]
+    fn this_build_announces_what_it_reads() {
+        assert!(crate::protocol::SYNC_FEATURES.contains(&UNKNOWN_TYPES_FEATURE));
+        for (_, feature) in FEATURES {
+            assert!(crate::protocol::SYNC_FEATURES.contains(&feature));
+        }
+    }
+}

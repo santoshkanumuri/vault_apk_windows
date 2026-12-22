@@ -1888,6 +1888,30 @@ pub(crate) fn hold_unknown_kinds(db: &Connection, operations: &[ChangeRecord]) -
     Ok(held)
 }
 
+/// unknown-types-v1: after a pairing copy, the item changes in its history that the host never applied (an Android
+/// host keeps an item of a type it doesn't read aside, unapplied in the history): an upsert of an item, folder, photo
+/// or cover with no record here, no delete and nothing here under its ID. They wait as received changes and apply
+/// on the next pass; one of a type this version doesn't read is kept and not shown (`item_types.rs`).
+pub(crate) fn hold_unapplied_items(db: &Connection, vault_id: &str) -> rusqlite::Result<usize> {
+    db.execute_batch(RECEIVED_SCHEMA)?;
+    db.execute(
+        "INSERT OR IGNORE INTO sync_received_operations (mutation_id)
+         SELECT o.mutation_id FROM sync_operations o
+         WHERE o.vault_id = ?1 AND o.kind = 'upsert' AND o.entity_type IN ('entry', 'group', 'photo', 'photo_cover')
+           AND NOT EXISTS (SELECT 1 FROM vault_records r WHERE r.entity_type = o.entity_type AND r.entity_id = o.entity_id)
+           AND NOT EXISTS (SELECT 1 FROM sync_tombstones t WHERE t.entity_type = o.entity_type AND t.entity_id = o.entity_id)
+           AND NOT EXISTS (SELECT 1 FROM sync_tombstones t WHERE o.entity_type = 'photo_cover' AND t.entity_type = 'entry'
+               AND t.entity_id = o.entity_id)
+           AND CASE o.entity_type
+               WHEN 'group' THEN NOT EXISTS (SELECT 1 FROM local_groups g WHERE g.id = o.entity_id)
+               WHEN 'photo' THEN NOT EXISTS (SELECT 1 FROM local_entry_photos p WHERE p.id = o.entity_id)
+               ELSE NOT EXISTS (SELECT 1 FROM local_entries e WHERE e.id = o.entity_id)
+                   AND NOT EXISTS (SELECT 1 FROM local_notes n WHERE n.id = o.entity_id)
+           END",
+        [vault_id],
+    )
+}
+
 fn operation_from_wire(bytes: &[u8]) -> Result<ChangeRecord> {
     let mut value: serde_json::Value = serde_json::from_slice(bytes).map_err(storage_error)?;
     let version: crate::protocol::RecordVersion = serde_json::from_str(

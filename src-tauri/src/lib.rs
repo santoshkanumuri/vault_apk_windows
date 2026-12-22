@@ -38,6 +38,7 @@ pub mod incoming_apply;
 pub mod incoming_store;
 pub mod install_marker;
 pub mod item_copy;
+pub mod item_types;
 mod item_usage;
 mod item_usage_sync;
 pub mod join_match;

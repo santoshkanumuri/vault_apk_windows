@@ -51,10 +51,12 @@ pub const PASSWORD_HISTORY_FEATURE: &str = "password-history-v1";
 pub const SYNC_SCHEDULE_FEATURE: &str = crate::sync_schedule::FEATURE;
 /// M12 and M11 (`refusal.rs`): this build tells a peer when it refuses what the peer sent, and
 /// confirms received photo bytes as they arrive. Each is used only with a peer that announced it.
-pub const SYNC_FEATURES: [&str; 15] = [REMOVAL_CUTOFF_FEATURE, APPEARANCE_FEATURE, SITE_ICONS_FEATURE, CHECKPOINT_ENROLL_FEATURE,
+pub const SYNC_FEATURES: [&str; 16] = [REMOVAL_CUTOFF_FEATURE, APPEARANCE_FEATURE, SITE_ICONS_FEATURE, CHECKPOINT_ENROLL_FEATURE,
     SIGN_IN_METHODS_FEATURE, MERGE_JOIN_FEATURE, EPOCH_KEYS_FEATURE, HISTORY_COMPACTION_FEATURE, SYNC_PORTS_FEATURE,
     crate::refusal::FEATURE, crate::refusal::PHOTO_RECEIPTS_FEATURE, MASTER_PASSWORD_FEATURE,
-    crate::item_usage_sync::FEATURE, PASSWORD_HISTORY_FEATURE, SYNC_SCHEDULE_FEATURE];
+    crate::item_usage_sync::FEATURE, PASSWORD_HISTORY_FEATURE, SYNC_SCHEDULE_FEATURE,
+    // Items of an unknown type are set aside, not refused (`item_types.rs`).
+    crate::item_types::UNKNOWN_TYPES_FEATURE];
 
 /// `cutoff1:<sequence>:<hash>` in a REMOVE event's subject key field (Android `RemovalCutoff`).
 /// `Ok(None)` for an empty field; `Err` for anything else that is not a valid cutoff.
