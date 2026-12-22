@@ -18,6 +18,7 @@ import { cx } from "../../lib/format";
 import { passwordStrength } from "../../lib/strength";
 import { PasswordReuseHint } from "../PasswordHealth";
 import { CardEditorPage } from "../cards/CardEditorPage";
+import { CodeSetupSection, NewCodeDialog, type SetupFill } from "./CodeSetup";
 import { itemFormText as f } from "../../text/item-form";
 import { codeText, strings } from "../../strings";
 
@@ -63,7 +64,9 @@ export function ItemEditorPage({ id, category }: { id?: string; category: Catego
   const [moreOpen, setMoreOpen] = useState(() => hasMoreDetails(initial));
   const form = useRef<HTMLFormElement>(null);
   const dirty = JSON.stringify(draft) !== JSON.stringify(initial);
-  useUnsavedGuard(dirty && !busy);
+  // A saved new code is no longer an unsaved form, while its dialog shows.
+  const [newCode, setNewCode] = useState<VaultEntry | null>(null);
+  useUnsavedGuard(dirty && !busy && !newCode);
   useSaveShortcut(form);
 
   if (existing?.type === "CARD") return <CardEditorPage id={id} />;
@@ -81,6 +84,7 @@ export function ItemEditorPage({ id, category }: { id?: string; category: Catego
 
   const save = async (event: FormEvent) => {
     event.preventDefault();
+    if (newCode) return;
     setTried(true);
     if (Object.values(checkItem(draft)).some(Boolean)) {
       window.setTimeout(() => form.current?.querySelector<HTMLElement>("[aria-invalid=true]")?.focus(), 0);
@@ -94,6 +98,7 @@ export function ItemEditorPage({ id, category }: { id?: string; category: Catego
       toast.success(codeText.saved2(capitalize(info.singular)));
       router.setGuard(null);
       if (existing) await router.back();
+      else if (saved.type === "AUTHENTICATOR") { setNewCode(saved); setBusy(false); }
       else await router.navigate({ page: "item", id: saved.id }, { replace: true });
       void refresh();
     } catch (failure) {
@@ -124,6 +129,7 @@ export function ItemEditorPage({ id, category }: { id?: string; category: Catego
 
         <FormActions saveLabel={existing ? codeText.saveChanges : codeText.save(info.singular)} busy={busy} onCancel={() => void router.back()} />
       </form>
+      <NewCodeDialog code={newCode} onClose={() => { const id = newCode?.id; setNewCode(null); if (id) void router.navigate({ page: "item", id }, { replace: true }); }} />
     </div>
   );
 }
@@ -188,7 +194,17 @@ function LoginFields({ draft, set, say, codes, isNew }: FieldsProps & { codes: V
 function CodeFields({ draft, set, say, isNew }: FieldsProps) {
   const settingsProblem = Boolean(say("totpDigits") || say("totpPeriod"));
   const [settingsOpen, setSettingsOpen] = useState(() => unusualCodeSettings(draft));
-  return (
+  // A setup QR or link fills every field, as scanning does on the phone; unusual settings show.
+  const fill = (setup: SetupFill) => {
+    set("title", setup.title);
+    set("primaryValue", setup.primaryValue);
+    set("secondaryValue", setup.secondaryValue);
+    set("totpAlgorithm", setup.totpAlgorithm);
+    set("totpDigits", setup.totpDigits);
+    set("totpPeriod", setup.totpPeriod);
+    if (unusualCodeSettings({ ...draft, ...setup })) setSettingsOpen(true);
+  };
+  const fields = (
     <FormSection title={f.codeSection}>
       <TextField label={codeText.service} value={draft.title} onValue={(v) => set("title", v)} error={say("title")} placeholder="e.g. GitHub" autoFocus={isNew} required maxLength={300} />
       <TextField label={strings.account} value={draft.primaryValue} onValue={(v) => set("primaryValue", v)} placeholder={strings.nameExampleCom} autoComplete="off" spellCheck={false} autoCapitalize="off" />
@@ -202,6 +218,7 @@ function CodeFields({ draft, set, say, isNew }: FieldsProps) {
       </MoreDetails>
     </FormSection>
   );
+  return isNew ? <CodeSetupSection onFill={fill}>{fields}</CodeSetupSection> : fields;
 }
 
 function QuestionFields({ draft, set, say, isNew }: FieldsProps) {
