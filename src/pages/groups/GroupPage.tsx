@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { Copy, Ellipsis, Pencil, Plus, Trash2, X } from "lucide-react";
 import { Button, IconButton } from "../../components/Button";
 import { EmptyState } from "../../components/Display";
@@ -61,11 +62,12 @@ export function GroupPage({ id, add }: { id: string; add?: boolean }) {
     setAdding(true);
   }, [add, here, router.route]);
 
-  // Focus on an element of the page, when what had it is gone.
-  const focusIfLost = useCallback((find: () => HTMLElement | null | undefined) => window.setTimeout(() => {
+  // Draws a change at once, then moves the focus when what had it is gone.
+  const drawThenFocus = (change: () => void, find: () => HTMLElement | null | undefined) => {
+    flushSync(change);
     const active = document.activeElement;
     if (!active || active === document.body || active.id === "main-content") find()?.focus();
-  }, 0), []);
+  };
   const addButton = () => page.current?.querySelector<HTMLElement>("[data-add-items]");
 
   if (!group) {
@@ -83,8 +85,7 @@ export function GroupPage({ id, add }: { id: string; add?: boolean }) {
     const next = rows[at + 1] ?? rows[at - 1];
     try {
       await api.setGroupItems(group.id, [], [item.id]);
-      applyGroupItems(group.id, [], [item.id]);
-      focusIfLost(() => (next ? page.current?.querySelector<HTMLElement>(`[data-row-id="${CSS.escape(next)}"] button`) : null) ?? addButton());
+      drawThenFocus(() => applyGroupItems(group.id, [], [item.id]), () => (next ? page.current?.querySelector<HTMLElement>(`[data-row-id="${CSS.escape(next)}"] button`) : null) ?? addButton());
       toast.success(text.removed(group.name), {
         action: {
           label: codeText.undo,
@@ -161,7 +162,7 @@ export function GroupPage({ id, add }: { id: string; add?: boolean }) {
         </div>
       )}
 
-      {adding && <AddItemsDialog group={group} onClose={() => { setAdding(false); focusIfLost(addButton); }} />}
+      {adding && <AddItemsDialog group={group} onClose={() => drawThenFocus(() => setAdding(false), addButton)} />}
       <GroupDialog open={editing} group={group} onClose={() => setEditing(false)} />
       {newGroupDialog}
     </div>

@@ -1,4 +1,5 @@
 import { useRef, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { Folder, Layers, Plus, X } from "lucide-react";
 import { Button } from "../../components/Button";
 import { SelectField } from "../../components/Field";
@@ -25,7 +26,7 @@ type ItemGroups = {
   groupsDialog: ReactNode;
 };
 
-/** On the page's button that opens the chooser and never goes away (More actions): where the focus goes when what had it is gone. */
+/** Marks the buttons that open the chooser, first a page's More actions: the focus goes to the first one there when what had it is gone. */
 export const groupsButton = { "data-groups-button": "" };
 const focusGroupsButton = () => document.querySelector<HTMLElement>("[data-groups-button]")?.focus();
 
@@ -48,9 +49,9 @@ export function useItemGroups(item: Item | undefined, type: string): ItemGroups 
     toast.success(text.groupsUpdated);
   };
   const close = () => {
-    setOpen(false);
-    // Taken out of its last group, the item's "Add to group" chip is gone.
-    window.setTimeout(() => { if (!document.activeElement || document.activeElement === document.body) focusGroupsButton(); }, 0);
+    flushSync(() => setOpen(false));
+    // The button that opened it goes away with the item's last group, or with its first.
+    if (!document.activeElement || document.activeElement === document.body) focusGroupsButton();
   };
   const ids = item?.groupIds ?? [];
   const folderId = folderOf(ids, groups, type);
@@ -92,7 +93,7 @@ export function ItemGroupsField({ groupIds, onChange }: { groupIds: readonly str
               <button type="button" className="group-chip" onClick={() => void router.navigate({ page: "group", id: group.id })}><Layers aria-hidden="true" /><span className="truncate">{group.name}</span></button>
             </span>
           ))}
-          <button type="button" className="group-chip is-add" aria-label={text.changeGroups} title={text.changeGroups} onClick={onChange}><Plus aria-hidden="true" /><span>{text.addToGroup}</span></button>
+          <button type="button" className="group-chip is-add" aria-label={text.changeGroups} title={text.changeGroups} onClick={onChange} {...groupsButton}><Plus aria-hidden="true" /><span>{text.addToGroup}</span></button>
         </span>
       </div>
     </div>
