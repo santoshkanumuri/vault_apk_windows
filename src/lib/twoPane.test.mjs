@@ -127,3 +127,12 @@ test("a menu opens at the pointer and stays inside the window", () => {
   assert.deepEqual(menuPosition({ x: 50, y: 50 }, 240, 900, 1280, 800), { left: 50, top: 8 });
   assert.deepEqual(menuPosition({ x: 2, y: 2 }, 240, 300, 1280, 800), { left: 8, top: 8 });
 });
+
+test("Groups, a group and an item opened from it each show on a page of their own; back on the item, its list is there again", () => {
+  const [item, group] = [{ page: "item", id: "p1" }, { page: "group", id: "g1" }];
+  assert.equal(paneLayout([home, { page: "groups" }], typeOf), null);
+  assert.equal(paneLayout([home, { page: "groups" }, group, item], typeOf), null);
+  assert.equal(paneLayout([home, logins, item, group], typeOf), null);
+  assert.equal(paneLayout([home, logins, item, group, { page: "item", id: "p2" }], typeOf), null);
+  assert.equal(paneLayout([home, logins, item], typeOf).selectedId, "p1");
+});
