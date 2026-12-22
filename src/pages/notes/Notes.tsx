@@ -31,6 +31,9 @@ import { Photos, useEntryPhotos } from "../photos/Photos";
 import { notePhotoText } from "../../text/note-photos";
 import { addPlacedPhotos, placedStaged, useStagedPhotos } from "./notePhotos";
 import { firstImage, MAX_PHOTO_BYTES, MAX_PHOTOS } from "../../lib/photoEdit";
+import { asTemplate, hasTicked, untickAll, type NoteTemplate } from "../../lib/noteTemplates";
+import { noteTemplateText } from "../../text/note-templates";
+import { NoteExpiryLine, NoteMoreMenu, TemplateStart, useTitleFromNote } from "./NoteTemplates";
 
 const loadNote = (note: LocalNote): Loaded => load(note.body, note.rich ?? "");
 
@@ -105,6 +108,21 @@ export function NoteDetailPage({ id }: { id: string }) {
     }
   };
 
+  // Untick all: a normal note save, offered when a line counts as ticked in the list's "4 of 12".
+  const canUntick = (shown.source === "rich" || shown.source === "plain") && hasTicked(note.body);
+  const untick = async () => {
+    setBusy(true);
+    try {
+      const [body, rich] = storageFields(untickAll(shown.document));
+      upsertNote(await api.saveNote({ id: note.id, title: note.title, body, groupIds: note.groupIds ?? [], rich }));
+      toast.success(noteTemplateText.allUnticked);
+    } catch (failure) {
+      toast.error(failure, codeText.couldnTUpdateTheChecklist);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const duplicate = async () => {
     setBusy(true);
     try {
@@ -170,11 +188,13 @@ export function NoteDetailPage({ id }: { id: string }) {
         <div className="detail-hero-text">
           <h2>{note.title || codeText.untitled}</h2>
           <p>{codeText.noteUpdated(relativeTime(note.updatedAt))}</p>
+          <NoteExpiryLine plain={note.body} />
         </div>
         <div className="detail-hero-actions">
           <CopyButton value={note.body} label={strings.note} />
           <Button icon={Pencil} onClick={() => void router.navigate({ page: "note-edit", id: note.id })}>{strings.edit}</Button>
           <IconButton label={strings.duplicate} icon={CopyPlus} onClick={() => void duplicate()} disabled={busy} />
+          <NoteMoreMenu disabled={busy} onUseAsTemplate={() => void router.navigate({ page: "note-edit", from: note.id })} onUntick={canUntick ? () => void untick() : undefined} />
           <IconButton label={strings.delete} icon={Trash2} className="btn-danger-text" onClick={() => void remove()} disabled={busy} />
         </div>
       </section>
@@ -188,7 +208,7 @@ export function NoteDetailPage({ id }: { id: string }) {
   );
 }
 
-export function NoteEditorPage({ id }: { id?: string }) {
+export function NoteEditorPage({ id, from }: { id?: string; from?: string }) {
   const { notes, groups, upsertNote, refresh } = useVault();
   const router = useRouter();
   const toast = useToast();
@@ -196,7 +216,13 @@ export function NoteEditorPage({ id }: { id?: string }) {
   const initial = useMemo(() => ({ title: existing?.title ?? "", groupIds: [...(existing?.groupIds ?? [])] }), [existing?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const opened = useMemo(() => (existing ? loadNote(existing) : load("", "")), [existing?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const [draft, setDraft] = useState(initial);
-  const [noteDoc, setNoteDoc] = useState<RichDocument>(opened.document);
+  // "Use as template": a new note like [from], every box unticked and without its photos. Nothing is saved until Save.
+  const source = !id && from ? notes.find((note) => note.id === from) : undefined;
+  const startDocument = useMemo(() => (source ? asTemplate(loadNote(source).document) : opened.document), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const [noteDoc, setNoteDoc] = useState<RichDocument>(startDocument);
+  // A template picked while the new note was still empty; the editor starts again from it.
+  const [editorStart, setEditorStart] = useState({ key: 0, document: startDocument });
+  const [picked, setPicked] = useState<NoteTemplate | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [tried, setTried] = useState(false);
@@ -220,6 +246,15 @@ export function NoteEditorPage({ id }: { id?: string }) {
   const dirty = JSON.stringify(draft) !== JSON.stringify(initial) || !sameDocument(noteDoc, opened.document);
   useUnsavedGuard(dirty && !busy);
   useSaveShortcut(form);
+  useTitleFromNote(source?.title, draft.title, (title) => setDraft((current) => ({ ...current, title })), form);
+  // While the body is empty, or still exactly the template last picked; anything typed keeps it from being replaced.
+  const offerTemplates = !existing && !source && (!plainText(noteDoc).trim() || (picked !== null && sameDocument(noteDoc, picked.document)));
+  const pickTemplate = (template: NoteTemplate) => {
+    setDraft((current) => (!current.title.trim() || current.title === picked?.title ? { ...current, title: template.title } : current));
+    setPicked(template);
+    setNoteDoc(template.document);
+    setEditorStart((current) => ({ key: current.key + 1, document: template.document }));
+  };
   const folders = foldersFor(groups, "NOTE");
   // Problems show once Save has been pressed, and each clears as soon as it's fixed.
   const titleProblem = tried && !draft.title.trim() ? itemFormText.addTitle : undefined;
@@ -271,7 +306,8 @@ export function NoteEditorPage({ id }: { id?: string }) {
         <FormSection title={itemFormText.noteSection}>
           <TextField label={itemFormText.noteTitle} value={draft.title} onValue={(title) => setDraft((current) => ({ ...current, title }))} error={titleProblem} maxLength={500} autoFocus={!existing} required />
           <FormattingNotice source={opened.source} editing />
-          <RichNoteEditor label={strings.note} initial={opened.document} onChange={setNoteDoc} photos={photoUrls} onImage={takeImage} />
+          {offerTemplates && <TemplateStart onPick={pickTemplate} />}
+          <RichNoteEditor key={editorStart.key} label={strings.note} initial={editorStart.document} onChange={setNoteDoc} photos={photoUrls} onImage={takeImage} />
           <p className="field-hint">{notePhotoText.editorHint}</p>
           {bodyProblem && <StatusBanner kind="error">{bodyProblem}</StatusBanner>}
         </FormSection>

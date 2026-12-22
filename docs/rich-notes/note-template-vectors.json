@@ -1,0 +1,883 @@
+{
+  "templatesSha256": "6d232817a4258f6ee66e6df6824f10cb27fc7240fb1546ef5e7376081843b2d8",
+  "expiryValues": [
+    {
+      "input": "2031-04-30",
+      "date": "2031-04-30"
+    },
+    {
+      "input": "2031-04",
+      "month": "2031-04"
+    },
+    {
+      "input": "30 Apr 2031",
+      "date": "2031-04-30"
+    },
+    {
+      "input": "30 april, 2031",
+      "date": "2031-04-30"
+    },
+    {
+      "input": "April 30, 2031",
+      "date": "2031-04-30"
+    },
+    {
+      "input": "Apr. 30 2031",
+      "date": "2031-04-30"
+    },
+    {
+      "input": "Apr 2031",
+      "month": "2031-04"
+    },
+    {
+      "input": "September 2031",
+      "month": "2031-09"
+    },
+    {
+      "input": "Sept 2031",
+      "month": "2031-09"
+    },
+    {
+      "input": "04/2031",
+      "month": "2031-04"
+    },
+    {
+      "input": "4/31",
+      "month": "2031-04"
+    },
+    {
+      "input": "04 / 2031",
+      "month": "2031-04"
+    },
+    {
+      "input": "30.04.2031",
+      "date": "2031-04-30"
+    },
+    {
+      "input": "30/04/2031",
+      "date": "2031-04-30"
+    },
+    {
+      "input": "04/30/2031",
+      "date": "2031-04-30"
+    },
+    {
+      "input": "05/05/2031",
+      "date": "2031-05-05"
+    },
+    {
+      "input": "04/05/2031"
+    },
+    {
+      "input": "31 Apr 2031"
+    },
+    {
+      "input": "29 Feb 2028",
+      "date": "2028-02-29"
+    },
+    {
+      "input": "29 Feb 2027"
+    },
+    {
+      "input": "2031-13-01"
+    },
+    {
+      "input": "13/2031"
+    },
+    {
+      "input": "soon"
+    },
+    {
+      "input": ""
+    },
+    {
+      "input": "1850-01-01"
+    },
+    {
+      "input": "30 Abc 2031"
+    },
+    {
+      "input": "  30   Apr   2031  ",
+      "date": "2031-04-30"
+    },
+    {
+      "input": "30 Apr 2031",
+      "date": "2031-04-30"
+    },
+    {
+      "input": "२०३१-०४-३०"
+    },
+    {
+      "input": "2031/04/30"
+    },
+    {
+      "input": "12/25",
+      "month": "2025-12"
+    },
+    {
+      "input": "31.12.2031",
+      "date": "2031-12-31"
+    },
+    {
+      "input": "Sept. 30, 2031",
+      "date": "2031-09-30"
+    },
+    {
+      "input": "APRIL 2031",
+      "month": "2031-04"
+    },
+    {
+      "input": "30 Apr 31"
+    },
+    {
+      "input": "2031-4-30"
+    }
+  ],
+  "expiryNotes": [
+    {
+      "plain": "Passport\nDetail | Value\nNumber | \nExpires | 30 Apr 2031\nIssued by |",
+      "date": "2031-04-30"
+    },
+    {
+      "plain": "Passport\nDetail | Value\nExpires | \nIssued | 2021-01-01"
+    },
+    {
+      "plain": "Visa\nExpires: Apr 2028",
+      "month": "2028-04"
+    },
+    {
+      "plain": "expires | 2031-04-30 | renew early",
+      "date": "2031-04-30"
+    },
+    {
+      "plain": "Renews | 2031-04-30"
+    },
+    {
+      "plain": "Expires | soon\nExpires | 2030-01-01",
+      "date": "2030-01-01"
+    },
+    {
+      "plain": "Card expires | 2031-04-30"
+    },
+    {
+      "plain": "  Expires  |  04/2031",
+      "month": "2031-04"
+    },
+    {
+      "plain": "Expires on the 4th"
+    }
+  ],
+  "expiryLines": [
+    {
+      "today": "2026-12-21",
+      "date": "2026-12-20",
+      "kind": "expired",
+      "count": 0,
+      "label": "20 Dec 2026",
+      "text": "Expired 20 Dec 2026"
+    },
+    {
+      "today": "2026-12-21",
+      "date": "2026-12-21",
+      "kind": "today",
+      "count": 0,
+      "label": "21 Dec 2026",
+      "text": "Expires today"
+    },
+    {
+      "today": "2026-12-21",
+      "month": "2026-12",
+      "kind": "endOfMonth",
+      "count": 0,
+      "label": "Dec 2026",
+      "text": "Expires at the end of this month"
+    },
+    {
+      "today": "2026-12-21",
+      "month": "2026-11",
+      "kind": "expired",
+      "count": 0,
+      "label": "Nov 2026",
+      "text": "Expired Nov 2026"
+    },
+    {
+      "today": "2026-12-21",
+      "date": "2026-12-22",
+      "kind": "tomorrow",
+      "count": 1,
+      "label": "22 Dec 2026",
+      "text": "Expires tomorrow"
+    },
+    {
+      "today": "2026-12-21",
+      "date": "2027-02-18",
+      "kind": "days",
+      "count": 59,
+      "label": "18 Feb 2027",
+      "text": "Expires in 59 days · 18 Feb 2027"
+    },
+    {
+      "today": "2026-12-21",
+      "date": "2027-02-19",
+      "kind": "months",
+      "count": 1,
+      "label": "19 Feb 2027",
+      "text": "Expires in 1 month · 19 Feb 2027"
+    },
+    {
+      "today": "2026-12-21",
+      "date": "2027-04-30",
+      "kind": "months",
+      "count": 4,
+      "label": "30 Apr 2027",
+      "text": "Expires in 4 months · 30 Apr 2027"
+    },
+    {
+      "today": "2026-12-21",
+      "month": "2027-01",
+      "kind": "days",
+      "count": 41,
+      "label": "Jan 2027",
+      "text": "Expires in 41 days · Jan 2027"
+    },
+    {
+      "today": "2026-12-21",
+      "date": "2027-12-21",
+      "kind": "months",
+      "count": 12,
+      "label": "21 Dec 2027",
+      "text": "Expires in 12 months · 21 Dec 2027"
+    },
+    {
+      "today": "2026-12-21",
+      "date": "2028-12-20",
+      "kind": "months",
+      "count": 23,
+      "label": "20 Dec 2028",
+      "text": "Expires in 23 months · 20 Dec 2028"
+    },
+    {
+      "today": "2026-12-21",
+      "date": "2028-12-21",
+      "kind": "years",
+      "count": 2,
+      "label": "21 Dec 2028",
+      "text": "Expires in 2 years · 21 Dec 2028"
+    },
+    {
+      "today": "2026-12-21",
+      "date": "2031-04-30",
+      "kind": "years",
+      "count": 4,
+      "label": "30 Apr 2031",
+      "text": "Expires in 4 years · 30 Apr 2031"
+    },
+    {
+      "today": "2027-01-31",
+      "month": "2027-02",
+      "kind": "days",
+      "count": 28,
+      "label": "Feb 2027",
+      "text": "Expires in 28 days · Feb 2027"
+    },
+    {
+      "today": "2028-02-29",
+      "date": "2029-02-28",
+      "kind": "months",
+      "count": 11,
+      "label": "28 Feb 2029",
+      "text": "Expires in 11 months · 28 Feb 2029"
+    },
+    {
+      "today": "2026-01-31",
+      "date": "2026-04-30",
+      "kind": "months",
+      "count": 2,
+      "label": "30 Apr 2026",
+      "text": "Expires in 2 months · 30 Apr 2026"
+    },
+    {
+      "today": "2026-12-31",
+      "month": "2026-12",
+      "kind": "today",
+      "count": 0,
+      "label": "Dec 2026",
+      "text": "Expires today"
+    },
+    {
+      "today": "2027-03-01",
+      "date": "2027-04-30",
+      "kind": "months",
+      "count": 1,
+      "label": "30 Apr 2027",
+      "text": "Expires in 1 month · 30 Apr 2027"
+    },
+    {
+      "today": "2026-12-21",
+      "month": "2027-02",
+      "kind": "months",
+      "count": 2,
+      "label": "Feb 2027",
+      "text": "Expires in 2 months · Feb 2027"
+    }
+  ],
+  "untick": [
+    {
+      "name": "ticks of every kind",
+      "before": {
+        "format": "nuvori.richnote",
+        "version": 1,
+        "plainHash": "c171aed82f1cc0be85ba481743b0e662",
+        "blocks": [
+          {
+            "type": "heading",
+            "level": 1,
+            "spans": [
+              {
+                "text": "List"
+              }
+            ]
+          },
+          {
+            "type": "check",
+            "checked": true,
+            "spans": [
+              {
+                "text": "Milk"
+              }
+            ]
+          },
+          {
+            "type": "check",
+            "checked": false,
+            "spans": [
+              {
+                "text": "Eggs"
+              }
+            ]
+          },
+          {
+            "type": "check",
+            "indent": 1,
+            "checked": true,
+            "spans": [
+              {
+                "text": "Nested"
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "spans": [
+              {
+                "text": "☑ Bread"
+              }
+            ]
+          },
+          {
+            "type": "photo",
+            "id": "3f0c6a52-6c1e-4a8e-9a39-0f1f0b7f2d11"
+          },
+          {
+            "type": "table",
+            "header": true,
+            "rows": [
+              [
+                {
+                  "spans": [
+                    {
+                      "text": "Item"
+                    }
+                  ]
+                },
+                {
+                  "spans": [
+                    {
+                      "text": "Done"
+                    }
+                  ]
+                }
+              ],
+              [
+                {
+                  "spans": [
+                    {
+                      "text": "☑ Tent"
+                    }
+                  ]
+                },
+                {
+                  "spans": []
+                }
+              ]
+            ]
+          }
+        ]
+      },
+      "untick": {
+        "format": "nuvori.richnote",
+        "version": 1,
+        "plainHash": "8b2c5ecfa24c380bbed2fd0042f46414",
+        "blocks": [
+          {
+            "type": "heading",
+            "level": 1,
+            "spans": [
+              {
+                "text": "List"
+              }
+            ]
+          },
+          {
+            "type": "check",
+            "checked": false,
+            "spans": [
+              {
+                "text": "Milk"
+              }
+            ]
+          },
+          {
+            "type": "check",
+            "checked": false,
+            "spans": [
+              {
+                "text": "Eggs"
+              }
+            ]
+          },
+          {
+            "type": "check",
+            "indent": 1,
+            "checked": false,
+            "spans": [
+              {
+                "text": "Nested"
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "spans": [
+              {
+                "text": "☐ Bread"
+              }
+            ]
+          },
+          {
+            "type": "photo",
+            "id": "3f0c6a52-6c1e-4a8e-9a39-0f1f0b7f2d11"
+          },
+          {
+            "type": "table",
+            "header": true,
+            "rows": [
+              [
+                {
+                  "spans": [
+                    {
+                      "text": "Item"
+                    }
+                  ]
+                },
+                {
+                  "spans": [
+                    {
+                      "text": "Done"
+                    }
+                  ]
+                }
+              ],
+              [
+                {
+                  "spans": [
+                    {
+                      "text": "☐ Tent"
+                    }
+                  ]
+                },
+                {
+                  "spans": []
+                }
+              ]
+            ]
+          }
+        ]
+      },
+      "asTemplate": {
+        "format": "nuvori.richnote",
+        "version": 1,
+        "plainHash": "4c4ee88ddc2989de77d82b8d887b076d",
+        "blocks": [
+          {
+            "type": "heading",
+            "level": 1,
+            "spans": [
+              {
+                "text": "List"
+              }
+            ]
+          },
+          {
+            "type": "check",
+            "checked": false,
+            "spans": [
+              {
+                "text": "Milk"
+              }
+            ]
+          },
+          {
+            "type": "check",
+            "checked": false,
+            "spans": [
+              {
+                "text": "Eggs"
+              }
+            ]
+          },
+          {
+            "type": "check",
+            "indent": 1,
+            "checked": false,
+            "spans": [
+              {
+                "text": "Nested"
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "spans": [
+              {
+                "text": "☐ Bread"
+              }
+            ]
+          },
+          {
+            "type": "table",
+            "header": true,
+            "rows": [
+              [
+                {
+                  "spans": [
+                    {
+                      "text": "Item"
+                    }
+                  ]
+                },
+                {
+                  "spans": [
+                    {
+                      "text": "Done"
+                    }
+                  ]
+                }
+              ],
+              [
+                {
+                  "spans": [
+                    {
+                      "text": "☐ Tent"
+                    }
+                  ]
+                },
+                {
+                  "spans": []
+                }
+              ]
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "lines that aren't ticks",
+      "before": {
+        "format": "nuvori.richnote",
+        "version": 1,
+        "plainHash": "37748506bba90b0bd19bf0e2fc3e39c5",
+        "blocks": [
+          {
+            "type": "heading",
+            "level": 1,
+            "spans": [
+              {
+                "text": "List"
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "spans": [
+              {
+                "text": "☑Bread"
+              }
+            ]
+          },
+          {
+            "type": "bullet",
+            "spans": [
+              {
+                "text": "☑ Spare"
+              }
+            ]
+          },
+          {
+            "type": "quote",
+            "spans": [
+              {
+                "text": "☑ Quoted"
+              }
+            ]
+          },
+          {
+            "type": "check",
+            "checked": false,
+            "spans": [
+              {
+                "text": "Open"
+              }
+            ]
+          }
+        ]
+      },
+      "untick": {
+        "format": "nuvori.richnote",
+        "version": 1,
+        "plainHash": "37748506bba90b0bd19bf0e2fc3e39c5",
+        "blocks": [
+          {
+            "type": "heading",
+            "level": 1,
+            "spans": [
+              {
+                "text": "List"
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "spans": [
+              {
+                "text": "☑Bread"
+              }
+            ]
+          },
+          {
+            "type": "bullet",
+            "spans": [
+              {
+                "text": "☑ Spare"
+              }
+            ]
+          },
+          {
+            "type": "quote",
+            "spans": [
+              {
+                "text": "☑ Quoted"
+              }
+            ]
+          },
+          {
+            "type": "check",
+            "checked": false,
+            "spans": [
+              {
+                "text": "Open"
+              }
+            ]
+          }
+        ]
+      },
+      "asTemplate": {
+        "format": "nuvori.richnote",
+        "version": 1,
+        "plainHash": "37748506bba90b0bd19bf0e2fc3e39c5",
+        "blocks": [
+          {
+            "type": "heading",
+            "level": 1,
+            "spans": [
+              {
+                "text": "List"
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "spans": [
+              {
+                "text": "☑Bread"
+              }
+            ]
+          },
+          {
+            "type": "bullet",
+            "spans": [
+              {
+                "text": "☑ Spare"
+              }
+            ]
+          },
+          {
+            "type": "quote",
+            "spans": [
+              {
+                "text": "☑ Quoted"
+              }
+            ]
+          },
+          {
+            "type": "check",
+            "checked": false,
+            "spans": [
+              {
+                "text": "Open"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "spaces and formatting",
+      "before": {
+        "format": "nuvori.richnote",
+        "version": 1,
+        "plainHash": "1f9772d731f74305374d430a3fba4c7d",
+        "blocks": [
+          {
+            "type": "heading",
+            "level": 2,
+            "spans": [
+              {
+                "text": "Kit"
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "spans": [
+              {
+                "text": "  "
+              },
+              {
+                "text": "☑ Done",
+                "bold": true
+              }
+            ]
+          },
+          {
+            "type": "heading",
+            "level": 3,
+            "spans": [
+              {
+                "text": "☑ Packed"
+              }
+            ]
+          },
+          {
+            "type": "code",
+            "spans": [
+              {
+                "text": "☑"
+              }
+            ]
+          }
+        ]
+      },
+      "untick": {
+        "format": "nuvori.richnote",
+        "version": 1,
+        "plainHash": "79fe7895be04cdc0740a1e8c5e958449",
+        "blocks": [
+          {
+            "type": "heading",
+            "level": 2,
+            "spans": [
+              {
+                "text": "Kit"
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "spans": [
+              {
+                "text": "  "
+              },
+              {
+                "text": "☐ Done",
+                "bold": true
+              }
+            ]
+          },
+          {
+            "type": "heading",
+            "level": 3,
+            "spans": [
+              {
+                "text": "☐ Packed"
+              }
+            ]
+          },
+          {
+            "type": "code",
+            "spans": [
+              {
+                "text": "☐"
+              }
+            ]
+          }
+        ]
+      },
+      "asTemplate": {
+        "format": "nuvori.richnote",
+        "version": 1,
+        "plainHash": "79fe7895be04cdc0740a1e8c5e958449",
+        "blocks": [
+          {
+            "type": "heading",
+            "level": 2,
+            "spans": [
+              {
+                "text": "Kit"
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "spans": [
+              {
+                "text": "  "
+              },
+              {
+                "text": "☐ Done",
+                "bold": true
+              }
+            ]
+          },
+          {
+            "type": "heading",
+            "level": 3,
+            "spans": [
+              {
+                "text": "☐ Packed"
+              }
+            ]
+          },
+          {
+            "type": "code",
+            "spans": [
+              {
+                "text": "☐"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}
