@@ -1,22 +1,25 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent as ReactClipboardEvent, type DragEvent as ReactDragEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import {
-  Baseline, Bold, CheckSquare, ChevronDown, Code, Columns2, Eraser, Heading, Highlighter, Indent, Italic, Link2, List, ListOrdered,
+  AtSign, Baseline, Bold, CheckSquare, ChevronDown, Code, Columns2, Eraser, Heading, Highlighter, Indent, Italic, Link2, List, ListOrdered,
   Minus, Outdent, Quote, Redo2, Rows2, SquareCode, Strikethrough, Table, Trash2, Underline, Undo2, Unlink,
 } from "lucide-react";
 import { Button } from "../../components/Button";
 import { Dialog } from "../../components/Dialog";
 import { TextField } from "../../components/Field";
 import { cx } from "../../lib/format";
+import { mentionedIds } from "../../lib/noteMentions";
 import { isPhotoId, linkFromInput, NOTE_COLORS, placedPhotoIds, plainText, sameDocument, spansText, withoutPhotos, type Marks, type NoteColor, type RichDocument, type TextKind } from "../../lib/richNote";
 import { firstImage, hasFiles } from "../../lib/photoEdit";
 import { notePhotoText } from "../../text/note-photos";
 import {
   activeMarks, backspaceAtLineStart, clearFormatting, collapsed, deleteAtLineEnd, deleteRange, editTable, indent, insertBlock, insertDocument,
-  insertText, linkRangeAt, marksAt, newTable, ordered, setLineKind, setLink, slice, slots, splitLine, toggleChecked, toggleMark, updateMarks,
+  insertMention, insertText, linkRangeAt, slotSpans, marksAt, newTable, ordered, setLineKind, setLink, slice, slots, splitLine, toggleChecked, toggleMark, updateMarks,
   type Edited, type MarkKey, type Position, type Selection, type TableAction,
 } from "../../lib/richNoteEdit";
 import { fromNodes, fromPastedText, toHtml, type HtmlNode } from "../../lib/richNoteHtml";
 import { useOpenNoteLink } from "./RichNoteView";
+import { MentionPicker, useMentionRules } from "./NoteMentions";
+import { noteMentionText } from "../../text/note-mentions";
 import { codeText, strings } from "../../strings";
 
 export const COLOR_NAMES: Record<NoteColor, string> = {
@@ -39,6 +42,8 @@ type Props = {
   photos?: ReadonlyMap<string, string>;
   /** A pasted or dropped image: returns the id to place in the text, or null when it can't be added. */
   onImage?: (file: File) => Promise<string | null>;
+  /** The note being edited, which its own mention picker leaves out. */
+  noteId?: string;
 };
 
 /**
@@ -55,7 +60,7 @@ function photoRules(photos: ReadonlyMap<string, string> | undefined): string {
 }
 
 /** The rich note editor: a toolbar over an editable page that always reflects the note's document. */
-export function RichNoteEditor({ initial, onChange, label, autoFocus, error, photos, onImage }: Props) {
+export function RichNoteEditor({ initial, onChange, label, autoFocus, error, photos, onImage, noteId }: Props) {
   const root = useRef<HTMLDivElement>(null);
   const doc = useRef(initial);
   const undo = useRef<Snapshot[]>([]);
@@ -67,6 +72,9 @@ export function RichNoteEditor({ initial, onChange, label, autoFocus, error, pho
   const [history, setHistory] = useState({ undo: false, redo: false });
   const [linkDialog, setLinkDialog] = useState<{ selection: Selection; link: string; label: string; existing: boolean; needsLabel: boolean } | null>(null);
   const savedSelection = useRef<Selection | null>(null);
+  // Mention an item: where it goes, and whether an "@" typed there opened the picker (spec: note-mentions.md).
+  const [mentionAt, setMentionAt] = useState<{ selection: Selection; typedAt: boolean } | null>(null);
+  const [mentioned, setMentioned] = useState(() => mentionedIds(initial).join(","));
   const openLink = useOpenNoteLink();
   const labelId = useId();
 
@@ -171,6 +179,9 @@ export function RichNoteEditor({ initial, onChange, label, autoFocus, error, pho
     if (autoFocus) root.current?.focus();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  /** The items mentioned now, so their chips get their avatars. */
+  const trackMentions = () => setMentioned(mentionedIds(doc.current).join(","));
+
   const syncHistory = () => setHistory({ undo: undo.current.length > 0, redo: redo.current.length > 0 });
 
   const remember = (selection: Selection | null) => {
@@ -188,6 +199,7 @@ export function RichNoteEditor({ initial, onChange, label, autoFocus, error, pho
     doc.current = edited.document;
     render(edited.selection);
     onChange(doc.current);
+    trackMentions();
     refreshToolbar();
   };
 
@@ -195,13 +207,14 @@ export function RichNoteEditor({ initial, onChange, label, autoFocus, error, pho
   const readBack = () => {
     const editor = root.current;
     if (!editor || composing.current) return;
-    const next = fromNodes(editor as unknown as HtmlNode, { preserveSpace: true, photos: true });
+    const next = fromNodes(editor as unknown as HtmlNode, { preserveSpace: true, photos: true, mentions: true });
     if (toHtml(next) !== editor.innerHTML) {
       const selection = readSelection();
       doc.current = next;
       render(selection);
     } else doc.current = next;
     onChange(doc.current);
+    trackMentions();
     refreshToolbar();
   };
 
@@ -219,6 +232,7 @@ export function RichNoteEditor({ initial, onChange, label, autoFocus, error, pho
     lastTyping.current = 0;
     render(snapshot.selection);
     onChange(doc.current);
+    trackMentions();
     syncHistory();
     refreshToolbar();
   };
@@ -284,6 +298,36 @@ export function RichNoteEditor({ initial, onChange, label, autoFocus, error, pho
   const insertTable = (rows: number, columns: number) => {
     const selection = current();
     if (selection) commit(insertBlock(doc.current, selection, newTable(rows, columns, true)), selection);
+  };
+
+  const openMention = (typedAt = false, selection = current()) => {
+    if (selection) setMentionAt({ selection, typedAt });
+  };
+
+  // The picker is a modal dialog: the editor takes focus back once it has closed.
+  const pickMention = (id: string, title: string) => {
+    const at = mentionAt;
+    setMentionAt(null);
+    if (!at) return;
+    window.setTimeout(() => {
+      root.current?.focus();
+      let target = at.selection;
+      // An "@" typed to open the picker becomes the mention.
+      const ref = slots(doc.current)[at.selection.start.slot];
+      const { offset } = at.selection.start;
+      if (at.typedAt && ref && collapsed(at.selection) && offset > 0 && spansText(slotSpans(doc.current, ref)).charAt(offset - 1) === "@")
+        target = { start: { slot: at.selection.start.slot, offset: offset - 1 }, end: at.selection.start };
+      commit(insertMention(doc.current, target, id, title), target);
+    }, 0);
+  };
+
+  const closeMention = () => {
+    const at = mentionAt;
+    setMentionAt(null);
+    window.setTimeout(() => {
+      root.current?.focus();
+      if (at) applySelection(at.selection);
+    }, 0);
   };
 
   const insertDivider = () => {
@@ -361,6 +405,15 @@ export function RichNoteEditor({ initial, onChange, label, autoFocus, error, pho
         return;
       }
       rememberTyping(selection);
+      // "@" at the start of a line or after a space opens Mention an item; the browser types the "@" itself.
+      if (text === "@") {
+        const ref = slots(doc.current)[selection.start.slot];
+        const before = ref ? spansText(slotSpans(doc.current, ref)).charAt(selection.start.offset - 1) : "";
+        if (selection.start.offset === 0 || /\s/.test(before)) {
+          const after = { slot: selection.start.slot, offset: selection.start.offset + 1 };
+          window.setTimeout(() => openMention(true, { start: after, end: after }), 0);
+        }
+      }
       return;
     }
     if (type.startsWith("delete")) {
@@ -398,6 +451,7 @@ export function RichNoteEditor({ initial, onChange, label, autoFocus, error, pho
     const mod = event.ctrlKey || event.metaKey;
     const key = event.key.toLowerCase();
     const run = (action: () => void) => { event.preventDefault(); action(); };
+    if (mod && event.shiftKey && !event.altKey && event.code === "Digit2") return run(() => openMention());
     if (mod && !event.altKey) {
       if (key === "z" && !event.shiftKey) return run(doUndo);
       if (key === "y" || (key === "z" && event.shiftKey)) return run(doRedo);
@@ -506,6 +560,7 @@ export function RichNoteEditor({ initial, onChange, label, autoFocus, error, pho
     if (selection) void placeImage(file, selection);
   };
   const rules = useMemo(() => photoRules(photos), [photos]);
+  const mentionCss = useMentionRules(useMemo(() => mentioned.split(",").filter(Boolean), [mentioned]));
 
   const marks = toolbar.marks;
   const tool = (props: { label: string; shortcut?: string; icon: typeof Bold; active?: boolean; onClick: () => void; disabled?: boolean }) => (
@@ -544,6 +599,7 @@ export function RichNoteEditor({ initial, onChange, label, autoFocus, error, pho
         <span className="rn-sep" />
         <TablePicker keep={keep} onPick={insertTable} />
         {tool({ label: codeText.divider, icon: Minus, onClick: insertDivider })}
+        {tool({ label: noteMentionText.mentionAnItem, shortcut: "Ctrl+Shift+2", icon: AtSign, onClick: () => openMention() })}
       </div>
       {toolbar.inTable && (
         <div className="rn-subbar" role="toolbar" aria-label={strings.table}>
@@ -573,7 +629,8 @@ export function RichNoteEditor({ initial, onChange, label, autoFocus, error, pho
         onCompositionStart={() => { composing.current = true; }} onCompositionEnd={() => { composing.current = false; readBack(); }}
         onBlur={() => { savedSelection.current = readSelection() ?? savedSelection.current; }} />
       {error && <p className="field-error">{error}</p>}
-      <style>{rules}</style>
+      <style>{rules + mentionCss}</style>
+      <MentionPicker open={mentionAt !== null} exclude={noteId} onPick={pickMention} onClose={closeMention} />
       <LinkDialog state={linkDialog} onClose={() => { setLinkDialog(null); root.current?.focus(); }} onSave={saveLink}
         onRemove={() => { const dialog = linkDialog; setLinkDialog(null); root.current?.focus(); if (dialog) commit(setLink(doc.current, dialog.selection, null), dialog.selection); }} />
     </div>

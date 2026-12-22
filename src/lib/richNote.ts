@@ -22,6 +22,26 @@ const PHOTO_ID = /^[A-Za-z0-9-]{1,64}$/;
 /** A photo id a photo block may hold (photo ids are UUIDs). */
 export const isPhotoId = (id: unknown): id is string => typeof id === "string" && PHOTO_ID.test(id);
 
+/** An item id a mention may hold: the same rule as photo ids (spec: nuvori-build/top15/spec/note-mentions.md). */
+export const isItemId = (id: unknown): id is string => isPhotoId(id);
+
+/** The longest name a mention writes into the note. */
+export const MAX_MENTION_CHARS = 200;
+
+/**
+ * The name a mention of an item titled [title] writes into the note: clean text on one line, runs of
+ * spaces made one, at most MAX_MENTION_CHARS characters, "Untitled" when nothing is left. Same rule as
+ * the Android app's RichNotes.mentionText.
+ */
+export function mentionText(title: string): string {
+  const clean = trimText(sanitizeText(title).replace(/[\n\t]/g, " ").replace(/ {2,}/g, " "));
+  if (!clean) return "Untitled";
+  if (clean.length <= MAX_MENTION_CHARS) return clean;
+  const last = clean.charCodeAt(MAX_MENTION_CHARS - 1);
+  const end = last >= 0xd800 && last <= 0xdbff ? MAX_MENTION_CHARS - 1 : MAX_MENTION_CHARS;
+  return trimText(clean.slice(0, end));
+}
+
 /** The ids of the photos placed in the document, in order, each once. */
 export function placedPhotoIds(document: RichDocument): string[] {
   const ids: string[] = [];
@@ -41,6 +61,8 @@ export type NoteColor = (typeof NOTE_COLORS)[number];
 export type Marks = {
   bold?: boolean; italic?: boolean; underline?: boolean; strike?: boolean; code?: boolean;
   color?: NoteColor; bg?: NoteColor; link?: string;
+  /** A mention of a vault item by its id. A mention span carries no other marks and is never merged with its neighbours. */
+  item?: string;
 };
 export type Span = { text: string; marks: Marks };
 export type TextKind = "paragraph" | "heading" | "bullet" | "numbered" | "check" | "quote" | "code";
@@ -69,6 +91,8 @@ export const spansText = (spans: Span[]) => spans.map((s) => s.text).join("");
 
 /** Marks with only the set values, so two equal mark sets compare equal. */
 export function cleanMarks(marks: Marks): Marks {
+  // A mention keeps only its item: the chip draws its own style.
+  if (isItemId(marks.item)) return { item: marks.item };
   const out: Marks = {};
   if (marks.bold) out.bold = true;
   if (marks.italic) out.italic = true;
@@ -83,7 +107,8 @@ export function cleanMarks(marks: Marks): Marks {
 
 export function sameMarks(a: Marks, b: Marks): boolean {
   return !!a.bold === !!b.bold && !!a.italic === !!b.italic && !!a.underline === !!b.underline && !!a.strike === !!b.strike &&
-    !!a.code === !!b.code && (a.color ?? null) === (b.color ?? null) && (a.bg ?? null) === (b.bg ?? null) && (a.link ?? null) === (b.link ?? null);
+    !!a.code === !!b.code && (a.color ?? null) === (b.color ?? null) && (a.bg ?? null) === (b.bg ?? null) && (a.link ?? null) === (b.link ?? null) &&
+    (a.item ?? null) === (b.item ?? null);
 }
 
 const isPlainMarks = (marks: Marks) => Object.keys(cleanMarks(marks)).length === 0;
@@ -282,7 +307,8 @@ export function normalizeSpans(spans: Span[]): Span[] {
     if (!text) continue;
     const marks = cleanMarks({ ...raw.marks, link: sanitizeLink(raw.marks.link) ?? undefined });
     const last = out[out.length - 1];
-    if (last && sameMarks(last.marks, marks)) out[out.length - 1] = { text: last.text + text, marks };
+    // Mentions are never merged, not even two of the same item side by side.
+    if (last && !marks.item && sameMarks(last.marks, marks)) out[out.length - 1] = { text: last.text + text, marks };
     else out.push({ text, marks });
   }
   return out;
@@ -370,6 +396,7 @@ function spansJson(spans: Span[]): string {
     if (m.color) out += `,"color":${jsonString(m.color)}`;
     if (m.bg) out += `,"bg":${jsonString(m.bg)}`;
     if (m.link) out += `,"link":${jsonString(m.link)}`;
+    if (m.item) out += `,"item":${jsonString(m.item)}`;
     return `${out}}`;
   }).join(",")}]`;
 }
@@ -459,6 +486,7 @@ function parseSpans(value: unknown): Span[] {
       color: NOTE_COLORS.includes(color as NoteColor) ? (color as NoteColor) : undefined,
       bg: NOTE_COLORS.includes(bg as NoteColor) ? (bg as NoteColor) : undefined,
       link: sanitizeLink(str(item, "link")) ?? undefined,
+      item: str(item, "item") ?? undefined,
     }) });
   }
   return spans;

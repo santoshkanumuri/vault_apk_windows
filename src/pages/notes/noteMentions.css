@@ -1,0 +1,18 @@
+/* Mention chips in a note (spec: nuvori-build/top15/spec/note-mentions.md). The default look is a chip whose
+   item isn't on this PC: grey, no avatar. An item that is here gets the tint and its avatar. */
+.rn-item, .rn-mention { border-radius: var(--r-chip); background: var(--surface-2); color: var(--muted); font-weight: 600; }
+
+/* Editor: one non-editable piece of text, which may wrap like the words around it. */
+.rn-editor .rn-item { padding: 1px 6px; -webkit-box-decoration-break: clone; box-decoration-break: clone; cursor: default; user-select: all; }
+.rn-editor .rn-item::before { display: inline-grid; place-items: center; width: 16px; height: 16px; margin-right: 5px; border-radius: 5px; vertical-align: -3px; font-size: 10px; font-weight: 650; line-height: 1; }
+
+/* View: a button that opens the item. */
+.rn-mention { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; margin: 0 1px; padding: 1px 7px 1px 4px; border: 0; font: inherit; font-weight: 600; line-height: 1.35; vertical-align: baseline; cursor: pointer; }
+.rn-mention.is-here { background: var(--primary-container); color: var(--on-primary-container); }
+.rn-mention.is-here:hover { background: color-mix(in srgb, var(--primary-container) 82%, var(--text)); }
+.rn-mention:not(.is-here) { padding-left: 7px; cursor: default; }
+.rn-mention-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rn-mention .avatar { width: 18px; height: 18px; border-radius: 5px; font-size: 10px; flex: none; }
+.rn-mention .avatar svg { width: 11px; height: 11px; }
+.rn-mention .avatar-site-brand svg { width: 13px; height: 13px; }
+

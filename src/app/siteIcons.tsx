@@ -77,8 +77,14 @@ export function useSiteIconsSetting() {
  * Then, for a code, its issuer name ([brand]) as a built-in brand ("GitHub"). Else null (show the letter).
  */
 export function useSiteIcon(site?: string, brand?: string): SiteIcon | null {
+  const find = useSiteIconLookup();
+  return useMemo(() => find(site, brand), [find, site, brand]);
+}
+
+/** [useSiteIcon] as a function, for drawing many icons at once (a note's mention chips). Same order, same setting. */
+export function useSiteIconLookup(): (site?: string, brand?: string) => SiteIcon | null {
   const { enabled, captured, builtin, brands } = useSiteIconsContext();
-  return useMemo(() => {
+  return useMemo(() => (site?: string, brand?: string) => {
     if (!enabled || (!site && !brand)) return null;
     const lookup = (value: string): SiteIcon | null => {
       const saved = findIcon(captured, value);
@@ -90,5 +96,5 @@ export function useSiteIcon(site?: string, brand?: string): SiteIcon | null {
     if (bySite) return bySite;
     const domain = brand ? brands?.get(brandKey(brand)) : undefined;
     return domain ? lookup(domain) : null;
-  }, [enabled, site, brand, captured, builtin, brands]);
+  }, [enabled, captured, builtin, brands]);
 }

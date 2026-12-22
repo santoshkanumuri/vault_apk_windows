@@ -7,6 +7,7 @@ import type { RichDocument, Span, TextBlock } from "../../lib/richNote";
 import { listNumbers } from "../../lib/richNoteHtml";
 import { codeText, strings } from "../../strings";
 import { notePhotoText } from "../../text/note-photos";
+import { MentionChip, useMentionTargets, type MentionTargets } from "./NoteMentions";
 
 /** Opens a note's link only after the person sees the full address and confirms. */
 export function useOpenNoteLink() {
@@ -23,7 +24,9 @@ export function useOpenNoteLink() {
   }, [confirm, toast]);
 }
 
-function SpanView({ span, onLink }: { span: Span; onLink: (link: string) => void }) {
+function SpanView({ span, onLink, targets }: { span: Span; onLink: (link: string) => void; targets: MentionTargets }) {
+  // A mention is a chip that opens its item (NoteMentions.tsx).
+  if (span.marks.item) return <MentionChip span={span} targets={targets} />;
   const m = span.marks;
   let node: ReactNode = span.text;
   if (m.color || m.bg) node = <span className="rn-c" data-color={m.color} data-bg={m.bg}>{node}</span>;
@@ -43,8 +46,8 @@ function SpanView({ span, onLink }: { span: Span; onLink: (link: string) => void
   return <>{node}</>;
 }
 
-const spansView = (spans: Span[], onLink: (link: string) => void) =>
-  spans.length ? spans.map((span, index) => <SpanView key={index} span={span} onLink={onLink} />) : <br />;
+const spansView = (spans: Span[], onLink: (link: string) => void, targets: MentionTargets) =>
+  spans.length ? spans.map((span, index) => <SpanView key={index} span={span} onLink={onLink} targets={targets} />) : <br />;
 
 type ViewProps = {
   document: RichDocument;
@@ -59,6 +62,7 @@ type ViewProps = {
 export function RichNoteView({ document, onToggleCheck, className, photoUrl, onOpenPhoto }: ViewProps) {
   const openLink = useOpenNoteLink();
   const onLink = (link: string) => void openLink(link);
+  const targets = useMentionTargets();
   const numbers = listNumbers(document);
 
   // Copying from the note gives plain text: no formatted copy on the system clipboard.
@@ -70,7 +74,7 @@ export function RichNoteView({ document, onToggleCheck, className, photoUrl, onO
   };
 
   const line = (block: TextBlock, index: number) => {
-    const inner = spansView(block.spans, onLink);
+    const inner = spansView(block.spans, onLink, targets);
     switch (block.kind) {
       case "paragraph": return <p key={index}>{inner}</p>;
       case "heading": {
@@ -112,8 +116,8 @@ export function RichNoteView({ document, onToggleCheck, className, photoUrl, onO
               <tbody>
                 {block.rows.map((row, r) => (
                   <tr key={r}>{row.map((cell, c) => block.header && r === 0
-                    ? <th key={c} scope="col">{spansView(cell, onLink)}</th>
-                    : <td key={c}>{spansView(cell, onLink)}</td>)}</tr>
+                    ? <th key={c} scope="col">{spansView(cell, onLink, targets)}</th>
+                    : <td key={c}>{spansView(cell, onLink, targets)}</td>)}</tr>
                 ))}
               </tbody>
             </table>

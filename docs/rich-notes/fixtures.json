@@ -457,6 +457,174 @@
         ]
       },
       "encoded": "{\"format\":\"nuvori.richnote\",\"version\":1,\"plainHash\":\"b0e77b31fe951a5558d758d7d4a9ddaa\",\"blocks\":[{\"type\":\"heading\",\"level\":2,\"spans\":[{\"text\":\"Passport\"}]},{\"type\":\"photo\",\"id\":\"3f0c6a52-6c1e-4a8e-9a39-0f1f0b7f2d11\"},{\"type\":\"numbered\",\"spans\":[{\"text\":\"One\"}]}]}"
+    },
+    {
+      "name": "item mention",
+      "plain": "Check in with Airline login before the trip\n☐ Pack Travel cardTravel card\nBooking | Login\nFlight | Airline login",
+      "hash": "7cdb65d51790187eeeea1b4f1db340cf",
+      "document": {
+        "format": "nuvori.richnote",
+        "version": 1,
+        "plainHash": "7cdb65d51790187eeeea1b4f1db340cf",
+        "blocks": [
+          {
+            "type": "paragraph",
+            "spans": [
+              {
+                "text": "Check in with "
+              },
+              {
+                "text": "Airline login",
+                "item": "5d0c3a52-6c1e-4a8e-9a39-0f1f0b7f2d11",
+                "bold": true,
+                "color": "red",
+                "link": "https://example.com/"
+              },
+              {
+                "text": " before the trip",
+                "item": "../not an id",
+                "italic": true
+              }
+            ]
+          },
+          {
+            "type": "check",
+            "checked": false,
+            "spans": [
+              {
+                "text": "Pack "
+              },
+              {
+                "text": "Travel card",
+                "item": "8b1f2c3d-0000-4000-8000-000000000001"
+              },
+              {
+                "text": "Travel card",
+                "item": "8b1f2c3d-0000-4000-8000-000000000001"
+              }
+            ]
+          },
+          {
+            "type": "table",
+            "header": true,
+            "rows": [
+              [
+                {
+                  "spans": [
+                    {
+                      "text": "Booking"
+                    }
+                  ]
+                },
+                {
+                  "spans": [
+                    {
+                      "text": "Login"
+                    }
+                  ]
+                }
+              ],
+              [
+                {
+                  "spans": [
+                    {
+                      "text": "Flight"
+                    }
+                  ]
+                },
+                {
+                  "spans": [
+                    {
+                      "text": "Airline login",
+                      "item": "5d0c3a52-6c1e-4a8e-9a39-0f1f0b7f2d11"
+                    }
+                  ]
+                }
+              ]
+            ]
+          }
+        ]
+      },
+      "normalized": {
+        "format": "nuvori.richnote",
+        "version": 1,
+        "plainHash": "7cdb65d51790187eeeea1b4f1db340cf",
+        "blocks": [
+          {
+            "type": "paragraph",
+            "spans": [
+              {
+                "text": "Check in with "
+              },
+              {
+                "text": "Airline login",
+                "item": "5d0c3a52-6c1e-4a8e-9a39-0f1f0b7f2d11"
+              },
+              {
+                "text": " before the trip",
+                "italic": true
+              }
+            ]
+          },
+          {
+            "type": "check",
+            "checked": false,
+            "spans": [
+              {
+                "text": "Pack "
+              },
+              {
+                "text": "Travel card",
+                "item": "8b1f2c3d-0000-4000-8000-000000000001"
+              },
+              {
+                "text": "Travel card",
+                "item": "8b1f2c3d-0000-4000-8000-000000000001"
+              }
+            ]
+          },
+          {
+            "type": "table",
+            "header": true,
+            "rows": [
+              [
+                {
+                  "spans": [
+                    {
+                      "text": "Booking"
+                    }
+                  ]
+                },
+                {
+                  "spans": [
+                    {
+                      "text": "Login"
+                    }
+                  ]
+                }
+              ],
+              [
+                {
+                  "spans": [
+                    {
+                      "text": "Flight"
+                    }
+                  ]
+                },
+                {
+                  "spans": [
+                    {
+                      "text": "Airline login",
+                      "item": "5d0c3a52-6c1e-4a8e-9a39-0f1f0b7f2d11"
+                    }
+                  ]
+                }
+              ]
+            ]
+          }
+        ]
+      },
+      "encoded": "{\"format\":\"nuvori.richnote\",\"version\":1,\"plainHash\":\"7cdb65d51790187eeeea1b4f1db340cf\",\"blocks\":[{\"type\":\"paragraph\",\"spans\":[{\"text\":\"Check in with \"},{\"text\":\"Airline login\",\"item\":\"5d0c3a52-6c1e-4a8e-9a39-0f1f0b7f2d11\"},{\"text\":\" before the trip\",\"italic\":true}]},{\"type\":\"check\",\"checked\":false,\"spans\":[{\"text\":\"Pack \"},{\"text\":\"Travel card\",\"item\":\"8b1f2c3d-0000-4000-8000-000000000001\"},{\"text\":\"Travel card\",\"item\":\"8b1f2c3d-0000-4000-8000-000000000001\"}]},{\"type\":\"table\",\"header\":true,\"rows\":[[{\"spans\":[{\"text\":\"Booking\"}]},{\"spans\":[{\"text\":\"Login\"}]}],[{\"spans\":[{\"text\":\"Flight\"}]},{\"spans\":[{\"text\":\"Airline login\",\"item\":\"5d0c3a52-6c1e-4a8e-9a39-0f1f0b7f2d11\"}]}]]}]}"
     }
   ],
   "links": [
