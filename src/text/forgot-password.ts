@@ -10,7 +10,7 @@ export const forgotPasswordText = {
   lockNoRecovery: "Nuvori can't recover a master password. If you can't remember it, start fresh on this PC, then pair it with your phone again to get back the items your phone has. Pairing asks for your phone's master password.",
   helloChoice: "Unlock with Windows Hello",
   helloChoiceDetail: "Everything on this PC is kept. Then set a new master password, unless this PC is paired.",
-  pairedNote: "If this PC is paired with your phone, its master password changes only on your phone. Windows Hello still unlocks it.",
+  pairedNote: "If this PC is paired with your phone, its master password changes only on your phone. Windows Hello still unlocks it. If you lost that phone, see Devices & sync after you unlock.",
   noneChangesYourPhone: "None of these changes your phone or other devices.",
   helloFailed: "Windows Hello didn't unlock the vault.",
   helloCanceled: "Windows Hello was canceled.",
