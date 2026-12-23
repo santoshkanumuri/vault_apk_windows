@@ -14,7 +14,7 @@ use zeroize::{Zeroize, Zeroizing};
 
 use crate::{
     identity::{DeviceIdentity, DeviceIdentityStore, IdentityError},
-    join_match::{GroupItems, JoinSummary, Match},
+    join_match::{GroupItems, JoinSummary, Match, is_pin, link_pin},
     migration_inventory::{self, InventoryError, MigrationInventory},
     payload::{self, PayloadError},
     portable_backup::{self, BackupError, PortableBackup},
@@ -794,26 +794,40 @@ fn migrate_inventory(
         .collect();
     let group_items = GroupItems::new(&backup.entries);
     let mut plans: HashMap<String, Plan> = HashMap::new();
-    for (id, item) in inventory
+    // This PC's IDs and the IDs after the join, for the links of its PINs.
+    let mut moved: HashMap<String, String> = HashMap::new();
+    let items: Vec<(&str, &Value)> = inventory
         .notes
         .iter()
         .map(|note| note.id.as_str())
         .zip(&notes)
         .chain(inventory.entries.iter().map(|entry| (entry["id"].as_str().unwrap_or_default(), entry)))
-    {
-        let has_photos = inventory.photos.iter().any(|photo| photo.entry_id == id);
-        // Recently deleted keeps no photos, so an item with photos is never set aside there.
-        let plan = match group_items.find(item) {
-            Match::Same(theirs) if photos_covered(&inventory, backup, id, &theirs) => Plan::Same(theirs),
-            Match::Differs(theirs) if !has_photos => Plan::Review(theirs),
-            _ => Plan::New(new_id(&mut used_ids)),
-        };
-        if id.is_empty() || plans.insert(id.to_owned(), plan).is_some() {
-            return Err(ImportError::Mismatch);
+        .collect();
+    // PINs after everything they can link to (`join_match::link_pin`).
+    for pins in [false, true] {
+        for (id, item) in items.iter().copied().filter(|(_, item)| is_pin(item) == pins) {
+            let pin = pins.then(|| {
+                let mut pin = item.clone();
+                link_pin(&mut pin, &moved);
+                pin
+            });
+            let has_photos = inventory.photos.iter().any(|photo| photo.entry_id == id);
+            // Recently deleted keeps no photos, so an item with photos is never set aside there.
+            let plan = match group_items.find(pin.as_ref().unwrap_or(item)) {
+                Match::Same(theirs) if photos_covered(&inventory, backup, id, &theirs) => Plan::Same(theirs),
+                Match::Differs(theirs) if !has_photos => Plan::Review(theirs),
+                _ => Plan::New(new_id(&mut used_ids)),
+            };
+            moved.insert(id.to_owned(), plan.id().to_owned());
+            if id.is_empty() || plans.insert(id.to_owned(), plan).is_some() {
+                return Err(ImportError::Mismatch);
+            }
         }
     }
     let entry_ids: HashMap<String, String> =
         plans.iter().map(|(old, plan)| (old.clone(), plan.id().to_owned())).collect();
+    // The PINs already in Recently deleted follow too, for a restore after the join. Before this join adds its own.
+    crate::local_recovery::move_trashed_pin_links(transaction, &moved)?;
     let mut head = metadata
         .heads
         .iter()
@@ -909,6 +923,9 @@ fn migrate_inventory(
                 .ok_or(ImportError::Mismatch)?
                 .clone()
                 .into();
+        }
+        if is_pin(&entry) {
+            link_pin(&mut entry, &entry_ids);
         }
         let id = match plans.get(&old_id).ok_or(ImportError::Mismatch)? {
             Plan::Same(theirs) => {
@@ -1222,8 +1239,10 @@ fn merge_inventory(
 
     // Entries and notes, in sync JSON.
     let mut items: Vec<(String, Value, bool)> = inventory_items(&inventory);
-    // Codes first, so a login keeps its link to a code that came along.
-    items.sort_by_key(|(id, entry, _)| (entry["type"] != "AUTHENTICATOR", id.clone()));
+    // Codes first, so a login keeps its link to a code that came along. PINs last: a card or login that is one
+    // of the group's under another ID gives its PINs that ID (`join_match::link_pin`).
+    items.sort_by_key(|(id, entry, _)| (is_pin(entry), entry["type"] != "AUTHENTICATOR", id.clone()));
+    let mut moved: HashMap<String, String> = HashMap::new();
     let links_of = |id: &str| -> Vec<String> {
         let mut links: Vec<String> = Vec::new();
         for link in inventory.links.iter().filter(|link| link.entry_id == id) {
@@ -1238,9 +1257,12 @@ fn merge_inventory(
     };
     let group_items = GroupItems::new(&backup.entries);
     let mut decisions: Vec<(String, Value, bool, Outcome, Option<String>)> = Vec::new();
-    for (id, entry, note) in items {
+    for (id, mut entry, note) in items {
         if id.is_empty() {
             return Err(ImportError::Mismatch);
+        }
+        if is_pin(&entry) {
+            link_pin(&mut entry, &moved);
         }
         let links = links_of(&id);
         let mine = entry_payload(&entry, &links);
@@ -1250,9 +1272,13 @@ fn merge_inventory(
             let has_photos = inventory.photos.iter().any(|photo| photo.entry_id == id);
             match group_items.find(&entry) {
                 Match::Same(theirs) if photos_covered(&inventory, backup, &id, &theirs) => {
+                    moved.insert(id.clone(), theirs.clone());
                     decisions.push((id, entry, note, Outcome::Same, Some(theirs)));
                 }
-                Match::Differs(theirs) if !has_photos => decisions.push((id, entry, note, Outcome::Drop, Some(theirs))),
+                Match::Differs(theirs) if !has_photos => {
+                    moved.insert(id.clone(), theirs.clone());
+                    decisions.push((id, entry, note, Outcome::Drop, Some(theirs)));
+                }
                 _ => decisions.push((id, entry, note, Outcome::Add, None)),
             }
             continue;
@@ -1260,6 +1286,8 @@ fn merge_inventory(
         let decision = outcome("entry", &id, &mine, theirs);
         decisions.push((id, entry, note, decision, None));
     }
+    // The PINs already in Recently deleted follow too, for a restore after the join. Before this join adds its own.
+    crate::local_recovery::move_trashed_pin_links(transaction, &moved)?;
     let final_entries: HashSet<String> = host_entries
         .keys()
         .map(|id| (*id).to_owned())
@@ -2083,6 +2111,72 @@ mod tests {
         assert_eq!(vault.previous_passwords(restored_id).unwrap()[0].password, "pc-password");
         drop(vault);
         std::fs::remove_dir_all(directory).unwrap();
+    }
+
+    fn phone_pin(id: &str, title: &str, linked: &str, value: &str) -> Value {
+        let mut pin = phone_login(id, linked, "", value);
+        pin["type"] = "PIN".into();
+        pin["title"] = title.into();
+        pin
+    }
+
+    /// PINs join after the cards and logins, so a card that is one of the phone's under another ID takes its
+    /// PINs along: the same PIN isn't added twice, and another one waits in Recently deleted.
+    #[test]
+    fn a_joins_pins_follow_their_card_and_match_by_name_and_link() {
+        // A first join gives this PC's items new IDs; a merging one keeps them.
+        for merging in [false, true] {
+            let directory = std::env::temp_dir().join(format!("nuvori-join-pins-{}", Uuid::new_v4()));
+            let store = VaultStore::new(&directory);
+            let mut vault = store.create("twelve-character-password").unwrap();
+            let card = vault.save_entry(json!({"type": "CARD", "title": "Travel card", "primaryValue": "4111111111111111"})).unwrap();
+            let card_id = card["id"].as_str().unwrap().to_owned();
+            let only = vault.save_entry(json!({"type": "PASSWORD", "title": "Bank", "primaryValue": "sam", "secondaryValue": "pw",
+                "tertiaryValue": "https://bank.example"})).unwrap();
+            let only_id = only["id"].as_str().unwrap().to_owned();
+            for (title, linked, value) in [("Travel card PIN", card_id.as_str(), "4821"), ("Travel card ATM", card_id.as_str(), "1111"),
+                ("Bank PIN", only_id.as_str(), "704218"), ("Front door", "", "4490#")] {
+                vault.save_pin_entry(json!({"type": "PIN", "title": title, "tertiaryValue": linked, "secondaryValue": value})).unwrap();
+            }
+            // Two more are in Recently deleted already.
+            for (title, linked) in [("Travel card old PIN", card_id.as_str()), ("Bank old PIN", only_id.as_str())] {
+                let pin = vault.save_pin_entry(json!({"type": "PIN", "title": title, "tertiaryValue": linked, "secondaryValue": "9999"})).unwrap();
+                vault.delete_entry(pin["id"].as_str().unwrap()).unwrap();
+            }
+            let identity_store = DeviceIdentityStore::new(directory.join("device-identity-v1.json"));
+            let identity = identity_store.get_or_create().unwrap();
+            let mut body = backup(b"\xff\xd8\xff\xe0image".to_vec());
+            let mut phone_card = phone_login("card-a", "", "4111 1111 1111 1111", "");
+            phone_card["type"] = "CARD".into();
+            phone_card["title"] = "Travel card".into();
+            body.entries.push(phone_card);
+            body.entries.push(phone_pin("pin-a", "Travel card PIN", "card-a", "4821"));
+            body.entries.push(phone_pin("pin-b", "Travel card ATM", "card-a", "2222"));
+            let prepared = PreparedEnrollment { metadata: member_metadata(&identity), backup: body };
+            let summary = prepared.commit_joining(vault.connection(), &identity_store, merging).unwrap();
+            // Already there: the card and its PIN. In review: the other ATM PIN. Added: the login, its PIN and the door's.
+            assert_eq!(summary, JoinSummary { already_there: 2, needs_review: 1, added: 3, ..Default::default() });
+
+            let pins = crate::pins::list(vault.connection()).unwrap();
+            let linked = |title: &str| pins.iter().find(|pin| pin.title == title).unwrap().linked_id.clone();
+            assert_eq!(pins.len(), 4);
+            assert_eq!(linked("Travel card PIN"), "card-a");
+            assert_eq!(linked("Front door"), "");
+            let bank = vault.list_entries().unwrap().into_iter().find(|entry| entry["title"] == "Bank").unwrap();
+            assert_eq!(bank["id"] == only_id.as_str(), merging, "a first join gives this PC's items new IDs");
+            assert_eq!(linked("Bank PIN"), bank["id"], "and the PIN follows");
+            let connection = vault.connection();
+            let kept = |title: &str| -> (String, String) {
+                connection.query_row("SELECT reason, json_extract(data_json, '$.tertiaryValue') FROM local_trash WHERE title = ?1", [title],
+                    |row| Ok((row.get(0)?, row.get(1)?))).unwrap()
+            };
+            assert_eq!(kept("Travel card ATM"), ("join".to_owned(), "card-a".to_owned()), "restored, it would be the group's card's PIN");
+            assert_eq!(kept("Travel card old PIN"), (String::new(), "card-a".to_owned()), "and so would one deleted before the join");
+            assert_eq!(kept("Bank old PIN").1, bank["id"].as_str().unwrap());
+            assert_eq!(vault.trashed_items().unwrap().len(), 3);
+            drop(vault);
+            std::fs::remove_dir_all(directory).unwrap();
+        }
     }
 
     fn host_change(id: &str, sequence: u64, previous: &str, version: RecordVersion) -> ChangeRecord {

@@ -4,6 +4,7 @@
 import type { ActivityEvent, Appearance, AppSnapshot, BrowserStatus, BuildStatus, CloudStatus, EntryPhoto, LocalNote, MembershipStatus, PairingStatus, PasskeyRequest, PasskeySummary, QuickSearchStatus, SyncConflict, SyncStatus, VaultEntry, VaultGroup, VaultSyncSchedule } from "../lib/api";
 import { MOCK_APPEARANCE_EVENT } from "../lib/api";
 import { appSiteGuess } from "../lib/appLogins";
+import { mockMovePins, mockPinFlags, mockPins, mockRestorePin, seedPins } from "./mockPins";
 
 const now = Date.now();
 const minutes = (n: number) => now - n * 60_000;
@@ -90,6 +91,7 @@ state.conflicts = [
   { id: "c-2", entityType: "note", entityId: state.notes[0].id, title: state.notes[0].title, localUpdatedAt: minutes(300), remoteUpdatedAt: minutes(260), remoteDevice: "Pixel 8", summary: "Note text edited on both devices" }
 ];
 state.sync.conflicts = state.conflicts.length;
+seedPins(state.entries);
 // Preview the phone's master password change (master_password.rs) with ?switch in the URL: the new
 // password is "new master password".
 const mockSwitch = { pending: window.location.search.includes("switch") };
@@ -255,7 +257,14 @@ export async function mockInvoke(command: string, args: Record<string, unknown> 
   await delay(command.startsWith("list") || command.endsWith("status") || command === "app_snapshot" ? 30 : 250);
   switch (command) {
     case "app_snapshot": return snapshot();
-    case "hello_available": return true;
+    case "hello_available": return mockPinFlags.hello;
+    case "devices_without_item_type": return args.itemType === "PIN" ? [...mockPinFlags.waitingOn] : [];
+    case "list_pins": case "save_pin": case "delete_pin": case "reveal_pin": case "copy_pin": case "hide_pin": case "protect_pin_screen":
+      requireUnlocked();
+      return mockPins(command, args, {
+        changed: () => { state.revision++; }, lock: () => { state.vault = "locked"; },
+        trash: ({ itemId, title, data }) => { mockTrash.unshift({ id: id(), itemId, kind: "entry", itemType: "PIN", title, deletedAt: Date.now(), deletedElsewhere: false, expiresAt: Date.now() + 30 * 86_400_000, data }); },
+      });
     case "unlock_vault": case "create_vault":
       if (args.password === "wrong") { log("error", "security", "Unlock failed"); throw "Wrong password or damaged vault key."; }
       state.vault = "unlocked"; mockInstall.welcomeBack = false; mockHelloWindow.open = true; log("success", "vault", "Vault unlocked"); return snapshot();
@@ -458,7 +467,9 @@ export async function mockInvoke(command: string, args: Record<string, unknown> 
         const note = { ...(item.data as LocalNote), id: id(), updatedAt: Date.now() };
         state.notes = [note, ...state.notes]; state.revision++; return { kind: "note", id: note.id, type: "NOTE" };
       }
+      if (item.itemType === "PIN") { state.revision++; return mockRestorePin(item.data); }
       const entry = { ...(item.data as VaultEntry), id: id(), updatedAt: Date.now() };
+      mockMovePins(item.itemId, entry.id);
       state.entries = [entry, ...state.entries]; state.revision++; return { kind: "entry", id: entry.id, type: entry.type };
     }
     case "forget_trashed": mockTrash.splice(mockTrash.findIndex((t) => t.id === args.id), 1); return null;

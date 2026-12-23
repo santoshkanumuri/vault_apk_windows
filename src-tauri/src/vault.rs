@@ -1021,10 +1021,18 @@ impl UnlockedVault {
             NoteMarks { favorite: Some(false), tags: Some(stored.tags) })
     }
 
+    /// The items every screen, search, export, import, auto-type and the browser extension work from. A PIN is
+    /// never among them, so none of those can hold one: `pins.rs` lists PINs without their values. What keeps
+    /// the whole vault (backups, joining a group, this PC's history) reads the database itself.
     pub fn list_entries(&self) -> Result<Vec<serde_json::Value>, VaultError> {
-        let mut statement = self
-            .connection
-            .prepare("SELECT data_json FROM local_entries ORDER BY updated_at DESC, id")?;
+        let mut entries = self.stored_entries("SELECT data_json FROM local_entries WHERE type != 'PIN' ORDER BY updated_at DESC, id")?;
+        entries.retain(|entry| entry["type"] != crate::item_types::PIN);
+        Ok(entries)
+    }
+
+    /// The stored items `sql` selects (their `data_json`), each with its folders.
+    fn stored_entries(&self, sql: &str) -> Result<Vec<serde_json::Value>, VaultError> {
+        let mut statement = self.connection.prepare(sql)?;
         let entries = statement.query_map([], |row| row.get::<_, String>(0))?;
         entries
             .map(|entry| {
@@ -2206,7 +2214,8 @@ impl UnlockedVault {
     fn require_entry(&self, entry_id: &str) -> Result<(), VaultError> {
         self.connection
             .query_row(
-                "SELECT 1 FROM local_entries WHERE id = ?1 UNION ALL SELECT 1 FROM local_notes WHERE id = ?1 LIMIT 1",
+                // A PIN has no photos.
+                "SELECT 1 FROM local_entries WHERE id = ?1 AND type != 'PIN' UNION ALL SELECT 1 FROM local_notes WHERE id = ?1 LIMIT 1",
                 [entry_id],
                 |_| Ok(()),
             )
@@ -2306,7 +2315,7 @@ impl UnlockedVault {
     /// The group must be a plain one. Each item whose groups really change is written once more exactly as it is
     /// stored, with its new groups, as a normal signed change; nothing of it goes through the window. Its edit
     /// time stays: being in a group is no edit, lists sort by it and notes show it. Every change goes in together
-    /// or none does. IDs that aren't here, and items of a type this version doesn't read, are left alone. Returns
+    /// or none does. IDs that aren't here, PINs and items of a type this version doesn't read are left alone. Returns
     /// how many items changed.
     pub fn set_group_items(&mut self, group_id: &str, add: &[String], remove: &[String]) -> Result<usize, VaultError> {
         let folder_type: String = self
@@ -2358,14 +2367,18 @@ impl UnlockedVault {
         Ok(changed)
     }
 
-    /// Item or note `id` as its change carries it, every stored field included. `None` when it isn't here or is
-    /// of a type this version keeps aside.
+    /// Item or note `id` as its change carries it, every stored field included, for a change of its groups. `None`
+    /// when it isn't here, is of a type this version keeps aside, or is a PIN.
     fn stored_item(&self, id: &str) -> Result<Option<serde_json::Value>, VaultError> {
         let entry: Option<(String, String)> = self
             .connection
             .query_row("SELECT type, data_json FROM local_entries WHERE id = ?1", [id], |row| Ok((row.get(0)?, row.get(1)?)))
             .optional()?;
         if let Some((entry_type, json)) = entry {
+            // A PIN is in no group (pins.rs).
+            if entry_type == crate::item_types::PIN {
+                return Ok(None);
+            }
             let json = Zeroizing::new(json);
             return Ok(if crate::item_types::is_known(&entry_type) { Some(serde_json::from_str(&json)?) } else { None });
         }
@@ -3121,6 +3134,14 @@ impl UnlockedVault {
         &mut self,
         draft: serde_json::Value,
     ) -> Result<serde_json::Value, VaultError> {
+        // Only `pins.rs` writes a PIN: a save from anywhere else may neither make one nor change one.
+        let saved_type = match draft["id"].as_str() {
+            Some(id) => self.entry_type(id)?,
+            None => None,
+        };
+        if draft["type"] == crate::item_types::PIN || saved_type.as_deref() == Some(crate::item_types::PIN) {
+            return Err(VaultError::InvalidEntry);
+        }
         self.save_entry_checked(draft, SaveKind::Edit)
     }
 
@@ -3205,6 +3226,13 @@ impl UnlockedVault {
                 return Err(VaultError::ItemTypeWaiting(crate::item_types::waiting_line(&waiting)));
             }
         }
+        // The same for a new PIN: the editor, Undo and Recently deleted all save through here.
+        if requested_id.is_none() && entry["type"] == crate::item_types::PIN {
+            let waiting = self.devices_without_item_type(crate::item_types::PIN)?;
+            if !waiting.is_empty() {
+                return Err(VaultError::ItemTypeWaiting(crate::item_types::pins_waiting_line(&waiting)));
+            }
+        }
         let id = entry["id"]
             .as_str()
             .ok_or(VaultError::InvalidEntry)?
@@ -3281,6 +3309,11 @@ impl UnlockedVault {
         })?;
         entry["groupIds"] = serde_json::to_value(group_ids)?;
         Ok(entry)
+    }
+
+    /// Writes a PIN. Only `pins.rs` calls this, which checks what was typed; [`Self::save_entry`] refuses one.
+    pub(crate) fn save_pin_entry(&mut self, draft: serde_json::Value) -> Result<serde_json::Value, VaultError> {
+        self.save_entry_checked(draft, SaveKind::Edit)
     }
 
     /// The Android entry type of a non-note item, for display-safe activity messages.
@@ -3457,15 +3490,23 @@ impl UnlockedVault {
         if chosen.is_empty() {
             return Ok(0);
         }
-        let removable: BTreeSet<String> = self
+        // Each copy that may go, with the login that stays.
+        let removable: BTreeMap<String, String> = self
             .exact_password_duplicates()?
             .into_iter()
-            .flat_map(|set| set.remove)
+            .flat_map(|set| {
+                let keep = set.keep;
+                set.remove.into_iter().map(move |id| (id, keep.clone())).collect::<Vec<_>>()
+            })
             .collect();
-        if !chosen.iter().all(|id| removable.contains(*id)) {
+        if !chosen.iter().all(|id| removable.contains_key(*id)) {
             return Err(VaultError::DuplicatesChanged);
         }
         for id in &chosen {
+            // Its PINs go on with the login that stays.
+            if let Some(keep) = removable.get(*id) {
+                crate::pins::move_links(self, id, keep)?;
+            }
             self.delete_entry(id)?;
         }
         Ok(chosen.len())
@@ -3503,6 +3544,14 @@ impl UnlockedVault {
             crate::local_recovery::move_history(&self.connection, &item_id, &new_id)?;
             new_id
         };
+        // The PINs linked to the deleted card or login follow it to its new ID, unless the item itself is still
+        // here (a copy a join kept). The item is back either way: a PIN that couldn't follow stays, by its own name.
+        // Before its copy in Recently deleted goes: an app that stops here can restore it once more.
+        if matches!(self.entry_type(&item_id), Ok(None))
+            && let Err(error) = crate::pins::move_links(self, &item_id, &restored_id)
+        {
+            crate::activity::diagnostic(crate::activity::Category::Items, "Could not link the PINs of a restored item", &error);
+        }
         self.connection.execute("DELETE FROM local_trash WHERE id = ?1", [trash_id])?;
         Ok(serde_json::json!({"kind": kind, "id": restored_id, "type": item_type}))
     }
@@ -3584,7 +3633,8 @@ impl UnlockedVault {
                 self.write_note_change(&note, ChangeKind::Upsert, |_| Ok(()))?;
             }
         }
-        for mut entry in self.list_entries()? {
+        // PINs too: what isn't in this PC's history would never reach the next device it pairs with.
+        for mut entry in self.stored_entries("SELECT data_json FROM local_entries ORDER BY updated_at DESC, id")? {
             let id = entry["id"]
                 .as_str()
                 .ok_or(VaultError::InvalidEntry)?
@@ -3964,10 +4014,10 @@ fn default_entry(id: &str, now: i64) -> serde_json::Value {
 /// answer, as on Android, and the copy's secret is entered later. Every other save needs it.
 fn validate_entry(entry: &serde_json::Value, secret_may_be_blank: bool) -> Result<(), VaultError> {
     let entry_type = entry["type"].as_str().ok_or(VaultError::InvalidEntry)?;
-    // PASS: an other card (WALL-1). Only a device whose whole group reads it offers adding one.
+    // PASS: an other card (WALL-1). PIN: a PIN (`pins.rs`). Only a device whose whole group reads it offers adding one.
     if !matches!(
         entry_type,
-        "CARD" | "PASSWORD" | "QUESTION" | "AUTHENTICATOR" | "AUTOFILL" | "PASS"
+        "CARD" | "PASSWORD" | "QUESTION" | "AUTHENTICATOR" | "AUTOFILL" | "PASS" | "PIN"
     ) {
         return Err(VaultError::InvalidEntry);
     }
@@ -4024,6 +4074,9 @@ fn validate_entry(entry: &serde_json::Value, secret_may_be_blank: bool) -> Resul
         "AUTHENTICATOR" => !secondary.trim().is_empty(),
         // An other card needs only its name; the number and barcode are optional.
         "PASS" => true,
+        // What a new PIN may be is checked where one is typed (`pins::save`). One that another device or a
+        // backup brought is never refused, whatever it holds: it can be renamed, linked and restored.
+        "PIN" => true,
         "QUESTION" => !primary.trim().is_empty() && (secret_may_be_blank || !secondary.trim().is_empty()),
         "AUTOFILL" => serde_json::from_str::<serde_json::Value>(primary)
             .ok()
@@ -7125,6 +7178,36 @@ mod tests {
             ).unwrap();
         }
         (identity.device_id, identity.public_key)
+    }
+
+    /// `pins-v1`: a new PIN, and one from Recently deleted, waits until every other device reads PINs.
+    #[test]
+    fn a_new_pin_waits_until_every_device_reads_pins() {
+        let directory = std::env::temp_dir().join(format!("nuvori-pin-gate-{}", Uuid::new_v4()));
+        let mut vault = VaultStore::new(&directory).create("twelve-character-password").unwrap();
+        let pin = |title: &str| serde_json::json!({"type": "PIN", "title": title, "secondaryValue": "4821"});
+        let saved = vault.save_pin_entry(pin("Before pairing")).unwrap();
+        let id = saved["id"].as_str().unwrap().to_owned();
+        let gone = vault.save_pin_entry(pin("Deleted")).unwrap();
+        vault.delete_entry(gone["id"].as_str().unwrap()).unwrap();
+        let trashed = vault.trashed_items().unwrap()[0].id.clone();
+        enroll_this_pc(&mut vault, "android-vault", [7; 32], None);
+
+        for features in [None, Some(vec![crate::item_types::WALLET_PASSES_FEATURE.to_owned()])] {
+            if let Some(features) = &features {
+                crate::appearance::record_peer_features(&vault.connection, "android-vault", "host", features).unwrap();
+            }
+            assert_eq!(vault.devices_without_item_type("PIN").unwrap().len(), 1);
+            assert!(matches!(vault.save_pin_entry(pin("New")), Err(VaultError::ItemTypeWaiting(line)) if line.ends_with("to add PINs.")));
+            assert!(matches!(vault.restore_trashed(&trashed), Err(VaultError::ItemTypeWaiting(_))));
+            assert_eq!(vault.trashed_items().unwrap().len(), 1, "it stays there until it can come back");
+        }
+        vault.save_pin_entry(serde_json::json!({"id": id, "title": "Renamed"})).expect("a saved PIN can still be changed");
+        crate::appearance::record_peer_features(&vault.connection, "android-vault", "host", &[crate::item_types::PINS_FEATURE.to_owned()]).unwrap();
+        vault.save_pin_entry(pin("New")).unwrap();
+        vault.restore_trashed(&trashed).unwrap();
+        drop(vault);
+        fs::remove_dir_all(directory).unwrap();
     }
 
     fn device_name_changes(vault: &mut UnlockedVault) -> Vec<ChangeRecord> {

@@ -11,10 +11,10 @@ import { searchText } from "../text/search.ts";
 import { settingsPlacesText } from "../text/settings-search.ts";
 
 /** A group of results. "goto" is the palette's own commands (open a list, add an item, lock). */
-export type ResultType = "passwords" | "cards" | "codes" | "questions" | "autofill" | "notes" | "groups" | "passkeys" | "signins" | "settings" | "help" | "goto";
+export type ResultType = "passwords" | "cards" | "codes" | "questions" | "autofill" | "pins" | "notes" | "groups" | "passkeys" | "signins" | "settings" | "help" | "goto";
 
 /** The groups in the order they show when nothing else decides it. */
-export const RESULT_TYPES: readonly ResultType[] = ["passwords", "cards", "codes", "questions", "autofill", "notes", "groups", "passkeys", "signins", "settings", "help", "goto"];
+export const RESULT_TYPES: readonly ResultType[] = ["passwords", "cards", "codes", "questions", "autofill", "pins", "notes", "groups", "passkeys", "signins", "settings", "help", "goto"];
 
 const ITEM_TYPES: readonly ResultType[] = ["passwords", "cards", "codes", "questions", "autofill", "notes"];
 
@@ -44,6 +44,7 @@ export function pageScope(route: RouteLike, typeOf: (id: string) => string | und
   switch (route.page) {
     case "list": return of(CATEGORY_TYPES[route.category ?? ""]);
     case "codes": return of("codes");
+    case "pins": return of("pins");
     case "passkeys": return of("passkeys");
     case "item": return of(route.id ? entryResultType(typeOf(route.id) ?? "") : null);
     case "edit": {
@@ -101,6 +102,7 @@ export function scoreFields(fields: readonly Field[], tokens: readonly string[],
 
 /** Where a place's result goes: the page, and what that page shows or scrolls to. */
 export type PlaceTarget =
+  | { kind: "pin"; id: string }
   | { kind: "passkey"; id: string }
   | { kind: "signin"; site: string }
   | { kind: "group"; id: string }
@@ -129,6 +131,15 @@ export function passkeyPlaces(passkeys: readonly PasskeyLike[]): Place[] {
     type: "passkeys", key: `passkey:${passkey.id}`, title: passkey.rpId, subtitle: searchText.passkeyFor(passkey.displayName || passkey.username),
     fields: [field(passkey.rpId, 10), field(passkey.username, 5), field(passkey.displayName, 5), field("passkey", 1)].filter((f) => f.text),
     target: { kind: "passkey", id: passkey.id },
+  }));
+}
+
+/** A PIN's name and the title of its linked item. The PIN itself isn't in the window to be found. */
+export function pinPlaces(pins: readonly { id: string; title: string; linked: string }[]): Place[] {
+  return pins.map(({ id, title, linked }) => ({
+    type: "pins", key: `pin:${id}`, title: title.trim() || searchText.pin, subtitle: linked && linked !== title.trim() ? linked : searchText.pin,
+    fields: [field(title, 10), field(linked, 5), field("pin", 1)].filter((f) => f.text),
+    target: { kind: "pin", id },
   }));
 }
 

@@ -36,6 +36,11 @@ import { groupsText } from "../text/groups";
 import { passwordHealthCommand } from "./PasswordHealth";
 import { itemsForWindow, windowName, type PaletteWindow } from "../lib/paletteWindow";
 import { paletteWindowText } from "../text/palette-window";
+import { linkedItem } from "../lib/pins";
+import { pinPlaces } from "../lib/searchEverything";
+import { pinsText } from "../text/pins";
+import { KeypadIcon, PinMark } from "./pins/PinParts";
+import { usePins } from "./pins/PinsProvider";
 import "./SearchPalette.css";
 import "./p2-screens.css";
 
@@ -48,6 +53,7 @@ type Group = { key: string; title: string; icon: LucideIcon; total?: number; ite
 
 const CATEGORY_OF: Partial<Record<ResultType, Category>> = { passwords: "logins", cards: "cards", codes: "codes", questions: "questions", autofill: "autofill" };
 const OTHER_GROUPS: Partial<Record<ResultType, { title: string; icon: LucideIcon }>> = {
+  pins: { title: searchText.pins, icon: KeypadIcon },
   notes: { title: searchText.notes, icon: FileText },
   groups: { title: groupsText.title, icon: Layers },
   passkeys: { title: searchText.passkeys, icon: Fingerprint },
@@ -58,7 +64,7 @@ const OTHER_GROUPS: Partial<Record<ResultType, { title: string; icon: LucideIcon
 };
 const groupTitle = (type: ResultType) => { const category = CATEGORY_OF[type]; return category ? categories[category].label : OTHER_GROUPS[type]?.title ?? ""; };
 const groupIcon = (type: ResultType): LucideIcon => { const category = CATEGORY_OF[type]; return category ? categories[category].icon : OTHER_GROUPS[type]?.icon ?? Search; };
-const placeIcon = (place: Place): LucideIcon => place.type === "passkeys" ? Fingerprint : place.type === "signins" ? LogIn : place.type === "help" ? CircleHelp : Settings;
+const placeIcon = (place: Place): LucideIcon => place.type === "pins" ? KeypadIcon : place.type === "passkeys" ? Fingerprint : place.type === "signins" ? LogIn : place.type === "help" ? CircleHelp : Settings;
 
 /**
  * Search everything: the vault's items and notes, passkeys, remembered sign-in methods, Settings and
@@ -84,6 +90,7 @@ export function SearchPalette({ open, onClose, hideAfterCopy = false, fromWindow
   const lock = useLock();
   const actionsFor = useEntryActions();
   const toast = useToast();
+  const { pins, open: openPin, add: addPin } = usePins();
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   // The page the palette opened on, whether the search is narrowed to it, and the type chip that's on.
@@ -126,6 +133,8 @@ export function SearchPalette({ open, onClose, hideAfterCopy = false, fromWindow
     { id: "home", title: codeText.home, hint: codeText.dashboard, icon: House, keywords: "home dashboard", run: () => goRoot({ page: "home" }) },
     ...categoryOrder.map((key) => ({ id: key, title: categories[key].label, hint: codeText.openList, icon: categories[key].icon, keywords: `${categories[key].label} ${categories[key].singular}${key === "logins" ? " logins login" : ""}`, run: () => goRoot(key === "codes" ? { page: "codes" } : { page: "list", category: key }) })),
     { id: "notes", title: strings.notes, hint: codeText.openList, icon: FileText, keywords: "notes", run: () => goRoot({ page: "notes" }) },
+    { id: "pins", title: pinsText.title, hint: codeText.openList, icon: KeypadIcon, keywords: "pins pin", run: () => goRoot({ page: "pins" }) },
+    { id: "new-pin", title: pinsText.add, hint: codeText.create, icon: Plus, keywords: "new add create pin", run: () => { onClose(); addPin(); } },
     { id: "signins", title: searchText.signIns, hint: codeText.openList, icon: LogIn, keywords: "sign-ins sign in signin continue with providers", run: () => goRoot({ page: "signins" }) },
     { id: "groups", title: groupsText.title, hint: codeText.openList, icon: Layers, keywords: "groups group together", run: () => goRoot({ page: "groups" }) },
     ...categoryOrder.map((key) => ({ id: `new-${key}`, title: codeText.new2(categories[key].singular), hint: codeText.create, icon: Plus, keywords: `new add create ${categories[key].singular}`, run: () => go({ page: "edit", category: key }) })),
@@ -137,7 +146,7 @@ export function SearchPalette({ open, onClose, hideAfterCopy = false, fromWindow
     { id: "settings", title: strings.settings, hint: codeText.themeSecurityExtension, icon: Settings, keywords: "settings preferences theme dark light hello extension browser", run: () => goRoot({ page: "settings" }) },
     { id: "help", title: codeText.help, hint: codeText.howThisAppWorks, icon: CircleHelp, keywords: "help how faq question guide support", run: () => goRoot({ page: "help" }) },
     { id: "lock", title: strings.lockVault, hint: "Ctrl+L", icon: LockKeyhole, keywords: "lock", run: () => { onClose(); void lock(); } }
-  ], [router, lock]); // eslint-disable-line react-hooks/exhaustive-deps
+  ], [router, lock, addPin]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const docs = useMemo(() => open ? buildIndex(entries, notes, folders) : [], [open, entries, notes, folders]);
   // Logins rank and show as in every list: a star, then the flame, then a passkey.
@@ -147,8 +156,12 @@ export function SearchPalette({ open, onClose, hideAfterCopy = false, fromWindow
   const members = useMemo(() => membersByGroup(open ? groupItems(entries, notes) : []), [open, entries, notes]);
   const places = useMemo(() => open ? [...groupPlaces(groupsByName(folders).map((group) => ({ ...group, summary: countLineOf(members.get(group.id) ?? []) }))), ...passkeyPlaces(passkeys), ...signInPlaces(signIns, providerName), ...settingsPlaces(), ...helpPlaces(helpTopics)] : [], [open, passkeys, signIns, folders, members]);
   const tokens = useMemo(() => tokenize(query), [query]);
+  // Names only, which is all this window has of a PIN.
+  const pinNames = useMemo(() => open ? pinPlaces(pins.map((pin) => ({ id: pin.id, title: pin.title, linked: linkedItem(pin, entries)?.title.trim() ?? "" }))) : [], [open, pins, entries]);
   const scope = scoped && page ? page.types : null;
   const pageName = page ? groupTitle(page.type) : "";
+  /** The same inside a sentence. "PINs" keeps its capitals. */
+  const pageWord = page?.type === "pins" ? pageName : pageName.toLowerCase();
 
   const { shownGroups, chips, total, chipOn } = useMemo(() => {
     const docType = (doc: SearchDoc): ResultType | null => doc.kind === "note" ? "notes" : entryResultType(doc.entry.type);
@@ -168,7 +181,7 @@ export function SearchPalette({ open, onClose, hideAfterCopy = false, fromWindow
         groups.push({ key: "window", title: name ? paletteWindowText.forWindow(name) : paletteWindowText.forThisWindow, icon: AppWindow, items: windowDocs.map((doc) => ({ ...toResult(doc), marks: marksOf(doc) })) });
       }
       if (items.length) groups.push({ key: "recent", title: recent.length ? searchText.recentlyOpened : codeText.favoritesAndRecent, icon: Clock3, items });
-      if (!scope) groups.push({ key: "goto", title: searchText.goTo, icon: ArrowRight, items: commands.slice(0, 7).map((command): Result => ({ kind: "command", key: `cmd:${command.id}`, type: "goto", score: 0, command })) });
+      if (!scope) groups.push({ key: "goto", title: searchText.goTo, icon: ArrowRight, items: commands.slice(0, 8).map((command): Result => ({ kind: "command", key: `cmd:${command.id}`, type: "goto", score: 0, command })) });
       return { shownGroups: groups, chips: [], total: 0, chipOn: "all" as const };
     }
     const hits: Result[] = [];
@@ -177,7 +190,7 @@ export function SearchPalette({ open, onClose, hideAfterCopy = false, fromWindow
       const score = type ? scoreDoc(doc, tokens) : 0;
       if (type && score > 0) hits.push({ kind: "doc", key: `${doc.kind}:${doc.id}`, type, score, updatedAt: doc.updatedAt, marks: marksOf(doc), doc });
     }
-    for (const place of places) {
+    for (const place of [...pinNames, ...places]) {
       const score = scoreFields(place.fields, tokens, place.title);
       if (score > 0) hits.push({ kind: "place", key: place.key, type: place.type, score, place });
     }
@@ -189,7 +202,7 @@ export function SearchPalette({ open, onClose, hideAfterCopy = false, fromWindow
       shownGroups: arranged.groups.map((group): Group => ({ key: group.type, title: groupTitle(group.type), icon: groupIcon(group.type), total: group.total, items: group.type === "goto" ? group.items.slice(0, 5) : group.items })),
       chips: arranged.chips, total: arranged.total, chipOn: arranged.show,
     };
-  }, [docs, places, tokens, commands, page, scope, show, mostUsed, passkeyIds, fromWindow]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [docs, places, pinNames, tokens, commands, page, scope, show, mostUsed, passkeyIds, fromWindow]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const flat = useMemo(() => shownGroups.flatMap((group) => group.items), [shownGroups]);
   // Only the rows on screen get their copy buttons.
@@ -203,10 +216,10 @@ export function SearchPalette({ open, onClose, hideAfterCopy = false, fromWindow
   useEffect(() => {
     if (!open) return;
     const timer = window.setTimeout(() => {
-      setAnnouncement(!tokens.length ? (scope ? searchText.typeToSearchIn(pageName.toLowerCase()) : "") : !total ? searchText.noResultsAnnounced : scope ? searchText.resultsIn(total, pageName.toLowerCase()) : searchText.results(total));
+      setAnnouncement(!tokens.length ? (scope ? searchText.typeToSearchIn(pageWord) : "") : !total ? searchText.noResultsAnnounced : scope ? searchText.resultsIn(total, pageWord) : searchText.results(total));
     }, 450);
     return () => window.clearTimeout(timer);
-  }, [open, tokens.length, total, scope, pageName]);
+  }, [open, tokens.length, total, scope, pageWord]);
 
   const refocus = () => input.current?.focus({ preventScroll: true });
   const widen = () => { setScoped(false); setShow("all"); refocus(); };
@@ -216,6 +229,8 @@ export function SearchPalette({ open, onClose, hideAfterCopy = false, fromWindow
     const target = place.target;
     switch (target.kind) {
       case "passkey": showFromSearch("passkey", target.id); goRoot({ page: "passkeys" }); break;
+      // Its own dialog, which asks as always. Nothing here can show or copy it.
+      case "pin": onClose(); openPin(target.id); break;
       case "signin": showFromSearch("signin", target.site); goRoot({ page: "signins" }); break;
       case "group": go({ page: "group", id: target.id }); break;
       case "help": showFromSearch("help", target.question); goRoot({ page: "help" }); break;
@@ -285,7 +300,7 @@ export function SearchPalette({ open, onClose, hideAfterCopy = false, fromWindow
     }
   };
 
-  const placeholder = scope ? searchText.placeholderIn(pageName.toLowerCase()) : searchText.placeholder;
+  const placeholder = scope ? searchText.placeholderIn(pageWord) : searchText.placeholder;
   let index = -1;
   return (
     <dialog ref={ref} className="palette" aria-label={searchText.everything} onCancel={(event) => { event.preventDefault(); onClose(); }} onMouseDown={(event) => { if (event.target === ref.current) onClose(); }} onKeyDown={onDialogKey}>
@@ -295,7 +310,7 @@ export function SearchPalette({ open, onClose, hideAfterCopy = false, fromWindow
           <input ref={input} type="text" role="combobox" aria-expanded="true" aria-controls="palette-results" aria-activedescendant={flat[active] ? `palette-${active}` : undefined}
             aria-label={placeholder} aria-keyshortcuts="Control+F Control+K" placeholder={placeholder} value={query} onChange={(event) => { setQuery(event.target.value); setShow("all"); }} onKeyDown={onKeyDown} spellCheck={false} autoComplete="off" />
           {scope && (
-            <button type="button" className="palette-scope" aria-label={searchText.widenScope(pageName.toLowerCase())} onClick={widen}>
+            <button type="button" className="palette-scope" aria-label={searchText.widenScope(pageWord)} onClick={widen}>
               <span>{searchText.scopeChip(pageName)}</span>
               <X aria-hidden="true" />
             </button>
@@ -314,10 +329,10 @@ export function SearchPalette({ open, onClose, hideAfterCopy = false, fromWindow
         <div className="palette-results" id="palette-results" role="listbox" ref={list} aria-label={strings.results}>
           {tokens.length > 0 && flat.length === 0 && (
             <p className="palette-empty">
-              {scope ? <>{searchText.noResultsIn(query, pageName.toLowerCase())} <button type="button" className="link-button" onClick={widen}>{searchText.searchEverythingInstead}</button></> : searchText.noResults(query)}
+              {scope ? <>{searchText.noResultsIn(query, pageWord)} <button type="button" className="link-button" onClick={widen}>{searchText.searchEverythingInstead}</button></> : searchText.noResults(query)}
             </p>
           )}
-          {!tokens.length && scope && flat.length === 0 && <p className="palette-empty">{searchText.typeToSearchIn(pageName.toLowerCase())}</p>}
+          {!tokens.length && scope && flat.length === 0 && <p className="palette-empty">{searchText.typeToSearchIn(pageWord)}</p>}
           {shownGroups.map((group) => {
             const GroupIcon = group.icon;
             return (
@@ -332,12 +347,15 @@ export function SearchPalette({ open, onClose, hideAfterCopy = false, fromWindow
                   const selected = current === active;
                   const rowProps = { id: `palette-${current}`, "data-index": current, role: "option", "aria-selected": selected, className: cx("palette-item", selected && "is-active"), onMouseMove: () => setActive(current), onClick: () => choose(result) };
                   if (result.kind === "command" || result.kind === "place") {
+                    const pinId = result.kind === "place" && result.place.target.kind === "pin" ? result.place.target.id : "";
+                    const pin = pinId ? pins.find((item) => item.id === pinId) : undefined;
                     const Icon = result.kind === "command" ? result.command.icon : placeIcon(result.place);
                     const title = result.kind === "command" ? result.command.title : result.place.title;
                     const hint = result.kind === "command" ? result.command.hint : result.place.subtitle;
                     return (
                       <div key={result.key} {...rowProps}>
-                        {result.kind === "place" && result.place.target.kind === "group" ? <GroupMark items={members.get(result.place.target.id) ?? []} entries={entries} size="sm" />
+                        {pin ? <span className="palette-pin"><PinMark pin={pin} linked={linkedItem(pin, entries)} entries={entries} size="sm" /></span>
+                          : result.kind === "place" && result.place.target.kind === "group" ? <GroupMark items={members.get(result.place.target.id) ?? []} entries={entries} size="sm" />
                           : <span className="palette-icon"><Icon aria-hidden="true" /></span>}
                         <span className="palette-text"><span className="palette-title"><Highlighted segments={highlight(title, tokens)} /></span><span className="palette-subtitle">{result.kind === "place" ? <Highlighted segments={highlight(hint, tokens)} /> : hint}</span></span>
                         {selected && <CornerDownLeft className="palette-enter" aria-hidden="true" />}

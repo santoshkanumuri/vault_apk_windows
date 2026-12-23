@@ -223,6 +223,13 @@ export const helpTopics: HelpTopic[] = [
   },
   {
     section: "Your items",
+    question: "Where do I keep the PIN of a card, an app or a door?",
+    answer:
+      "Open PINs and choose Add PIN. Give it a name, and link it to a card or login if it belongs to one: it then shows on that item's page too. A PIN stays hidden until you show or copy it, and each time Nuvori asks for Windows Hello or your master password, even while the vault is unlocked. It hides again after 15 seconds and leaves the clipboard within 30. PINs sync to your own devices and are in encrypted backups. They never fill, never go to the browser extension, and aren't in CSV exports.",
+    go: { label: "Open PINs", route: { page: "pins" } },
+  },
+  {
+    section: "Your items",
     question: "How do I back up my vault and restore it?",
     answer:
       "Open Settings, choose Backup & restore, then Export encrypted backup. The .pvault file opens with your master password at the time, on this PC or in Nuvori for Android. To bring one back, choose Restore from backup. It shows what the backup holds and offers to save this vault first, then replaces everything in this vault once you confirm with your master password. A paired PC leaves its sync group first, so the old items can't sync back.",

@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { MenuPopup, type MenuClose, type MenuItem } from "../../components/Menu";
 import { menuPosition } from "../../lib/twoPane";
+import "./panes.css";
 
 export type MenuPoint = { x: number; y: number; flipY?: number };
 

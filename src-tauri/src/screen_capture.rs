@@ -129,16 +129,32 @@ impl ScreenCapture {
 /// hidden from capture then, even when the user allowed screenshots. Not saved.
 static KIT_ON_SCREEN: AtomicBool = AtomicBool::new(false);
 
+/// Set while a PIN's dialog or editor is open (`pins.rs`). A flag of its own: closing a PIN never shows a
+/// Recovery Kit to a capture, nor the other way round.
+static PIN_ON_SCREEN: AtomicBool = AtomicBool::new(false);
+
+/// Something on screen hides the windows from capture, whatever the setting says.
+fn forced() -> bool {
+    KIT_ON_SCREEN.load(Ordering::SeqCst) || PIN_ON_SCREEN.load(Ordering::SeqCst)
+}
+
 /// Whether a window opened now should be hidden from capture. Protected until the setting is
 /// loaded, so a window opened early in start-up is never shown unprotected.
 pub fn protect(app: &AppHandle) -> bool {
-    KIT_ON_SCREEN.load(Ordering::SeqCst) || app.try_state::<ScreenCapture>().is_none_or(|capture| capture.protects())
+    forced() || app.try_state::<ScreenCapture>().is_none_or(|capture| capture.protects())
 }
 
 /// Hides every window from capture while a Recovery Kit is on screen, whatever the setting says;
 /// `false` puts the user's choice back. Changes no saved setting.
 pub fn force_for_recovery_kit(app: &AppHandle, on: bool) {
     if KIT_ON_SCREEN.swap(on, Ordering::SeqCst) != on {
+        apply_to_all(app);
+    }
+}
+
+/// The same while a PIN may be on screen.
+pub fn force_for_pin(app: &AppHandle, on: bool) {
+    if PIN_ON_SCREEN.swap(on, Ordering::SeqCst) != on {
         apply_to_all(app);
     }
 }
@@ -250,6 +266,17 @@ mod tests {
         assert_eq!(capture.set_allowed(false), Ok(HIDDEN), "turning it off in Settings ends it");
         assert!(capture.protects());
         let _ = std::fs::remove_dir_all(&directory);
+    }
+
+    #[test]
+    fn a_pin_and_a_recovery_kit_each_keep_the_windows_hidden() {
+        for (kit, pin) in [(false, false), (true, false), (false, true), (true, true)] {
+            KIT_ON_SCREEN.store(kit, Ordering::SeqCst);
+            PIN_ON_SCREEN.store(pin, Ordering::SeqCst);
+            assert_eq!(forced(), kit || pin);
+        }
+        KIT_ON_SCREEN.store(false, Ordering::SeqCst);
+        PIN_ON_SCREEN.store(false, Ordering::SeqCst);
     }
 
     #[test]

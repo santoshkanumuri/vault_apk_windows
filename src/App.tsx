@@ -13,6 +13,7 @@ import { useVault, VaultProvider } from "./app/vault";
 import { readLastScreen } from "./lib/lastScreen";
 import { SplashScreen, UnlockPage } from "./pages/Unlock";
 import { CardCodeCheckProvider } from "./pages/items/CardSecurityCode";
+import { PinsProvider } from "./pages/pins/PinsProvider";
 
 function Gate() {
   const { ready, unlocked } = useVault();
@@ -28,7 +29,7 @@ function Gate() {
   const homeReady = useUpdateReminderAtUnlock(unlocked);
   if (!ready) return <SplashScreen />;
   if (!unlocked) return <UnlockPage />;
-  return homeReady ? <><Shell /><UpdateNotice /></> : null;
+  return homeReady ? <PinsProvider><Shell /><UpdateNotice /></PinsProvider> : null;
 }
 
 export default function App() {

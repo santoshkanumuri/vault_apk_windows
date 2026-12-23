@@ -8,14 +8,19 @@ import { plural } from "../lib/format";
 import { isGroup } from "../lib/groups";
 import { groupsText } from "../text/groups";
 import { codeText, strings } from "../strings";
+import { pinsText } from "../text/pins";
+import { KeypadIcon } from "./pins/PinParts";
+import { usePins } from "./pins/PinsProvider";
 
 export function MorePage() {
   const router = useRouter();
   const { snapshot, groups } = useVault();
   const lock = useLock();
+  const { pins } = usePins();
   return (
     <div className="page page-narrow">
       <SettingsGroup title={strings.yourVault}>
+        <SettingsRow icon={KeypadIcon} title={pinsText.title} description={plural(pins.length, "saved PIN")} onClick={() => void router.navigate({ page: "pins" })} />
         <SettingsRow icon={FileText} title={strings.notes} description={plural(snapshot.counts.notes, "private note")} onClick={() => void router.navigate({ page: "notes" })} />
         <SettingsRow icon={CircleHelp} title={strings.securityQuestions} description={plural(snapshot.counts.questions, "saved question")} onClick={() => void router.navigate({ page: "list", category: "questions" })} />
         <SettingsRow icon={UserRound} title={strings.autofillDetails} description={plural(snapshot.counts.autofill, "saved profile")} onClick={() => void router.navigate({ page: "list", category: "autofill" })} />

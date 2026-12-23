@@ -29,6 +29,9 @@ export const searchText = {
   notes: "Notes",
   passkeys: "Passkeys",
   signIns: "Sign-ins",
+  pins: "PINs",
+  /** Under a PIN that isn't linked, or that is named like its linked item. */
+  pin: "PIN",
   settings: "Settings",
   help: "Help",
   goTo: "Go to",

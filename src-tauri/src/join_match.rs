@@ -8,6 +8,9 @@
 //!   goes to Recently deleted for review (`local_recovery::keep_join_copy`).
 //! - [`Match::New`]: added to the group as a new item, as before.
 //!
+//! PINs come after the items they link to: each PC item that matched one of the group's gives its PINs that
+//! item's ID first ([`link_pin`]), so the same PIN of the same card is found by its name and link.
+//!
 //! The account rules follow Android's import matching: `sameImportedAccount` and
 //! `sameImportedLogin` in `security/BrowserPasswords.kt`, and `authenticatorImportStatuses` in
 //! `security/AuthenticatorImport.kt`. Nothing here changes what goes over the wire.
@@ -149,6 +152,19 @@ fn secret(value: &str) -> String {
         .to_owned()
 }
 
+/// True for a PIN (`pins.rs`), which joins after the cards and logins it can link to.
+pub fn is_pin(item: &Value) -> bool {
+    text(item, "type") == crate::item_types::PIN
+}
+
+/// Points a PIN's link at the item its card or login became in the group. `moved` maps this PC's IDs to those
+/// after the join; a link to an item that isn't in it (deleted, or another kind) stays as it is.
+pub fn link_pin(pin: &mut Value, moved: &HashMap<String, String>) {
+    if let Some(id) = moved.get(text(pin, "tertiaryValue")).cloned() {
+        pin["tertiaryValue"] = id.into();
+    }
+}
+
 /// The keys that make two items "the same account" (or the same note, card or code).
 fn keys(item: &Value) -> Vec<String> {
     let kind = text(item, "type");
@@ -184,6 +200,8 @@ fn keys(item: &Value) -> Vec<String> {
         "QUESTION" => keys.push(format!("Q\u{1f}{title}\u{1f}{}", primary.to_lowercase())),
         "AUTOFILL" if !title.is_empty() => keys.push(format!("F\u{1f}{title}")),
         "NOTE" if !title.is_empty() => keys.push(format!("N\u{1f}{title}")),
+        // The name and the linked item's ID, which `link_pin` moved to the group's item.
+        crate::item_types::PIN if !title.is_empty() => keys.push(format!("I\u{1f}{title}\u{1f}{}", text(item, "tertiaryValue"))),
         _ => {}
     }
     keys
@@ -239,6 +257,14 @@ fn covers(group: &Value, local: &Value) -> bool {
             }
         }
         "NOTE" => {}
+        // The name and the link are the key: the same PIN there is the same item. It compares exactly, also
+        // one that is blank here.
+        crate::item_types::PIN => {
+            trimmed.retain(|field| *field != "title");
+            if text(local, "secondaryValue") != text(group, "secondaryValue") {
+                return false;
+            }
+        }
         _ => return false,
     }
     trimmed.iter().all(|field| {
@@ -349,6 +375,40 @@ mod tests {
         assert_eq!(group.find(&json!({"id": "w", "type": "AUTOFILL", "title": "Home", "primaryValue": "{\"name\":\"A Doe\",\"city\":\"Bergen\"}"})), Match::Differs("f1".into()));
         // A note never matches a login, even with the same title.
         assert_eq!(group.find(&json!({"id": "w", "type": "NOTE", "title": "GitHub", "notes": ""})), Match::New);
+    }
+
+    fn pin(id: &str, title: &str, linked: &str, value: &str) -> Value {
+        json!({"id": id, "type": "PIN", "title": title, "primaryValue": "", "secondaryValue": value,
+            "tertiaryValue": linked, "notes": "", "tags": ""})
+    }
+
+    #[test]
+    fn a_pin_matches_by_name_and_link_and_differs_by_its_value() {
+        let phone = [pin("p1", "Travel card PIN", "card-1", "4821"), pin("p2", "Front door", "", "1234")];
+        let group = GroupItems::new(&phone);
+        assert_eq!(group.find(&pin("w", "Travel card PIN", "card-1", "4821")), Match::Same("p1".into()));
+        assert_eq!(group.find(&pin("w", "Travel card PIN", "card-1", "9999")), Match::Differs("p1".into()));
+        assert_eq!(group.find(&pin("w", "Travel card PIN", "card-1", "")), Match::Differs("p1".into()), "blank isn't the same");
+        assert_eq!(group.find(&pin("w", "Travel card PIN", "card-2", "4821")), Match::New, "another card's PIN");
+        assert_eq!(group.find(&pin("w", "travel card pin ", "card-1", "4821")), Match::Same("p1".into()), "names compare folded");
+        assert_eq!(group.find(&pin("w", "front door", "", "4321")), Match::Differs("p2".into()));
+        assert_eq!(group.find(&pin("w", "Back door", "", "1234")), Match::New);
+        // Not a note or a login with the same name.
+        assert_eq!(group.find(&json!({"id": "w", "type": "NOTE", "title": "Front door", "notes": ""})), Match::New);
+    }
+
+    #[test]
+    fn a_pins_link_follows_its_card_into_the_group() {
+        let moved: HashMap<String, String> = [("pc-card".to_owned(), "phone-card".to_owned())].into();
+        let mut linked = pin("w", "Travel card PIN", "pc-card", "4821");
+        assert!(is_pin(&linked) && !is_pin(&login("l", "", "", "")));
+        link_pin(&mut linked, &moved);
+        assert_eq!(linked["tertiaryValue"], "phone-card");
+        for kept in ["", "gone-card"] {
+            let mut other = pin("w", "Front door", kept, "1234");
+            link_pin(&mut other, &moved);
+            assert_eq!(other["tertiaryValue"], kept);
+        }
     }
 
     #[test]

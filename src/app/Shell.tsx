@@ -13,6 +13,10 @@ import { ItemDetailPage } from "../pages/items/ItemDetail";
 import { ItemEditorPage } from "../pages/items/ItemEditor";
 import { CardEditorPage } from "../pages/cards/CardEditorPage";
 import { CodesPage } from "../pages/codes/CodesPage";
+import { PinsPage } from "../pages/pins/PinsPage";
+import { KeypadIcon } from "../pages/pins/PinParts";
+import { usePins } from "../pages/pins/PinsProvider";
+import { pinsText } from "../text/pins";
 import { PasskeysPage } from "../pages/passkeys/PasskeysPage";
 import { SignInsPage } from "../pages/signins/SignInsPage";
 import { NoteDetailPage, NoteEditorPage, NotesListPage } from "../pages/notes/Notes";
@@ -62,6 +66,7 @@ const primaryNav: NavItem[] = [
   { id: "cards", label: codeText.cards, icon: CreditCard, route: { page: "list", category: "cards" } },
   { id: "logins", label: codeText.passwords, icon: KeyRound, route: { page: "list", category: "logins" } },
   { id: "codes", label: strings.codes, icon: Clock3, route: { page: "codes" } },
+  { id: "pins", label: pinsText.title, icon: KeypadIcon, route: { page: "pins" } },
   { id: "notes", label: strings.notes, icon: FileText, route: { page: "notes" } },
   { id: "questions", label: codeText.questions, icon: CircleHelp, route: { page: "list", category: "questions" } },
   { id: "autofill", label: codeText.autofill, icon: UserRound, route: { page: "list", category: "autofill" } },
@@ -105,6 +110,7 @@ export function Shell() {
   const { resolved, toggle } = useTheme();
   const toast = useToast();
   const lock = useLock();
+  const { add: addPin } = usePins();
   const { autoLockMinutes } = usePreferences();
   const [searchOpen, setSearchOpen] = useState(false);
   // The quick search shortcut opened the palette from another app: a copy hides the window again.
@@ -200,6 +206,7 @@ export function Shell() {
         event.preventDefault();
         // On the groups' pages, their own handler makes a group (pages/groups/GroupDialog.tsx).
         if (section === "notes") void router.navigate({ page: "note-edit" });
+        else if (section === "pins") addPin();
         else if (section in categories) void router.navigate({ page: "edit", category: section as Category });
         else void router.navigate({ page: "edit", category: "logins" });
         return;
@@ -219,7 +226,7 @@ export function Shell() {
     window.addEventListener("keydown", onKey);
     window.addEventListener("mouseup", onMouse);
     return () => { window.removeEventListener("keydown", onKey); window.removeEventListener("mouseup", onMouse); };
-  }, [route, section, back, lock, router, openSearch]);
+  }, [route, section, back, lock, router, openSearch, addPin]);
 
   // Remember the open page, so unlock and reopening from the tray come back to it. This page is
   // only mounted while the vault is unlocked, so a lock never saves Home over it.
@@ -336,6 +343,7 @@ function PageFor({ route }: { route: Route }): ReactNode {
     case "home": return <HomePage />;
     case "list": return route.category === "cards" ? <CardsPage card={route.card} /> : <ItemsListPage category={route.category} />;
     case "codes": return <CodesPage />;
+    case "pins": return <PinsPage />;
     case "passkeys": return <PasskeysPage />;
     case "signins": return <SignInsPage />;
     case "item": return <ItemDetailPage id={route.id} />;
@@ -366,6 +374,7 @@ function useRouteTitle(route: Route): string {
     case "home": return "Home";
     case "list": return categories[route.category].label;
     case "codes": return "Codes";
+    case "pins": return pinsText.title;
     case "passkeys": return strings.passkeys;
     case "signins": return "Sign-ins";
     case "item": {

@@ -63,6 +63,7 @@ pub mod membership;
 pub mod membership_exit;
 pub mod migration_inventory;
 pub mod pairing;
+mod pins;
 mod passkey_plugin;
 pub mod passkey_requests;
 pub mod passkey_trash;
@@ -2854,6 +2855,8 @@ fn lock_from_tray(app: &AppHandle) {
 fn vault_changed(app: &AppHandle, unlocked: bool) {
     // CARD-1: an unlock counts as a check for card security codes; a lock forgets it.
     card_code::vault_changed(unlocked);
+    // A PIN asks every time: an unlock counts for nothing there, and a lock hides the one on screen.
+    pins::vault_changed(app);
     if unlocked {
         // This install has now opened the vault: no "Welcome back" on the next start.
         install_marker::record_current();
@@ -3324,6 +3327,10 @@ fn delete_entry(id: String, state: State<'_, ManagedState>) -> Result<(), String
     let mut app = state.lock().map_err(|_| "Vault state is unavailable")?;
     let vault = app.unlocked.as_mut().ok_or("Unlock the vault first".to_owned())?;
     let entry_type = vault.entry_type(&id).map_err(public_vault_error)?.unwrap_or_default();
+    // A PIN has its own command (pins.rs).
+    if entry_type == item_types::PIN {
+        return Err(public_vault_error(VaultError::EntryNotFound));
+    }
     vault.delete_entry(&id).map_err(public_vault_error)?;
     activity::log(Level::Info, Category::Items, activity::item_deleted_message(&entry_type));
     Ok(())
@@ -4421,6 +4428,7 @@ fn take_quick_search_window(search: State<'_, quick_search::QuickSearch>) -> Opt
 /// Hides the main window to the tray (the shortcut pressed again while the palette is open).
 #[tauri::command]
 fn hide_main_window(app: AppHandle) {
+    pins::window_hidden(&app);
     if let Some(window) = app.get_webview_window(desktop::MAIN_WINDOW) {
         let _ = window.hide();
     }
@@ -4790,6 +4798,13 @@ pub fn run() {
             card_code::check_for_card_code,
             card_code::reveal_card_security_code,
             card_code::copy_card_security_code,
+            pins::list_pins,
+            pins::save_pin,
+            pins::delete_pin,
+            pins::reveal_pin,
+            pins::copy_pin,
+            pins::hide_pin,
+            pins::protect_pin_screen,
             drive_backup::drive_backup_status,
             drive_backup::set_drive_backup,
             drive_backup::set_drive_backup_interval,
@@ -4808,6 +4823,16 @@ pub fn run() {
             && label == desktop::MAIN_WINDOW
         {
             app.state::<Arc<SyncController>>().request_open_pass();
+        }
+        // Minimized (a size of nothing) or closed: a PIN on screen goes with it (pins.rs).
+        if let tauri::RunEvent::WindowEvent { label, event: window, .. } = &event
+            && label == desktop::MAIN_WINDOW
+        {
+            match window {
+                tauri::WindowEvent::Destroyed => pins::window_closed(app),
+                tauri::WindowEvent::Resized(size) if size.width == 0 && size.height == 0 => pins::window_hidden(app),
+                _ => {}
+            }
         }
         // Closing the last window keeps Nuvori in the tray, so browser filling keeps working.
         // "Quit Nuvori" in the tray exits with a code and is not stopped here.

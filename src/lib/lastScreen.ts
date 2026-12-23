@@ -50,6 +50,8 @@ export function restorableRoute(value: unknown): Route | null {
     case "note-edit": return isId(route.id) ? { page: "note", id: route.id } : null;
     case "group": return isId(route.id) ? { page: "group", id: route.id } : null;
     case "settings": return settingsRoute(route.section);
+    // The page of PINs. No PIN and no dialog of one is ever remembered.
+    case "pins": return { page: "pins" };
     default: return null;
   }
 }

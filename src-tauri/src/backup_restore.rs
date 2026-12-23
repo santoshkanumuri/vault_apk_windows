@@ -937,6 +937,45 @@ mod tests {
         assert_eq!(folder, "PASSWORD");
     }
 
+    /// One item of every type this build reads, through a backup, a restore and what a join then reads from
+    /// this PC. A type missing from one of their checks fails here, not on someone's backup.
+    #[test]
+    fn every_known_type_survives_a_backup_a_restore_and_a_join() {
+        let known: Vec<&str> = crate::item_types::BASE.into_iter().chain(crate::item_types::FEATURES.into_iter().map(|(kind, _)| kind)).collect();
+        assert!(known.contains(&"PIN") && known.contains(&"PASS"));
+        let saved: Vec<Value> = known.iter().map(|kind| {
+            let id = format!("item-{kind}");
+            let mut saved = if *kind == "AUTHENTICATOR" { code(&id) } else { item(&id, kind, "Example") };
+            if *kind == "PIN" {
+                saved["primaryValue"] = "".into();
+                saved["secondaryValue"] = "4821*77#".into();
+                saved["tertiaryValue"] = "item-CARD".into();
+            }
+            saved
+        }).collect();
+        let mut json = vault_json();
+        json["entries"] = saved.clone().into();
+        json["groups"] = json!([]);
+        json["links"] = json!([]);
+        json["photos"] = json!([]);
+        let plan = read(Cursor::new(windows_file(&json, &[])), PASSWORD).unwrap();
+        assert_eq!((plan.summary().items, plan.summary().kept_aside), (known.len(), 0));
+        let db = database();
+        plan.insert(&db).unwrap();
+        let joined = crate::migration_inventory::read(&db).unwrap();
+        assert_eq!(joined.notes.len(), 1);
+        for (kind, saved) in known.iter().zip(&saved) {
+            if *kind == "NOTE" {
+                continue;
+            }
+            let restored = joined.entries.iter().find(|entry| entry["type"] == *kind).unwrap_or_else(|| panic!("{kind} is missing"));
+            for field in ["id", "title", "primaryValue", "secondaryValue", "tertiaryValue"] {
+                assert_eq!(restored[field], saved[field], "{kind} {field}");
+            }
+        }
+        assert_eq!(joined.entries.len(), known.len() - 1);
+    }
+
     #[test]
     fn reads_a_deflated_archive_with_sizes_after_the_data_as_android_writes() {
         let json = serde_json::to_vec(&vault_json()).unwrap();
