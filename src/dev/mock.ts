@@ -4,7 +4,7 @@
 import type { ActivityEvent, Appearance, AppSnapshot, BrowserStatus, BuildStatus, CloudStatus, EntryPhoto, LocalNote, MembershipStatus, PairingStatus, PasskeyRequest, PasskeySummary, QuickSearchStatus, SyncConflict, SyncStatus, VaultEntry, VaultGroup, VaultSyncSchedule } from "../lib/api";
 import { MOCK_APPEARANCE_EVENT } from "../lib/api";
 import { appSiteGuess } from "../lib/appLogins";
-import { coverLocked, isLockCommand, mockLock, mockLockHere, refuseLocked, seedLocks } from "./mockLock";
+import { coverLocked, isLockCommand, mockLock, mockLockHere, refuseLocked, seedLocks, mockBeforePairing } from "./mockLock";
 import { mockMovePins, mockPinFlags, mockPins, mockRestorePin, seedPins } from "./mockPins";
 
 const now = Date.now();
@@ -265,11 +265,13 @@ export async function mockInvoke(command: string, args: Record<string, unknown> 
   await delay(command.startsWith("list") || command.endsWith("status") || command === "app_snapshot" || command === "read_locked_item" || command === "lock_code_view" ? 30 : 250);
   if (isLockCommand(command)) {
     requireUnlocked();
-    return mockLock(command, args, state, { changed: () => { state.revision++; }, lockVault: () => { state.vault = "locked"; }, log: (message) => log("info", "security", message) });
+    return mockLock(command, args, state, lockHooks);
   }
   refuseLocked(command, args, state);
   return coverLocked(command, await run(command, args));
 }
+
+const lockHooks = { changed: () => { state.revision++; }, lockVault: () => { state.vault = "locked"; }, log: (message: string) => log("info", "security", message) };
 
 async function run(command: string, args: Record<string, unknown>): Promise<unknown> {
   switch (command) {
@@ -668,12 +670,15 @@ async function run(command: string, args: Record<string, unknown>): Promise<unkn
       return { sent: 1, received: 0, waitingToApply: 0, conflicts: 0 };
     }
     case "pairing_status": return { ...state.pairing };
-    case "start_pairing": case "start_reverse_pairing":
+    case "start_pairing": case "start_reverse_pairing": {
+      const refused = mockBeforePairing(args.currentPassword, state, lockHooks);
+      if (refused) return refused;
       state.pairing = command === "start_reverse_pairing"
         ? { stage: "offering", confirmation: "", message: "Scan this QR on the managing Android phone within two minutes.", invitation: "nuvori-pair://v3/mock-invitation" }
         : { stage: "connecting", confirmation: "", message: "Connecting to the phone on this Wi-Fi network", invitation: "" };
       setTimeout(() => { state.pairing = { stage: "confirm", confirmation: "482 913", message: "Compare this code with the one on your phone. Confirm on both devices.", invitation: "" }; }, 2500);
-      return null;
+      return { status: "done", count: 0 };
+    }
     case "approve_pairing":
       state.pairing = { stage: "transferring", confirmation: "", message: "Receiving the encrypted vault copy", invitation: "" };
       // Like a join that kept this PC's items (join_match.rs): one item differs from the phone's.

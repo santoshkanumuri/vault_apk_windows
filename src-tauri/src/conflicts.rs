@@ -28,6 +28,8 @@ pub struct SyncConflict {
     /// entry | note | folder | passkey | photo
     pub entity_type: &'static str,
     pub entity_id: String,
+    /// The item the choice changes, which has to be open when it is locked: the entry itself, or the one with the photo.
+    pub item_id: Option<String>,
     /// Shown in the app only. Never log it.
     pub title: String,
     /// Unix milliseconds of the change Windows currently shows.
@@ -326,6 +328,15 @@ fn photo_note(db: &Connection, entity_type: &str, entity_id: &str, deleted: bool
     Ok(crate::photo_hold::review_note(usize::try_from(count).unwrap_or_default()))
 }
 
+/// The item that change `id` of `entity_type` belongs to, or `None` for a folder, a passkey or a photo that isn't here.
+pub(crate) fn item_of(db: &Connection, entity_type: &str, id: &str) -> rusqlite::Result<Option<String>> {
+    match entity_type {
+        "entry" | "photo_cover" => Ok(Some(id.to_owned())),
+        "photo" => db.query_row("SELECT entry_id FROM local_entry_photos WHERE id = ?1", [id], |row| row.get(0)).optional(),
+        _ => Ok(None),
+    }
+}
+
 pub fn list(db: &Connection, content_key: &[u8]) -> Result<Vec<SyncConflict>, ConflictError> {
     let mut result = Vec::new();
     for conflict in open_conflicts(db, None)? {
@@ -353,6 +364,7 @@ pub fn list(db: &Connection, content_key: &[u8]) -> Result<Vec<SyncConflict>, Co
             id: conflict.id.clone(),
             entity_type,
             entity_id: conflict.entity_id.clone(),
+            item_id: item_of(db, &conflict.entity_type, &conflict.entity_id)?,
             title: shown.map_or_else(|| "Deleted item".to_owned(), |value| title_of(&conflict.entity_type, value, locked)),
             local_updated_at: millis(&sides.local.occurred_at_utc),
             remote_updated_at: millis(&sides.remote.occurred_at_utc),

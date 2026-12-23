@@ -35,7 +35,9 @@ export function SetCodeDialog({ view, onClose, onDone }: { view: LockView; onClo
   const token = useRef(0);
 
   const go = useCallback((next: Step, message = "") => { setBusy(false); setBad(message); setStep(next); setRound((value) => value + 1); if (next !== "second") { first.current = ""; setEasy(false); } }, []);
-  useEffect(() => () => { token.current++; first.current = ""; }, []);
+  const forget = () => { lockApi.forgetChange().catch(() => {}); };
+  // Left without a new code: nobody after this one may set it without the master password.
+  useEffect(() => () => { token.current++; first.current = ""; forget(); }, []);
   // The master password allows no change any more: from the start.
   useEffect(() => onLockedItemsClosed(() => { token.current++; go("password"); }), [go]);
 
@@ -45,7 +47,7 @@ export function SetCodeDialog({ view, onClose, onDone }: { view: LockView; onClo
     setBad("");
     try {
       const answer = await lockApi.confirmChange(password);
-      if (mine !== token.current) return;
+      if (mine !== token.current) { forget(); return; }
       if (answer.status === "done") go("length");
       else if (answer.status === "vaultLocked") { onClose(); void refresh(); }
       else { setBusy(false); setBad(answer.status === "wrongPassword" ? text.wrongPassword(answer.left) : ""); }

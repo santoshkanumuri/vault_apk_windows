@@ -4,6 +4,7 @@ import type { SignInsState } from "./signIns";
 import type { HelloUnlock } from "./helloWindow";
 import type { BackupReview } from "./backupFile";
 import type { ItemDeviceFacts } from "./itemDevices";
+import type { LockAnswer } from "./lockApi";
 
 export type { SignIn, SignInsState } from "./signIns";
 
@@ -290,6 +291,8 @@ export type SyncConflict = {
   id: string;
   entityType: "entry" | "note" | "folder" | "passkey" | "photo";
   entityId: string;
+  /** The item the choice changes: a locked one asks for its code first. */
+  itemId?: string | null;
   title: string;
   localUpdatedAt: number;
   remoteUpdatedAt: number;
@@ -642,8 +645,9 @@ export const api = {
   setKeepSyncingLocked: (enabled: boolean) => call<void>("set_keep_syncing_locked", { enabled }),
 
   pairingStatus: () => call<PairingStatus>("pairing_status"),
-  startPairing: (setupLink: string, masterPassword: string) => call<void>("start_pairing", { setupLink, masterPassword }),
-  startReversePairing: (masterPassword: string) => call<void>("start_reverse_pairing", { masterPassword }),
+  /** `currentPassword`: this PC's own master password, asked for while anything here is locked (`LockView.guardsItems`). */
+  startPairing: (setupLink: string, masterPassword: string, currentPassword: string | null) => call<LockAnswer>("start_pairing", { setupLink, masterPassword, currentPassword }),
+  startReversePairing: (masterPassword: string, currentPassword: string | null) => call<LockAnswer>("start_reverse_pairing", { masterPassword, currentPassword }),
   approvePairing: () => call<void>("approve_pairing"),
   cancelPairing: () => call<void>("cancel_pairing"),
 

@@ -30,6 +30,8 @@ export type LockView = {
   lockedItems: number;
   /** Only the master password opens items now: five wrong codes, or no code is known here. */
   passwordOnly: boolean;
+  /** A code is on or something is locked: pairing asks for this PC's own master password first. */
+  guardsItems: boolean;
 };
 
 // ---------- The keypad ----------
@@ -110,16 +112,21 @@ export function selection(items: readonly LockItem[], ticked: ReadonlySet<string
   return { lock: chosen.filter((item) => !item.locked).map((item) => item.id), remove: chosen.filter((item) => item.locked).map((item) => item.id) };
 }
 
-const folded = (text: string) => text.trim().split(/\s+/).join(" ").replace(/[.…? ]+$/, "").toLowerCase();
+/** Without what adds no name: a list or quote mark in front, and one of those, dots or a question mark at the end. */
+const folded = (text: string) => text.trim().split(/\s+/).join(" ").toLowerCase().replace(/^["'“”„‘’«»#*•>-]+ */, "").replace(/["'“”„‘’«»#*•>.…? -]+$/, "");
 
 /**
- * True for a question without a name of its own: its title is its question (`itemForm.ts` nameToSave, which keeps 120 characters).
- * Locked, lists call it "Security question", so locking offers a name first. The same rule as `lock_code.rs` own_name.
+ * True for a question without a name of its own: its title is its question (`itemForm.ts` nameToSave, which keeps 120 characters),
+ * or a copy's, which adds " copy". Locked, lists call it "Security question", so locking offers a name first. The same rule as
+ * `lock_code.rs` own_name.
  */
 export function needsName(entry: EntryLike): boolean {
   if (entry.type !== "QUESTION" || entry.covered) return false;
-  const [title, question] = [folded(entry.title), folded(entry.primaryValue ?? "")];
-  return title === "" || title === question || (title.length + 8 >= 120 && question.startsWith(title));
+  let name = entry.title.trim();
+  while (/ copy$/i.test(name)) name = name.slice(0, -5).trimEnd();
+  const cut = /(…|\.\.\.)$/.test(name);
+  const [title, question] = [folded(name), folded(entry.primaryValue ?? "")];
+  return title === "" || title === question || ((cut || title.length >= 60) && question.startsWith(title));
 }
 
 // ---------- Answers ----------

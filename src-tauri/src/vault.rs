@@ -2044,11 +2044,8 @@ impl UnlockedVault {
                 |row| Ok((row.get(0)?, row.get(1)?)))
             .optional()?;
         Ok(match conflict {
-            Some((kind, id)) if matches!(kind.as_str(), "entry" | "photo_cover") => Some(id),
-            Some((kind, id)) if kind == "photo" => {
-                self.connection.query_row("SELECT entry_id FROM local_entry_photos WHERE id = ?1", [&id], |row| row.get(0)).optional()?
-            }
-            _ => None,
+            Some((kind, id)) => crate::conflicts::item_of(&self.connection, &kind, &id)?,
+            None => None,
         })
     }
 

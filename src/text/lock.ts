@@ -60,6 +60,11 @@ export const lockText = {
   couldntSave: "Couldn't save the lock code. Try again.",
   confirmAgain: "That took a while. Enter your master password again.",
 
+  // Pairing while something is locked
+  pairPassword: "This PC's master password",
+  pairPasswordHint: "Pairing changes what opens your locked items, so it asks for this one too.",
+  pairPasswordEmpty: "Enter the master password you use on this PC now.",
+
   // An item's page
   closedText: { NOTE: "This note is locked. Enter your lock code to see it.", QUESTION: "This question is locked. Enter your lock code to see it.", PIN: "This PIN is locked." },
   closedPassword: "It's locked. Your master password opens it.",

@@ -53,8 +53,8 @@ export function ConflictsPage() {
         next = await api.resolveConflict(conflict.id, keep);
       } catch (failure) {
         // A choice changes what the item holds, so a locked one asks for its code first.
-        if (!isItemLocked(failure) || conflict.entityType === "photo") throw failure;
-        next = await withOpen({ id: conflict.entityId, title: conflict.title }, true, () => api.resolveConflict(conflict.id, keep));
+        if (!isItemLocked(failure) || !conflict.itemId) throw failure;
+        next = await withOpen({ id: conflict.itemId, title: conflict.title }, true, () => api.resolveConflict(conflict.id, keep));
         if (!next) return;
       }
       setSnapshot(next);

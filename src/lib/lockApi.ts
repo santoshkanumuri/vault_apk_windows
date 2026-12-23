@@ -33,8 +33,10 @@ export const lockApi = {
   lock: (ids: string[]) => call<number>("lock_items", { ids }),
   /** One check for all of them. */
   removeLocks: (ids: string[], typed: LockKey = {}) => call<LockAnswer>("remove_item_locks", { ids, ...key(typed) }),
-  /** The master password, before `setCode`: it allows one change within five minutes. */
+  /** The master password, before `setCode`: it allows one change within two minutes, until `forgetChange`. */
   confirmChange: (password: string) => call<LockAnswer>("confirm_lock_code_change", { password }),
+  /** The page left without a new code: the next one asks for the master password again. */
+  forgetChange: () => call<void>("forget_lock_code_change"),
   /** Turns the lock code on or changes it. */
   setCode: (code: string) => call<LockView>("set_lock_code", { code }),
   turnOff: (password: string) => call<LockAnswer>("turn_off_lock_code", { password }),

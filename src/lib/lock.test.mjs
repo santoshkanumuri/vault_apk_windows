@@ -74,6 +74,9 @@ test("a question named after itself is offered a name", () => {
   assert.equal(needsName(question("first  pet", "First pet?")), true, "as the backend compares them");
   const long = `${"What was the name of the street ".repeat(5)}?`;
   assert.equal(needsName(question(long.slice(0, 120), long)), true, "cut at 120 characters, as a save does");
+  for (const title of ["First pet? copy", "first pet copy copy", "\"First pet?\"", "First p…", "- First pet"]) assert.equal(needsName(question(title, "First pet?")), true, title);
+  assert.equal(needsName(question(`${long.slice(0, 120)} copy`, long)), true);
+  for (const title of ["Copy", "Bank copy", "é copy"]) assert.equal(needsName(question(title, "First pet?")), false, title);
   assert.equal(needsName(question("Bank", "First pet?")), false);
   assert.equal(needsName(question("First", "First pet?")), false, "a short name that starts alike is a name");
   assert.equal(needsName(question("Security question", "", { covered: true })), false, "a covered copy has no question to compare");

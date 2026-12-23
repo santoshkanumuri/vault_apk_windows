@@ -70,10 +70,11 @@ export function coverLocked(command: string, answer: unknown): unknown {
 
 function view(vault: Vault): LockView {
   const manages = !vault.enrolled;
+  const lockedItems = vault.notes.filter((item) => item.locked).length + vault.entries.filter((item) => item.type === "QUESTION" && item.network === LOCK_MARK).length + mockPinTitles().filter((pin) => pin.locked).length;
   return {
     state: lock.state, digits: lock.state === "on" ? lock.code.length : null, scramble: lock.scramble, shared: vault.enrolled, manages,
     managerName: manages ? null : "Pixel 8", waiting: has("lockwait") ? "Update Nuvori on Pixel 8 to use the lock code." : null,
-    lockedItems: vault.notes.filter((item) => item.locked).length + vault.entries.filter((item) => item.type === "QUESTION" && item.network === LOCK_MARK).length + mockPinTitles().filter((pin) => pin.locked).length,
+    lockedItems, guardsItems: lock.state === "on" || lockedItems > 0,
     passwordOnly: lock.state === "unknown" || lock.state === "on" && lock.wrong >= 5,
   };
 }
@@ -92,8 +93,15 @@ function check(args: Record<string, unknown>, hooks: Hooks): LockAnswer | null {
   return ++lock.wrong >= 5 ? { status: "passwordOnly" } : { status: "wrongCode", left: 5 - lock.wrong };
 }
 
+/** Pairing with anything locked: this PC's own master password first (lock_commands.rs `before_pairing`). */
+export function mockBeforePairing(current: unknown, vault: Vault, hooks: Hooks): LockAnswer | null {
+  if (!view(vault).guardsItems) return null;
+  if (typeof current !== "string" || !current) throw "This PC has locked items. Enter this PC's master password too.";
+  return check({ password: current }, hooks);
+}
+
 export const isLockCommand = (command: string) => ["lock_code_view", "open_locked_item", "read_locked_item", "close_locked_item", "lock_items", "remove_item_locks",
-  "confirm_lock_code_change", "set_lock_code", "turn_off_lock_code", "set_lock_scramble", "set_item_favorite", "protect_locked_screen"].includes(command);
+  "confirm_lock_code_change", "forget_lock_code_change", "set_lock_code", "turn_off_lock_code", "set_lock_scramble", "set_item_favorite", "protect_locked_screen"].includes(command);
 
 export function mockLock(command: string, args: Record<string, unknown>, vault: Vault, hooks: Hooks): unknown {
   const typed = typeof args.code === "string" || typeof args.password === "string";
@@ -143,6 +151,7 @@ export function mockLock(command: string, args: Record<string, unknown>, vault: 
       lock.confirmed = true;
       return { status: "done", count: 0 } satisfies LockAnswer;
     }
+    case "forget_lock_code_change": lock.confirmed = false; return null;
     case "set_lock_code":
       if (!lock.confirmed) throw "Enter your master password again.";
       lock.confirmed = false; lock.code = String(args.code); lock.state = "on"; lock.wrong = 0; lock.open = "";
