@@ -91,7 +91,7 @@ export const lockText = {
   offHere: "Set a code of 4 or 6 digits, then choose what it locks.",
   offElsewhere: (manager: string | null) => `The lock code is off. Turn it on from ${manager ?? MANAGER}, which manages your devices.`,
   unknownHere: "This PC doesn't know your lock code. Set a new one, then choose what it locks.",
-  unknownElsewhere: (manager: string | null) => `This PC doesn't know your lock code yet. Sync with ${manager ?? MANAGER} first.`,
+  unknownElsewhere: (manager: string | null) => `Sync with ${manager ?? MANAGER}, which sets it.`,
   openSettings: "Set a lock code",
 
   // A question without a name
@@ -139,6 +139,7 @@ export const lockText = {
     : `Your ${n} locked items will open like any other${shared ? ", on every device" : ""}. Turn it on again and they lock again.`,
   on: "On",
   off: "Off",
+  notKnown: "Not known here",
   readOnly: (digits: number, scramble: boolean) => `${digits} digits, keypad ${scramble ? "scrambled" : "in order"}.`,
   readOnlyWhere: (manager: string | null) => `Changed only on ${manager ?? MANAGER}, which manages your devices.`,
   readOnlyTurnOn: (manager: string | null) => `Turn it on from ${manager ?? MANAGER}, which manages your devices.`,

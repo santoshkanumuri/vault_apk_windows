@@ -68,6 +68,14 @@
 .lock-bar { position: sticky; z-index: 2; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--s2); padding: 10px 12px 10px 16px; border: 1px solid var(--hairline); border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-float); }
 .lock-bar-count { margin-right: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
 
+/* Of two that push to the right, the first one does (app/topbar.css). */
+.topbar-tools > .topbar-push ~ .topbar-push { margin-left: 0; }
+@media (max-width: 999px) {
+  .topbar-tools .lock-select-button { padding: 0 8px; }
+  .topbar-tools .lock-select-button > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
+.palette-empty-note { display: block; margin-top: 4px; }
+
 /* ---------- Settings ---------- */
 .lock-page-note { padding: 0 var(--s1); color: var(--muted); font-size: 13px; }
 

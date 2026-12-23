@@ -29,9 +29,9 @@ export function useSelecting(): Selecting {
 /** "Select" among a list's filters, while the lock code is on: locking is all it is for. */
 export function SelectButton({ selecting, show }: { selecting: Selecting; show: boolean }) {
   const { view } = useLockCode();
-  if (selecting.on) return <Button size="sm" variant="ghost" icon={X} className="topbar-push" onClick={selecting.stop}>{text.stopSelecting}</Button>;
+  if (selecting.on) return <Button size="sm" variant="ghost" icon={X} className="topbar-push lock-select-button" title={text.stopSelecting} aria-label={text.stopSelecting} onClick={selecting.stop}>{text.stopSelecting}</Button>;
   if (!show || view?.state !== "on") return null;
-  return <Button size="sm" variant="ghost" icon={ListChecks} className="topbar-push" onClick={selecting.start}>{text.select}</Button>;
+  return <Button size="sm" variant="ghost" icon={ListChecks} className="topbar-push lock-select-button" title={text.select} aria-label={text.select} onClick={selecting.start}>{text.select}</Button>;
 }
 
 export type SelectRow = { item: LockItem; subtitle: ReactNode; leading: ReactNode };

@@ -170,7 +170,7 @@ export function LockProvider({ children }: { children: ReactNode }) {
     if (now.state !== "on") {
       const off = now.state === "off";
       setNotice(now.manages ? { title: text.offTitle, line: off ? text.offHere : text.unknownHere, settings: true }
-        : { title: text.offTitle, line: off ? text.offElsewhere(now.managerName) : text.unknownElsewhere(now.managerName) });
+        : { title: text.offTitle, line: off ? text.offElsewhere(now.managerName) : `${text.unknownNote} ${text.unknownElsewhere(now.managerName)}` });
       return true;
     }
     if (now.waiting) { setNotice({ title: text.waitTitle, line: now.waiting, info: text.waitInfo }); return true; }

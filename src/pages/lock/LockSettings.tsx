@@ -61,8 +61,8 @@ export function LockCodeSettings() {
         </SettingsGroup>
       ) : (
         <SettingsGroup>
-          <SettingsRow icon={on ? Lock : LockKeyholeOpen} title={text.toggle} info={info} value={on ? text.on : view.state === "off" ? text.off : undefined}
-            description={on ? `${text.readOnly(view.digits ?? 4, view.scramble)} ${text.readOnlyWhere(view.managerName)}` : text.readOnlyTurnOn(view.managerName)} />
+          <SettingsRow icon={on ? Lock : LockKeyholeOpen} title={on ? text.on : view.state === "off" ? text.off : text.notKnown} info={info}
+            description={on ? `${text.readOnly(view.digits ?? 4, view.scramble)} ${text.readOnlyWhere(view.managerName)}` : view.state === "off" ? text.readOnlyTurnOn(view.managerName) : text.unknownElsewhere(view.managerName)} />
         </SettingsGroup>
       )}
       {on ? (

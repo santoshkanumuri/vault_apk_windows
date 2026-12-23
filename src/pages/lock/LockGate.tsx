@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ClipboardEvent, type ReactNode } from "react";
-import { KeyRound, LockKeyholeOpen } from "lucide-react";
+import { KeyRound, LockOpen } from "lucide-react";
 import { Button } from "../../components/Button";
 import { Spinner } from "../../components/Spinner";
 import { useCopy } from "../../app/clipboard";
@@ -150,7 +150,7 @@ function ClosedItem({ title, line, byPassword, onOpen }: { title: string; line: 
         <LockTile />
         <h2>{title}</h2>
         <p>{line}</p>
-        <Button variant="primary" icon={byPassword ? KeyRound : LockKeyholeOpen} onClick={onOpen}>{byPassword ? text.openPassword : text.open}</Button>
+        <Button variant="primary" icon={byPassword ? KeyRound : LockOpen} onClick={onOpen}>{byPassword ? text.openPassword : text.open}</Button>
       </section>
     </div>
   );
