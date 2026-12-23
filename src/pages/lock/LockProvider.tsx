@@ -135,7 +135,13 @@ export function LockProvider({ children }: { children: ReactNode }) {
       }
       if (openRef.current === id) setOpen(null);
     }
-    const answer = await ask(`open:${id}`, title, (key) => lockApi.open(id, key));
+    const about = `open:${id}`;
+    const answer = await ask(about, title, async (key) => {
+      const got = await lockApi.open(id, key);
+      // Left while the code was checked: what the backend opened just now closes again.
+      if (got.status === "open" && askingRef.current?.about !== about) void lockApi.close(id).catch(() => undefined);
+      return got;
+    });
     if (answer?.status !== "open") return null;
     setOpen(id);
     return { item: answer.item };
@@ -213,10 +219,16 @@ export function LockProvider({ children }: { children: ReactNode }) {
     } catch (failure) {
       if (!isItemLocked(failure)) { toast.error(failure, text.failed); return false; }
     }
-    answer ??= await ask(`remove:${ids.join()}`, text.removeQuestion(ids.length), (key) => lockApi.removeLocks(ids, key));
+    const removed = (count: number) => { toast.success(text.removed(Math.max(1, count))); void refresh(); };
+    const about = `remove:${ids.join()}`;
+    answer ??= await ask(about, text.removeQuestion(ids.length), async (key) => {
+      const got = await lockApi.removeLocks(ids, key);
+      // Left while the code was checked, and it was right: say what happened.
+      if (got.status === "done" && askingRef.current?.about !== about) removed(got.count);
+      return got;
+    });
     if (answer?.status !== "done") return false;
-    toast.success(text.removed(Math.max(1, answer.count)));
-    void refresh();
+    removed(answer.count);
     return true;
   }, [ask, refresh, toast]);
 

@@ -25,6 +25,19 @@ test("a question is named by its question when the name is empty", () => {
   assert.deepEqual(checkItem({ ...draft, primaryValue: "" }), { title: "name", primaryValue: "question", secondaryValue: "answer" });
 });
 
+test("a question named after itself follows its new words", () => {
+  const saved = { ...base, type: "QUESTION", title: "First pet?", primaryValue: "First pet?", secondaryValue: "Rex" };
+  const edited = { ...saved, primaryValue: "First car?" };
+  assert.equal(nameToSave(edited, saved), "First car?");
+  assert.equal(nameToSave(saved, saved), "First pet?");
+  assert.equal(nameToSave({ ...edited, title: "Bank" }, saved), "Bank", "a name typed now");
+  assert.equal(nameToSave({ ...edited, title: "Bank" }, { ...saved, title: "Bank" }), "Bank", "a name of its own stays");
+  const long = "What was the name of the street ".repeat(6).trim();
+  const cut = { ...saved, title: long.slice(0, 120), primaryValue: long };
+  assert.equal(nameToSave({ ...cut, primaryValue: `Where? ${long}` }, cut), `Where? ${long}`.slice(0, 120).trim(), "cut at 120 characters");
+  assert.equal(nameToSave({ ...edited, title: "First pet? copy" }, { ...saved, title: "First pet? copy" }), "First car?", "a copy's");
+});
+
 test("a code needs a name, a valid key and usable settings", () => {
   const draft = { ...base, type: "AUTHENTICATOR", title: "GitHub", secondaryValue: "JBSWY3DPEHPK3PXP" };
   assert.deepEqual(checkItem(draft), {});

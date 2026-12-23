@@ -3074,7 +3074,7 @@ async fn change_master_password(
         // The one check that counts wrong ones; the change below reads the current password once more.
         match pins::master_password(&app_handle, &state, &current, "Master password change")? {
             Ok(()) => {}
-            Err(pins::PasswordRefused::Wrong { .. }) => return Err("The current password is wrong.".to_owned()),
+            Err(pins::PasswordRefused::Wrong { left }) => return Err(format!("The current password is wrong. {}", pins::tries_line(left))),
             Err(pins::PasswordRefused::Locked) => return Err(pins::VAULT_LOCKED.to_owned()),
         }
         // Held for the whole change (about three Argon2id runs), so a lock and unlock can't

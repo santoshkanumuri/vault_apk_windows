@@ -127,8 +127,11 @@ export function LockGate({ id, kind, editor = false, children }: Props) {
     void copy(selected, { label: strings.note, secret: true, message: text.copiedPart });
   };
 
-  // An editor that was open stays mounted, hidden: what was typed is in it alone.
-  const kept = editor && item !== null;
+  // An editor that was open stays mounted, hidden: what was typed is in it alone. Also one that was open before the item
+  // was locked, on another device or in the list beside it.
+  const hadEditor = useRef(false);
+  useEffect(() => { if (editor && shown && listed) hadEditor.current = true; });
+  const kept = editor && (item !== null || hadEditor.current);
   return (
     <OpenedContext.Provider value={covered ? item : null}>
       {(shown || kept) && (

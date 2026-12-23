@@ -709,7 +709,7 @@ fn a_record_from_the_end_of_time_does_not_bring_an_old_code_back() {
         vault.refresh_lock_code().unwrap();
         transfer_to_this_pc(vault, &pc);
         vault.refresh_lock_code().unwrap();
-        for code in ["4907", "6071"] {
+        for code in ["4907", "6071", "1928", "3370", "4907", "6071", "1928", "3370", "4907"] {
             vault.set_lock_code(code).unwrap();
             vault.refresh_lock_code().unwrap();
             assert_eq!(vault.try_lock_code(code).unwrap(), Tried::Right, "round {round}");
@@ -717,6 +717,10 @@ fn a_record_from_the_end_of_time_does_not_bring_an_old_code_back() {
         vault.turn_off_lock_code().unwrap();
         vault.refresh_lock_code().unwrap();
         assert_eq!(vault.lock_state().unwrap(), State::Off, "round {round}");
+        // A device that still keeps the old record, and hears of this one alone, turns it off too.
+        let off = vault.lock_record().unwrap().unwrap();
+        let old = Record::parse_bytes(&payload_of("1111", rules::MAX_SET_AT_MS)).unwrap();
+        assert_eq!(rules::effective(Some(&off), Some(&old), false), Some(&off));
     }
 }
 

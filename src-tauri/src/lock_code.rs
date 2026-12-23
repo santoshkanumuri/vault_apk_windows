@@ -94,14 +94,6 @@ impl Record {
         matches!(self, Self::On(_))
     }
 
-    /// The same choice with another time.
-    pub fn set_at(&self, at_ms: u64) -> Self {
-        match self {
-            Self::On(code) => Self::On(code.with_scramble(code.scramble, at_ms)),
-            Self::Off { .. } => Self::Off { set_at_ms: at_ms },
-        }
-    }
-
     pub fn set_at_ms(&self) -> u64 {
         match self {
             Self::On(code) => code.set_at_ms,
@@ -192,14 +184,11 @@ pub fn current<'a>(candidates: &'a [Candidate], manager: Option<&str>) -> Option
         .max_by(|a, b| (a.record.set_at_ms(), a.hash.as_bytes()).cmp(&(b.record.set_at_ms(), b.hash.as_bytes())))
 }
 
-/// The time a new record carries: now, but always after the one before it, so a clock set back loses nothing.
+/// The time a new record carries: now, but always after the one before it, so a clock set back loses nothing. A record from
+/// far ahead is no exception, and a new managing device signs it unchanged: with an earlier time, a code turned off here would
+/// stay on where the old record is still kept ([effective]). The same rule as Android's.
 pub fn next_set_at(now_ms: u64, previous: Option<&Record>) -> u64 {
     now_ms.max(previous.map_or(0, |record| record.set_at_ms().saturating_add(1))).min(MAX_SET_AT_MS)
-}
-
-/// False for a record from more than a day ahead of this device's clock.
-pub fn plausible(record: &Record, now_ms: u64) -> bool {
-    record.set_at_ms() <= now_ms.saturating_add(24 * 60 * 60 * 1000)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
@@ -299,7 +288,8 @@ pub fn cover_name(item_type: &str) -> &'static str {
 
 /// Whether `title` is a name of its own, or only the first words of what the item holds (`content`): a question
 /// saved without a name is named after its question, up to 120 characters of it (`itemForm.ts`), and a copy of it adds
-/// " copy" (`item_copy.rs`). List marks, quote marks and the dots of a cut text make no name of it either.
+/// " copy" (`item_copy.rs`). List marks, quote marks and the dots of a cut text make no name of it either. A title that
+/// holds the whole question is none, as on Android ([holds_question]).
 pub fn own_name(title: &str, content: &str) -> bool {
     /// From this many characters on, or when it ends with dots, a title that the content starts with was cut from it.
     const CUT: usize = 60;
@@ -317,6 +307,12 @@ pub fn own_name(title: &str, content: &str) -> bool {
     let (title, content) = (fold(title), fold(content));
     let cut = (dots || title.encode_utf16().count() >= CUT) && content.starts_with(&title);
     title.is_empty() || !(content == title || cut)
+}
+
+/// Whether `title` holds all of `question`, whatever stands around it (`LockRules.namedByItself` on Android).
+pub fn holds_question(title: &str, question: &str) -> bool {
+    let question = question.trim().to_lowercase();
+    !question.is_empty() && title.to_lowercase().contains(&question)
 }
 
 #[cfg(test)]
@@ -491,6 +487,7 @@ mod tests {
         for title in ["Copy", " copy", "Bank copy", "First", "é copy"] {
             assert!(own_name(title, "First pet?"), "{title}");
         }
+        assert!(holds_question("Bank: first pet?", " First pet? ") && !holds_question("Bank: first pet", "First pet?") && !holds_question("Bank", " "));
         assert_eq!(cover_name("QUESTION"), "Security question");
     }
 

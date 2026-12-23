@@ -429,6 +429,19 @@ export function onVaultChanged(handler: () => void): () => void {
   return () => { void pending.then((unlisten) => unlisten()).catch(() => {}); };
 }
 
+/** The dev mock's stand-in for the event, sent on `window`. */
+export const MOCK_LOCKED_BY_TRIES = "nuvori-mock-vault-locked-by-tries";
+
+/** Runs `handler` just before the vault locks because of five wrong master passwords in a row (pins.rs). */
+export function onVaultLockedByTries(handler: () => void): () => void {
+  if (usingDevMock) {
+    window.addEventListener(MOCK_LOCKED_BY_TRIES, handler);
+    return () => window.removeEventListener(MOCK_LOCKED_BY_TRIES, handler);
+  }
+  const pending = listen("vault-locked-by-tries", handler);
+  return () => { void pending.then((unlisten) => unlisten()).catch(() => {}); };
+}
+
 /** Runs `handler` when the auto-type shortcut is pressed in another app. */
 export function onAutoType(handler: (target: AutoTypeTarget) => void): () => void {
   if (usingDevMock) return () => {};

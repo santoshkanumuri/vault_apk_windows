@@ -2,7 +2,7 @@
 // (`npm run dev`, then open http://localhost:1420). Synthetic data only. Never bundled in production:
 // it is reached solely through a branch guarded by `import.meta.env.DEV`.
 import type { ActivityEvent, Appearance, AppSnapshot, BrowserStatus, BuildStatus, CloudStatus, EntryPhoto, LocalNote, MembershipStatus, PairingStatus, PasskeyRequest, PasskeySummary, QuickSearchStatus, SyncConflict, SyncStatus, VaultEntry, VaultGroup, VaultSyncSchedule } from "../lib/api";
-import { MOCK_APPEARANCE_EVENT } from "../lib/api";
+import { MOCK_APPEARANCE_EVENT, MOCK_LOCKED_BY_TRIES } from "../lib/api";
 import { appSiteGuess } from "../lib/appLogins";
 import { coverLocked, isLockCommand, mockLock, mockLockHere, refuseLocked, seedLocks, mockBeforePairing } from "./mockLock";
 import { mockMovePins, mockPinFlags, mockPins, mockRestorePin, seedPins } from "./mockPins";
@@ -271,7 +271,7 @@ export async function mockInvoke(command: string, args: Record<string, unknown> 
   return coverLocked(command, await run(command, args));
 }
 
-const lockHooks = { changed: () => { state.revision++; }, lockVault: () => { state.vault = "locked"; }, log: (message: string) => log("info", "security", message) };
+const lockHooks = { changed: () => { state.revision++; }, lockVault: () => { window.dispatchEvent(new Event(MOCK_LOCKED_BY_TRIES)); state.vault = "locked"; }, log: (message: string) => log("info", "security", message) };
 
 async function run(command: string, args: Record<string, unknown>): Promise<unknown> {
   switch (command) {

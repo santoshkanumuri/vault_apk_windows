@@ -44,6 +44,8 @@ static DIALOG_OPEN: AtomicBool = AtomicBool::new(false);
 
 /// Tells the main window to hide a PIN on screen at once: it was hidden, or the vault locked.
 const HIDDEN_EVENT: &str = "pins-hidden";
+/// Tells the main window why the vault locks: five wrong master passwords (`src/app/vault.tsx`).
+const TRIES_EVENT: &str = "vault-locked-by-tries";
 
 const UNLOCK_FIRST: &str = "Unlock the vault first";
 const GONE: &str = "That PIN no longer exists.";
@@ -235,6 +237,8 @@ fn lock_vault(app: &AppHandle) {
     );
     if locked.is_ok() {
         activity::log(Level::Warning, Category::Security, "Vault locked: five wrong master passwords in a row");
+        // First, so the unlock page says it from the start.
+        let _ = app.emit_to(desktop::MAIN_WINDOW, TRIES_EVENT, ());
         crate::vault_changed(app, false);
     }
 }
@@ -285,10 +289,15 @@ pub(crate) fn master_password(app: &AppHandle, state: &ManagedState, password: &
     }))
 }
 
+/// What `left` more tries mean, in the words of the lock code's own page (`src/text/lock.ts`).
+pub(crate) fn tries_line(left: u32) -> String {
+    format!("The vault locks after {left} more {}.", if left == 1 { "try" } else { "tries" })
+}
+
 /// [`master_password`] for a page that shows one line when it was wrong. Call it without the vault lock.
 pub(crate) fn require_master_password(app: &AppHandle, state: &ManagedState, password: &str, what: &str) -> Result<(), String> {
     master_password(app, state, password, what)?.map_err(|refused| match refused {
-        PasswordRefused::Wrong { .. } => public_vault_error(VaultError::WrongPasswordOrCorruptKey),
+        PasswordRefused::Wrong { left } => format!("That password didn't work. {}", tries_line(left)),
         PasswordRefused::Locked => VAULT_LOCKED.to_owned(),
     })
 }

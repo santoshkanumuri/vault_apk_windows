@@ -117,14 +117,16 @@ const folded = (text: string) => text.trim().split(/\s+/).join(" ").toLowerCase(
 
 /**
  * True for a question without a name of its own: its title is its question (`itemForm.ts` nameToSave, which keeps 120 characters),
- * or a copy's, which adds " copy". Locked, lists call it "Security question", so locking offers a name first. The same rule as
+ * holds all of it, or is a copy's, which adds " copy". Locked, lists call it "Security question", so locking offers a name first. The same rule as
  * `lock_code.rs` own_name.
  */
-export function needsName(entry: EntryLike): boolean {
+export function needsName(entry: Omit<EntryLike, "id">): boolean {
   if (entry.type !== "QUESTION" || entry.covered) return false;
   let name = entry.title.trim();
   while (/ copy$/i.test(name)) name = name.slice(0, -5).trimEnd();
   const cut = /(…|\.\.\.)$/.test(name);
+  const asked = (entry.primaryValue ?? "").trim().toLowerCase();
+  if (asked && name.toLowerCase().includes(asked)) return true;
   const [title, question] = [folded(name), folded(entry.primaryValue ?? "")];
   return title === "" || title === question || ((cut || title.length >= 60) && question.startsWith(title));
 }

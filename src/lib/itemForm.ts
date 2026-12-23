@@ -5,7 +5,10 @@
 import type { EntryDraft, EntryType } from "./api";
 import type { Profile } from "./entries";
 import { hostFromUrl } from "./format.ts";
+import { needsName } from "./lock.ts";
 import { setupKeyProblem } from "./setupKey.ts";
+
+type Named = Pick<EntryDraft, "type" | "title" | "tertiaryValue" | "primaryValue">;
 
 /** What a field is missing, or null when it's fine. The page turns each into words. */
 export type ItemProblem = "name" | "nameOrSite" | "password" | "setupKey" | "setupKeyIncomplete" | "digits" | "period" | "question" | "answer" | "profileEmpty";
@@ -16,12 +19,17 @@ export function siteName(website: string): string {
   return hostFromUrl(website).toLowerCase();
 }
 
-/** The name to save: what was typed, or for a login its site, or for a question the question itself. */
-export function nameToSave(draft: Pick<EntryDraft, "type" | "title" | "tertiaryValue" | "primaryValue">): string {
+/**
+ * The name to save: what was typed, or for a login its site, or for a question the question itself. `saved`: the item as
+ * it was when the form opened.
+ */
+export function nameToSave(draft: Named, saved?: Named): string {
   const typed = draft.title.trim();
-  if (typed) return typed;
+  // A question that was named after itself goes by its new words; the old ones would stay in every list, also once it is locked.
+  const follows = draft.type === "QUESTION" && saved !== undefined && typed === saved.title.trim() && needsName(saved) && draft.primaryValue.trim() !== saved.primaryValue.trim();
+  if (typed && !follows) return typed;
   if (draft.type === "PASSWORD") return siteName(draft.tertiaryValue);
-  if (draft.type === "QUESTION") return draft.primaryValue.trim().slice(0, 120);
+  if (draft.type === "QUESTION") return draft.primaryValue.trim().slice(0, 120).trimEnd();
   return "";
 }
 

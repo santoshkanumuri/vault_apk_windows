@@ -95,7 +95,7 @@ export function ItemEditorPage({ id, category }: { id?: string; category: Catego
     }
     setBusy(true);
     try {
-      const saved = await api.saveEntry({ ...draft, title: nameToSave(draft), groupIds: idsToSave({ start: initial.groupIds, draft: draft.groupIds, latest: existing?.groupIds, groups, type }) });
+      const saved = await api.saveEntry({ ...draft, title: nameToSave(draft, initial), groupIds: idsToSave({ start: initial.groupIds, draft: draft.groupIds, latest: existing?.groupIds, groups, type }) });
       upsertEntry(saved);
       // A locked question comes back as the lists have it, without its answer.
       if (!saved.covered) setDraft(saved);

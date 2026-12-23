@@ -13,6 +13,7 @@ import { api, usingDevMock, type AppSnapshot } from "../lib/api";
 import { humanError } from "../lib/errors";
 import { cx } from "../lib/format";
 import { helloLockScreen } from "../lib/helloWindow";
+import { lockText } from "../text/lock";
 import { lastUsedText, lockedView, startFreshConfirmed, type LockedChoice } from "../lib/startFresh";
 import { firstRunView, type FirstRunPath } from "../lib/firstRun";
 import { BackToSetupChoice, FirstRunSetup } from "./FirstRun";
@@ -25,7 +26,7 @@ export function BrandMark({ size = "md" }: { size?: "md" | "lg" }) {
 }
 
 export function UnlockPage() {
-  const { snapshot, setSnapshot } = useVault();
+  const { snapshot, setSnapshot, lockedByTries } = useVault();
   // "Welcome back" for a vault from an earlier install; the same choices behind the
   // "Forgot the password or starting over?" link (lib/startFresh.ts).
   const [chosen, setChosen] = useState<LockedChoice>("");
@@ -152,7 +153,8 @@ export function UnlockPage() {
         </div>
 
         {error && <StatusBanner kind="error">{error}</StatusBanner>}
-        {!error && hello.notice && <StatusBanner kind="info">{hello.notice === "password" ? strings.enterYourMasterPasswordWindowsHello : strings.nuvoriAsksForYourMasterPassword}</StatusBanner>}
+        {!error && lockedByTries && configured && <StatusBanner kind="warning">{lockText.lockedByTries}</StatusBanner>}
+        {!error && !lockedByTries && hello.notice && <StatusBanner kind="info">{hello.notice === "password" ? strings.enterYourMasterPasswordWindowsHello : strings.nuvoriAsksForYourMasterPassword}</StatusBanner>}
 
         {helloReady && (
           <>

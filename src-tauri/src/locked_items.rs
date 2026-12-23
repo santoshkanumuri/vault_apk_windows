@@ -124,7 +124,8 @@ pub(crate) fn covered_title(item_type: &str, entry: &serde_json::Value) -> Strin
         "QUESTION" => entry["primaryValue"].as_str().unwrap_or_default(),
         _ => "",
     };
-    if rules::own_name(title, content) { title.to_owned() } else { rules::cover_name(item_type).to_owned() }
+    let own = rules::own_name(title, content) && !(item_type == "QUESTION" && rules::holds_question(title, content));
+    if own { title.to_owned() } else { rules::cover_name(item_type).to_owned() }
 }
 
 /// The fields a covered copy keeps. Everything else goes, also a field a newer version adds.
@@ -318,14 +319,8 @@ impl UnlockedVault {
             && rules::inherits(group.manager == group.local, group.transfer_pending, group.others, group.without.is_empty(),
                 current.as_ref(), Some(kept))
         {
-            // A former managing device whose clock was far ahead, or that means harm, may have left a time that no later change
-            // can pass: from here on it counts as set now.
-            let now = u64::try_from(crate::activity::now_millis()).map_err(|_| VaultError::Clock)?;
-            let record = if rules::plausible(kept, now) { kept.clone() } else { kept.set_at(rules::next_set_at(now, current.as_ref())) };
-            self.write_change(rules::ENTITY_TYPE, &group.vault_id, ChangeKind::Upsert, record.payload(), |_| Ok(()))?;
-            if record != *kept {
-                self.keep_lock_record(&record)?;
-            }
+            // Unchanged, its time too, as Android does.
+            self.write_lock_record(&group, kept)?;
         }
         Ok(())
     }
@@ -401,17 +396,34 @@ impl UnlockedVault {
         let previous = self.lock_record()?;
         let now = u64::try_from(crate::activity::now_millis()).map_err(|_| VaultError::Clock)?;
         let own = group.as_ref().map(|group| self.group_lock_record(group)).transpose()?.flatten();
-        // Later than what counts now. A kept record of another device with an impossible time is no measure (`plausible`).
-        let known = own.iter().chain(previous.iter().filter(|kept| rules::plausible(kept, now))).max_by_key(|record| record.set_at_ms());
+        // Later than everything known here, so that it wins on every device.
+        let known = own.iter().chain(&previous).max_by_key(|record| record.set_at_ms());
         let record = make(rules::next_set_at(now, known), previous.as_ref())?;
         if let Some(group) = &group && (group.others > 0 || own.as_ref().is_some_and(|own| own.set_at_ms() >= record.set_at_ms())) {
-            self.write_change(rules::ENTITY_TYPE, &group.vault_id, ChangeKind::Upsert, record.payload(), |_| Ok(()))?;
-            // Never say "changed" while an older record still counts.
-            if self.group_lock_record(group)?.as_ref() != Some(&record) {
-                return Err(VaultError::LockCodeNotChanged);
-            }
+            self.write_lock_record(group, &record)?;
         }
         self.keep_lock_record(&record)
+    }
+
+    /// Signs `record` as this PC's, and stores it only when it counts from then on. A former managing device may have left the
+    /// latest possible time. Every later change has the same one then, and the greater change hash decides ([`rules::current`]): of
+    /// many signatures the lowest that still counts is stored, which leaves room for the changes after it.
+    fn write_lock_record(&mut self, group: &Group, record: &Record) -> Result<(), VaultError> {
+        let candidates = self.lock_candidates(group)?;
+        let current = rules::current(&candidates, Some(&group.manager)).map(|current| (current.record.set_at_ms(), current.hash.as_str()));
+        let tries = if record.set_at_ms() < rules::MAX_SET_AT_MS { 1 } else { 256 };
+        let mut chosen: Option<super::PreparedChange> = None;
+        for _ in 0..tries {
+            let change = self.prepare_change(rules::ENTITY_TYPE, &group.vault_id, ChangeKind::Upsert, record.payload(), None)?;
+            let hash = change.operation.hash.as_str();
+            if current.is_none_or(|current| (record.set_at_ms(), hash) > current) && chosen.as_ref().is_none_or(|chosen| hash < chosen.operation.hash.as_str()) {
+                chosen = Some(change);
+            }
+        }
+        // Never say "changed" while an older record still counts.
+        let change = chosen.ok_or(VaultError::LockCodeNotChanged)?;
+        ChangeStore::save_record_and_operation_with(&mut self.connection, &change.record()?, &change.operation, &change.identity, |_| Ok(()))?;
+        Ok(())
     }
 
     /// The record of `group` that counts, if it has one ([`rules::current`]).

@@ -29,9 +29,17 @@ export function useSelecting(): Selecting {
 /** "Select" among a list's filters, while the lock code is on: locking is all it is for. */
 export function SelectButton({ selecting, show }: { selecting: Selecting; show: boolean }) {
   const { view } = useLockCode();
-  if (selecting.on) return <Button size="sm" variant="ghost" icon={X} className="topbar-push lock-select-button" title={text.stopSelecting} aria-label={text.stopSelecting} onClick={selecting.stop}>{text.stopSelecting}</Button>;
+  const button = useRef<HTMLButtonElement>(null);
+  const wasOn = useRef(false);
+  // The rows that had the keyboard are gone: it goes back to where selecting began.
+  useEffect(() => {
+    if (wasOn.current && !selecting.on && (!document.activeElement || document.activeElement === document.body)) button.current?.focus();
+    wasOn.current = selecting.on;
+  }, [selecting.on]);
+  // Its word stays in a narrow window too: beside the add button an x alone says nothing.
+  if (selecting.on) return <Button ref={button} size="sm" variant="ghost" icon={X} className="topbar-push" title={text.stopSelecting} aria-label={text.cancelSelecting} onClick={selecting.stop}>{text.cancel}</Button>;
   if (!show || view?.state !== "on") return null;
-  return <Button size="sm" variant="ghost" icon={ListChecks} className="topbar-push lock-select-button" title={text.select} aria-label={text.select} onClick={selecting.start}>{text.select}</Button>;
+  return <Button ref={button} size="sm" variant="ghost" icon={ListChecks} className="topbar-push lock-select-button" title={text.select} aria-label={text.select} onClick={selecting.start}>{text.select}</Button>;
 }
 
 export type SelectRow = { item: LockItem; subtitle: ReactNode; leading: ReactNode };
