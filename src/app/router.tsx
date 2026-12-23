@@ -15,6 +15,10 @@ export type Route =
   | { page: "note"; id: string }
   /** A new note (no id), or one started from note [from] with "Use as template". */
   | { page: "note-edit"; id?: string; from?: string }
+  /** The groups. `create` opens the New group dialog once (the search palette's command). */
+  | { page: "groups"; create?: boolean }
+  /** One group's page. `add` opens Add items once (a group just made). */
+  | { page: "group"; id: string; add?: boolean }
   | { page: "sync" }
   | { page: "conflicts" }
   | { page: "backups" }
@@ -47,6 +51,7 @@ export function routeKey(route: Route): string {
     case "edit": return `edit:${route.id ?? `new-${route.category}`}`;
     case "note": return `note:${route.id}`;
     case "note-edit": return `note-edit:${route.id ?? (route.from ? `from-${route.from}` : "new")}`;
+    case "group": return `group:${route.id}`;
     case "settings": return route.section ? `settings:${route.section}` : "settings";
     default: return route.page;
   }
@@ -54,7 +59,7 @@ export function routeKey(route: Route): string {
 
 /** Detail and editor routes close with Esc. */
 export function isTransient(route: Route): boolean {
-  return route.page === "item" || route.page === "edit" || route.page === "note" || route.page === "note-edit" || route.page === "conflicts";
+  return route.page === "item" || route.page === "edit" || route.page === "note" || route.page === "note-edit" || route.page === "group" || route.page === "conflicts";
 }
 
 type Guard = () => Promise<boolean> | boolean;
@@ -155,7 +160,7 @@ export function RouterProvider({ children }: { children: ReactNode }) {
     saveScroll();
     const leaving = stackRef.current[stackRef.current.length - 1];
     direction.current = "back";
-    if (leaving.page === "item" || leaving.page === "note") flash(leaving.id);
+    if (leaving.page === "item" || leaving.page === "note" || leaving.page === "group") flash(leaving.id);
     else if (leaving.page === "edit" && leaving.id) flash(leaving.id);
     else flash(null);
     // Forget the scroll position of the page we leave: it is gone from history.

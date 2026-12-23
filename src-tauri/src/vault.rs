@@ -22,7 +22,7 @@ use crate::{
     browser, profile_merge,
     change_store::{ChangeStore, StoreError, StoredVaultRecord},
     hello,
-    identity::{DeviceIdentityStore, IdentityError},
+    identity::{DeviceIdentity, DeviceIdentityStore, IdentityError},
     passkeys::{PasskeyError, VaultPasskey},
     payload::{self, PayloadError},
     photo_blobs::PhotoBlobs,
@@ -123,6 +123,8 @@ pub struct NoteMarks {
 
 /// Tags are short labels; this keeps one note's from filling a sync payload.
 const MAX_NOTE_TAGS_BYTES: usize = 2_000;
+/// Folders and groups one item can be in.
+const MAX_ITEM_GROUPS: usize = 100;
 
 /// Rich note JSON is at most 512 KiB, and with the text it must fit one sync payload.
 const MAX_RICH_NOTE_BYTES: usize = 512 * 1024;
@@ -577,6 +579,9 @@ impl VaultStore {
         // Keys of rotated epochs into memory while unlocked, for reading changes (`epoch_keys.rs`);
         // this vault's drop releases its claim. Without them the vault does not open.
         crate::epoch_keys::load(&vault.connection, &vault.keyring)?;
+        // Folders of cards from older versions become plain groups, as on the phone; like the housekeeping below it
+        // never blocks unlocking.
+        let _ = vault.card_folders_to_groups();
         // Local housekeeping only; a failure here must not block unlocking.
         let _ = now_millis().map(|now| crate::local_recovery::purge(&vault.connection, now));
         let _ = crate::site_icons::purge(&vault.connection, crate::site_icons::enabled());
@@ -867,7 +872,7 @@ impl UnlockedVault {
             (Some(id), None) => self.group_ids(id)?,
             (None, None) => Vec::new(),
         };
-        if group_ids.len() > 100
+        if group_ids.len() > MAX_ITEM_GROUPS
             || group_ids.iter().collect::<BTreeSet<_>>().len() != group_ids.len()
         {
             return Err(VaultError::InvalidNote);
@@ -1672,6 +1677,8 @@ impl UnlockedVault {
         }
         transaction.execute("UPDATE local_sync_settings SET vault_id = ?1 WHERE id = 1", [Uuid::new_v4().to_string()])?;
         plan.insert(&transaction)?;
+        // A backup from an older version can hold folders of cards: plain groups here, before the history is written.
+        crate::item_types::convert_card_folders(&transaction)?;
         transaction.commit()?;
         let _ = self.blobs.remove_all();
         Ok(self
@@ -2263,6 +2270,8 @@ impl UnlockedVault {
         {
             return Err(VaultError::InvalidGroup);
         }
+        // A folder of cards is a plain group, here and for every other device.
+        let folder_type = crate::item_types::stored_folder(folder_type);
         let id = if let Some(id) = id {
             if self
                 .connection
@@ -2300,6 +2309,143 @@ impl UnlockedVault {
             Ok(())
         })?;
         Ok(group)
+    }
+
+    /// Puts the items `add` in group `group_id` and takes the items `remove` out of it (an ID in both goes out).
+    /// The group must be a plain one. Each item whose groups really change is written once more exactly as it is
+    /// stored, with its new groups, as a normal signed change; nothing of it goes through the window. Its edit
+    /// time stays: being in a group is no edit, lists sort by it and notes show it. Every change goes in together
+    /// or none does. IDs that aren't here, PINs and items of a type this version doesn't read are left alone. Returns
+    /// how many items changed.
+    pub fn set_group_items(&mut self, group_id: &str, add: &[String], remove: &[String]) -> Result<usize, VaultError> {
+        let folder_type: String = self
+            .connection
+            .query_row("SELECT folder_type FROM local_groups WHERE id = ?1", [group_id], |row| row.get(0))
+            .optional()?
+            .ok_or(VaultError::GroupNotFound)?;
+        if !crate::item_types::stored_folder(&folder_type).is_empty() {
+            return Err(VaultError::InvalidGroup);
+        }
+        let wanted: BTreeMap<&str, bool> = add
+            .iter()
+            .map(|id| (id.as_str(), true))
+            .chain(remove.iter().map(|id| (id.as_str(), false)))
+            .collect();
+        let transaction = self.connection.unchecked_transaction()?;
+        let mut changed = 0;
+        for (id, member) in wanted {
+            let mut group_ids = self.group_ids(id)?;
+            if group_ids.iter().any(|group| group == group_id) == member {
+                continue;
+            }
+            let Some(entry) = self.stored_item(id)? else { continue };
+            if member {
+                group_ids.push(group_id.to_owned());
+                group_ids.sort();
+                if group_ids.len() > MAX_ITEM_GROUPS {
+                    return Err(VaultError::TooManyGroups);
+                }
+            } else {
+                group_ids.retain(|group| group != group_id);
+            }
+            let payload = serde_json::json!({"entry": entry, "groupIds": group_ids});
+            let prepared = self.prepare_change("entry", id, ChangeKind::Upsert, payload, None)?;
+            ChangeStore::save_record_and_operation_in(&transaction, &prepared.record()?, &prepared.operation, &prepared.identity, |transaction| {
+                transaction.execute(
+                    if member {
+                        "INSERT INTO entry_groups (entry_id, group_id) VALUES (?1, ?2)"
+                    } else {
+                        "DELETE FROM entry_groups WHERE entry_id = ?1 AND group_id = ?2"
+                    },
+                    params![id, group_id],
+                )?;
+                Ok(())
+            })?;
+            changed += 1;
+        }
+        transaction.commit()?;
+        Ok(changed)
+    }
+
+    /// Item or note `id` as its change carries it, every stored field included, for a change of its groups. `None`
+    /// when it isn't here, is of a type this version keeps aside, or is a PIN.
+    fn stored_item(&self, id: &str) -> Result<Option<serde_json::Value>, VaultError> {
+        let entry: Option<(String, String)> = self
+            .connection
+            .query_row("SELECT type, data_json FROM local_entries WHERE id = ?1", [id], |row| Ok((row.get(0)?, row.get(1)?)))
+            .optional()?;
+        if let Some((entry_type, json)) = entry {
+            // A PIN is in no group (pins.rs).
+            if entry_type == crate::item_types::PIN {
+                return Ok(None);
+            }
+            let json = Zeroizing::new(json);
+            return Ok(if crate::item_types::is_known(&entry_type) { Some(serde_json::from_str(&json)?) } else { None });
+        }
+        let note = self
+            .connection
+            .query_row(
+                "SELECT n.title, n.body, n.created_at, n.updated_at, d.data_json
+                 FROM local_notes n LEFT JOIN local_note_details d ON d.id = n.id WHERE n.id = ?1",
+                [id],
+                |row| {
+                    Ok((
+                        LocalNote {
+                            id: id.to_owned(),
+                            title: row.get(0)?,
+                            body: row.get(1)?,
+                            created_at: row.get(2)?,
+                            updated_at: row.get(3)?,
+                            ..LocalNote::default()
+                        },
+                        row.get::<_, Option<String>>(4)?,
+                    ))
+                },
+            )
+            .optional()?;
+        let Some((note, details)) = note else { return Ok(None) };
+        // A note without details is one from before they were kept: its text and dates are all it has.
+        Ok(Some(match details {
+            Some(json) => serde_json::from_str(&Zeroizing::new(json))?,
+            None => note_sync_json(&note),
+        }))
+    }
+
+    /// Makes folders of cards plain groups ([`crate::item_types::convert_card_folders`]) and puts back the items an
+    /// older version left out of them: it kept only cards in such a folder, so a login the phone had put there
+    /// arrived without it, and the next edit here would have taken it out on the phone too. What each item belongs
+    /// to is read from its own newest change. On this PC only; nothing is written to sync.
+    fn card_folders_to_groups(&mut self) -> Result<(), VaultError> {
+        let transaction = self.connection.unchecked_transaction()?;
+        let folders: BTreeSet<String> = transaction
+            .prepare("SELECT id FROM local_groups WHERE folder_type = 'CARD'")?
+            .query_map([], |row| row.get(0))?
+            .collect::<Result<_, _>>()?;
+        if folders.is_empty() {
+            return Ok(());
+        }
+        crate::item_types::convert_card_folders(&transaction)?;
+        let items: Vec<String> = transaction
+            .prepare("SELECT id FROM local_entries UNION SELECT id FROM local_notes")?
+            .query_map([], |row| row.get(0))?
+            .collect::<Result<_, _>>()?;
+        for id in items {
+            let Some(record) = ChangeStore::record(&transaction, "entry", &id)? else { continue };
+            let Ok(changes) = crate::conflicts::operations_for(&transaction, "entry", &id) else { continue };
+            let Some(change) = changes.iter().find(|change| {
+                change.kind == ChangeKind::Upsert && change.payload_ciphertext == record.payload_ciphertext
+            }) else { continue };
+            // A change this PC holds no key for stays as it is.
+            let Ok(plaintext) = payload::decrypt(&self.key, change).map(Zeroizing::new) else { continue };
+            let payload: serde_json::Value = serde_json::from_slice(&plaintext)?;
+            for group in payload["groupIds"].as_array().into_iter().flatten().filter_map(serde_json::Value::as_str) {
+                if folders.contains(group) {
+                    transaction.execute("INSERT OR IGNORE INTO entry_groups (entry_id, group_id) VALUES (?1, ?2)", params![id, group])?;
+                }
+            }
+        }
+        transaction.commit()?;
+        Ok(())
     }
 
     pub fn delete_group(&mut self, id: &str) -> Result<(), VaultError> {
@@ -3111,7 +3257,7 @@ impl UnlockedVault {
         } else {
             Vec::new()
         };
-        if group_ids.len() > 100
+        if group_ids.len() > MAX_ITEM_GROUPS
             || group_ids.iter().any(|id| id.is_empty())
             || group_ids.iter().collect::<BTreeSet<_>>().len() != group_ids.len()
         {
@@ -3468,6 +3614,8 @@ impl UnlockedVault {
         if enrolled {
             return Ok(());
         }
+        // The history is written from the folders as they are now.
+        let _ = crate::item_types::convert_card_folders(&self.connection);
         for group in self.list_groups()? {
             if ChangeStore::record(&self.connection, "group", &group.id)?.is_none() {
                 let id = group.id.clone();
@@ -3598,6 +3746,36 @@ impl UnlockedVault {
         version: Option<RecordVersion>,
         materialize: impl FnOnce(&Transaction<'_>) -> Result<(), StoreError>,
     ) -> Result<(), VaultError> {
+        let change = self.prepare_change(entity_type, entity_id, kind, payload_json, version)?;
+        if change.operation.kind == ChangeKind::Upsert {
+            ChangeStore::save_record_and_operation_with(
+                &mut self.connection,
+                &change.record()?,
+                &change.operation,
+                &change.identity,
+                materialize,
+            )?;
+        } else {
+            ChangeStore::delete_record_and_operation_with(
+                &mut self.connection,
+                &change.operation,
+                &change.identity,
+                materialize,
+            )?;
+        }
+        Ok(())
+    }
+
+    /// The next signed change of this PC, not stored yet. It follows the last one the connection sees, so inside
+    /// a transaction each change has to be stored before the next is made.
+    fn prepare_change(
+        &self,
+        entity_type: &str,
+        entity_id: &str,
+        kind: ChangeKind,
+        payload_json: serde_json::Value,
+        version: Option<RecordVersion>,
+    ) -> Result<PreparedChange, VaultError> {
         if !self.identity_store.exists() && ChangeStore::operation_count(&self.connection)? > 0 {
             return Err(VaultError::MissingDeviceIdentity);
         }
@@ -3686,38 +3864,34 @@ impl UnlockedVault {
             mutation_id,
             entity_type,
             entity_id,
-            kind.clone(),
+            kind,
             base_revision,
-            version.clone(),
+            version,
             occurred_at_utc,
             encrypted.ciphertext,
             encrypted.nonce,
             |message| self.identity_store.sign(message),
         )?;
-        if kind == ChangeKind::Upsert {
-            let record = StoredVaultRecord {
-                entity_type: entity_type.to_owned(),
-                entity_id: entity_id.to_owned(),
-                payload_ciphertext: operation.payload_ciphertext.clone(),
-                revision: base_revision + 1,
-                record_version_json: serde_json::to_string(&version)?,
-            };
-            ChangeStore::save_record_and_operation_with(
-                &mut self.connection,
-                &record,
-                &operation,
-                &identity,
-                materialize,
-            )?;
-        } else {
-            ChangeStore::delete_record_and_operation_with(
-                &mut self.connection,
-                &operation,
-                &identity,
-                materialize,
-            )?;
-        }
-        Ok(())
+        Ok(PreparedChange { operation, identity })
+    }
+}
+
+/// A signed change of this PC and the identity that signed it (`UnlockedVault::prepare_change`).
+struct PreparedChange {
+    operation: ChangeRecord,
+    identity: DeviceIdentity,
+}
+
+impl PreparedChange {
+    /// The record an upsert leaves.
+    fn record(&self) -> Result<StoredVaultRecord, VaultError> {
+        Ok(StoredVaultRecord {
+            entity_type: self.operation.entity_type.clone(),
+            entity_id: self.operation.entity_id.clone(),
+            payload_ciphertext: self.operation.payload_ciphertext.clone(),
+            revision: self.operation.base_revision + 1,
+            record_version_json: serde_json::to_string(&self.operation.record_version)?,
+        })
     }
 }
 
@@ -4626,6 +4800,8 @@ pub enum VaultError {
     InvalidGroup,
     #[error("group was not found")]
     GroupNotFound,
+    #[error("an item can be in at most 100 groups")]
+    TooManyGroups,
     #[error("the duplicates changed after they were listed")]
     DuplicatesChanged,
     #[error("passkey ID already exists")]
@@ -6510,6 +6686,225 @@ mod tests {
             vault.list_notes().unwrap()[0].group_ids,
             vec![notes_folder.id]
         );
+        drop(vault);
+        fs::remove_dir_all(directory).unwrap();
+    }
+
+    /// The payload of this PC's newest change of `entity_id`, and how many it wrote.
+    fn newest_payload(vault: &UnlockedVault, entity_type: &str, entity_id: &str) -> (serde_json::Value, i64) {
+        let row: (String, String, String, String, String, i64) = vault.connection.query_row(
+            "SELECT vault_id, device_id, mutation_id, payload_ciphertext, payload_nonce, count(*) OVER ()
+             FROM sync_operations WHERE entity_type = ?1 AND entity_id = ?2 ORDER BY sequence DESC LIMIT 1",
+            [entity_type, entity_id],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?, row.get(4)?, row.get(5)?)),
+        ).unwrap();
+        let change = ChangeRecord::create(row.0, row.1.clone(), 1, GENESIS_HASH, row.2, entity_type, entity_id, ChangeKind::Upsert, 0,
+            RecordVersion::from_entries([(&row.1, 1)]), "", row.3, row.4, "");
+        (serde_json::from_slice(&payload::decrypt(&vault.key, &change).unwrap()).unwrap(), row.5)
+    }
+
+    fn stored_entry(vault: &UnlockedVault, id: &str) -> (String, i64) {
+        vault.connection.query_row("SELECT data_json, updated_at FROM local_entries WHERE id = ?1", [id],
+            |row| Ok((row.get(0)?, row.get(1)?))).unwrap()
+    }
+
+    fn ids(values: &[&str]) -> Vec<String> {
+        values.iter().map(|value| (*value).to_owned()).collect()
+    }
+
+    #[test]
+    fn group_items_change_together_and_keep_every_field_and_edit_time() {
+        let directory = std::env::temp_dir().join(format!("nuvori-group-items-{}", Uuid::new_v4()));
+        let store = VaultStore::new(&directory);
+        let mut vault = store.create("synthetic-test-password").unwrap();
+        let bank = vault.save_group(None, "Bank", "", "").unwrap().id;
+        let trip = vault.save_group(None, "Trip", "", "").unwrap().id;
+        let logins = vault.save_group(None, "Logins", "", "PASSWORD").unwrap().id;
+        let login_id = login(&mut vault, "first", &[&trip, &logins]);
+        vault.save_entry(serde_json::json!({"id": login_id, "secondaryValue": "second"})).unwrap();
+        let card = vault.save_entry(serde_json::json!({"type": "CARD", "title": "Visa", "primaryValue": "4111111111111111",
+            "secondaryValue": "12/30", "fourthValue": "123", "favorite": true, "tags": "daily"})).unwrap();
+        let card = card["id"].as_str().unwrap().to_owned();
+        // A field a newer phone added, and an edit from long ago.
+        vault.connection.execute(
+            "UPDATE local_entries SET updated_at = 1000, data_json = json_set(data_json, '$.updatedAt', 1000, '$.fromANewerPhone', 'kept')
+             WHERE id = ?1", [&card]).unwrap();
+        let rich = r#"{"blocks":[{"text":"PIN is in the safe"}]}"#;
+        let note = vault.save_marked_note(None, "Branch", "PIN is in the safe", Some(rich), None,
+            NoteMarks { favorite: Some(true), tags: Some("home".to_owned()) }).unwrap().id;
+        vault.connection.execute("UPDATE local_notes SET updated_at = 2000 WHERE id = ?1", [&note]).unwrap();
+        vault.connection.execute("UPDATE local_note_details SET data_json = json_set(data_json, '$.updatedAt', 2000, '$.color', 7) WHERE id = ?1",
+            [&note]).unwrap();
+        let details = |vault: &UnlockedVault| -> String {
+            vault.connection.query_row("SELECT data_json FROM local_note_details WHERE id = ?1", [&note], |row| row.get(0)).unwrap()
+        };
+        let image = base64::engine::general_purpose::STANDARD.encode(b"\x89PNG\r\n\x1a\nphoto");
+        vault.add_entry_photo(&card, "image/png", &image).unwrap();
+        let photo = vault.list_entry_photos(&card).unwrap()[0].id.clone();
+        vault.set_cover_photo(&photo).unwrap();
+        let before = (stored_entry(&vault, &login_id), stored_entry(&vault, &card), details(&vault));
+        let operations = ChangeStore::operation_count(&vault.connection).unwrap();
+
+        assert_eq!(vault.set_group_items(&bank, &ids(&[&card, &login_id, &note, "missing", &card]), &ids(&["missing-too"])).unwrap(), 3);
+        assert_eq!(ChangeStore::operation_count(&vault.connection).unwrap(), operations + 3, "one change for each item");
+        assert_eq!((stored_entry(&vault, &login_id), stored_entry(&vault, &card), details(&vault)), before, "nothing of an item changes");
+        let (payload, _) = newest_payload(&vault, "entry", &card);
+        assert_eq!(payload["entry"], serde_json::from_str::<serde_json::Value>(&before.1.0).unwrap());
+        assert_eq!((payload["entry"]["fourthValue"].as_str(), payload["entry"]["updatedAt"].as_i64(), payload["entry"]["fromANewerPhone"].as_str()),
+            (Some("123"), Some(1000), Some("kept")));
+        assert_eq!(payload["groupIds"], serde_json::json!([bank]));
+        let (payload, _) = newest_payload(&vault, "entry", &note);
+        assert_eq!(payload["entry"], serde_json::from_str::<serde_json::Value>(&before.2).unwrap());
+        assert_eq!((payload["entry"]["fourthValue"].as_str(), payload["entry"]["notes"].as_str(), payload["entry"]["updatedAt"].as_i64()),
+            (Some(rich), Some("PIN is in the safe"), Some(2000)));
+        let mut all = ids(&[&bank, &trip, &logins]);
+        all.sort();
+        let (payload, _) = newest_payload(&vault, "entry", &login_id);
+        assert_eq!(payload["groupIds"], serde_json::json!(all), "its other group and its folder stay");
+        assert_eq!(vault.group_ids(&login_id).unwrap(), all);
+        let shown = vault.list_notes().unwrap();
+        assert_eq!((shown[0].updated_at, shown[0].group_ids.clone(), shown[0].favorite, shown[0].tags.as_str()), (2000, vec![bank.clone()], true, "home"));
+        assert_eq!(passwords(&vault, &login_id), ["first"], "no new previous password");
+        assert!(vault.trashed_items().unwrap().is_empty());
+        let photos = vault.list_entry_photos(&card).unwrap();
+        assert_eq!((photos.len(), photos[0].id.as_str(), photos[0].is_cover), (1, photo.as_str(), true));
+
+        // The same again changes nothing; adds and removes go together.
+        assert_eq!(vault.set_group_items(&bank, &ids(&[&card, &note]), &[]).unwrap(), 0);
+        assert_eq!(ChangeStore::operation_count(&vault.connection).unwrap(), operations + 3);
+        assert_eq!(vault.set_group_items(&trip, &ids(&[&card]), &ids(&[&login_id, &note])).unwrap(), 2);
+        let mut both = ids(&[&bank, &trip]);
+        both.sort();
+        assert_eq!(vault.group_ids(&card).unwrap(), both, "an item can be in two groups");
+        assert!(!vault.group_ids(&login_id).unwrap().contains(&trip));
+
+        // The signed chain is whole: it opens again and an ordinary save follows it.
+        drop(vault);
+        let mut vault = store.unlock("synthetic-test-password").unwrap();
+        assert_eq!(vault.group_ids(&card).unwrap(), both);
+        vault.save_entry(serde_json::json!({"id": card, "title": "Visa gold"})).unwrap();
+        assert_eq!(vault.group_ids(&card).unwrap(), both);
+        assert!(stored_entry(&vault, &card).1 > 1000, "an edit is dated as always");
+        drop(vault);
+        fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn group_items_refuse_a_folder_and_leave_everything_on_an_error() {
+        let directory = std::env::temp_dir().join(format!("nuvori-group-refused-{}", Uuid::new_v4()));
+        let store = VaultStore::new(&directory);
+        let mut vault = store.create("synthetic-test-password").unwrap();
+        let bank = vault.save_group(None, "Bank", "", "").unwrap().id;
+        let logins = vault.save_group(None, "Logins", "", "PASSWORD").unwrap().id;
+        let mut two = [login(&mut vault, "a", &[]), login(&mut vault, "b", &[])];
+        two.sort();
+        assert!(matches!(vault.set_group_items(&logins, &two, &[]), Err(VaultError::InvalidGroup)));
+        assert!(matches!(vault.set_group_items("missing", &two, &[]), Err(VaultError::GroupNotFound)));
+
+        // An item of a newer type is kept aside, never written.
+        vault.connection.execute("INSERT INTO local_entries (id, type, data_json, updated_at) VALUES ('gym', 'FUTURE', '{}', 1)", []).unwrap();
+        assert_eq!(vault.set_group_items(&bank, &ids(&["gym"]), &[]).unwrap(), 0);
+        assert!(vault.group_ids("gym").unwrap().is_empty());
+
+        // The second item is already in 100 groups: the first isn't added either.
+        for number in 0..MAX_ITEM_GROUPS {
+            vault.connection.execute("INSERT INTO local_groups (id, name, notes, folder_type) VALUES (?1, 'G', '', '')", [format!("g{number}")]).unwrap();
+            vault.connection.execute("INSERT INTO entry_groups (entry_id, group_id) VALUES (?1, ?2)", params![two[1], format!("g{number}")]).unwrap();
+        }
+        let operations = ChangeStore::operation_count(&vault.connection).unwrap();
+        assert!(matches!(vault.set_group_items(&bank, &two, &[]), Err(VaultError::TooManyGroups)));
+        assert!(vault.group_ids(&two[0]).unwrap().is_empty());
+        assert_eq!(ChangeStore::operation_count(&vault.connection).unwrap(), operations);
+        assert_eq!(vault.set_group_items("g0", &[], &two[1..]).unwrap(), 1, "going out always works");
+        assert_eq!(vault.set_group_items(&bank, &two, &[]).unwrap(), 2);
+
+        // A write that fails on the second item takes the first back too.
+        vault.connection.execute_batch(&format!(
+            "CREATE TRIGGER reject_second BEFORE INSERT ON sync_operations WHEN NEW.entity_id = '{}'
+             BEGIN SELECT RAISE(ABORT, 'simulated operation failure'); END;", two[1])).unwrap();
+        let operations = ChangeStore::operation_count(&vault.connection).unwrap();
+        assert!(vault.set_group_items(&bank, &[], &two).is_err());
+        assert_eq!(ChangeStore::operation_count(&vault.connection).unwrap(), operations);
+        assert_eq!(vault.group_ids(&two[0]).unwrap(), [bank.clone()]);
+        vault.connection.execute_batch("DROP TRIGGER reject_second").unwrap();
+        assert_eq!(vault.set_group_items(&bank, &[], &two).unwrap(), 2, "and it can be tried again");
+        drop(vault);
+        fs::remove_dir_all(directory).unwrap();
+    }
+
+    /// Android `convertCardFoldersToGroups`: at unlock, on this device only.
+    #[test]
+    fn a_folder_of_cards_opens_as_a_plain_group_without_a_change() {
+        let directory = std::env::temp_dir().join(format!("nuvori-card-folder-{}", Uuid::new_v4()));
+        let store = VaultStore::new(&directory);
+        let mut vault = store.create("synthetic-test-password").unwrap();
+        let folder = vault.save_group(None, "Bank", "Keep together", "").unwrap().id;
+        let card = vault.save_entry(serde_json::json!({"type": "CARD", "title": "Visa", "primaryValue": "4111", "groupIds": [folder]})).unwrap();
+        vault.connection.execute("UPDATE local_groups SET folder_type = 'CARD' WHERE id = ?1", [&folder]).unwrap();
+        let operations = ChangeStore::operation_count(&vault.connection).unwrap();
+        drop(vault);
+        let mut vault = store.unlock("synthetic-test-password").unwrap();
+        let group = vault.list_groups().unwrap().remove(0);
+        assert_eq!((group.name.as_str(), group.notes.as_str(), group.folder_type.as_str()), ("Bank", "Keep together", ""));
+        assert_eq!(ChangeStore::operation_count(&vault.connection).unwrap(), operations, "nothing goes to sync");
+        let login_id = login(&mut vault, "a", &[]);
+        assert_eq!(vault.set_group_items(&folder, &ids(&[&login_id]), &[]).unwrap(), 1, "a login fits in it now");
+        assert_eq!(vault.group_ids(card["id"].as_str().unwrap()).unwrap(), [folder.clone()]);
+
+        // The window may still ask for a folder of cards: it is saved and sent as a plain group.
+        let saved = vault.save_group(Some(&folder), "Bank", "", "CARD").unwrap();
+        assert_eq!(saved.folder_type, "");
+        assert_eq!(newest_payload(&vault, "group", &folder).0["group"]["folderType"], "");
+        assert_eq!(vault.group_ids(&login_id).unwrap(), [folder]);
+        drop(vault);
+        fs::remove_dir_all(directory).unwrap();
+    }
+
+    /// An older version applied a login from the phone without its folder of cards; the login's change still names it.
+    #[test]
+    fn items_left_out_of_a_folder_of_cards_come_back_when_it_becomes_a_group() {
+        let directory = std::env::temp_dir().join(format!("nuvori-card-folder-items-{}", Uuid::new_v4()));
+        let store = VaultStore::new(&directory);
+        let mut vault = store.create("synthetic-test-password").unwrap();
+        let folder = vault.save_group(None, "Bank", "", "").unwrap().id;
+        let other = vault.save_group(None, "Work", "", "").unwrap().id;
+        let inside = login(&mut vault, "a", &[&folder, &other]);
+        let taken_out = login(&mut vault, "b", &[&folder]);
+        vault.set_group_items(&folder, &[], &ids(&[&taken_out])).unwrap();
+        let note = vault.save_note(None, "Branch", "Open until five", Some(vec![folder.clone()])).unwrap().id;
+        vault.connection.execute("DELETE FROM entry_groups WHERE group_id = ?1", [&folder]).unwrap();
+        vault.connection.execute("UPDATE local_groups SET folder_type = 'CARD' WHERE id = ?1", [&folder]).unwrap();
+        let operations = ChangeStore::operation_count(&vault.connection).unwrap();
+
+        vault.card_folders_to_groups().unwrap();
+        let mut both = [folder.clone(), other];
+        both.sort();
+        assert_eq!(vault.group_ids(&inside).unwrap(), both);
+        assert_eq!(vault.group_ids(&note).unwrap(), [folder.clone()]);
+        assert!(vault.group_ids(&taken_out).unwrap().is_empty(), "the newest change counts, not an older one");
+        assert!(vault.list_groups().unwrap().iter().all(|group| group.folder_type.is_empty()));
+        assert_eq!(ChangeStore::operation_count(&vault.connection).unwrap(), operations, "nothing goes to sync");
+        drop(vault);
+        fs::remove_dir_all(directory).unwrap();
+    }
+
+    #[test]
+    fn a_backup_with_a_folder_of_cards_restores_it_as_a_plain_group() {
+        let directory = std::env::temp_dir().join(format!("nuvori-restore-cards-{}", Uuid::new_v4()));
+        let store = VaultStore::new(&directory);
+        let mut vault = store.create("synthetic-test-password").unwrap();
+        let folder = vault.save_group(None, "Bank", "", "").unwrap().id;
+        let card = vault.save_entry(serde_json::json!({"type": "CARD", "title": "Visa", "primaryValue": "4111", "groupIds": [folder]})).unwrap();
+        let mut contents = vault.backup_contents(None).unwrap();
+        contents.groups[0].folder_type = "CARD".to_owned(); // As an older version saved it.
+        let metadata = crate::pvault::metadata(&contents).unwrap();
+        let key = crate::pvault::BackupKey::new("synthetic-test-password", crate::pvault::Kdf::LEGACY).unwrap();
+        let file = crate::pvault::write::<_, VaultError>(Vec::new(), &key, &metadata, |id| vault.backup_photo(id)).unwrap();
+        let plan = crate::backup_restore::read(std::io::Cursor::new(file), "synthetic-test-password").unwrap();
+        assert!(vault.replace_with_backup(&plan).unwrap());
+        assert_eq!(vault.list_groups().unwrap()[0].folder_type, "");
+        assert_eq!(vault.group_ids(card["id"].as_str().unwrap()).unwrap(), [folder.clone()]);
+        assert_eq!(newest_payload(&vault, "group", &folder).0["group"]["folderType"], "", "the new history says so too");
         drop(vault);
         fs::remove_dir_all(directory).unwrap();
     }

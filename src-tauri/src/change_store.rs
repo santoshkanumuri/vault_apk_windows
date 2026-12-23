@@ -172,9 +172,23 @@ impl ChangeStore {
         identity: &DeviceIdentity,
         materialize: impl FnOnce(&Transaction<'_>) -> Result<(), StoreError>,
     ) -> Result<(), StoreError> {
-        validate_upsert(record, operation, identity)?;
         let transaction = connection.transaction()?;
-        validate_next_link(&transaction, operation)?;
+        Self::save_record_and_operation_in(&transaction, record, operation, identity, materialize)?;
+        transaction.commit()?;
+        Ok(())
+    }
+
+    /// `save_record_and_operation_with` inside a transaction of the caller, who commits it: several
+    /// changes that go in together or not at all.
+    pub(crate) fn save_record_and_operation_in(
+        transaction: &Transaction<'_>,
+        record: &StoredVaultRecord,
+        operation: &ChangeRecord,
+        identity: &DeviceIdentity,
+        materialize: impl FnOnce(&Transaction<'_>) -> Result<(), StoreError>,
+    ) -> Result<(), StoreError> {
+        validate_upsert(record, operation, identity)?;
+        validate_next_link(transaction, operation)?;
         let current_revision: Option<i64> = transaction
             .query_row(
                 "SELECT revision FROM vault_records WHERE entity_type = ?1 AND entity_id = ?2",
@@ -185,7 +199,7 @@ impl ChangeStore {
         if current_revision.map(|value| value as u64).unwrap_or(0) != operation.base_revision {
             return Err(StoreError::InvalidOperation("record revision changed"));
         }
-        materialize(&transaction)?;
+        materialize(transaction)?;
         transaction.execute(
             "INSERT INTO vault_records (
                  entity_type, entity_id, payload_ciphertext, revision, record_version_json
@@ -202,8 +216,7 @@ impl ChangeStore {
                 record.record_version_json,
             ],
         )?;
-        insert_operation_and_head(&transaction, operation)?;
-        transaction.commit()?;
+        insert_operation_and_head(transaction, operation)?;
         Ok(())
     }
 

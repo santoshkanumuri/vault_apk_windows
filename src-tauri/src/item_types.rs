@@ -86,6 +86,18 @@ pub fn is_shown_folder(folder_type: &str) -> bool {
     folder_type.is_empty() || is_known(folder_type)
 }
 
+/// A folder type as this PC keeps it: a folder of cards is a plain group ("" here), so logins and notes fit
+/// in it too, as on Android (`VaultDatabase.convertCardFoldersToGroups`). Any other type stays as it is.
+pub fn stored_folder(folder_type: &str) -> &str {
+    if folder_type == "CARD" { "" } else { folder_type }
+}
+
+/// Makes every folder of cards in the vault a plain group ([`stored_folder`]). On this PC only: each device
+/// does the same for itself, so no change is written to sync. Returns how many there were.
+pub(crate) fn convert_card_folders(db: &Connection) -> rusqlite::Result<usize> {
+    db.execute("UPDATE local_groups SET folder_type = '' WHERE folder_type = 'CARD'", [])
+}
+
 /// The feature a device announces when it reads `item_type`, if it is a newer type.
 fn feature_of(item_type: &str) -> Option<&'static str> {
     FEATURES.iter().find(|(known, _)| *known == item_type).map(|(_, feature)| *feature)
@@ -139,6 +151,24 @@ mod tests {
         }
         assert!(is_well_formed(&"A".repeat(32)));
         assert!(is_shown_folder("") && is_shown_folder("CARD") && !is_shown_folder("FUTURE"));
+    }
+
+    #[test]
+    fn folders_of_cards_become_plain_groups_and_others_stay() {
+        for kind in ["", "PASSWORD", "NOTE", "PASS", "FUTURE"] {
+            assert_eq!(stored_folder(kind), kind);
+        }
+        assert_eq!(stored_folder("CARD"), "");
+        let db = Connection::open_in_memory().unwrap();
+        db.execute_batch(
+            "CREATE TABLE local_groups (id TEXT PRIMARY KEY, name TEXT, notes TEXT, folder_type TEXT);
+             INSERT INTO local_groups VALUES ('a', 'Bank', 'n', 'CARD'), ('b', 'Work', '', 'PASSWORD'), ('c', 'Gym', '', 'FUTURE');",
+        ).unwrap();
+        assert_eq!(convert_card_folders(&db).unwrap(), 1);
+        assert_eq!(convert_card_folders(&db).unwrap(), 0, "once");
+        let types: Vec<String> = db.prepare("SELECT folder_type FROM local_groups ORDER BY id").unwrap()
+            .query_map([], |row| row.get(0)).unwrap().collect::<Result<_, _>>().unwrap();
+        assert_eq!(types, ["", "PASSWORD", "FUTURE"]);
     }
 
     #[test]

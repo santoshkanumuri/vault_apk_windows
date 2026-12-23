@@ -4081,20 +4081,46 @@ fn save_group(
     activity::log(
         Level::Success,
         Category::Items,
-        if id.is_none() { "Created a folder" } else { "Updated a folder" },
+        match (id.is_none(), group.folder_type.is_empty()) {
+            (true, true) => "Created a group",
+            (true, false) => "Created a folder",
+            (false, true) => "Updated a group",
+            (false, false) => "Updated a folder",
+        },
     );
     Ok(group)
+}
+
+/// Puts items in a group and takes others out, all in one go. Only IDs come from the window; the items are
+/// written again from the vault as they are stored, with their edit time kept.
+#[tauri::command]
+async fn set_group_items(group_id: String, add: Vec<String>, remove: Vec<String>, state: State<'_, ManagedState>) -> Result<(), String> {
+    let state = state.inner().clone();
+    // Each item is signed on its own, so hundreds take a moment: not on the window's thread.
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut app = state.lock().map_err(|_| "Vault state is unavailable")?;
+        let changed = app
+            .unlocked
+            .as_mut()
+            .ok_or("Unlock the vault first".to_owned())?
+            .set_group_items(&group_id, &add, &remove)
+            .map_err(public_vault_error)?;
+        if changed > 0 {
+            activity::log(Level::Success, Category::Items, "Updated a group's items");
+        }
+        Ok(())
+    })
+    .await
+    .map_err(|_| "The group's items couldn't be saved.".to_owned())?
 }
 
 #[tauri::command]
 fn delete_group(id: String, state: State<'_, ManagedState>) -> Result<(), String> {
     let mut app = state.lock().map_err(|_| "Vault state is unavailable")?;
-    app.unlocked
-        .as_mut()
-        .ok_or("Unlock the vault first".to_owned())?
-        .delete_group(&id)
-        .map_err(public_vault_error)?;
-    activity::log(Level::Info, Category::Items, "Deleted a folder");
+    let vault = app.unlocked.as_mut().ok_or("Unlock the vault first".to_owned())?;
+    let is_group = vault.list_groups().map_err(public_vault_error)?.iter().any(|group| group.id == id && group.folder_type.is_empty());
+    vault.delete_group(&id).map_err(public_vault_error)?;
+    activity::log(Level::Info, Category::Items, if is_group { "Deleted a group" } else { "Deleted a folder" });
     Ok(())
 }
 
@@ -4183,8 +4209,9 @@ fn public_vault_error(error: VaultError) -> String {
             "Choose an image under 10 MB. Each item can hold up to 20 photos.".to_owned()
         }
         VaultError::PhotoNotFound => "That photo no longer exists.".to_owned(),
-        VaultError::InvalidGroup => "Check the folder name and type.".to_owned(),
-        VaultError::GroupNotFound => "That folder no longer exists.".to_owned(),
+        VaultError::InvalidGroup => "Check the group or folder name.".to_owned(),
+        VaultError::GroupNotFound => "That group or folder no longer exists.".to_owned(),
+        VaultError::TooManyGroups => "An item can be in at most 100 groups.".to_owned(),
         VaultError::Passkey(_) => "That passkey has invalid key material.".to_owned(),
         VaultError::PasskeyAlreadyExists => "That passkey already exists.".to_owned(),
         VaultError::PasskeyNotFound => "That passkey no longer exists.".to_owned(),
@@ -4700,6 +4727,7 @@ pub fn run() {
             set_cover_photo,
             list_groups,
             save_group,
+            set_group_items,
             delete_group,
             list_passkeys,
             passkey_login_ids,

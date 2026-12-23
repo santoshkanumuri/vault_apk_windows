@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { CreditCard, List, Plus, SearchX } from "lucide-react";
 import { Button } from "../../components/Button";
 import { CardFace } from "../../components/CardFace";
@@ -10,15 +10,14 @@ import { useRouteState, useRouter } from "../../app/router";
 import { useVault } from "../../app/vault";
 import { TopbarTools } from "../../app/topbar";
 import { searchText } from "../../text/search";
-import type { VaultGroup } from "../../lib/api";
-import { categories, foldersFor, sortItems, type Category, type SortMode } from "../../lib/entries";
+import { categories, sortItems, type Category, type SortMode } from "../../lib/entries";
 import { iconHints } from "../../lib/siteIcons";
 import { coverHint } from "../../lib/covers";
 import { cx } from "../../lib/format";
 import { buildIndex } from "../../lib/search";
-import { FolderDialog } from "../FolderDialog";
 import { EntryQuickActions } from "./actions";
-import { AddButton, FolderPicker, LoginSourcePicker, SortPicker } from "./Toolbar";
+import { useFolderFilter } from "./FolderFilter";
+import { AddButton, LoginSourcePicker, SortPicker } from "./Toolbar";
 import { isAndroidAppLogin, matchesLoginSource, type LoginSource } from "../../lib/appLogins";
 import { codeText, strings } from "../../strings";
 import { useMostUsedLogins, useShowUseCounts, useUseCounts } from "../../app/mostUsed";
@@ -26,7 +25,7 @@ import { mostUsedText } from "../../text/most-used";
 
 export function ItemsListPage({ category }: { category: Exclude<Category, "codes"> }) {
   const info = categories[category];
-  const { entries, groups, passkeyIds, loaded } = useVault();
+  const { entries, passkeyIds, loaded } = useVault();
   const loginsPage = category === "logins";
   const mostUsed = useMostUsedLogins(loginsPage);
   const useCounts = useUseCounts(loginsPage);
@@ -41,18 +40,17 @@ export function ItemsListPage({ category }: { category: Exclude<Category, "codes
   // Cards show as a wallet of card faces by default; the compact list stays one click away.
   const [view, setView] = useRouteState<"cards" | "list">("view", "cards");
   const wallet = info.type === "CARD" && view === "cards";
-  const [folderDialog, setFolderDialog] = useState<{ folder: VaultGroup | null } | null>(null);
 
-  const folders = foldersFor(groups, info.type);
   const ofType = useMemo(() => entries.filter((entry) => entry.type === info.type), [entries, info.type]);
+  const folder = useFolderFilter(info.type, ofType, folderId, setFolderId);
   const logins = useMemo(() => ofType.some(isAndroidAppLogin), [ofType]);
   const docs = useMemo(() => buildIndex(ofType, []), [ofType]);
   const subtitles = useMemo(() => new Map(docs.map((doc) => [doc.id, doc.subtitle])), [docs]);
   const visible = useMemo(() => {
-    const matched = docs.filter((doc) => doc.kind === "entry" && (!folderId || doc.entry.groupIds?.includes(folderId))
+    const matched = docs.filter((doc) => doc.kind === "entry" && (!folder.chosen || doc.entry.groupIds?.includes(folder.chosen))
       && (!logins || matchesLoginSource(doc.entry, source)));
     return sortItems(matched.map((doc) => doc.kind === "entry" ? doc.entry : null).filter((entry) => entry !== null), sort, marks);
-  }, [docs, folderId, sort, logins, source, marks]);
+  }, [docs, folder.chosen, sort, logins, source, marks]);
 
   const fresh = useNewIds(visible.map((entry) => entry.id));
   const add = () => void router.navigate({ page: "edit", category });
@@ -61,9 +59,7 @@ export function ItemsListPage({ category }: { category: Exclude<Category, "codes
     <div className="page">
       <TopbarTools count={loaded && ofType.length ? searchText.count(visible.length, ofType.length) : undefined}>
         <SortPicker value={sort} onChange={setSort} logins={loginsPage} />
-        <FolderPicker folders={folders} value={folderId} onChange={setFolderId} allLabel={codeText.allFolders}
-          onNew={() => setFolderDialog({ folder: null })}
-          onEdit={() => setFolderDialog({ folder: folders.find((folder) => folder.id === folderId) ?? null })} />
+        {folder.picker}
         {logins && <LoginSourcePicker value={source} onChange={setSource} />}
         <AddButton label={codeText.add(info.singular)} onClick={add} />
       </TopbarTools>
@@ -110,9 +106,7 @@ export function ItemsListPage({ category }: { category: Exclude<Category, "codes
           </>
         )}
 
-      <FolderDialog open={folderDialog !== null} folder={folderDialog?.folder} onClose={() => setFolderDialog(null)} scope={info.type} scopeLabel={info.label}
-        onSaved={(folder) => { if (!folderDialog?.folder) setFolderId(folder.id); }}
-        onDeleted={(id) => { if (folderId === id) setFolderId(""); }} />
+      {folder.dialog}
     </div>
   );
 }

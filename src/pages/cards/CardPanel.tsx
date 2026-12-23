@@ -18,9 +18,11 @@ import { cardsText as text } from "../../text/cards";
 import { cardTitle, faceLabel, kindWord, lastFour, netWord, renewalReason } from "./labels";
 import type { CodeAccess, useCodeMoment } from "./SecurityCodeGate";
 import { WalletBack, WalletFace } from "./WalletFace";
+import { AddToGroupButton, ItemGroupsField, useItemGroups } from "../groups/ItemGroups";
 import { OnYourDevices } from "../items/OnYourDevices";
 import { InfoButton } from "../../components/InfoButton";
 import { p2ScreensText as p2 } from "../../text/p2-screens";
+import { strings } from "../../strings";
 import "../p2-screens.css";
 import { pinsText } from "../../text/pins";
 import { KeypadIcon } from "../pins/PinParts";
@@ -60,6 +62,7 @@ export function CardPanel({ entry, now, renewal, kept, access, code, helloAvaila
   const toast = useToast();
   const confirm = useConfirm();
   const copy = useCopy();
+  const { inGroups, openGroups, groupsDialog } = useItemGroups(entry, "CARD");
   const [numberShown, setNumberShown] = useState(false);
   const [renewOpen, setRenewOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -110,7 +113,7 @@ export function CardPanel({ entry, now, renewal, kept, access, code, helloAvaila
   };
 
   const remove = async () => {
-    // As the card's page does: Recently deleted keeps the fields and folders, not the photos.
+    // As the card's page does: Recently deleted keeps the fields and groups, not the photos.
     const photos = await api.listEntryPhotos(entry.id).then((list) => list.length).catch(() => -1);
     const ok = await confirm({ title: text.deleteTitle(title), message: `${deleteMessage}${photos > 0 ? text.photosToo(photos) : ""}${alsoPinsStay(pinCount)}`, confirmLabel: text.delete, danger: true });
     if (!ok) return;
@@ -185,11 +188,12 @@ export function CardPanel({ entry, now, renewal, kept, access, code, helloAvaila
         </div>
       </div>
 
-      <NotesCard entry={entry} />
+      <NotesCard entry={entry} inGroups={inGroups} onGroups={openGroups} />
       <div className="cw-more">
         {/* With a PIN its row is there; without one the fields offer Add PIN themselves. */}
         {pinCount > 0 && <Button variant="ghost" size="sm" icon={KeypadIcon} onClick={() => addPin(entry.id)}>{pinsText.add}</Button>}
         <Button variant="ghost" size="sm" icon={Images} onClick={() => void router.navigate({ page: "item", id: entry.id })}>{text.photosAndMore}</Button>
+        <AddToGroupButton inGroups={inGroups} onClick={openGroups} />
         {/* The copy keys are behind (i), beside the panel's last action. */}
         <InfoButton topic={p2.cardsKeysTitle} title={p2.cardsKeysTitle}>
           <ul className="p2-keys">
@@ -200,6 +204,7 @@ export function CardPanel({ entry, now, renewal, kept, access, code, helloAvaila
       </div>
       <p className="detail-meta">{text.meta(formatDateTime(entry.updatedAt), formatDateTime(entry.createdAt))}</p>
       <OnYourDevices id={entry.id} updatedAt={entry.updatedAt} />
+      {groupsDialog}
     </div>
   );
 }
@@ -283,21 +288,20 @@ function CodeRow({ entry, access, code, saved, dots, helloAvailable }: { entry: 
   );
 }
 
-function NotesCard({ entry }: { entry: VaultEntry }) {
-  const { groups } = useVault();
-  const folders = groups.filter((group) => entry.groupIds?.includes(group.id)).map((group) => group.name);
+function NotesCard({ entry, inGroups, onGroups }: { entry: VaultEntry; inGroups: boolean; onGroups: () => void }) {
   const tags = entry.tags.split(",").map((tag) => tag.trim()).filter(Boolean);
-  if (!entry.notes.trim() && !tags.length && !folders.length) return null;
+  if (!entry.notes.trim() && !tags.length && !inGroups) return null;
   return (
     <div className="card fields">
       {entry.notes.trim() && (
         <div className="detail-field"><div className="detail-field-text"><span className="detail-label">{text.notes}</span><span className="detail-value multiline">{entry.notes}</span></div></div>
       )}
-      {(tags.length > 0 || folders.length > 0) && (
-        <div className="detail-field"><div className="detail-field-text"><span className="detail-label">{text.tagsAndFolders}</span>
-          <span className="tag-list">{tags.map((tag) => <span key={`t-${tag}`} className="tag">{tag}</span>)}{folders.map((name) => <span key={`f-${name}`} className="tag">{name}</span>)}</span>
+      {tags.length > 0 && (
+        <div className="detail-field"><div className="detail-field-text"><span className="detail-label">{strings.tags}</span>
+          <span className="tag-list">{tags.map((tag) => <span key={tag} className="tag">{tag}</span>)}</span>
         </div></div>
       )}
+      <ItemGroupsField groupIds={entry.groupIds} onChange={onGroups} />
     </div>
   );
 }

@@ -60,14 +60,14 @@ test("the Network field opens when changing, typed, or not detected after six di
 
 test("a new card saves the same fields the old form did", () => {
   const draft = { ...newCardDraft(null, []), number: "4242424242424242", holder: "Sam Lee", expiry: "08/29", code: "123", notes: "n" };
-  const save = cardToSave(draft, base, "Visa ending 4242");
+  const save = cardToSave(draft, base, "Visa ending 4242", []);
   assert.equal(save.title, "Visa ending 4242");
   assert.equal(save.primaryValue, "4242424242424242");
   assert.equal(save.tertiaryValue, "08/29");
   assert.equal(save.fourthValue, "123");
   assert.equal(save.network, "Visa");
   assert.equal(save.securityCodeChanged, true);
-  assert.equal(cardToSave({ ...draft, code: "" }, base, "x").securityCodeChanged, undefined);
+  assert.equal(cardToSave({ ...draft, code: "" }, base, "x", []).securityCodeChanged, undefined);
 });
 
 test("an edit keeps the stored number, expiry and code unless changed", () => {
@@ -76,7 +76,7 @@ test("an edit keeps the stored number, expiry and code unless changed", () => {
   assert.equal(draft.expiry, "08/29");
   assert.equal(draft.typedNetwork, null);
   assert.equal(isCardDirty(draft), false);
-  const same = cardToSave({ ...draft, title: "Trips" }, saved, "Trips");
+  const same = cardToSave({ ...draft, title: "Trips" }, saved, "Trips", []);
   assert.equal(same.tertiaryValue, "8/2029");
   assert.equal(same.primaryValue, "4242424242424242");
   assert.equal(same.fourthValue, "");
@@ -85,7 +85,7 @@ test("an edit keeps the stored number, expiry and code unless changed", () => {
   const typed = { ...draft, ...typeCode(draft, "98a7") };
   assert.deepEqual([typed.code, typed.codeChanged], ["987", true]);
   assert.equal(isCardDirty(typed), true);
-  const withCode = cardToSave(typed, saved, "Travel");
+  const withCode = cardToSave(typed, saved, "Travel", []);
   assert.deepEqual([withCode.fourthValue, withCode.securityCodeChanged], ["987", true]);
 });
 
@@ -100,4 +100,13 @@ test("a saved network the number doesn't show stays typed; notes open More detai
   const draft = editCardDraft(entry({ network: "Elo", notes: "kept" }), []);
   assert.equal(draft.typedNetwork, "Elo");
   assert.equal(draft.moreOpen, true);
+});
+
+test("a card's groups: the changes made here, on the groups it has now; a new card keeps the old card's", () => {
+  const groups = ["g1", "g2", "g3"].map((id) => ({ id, name: id, notes: "", folderType: "" }));
+  const save = (draft, base) => cardToSave(draft, base, "x", groups).groupIds;
+  const draft = editCardDraft(entry({ groupIds: ["g1"] }), []);
+  assert.deepEqual(save({ ...draft, groupIds: ["g2"] }, entry({ groupIds: ["g1", "g3"] })), ["g3", "g2"]);
+  assert.deepEqual(save(draft, entry({ groupIds: [] })), undefined, "taken out elsewhere while it was open");
+  assert.deepEqual(save(newCardDraft({ groupIds: ["g1"] }, []), base), ["g1"], "The number changed");
 });

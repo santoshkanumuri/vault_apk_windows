@@ -1,7 +1,6 @@
-import { FolderPen, FolderPlus, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { Button } from "../../components/Button";
 import { DropdownChip } from "../../components/DropdownChip";
-import type { VaultGroup } from "../../lib/api";
 import type { SortMode } from "../../lib/entries";
 import { strings } from "../../strings";
 import type { LoginSource } from "../../lib/appLogins";
@@ -10,18 +9,7 @@ import { appLoginsText } from "../../text/app-logins";
 
 // A list's filters, drawn as chips in the topbar beside its title (app/topbar.tsx). Searching moved
 // to the palette: Ctrl+F searches the page you're on, Ctrl+K everything (pages/SearchPalette.tsx).
-
-/** The folder filter, with New folder (and Edit folder while one is chosen) under the folders. */
-export function FolderPicker({ folders, value, onChange, onNew, onEdit, allLabel }: { folders: VaultGroup[]; value: string; onChange: (id: string) => void; onNew: () => void; onEdit: () => void; allLabel: string }) {
-  return (
-    <DropdownChip label={strings.folder} value={value} onChange={onChange}
-      options={[{ value: "", label: allLabel }, ...folders.map((folder) => ({ value: folder.id, label: folder.name }))]}
-      actions={[
-        ...(value ? [{ key: "edit", label: strings.editFolder, icon: FolderPen, onSelect: onEdit }] : []),
-        { key: "new", label: strings.newFolder, icon: FolderPlus, onSelect: onNew }
-      ]} />
-  );
-}
+// The folder filter is in FolderFilter.tsx.
 
 /** Passwords: logins saved for websites, for Android apps, or both (lib/appLogins.ts). */
 export function LoginSourcePicker({ value, onChange }: { value: LoginSource; onChange: (value: LoginSource) => void }) {

@@ -78,3 +78,9 @@ test("saving and reading back", () => {
   assert.equal(readLastScreen(), null);
   assert.equal(hasLastScreen(), false);
 });
+
+test("Groups and a group's page come back, without their one-time requests", () => {
+  assert.deepEqual(restorableStack([{ page: "home" }, { page: "groups", create: true }, { page: "group", id: "g1", add: true }, { page: "item", id: "a" }]),
+    [{ page: "home" }, { page: "groups" }, { page: "group", id: "g1" }, { page: "item", id: "a" }]);
+  assert.equal(restorableRoute({ page: "group" }), null);
+});

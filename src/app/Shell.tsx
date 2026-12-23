@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type SyntheticEvent } from "react";
 import { SearchContext, type SearchApi, type SearchScope } from "./search";
 import { HideCovers } from "./covers";
-import { Activity, ArchiveRestore, ArrowLeft, BookOpen, Clock3, CircleHelp, CreditCard, Ellipsis, FileText, Fingerprint, House, KeyRound, LockKeyhole, LogIn, MonitorSmartphone, Moon, Search, Settings, Sun, UserRound, type LucideIcon } from "lucide-react";
+import { Activity, ArchiveRestore, ArrowLeft, BookOpen, Clock3, CircleHelp, CreditCard, Ellipsis, FileText, Fingerprint, House, KeyRound, Layers, LockKeyhole, LogIn, MonitorSmartphone, Moon, Search, Settings, Sun, UserRound, type LucideIcon } from "lucide-react";
 import { IconButton } from "../components/Button";
 import { api, onQuickSearch, type AutoTypeTarget } from "../lib/api";
 import { Kbd } from "../components/Display";
@@ -20,6 +20,8 @@ import { pinsText } from "../text/pins";
 import { PasskeysPage } from "../pages/passkeys/PasskeysPage";
 import { SignInsPage } from "../pages/signins/SignInsPage";
 import { NoteDetailPage, NoteEditorPage, NotesListPage } from "../pages/notes/Notes";
+import { GroupsPage } from "../pages/groups/GroupsPage";
+import { GroupPage } from "../pages/groups/GroupPage";
 import { SyncPage } from "../pages/sync/SyncPage";
 import { ConflictsPage } from "../pages/sync/ConflictsPage";
 import { HelpPage } from "../pages/Help";
@@ -53,6 +55,7 @@ import { useTheme } from "./theme";
 import { useToast } from "./toast";
 import { useVault } from "./vault";
 import { TopbarProvider, TopbarTitle, TopbarToolsSlot } from "./topbar";
+import { groupsText } from "../text/groups";
 import { searchText } from "../text/search";
 import { strings } from "../strings";
 
@@ -68,7 +71,8 @@ const primaryNav: NavItem[] = [
   { id: "questions", label: codeText.questions, icon: CircleHelp, route: { page: "list", category: "questions" } },
   { id: "autofill", label: codeText.autofill, icon: UserRound, route: { page: "list", category: "autofill" } },
   { id: "signins", label: "Sign-ins", icon: LogIn, route: { page: "signins" } },
-  { id: "passkeys", label: strings.passkeys, icon: Fingerprint, route: { page: "passkeys" } }
+  { id: "passkeys", label: strings.passkeys, icon: Fingerprint, route: { page: "passkeys" } },
+  { id: "groups", label: groupsText.title, icon: Layers, route: { page: "groups" } }
 ];
 const secondaryNav: NavItem[] = [
   { id: "sync", label: codeText.devicesSync, icon: MonitorSmartphone, route: { page: "sync" } },
@@ -91,6 +95,7 @@ function sectionFor(route: Route, entryCategory: (id: string) => Category | unde
     case "item": return entryCategory(route.id) ?? "home";
     case "edit": return route.category;
     case "notes": case "note": case "note-edit": return "notes";
+    case "group": return "groups";
     case "conflicts": return "sync";
     case "updates": return "settings";
     case "update-reminder": case "new-browser": return "home";
@@ -199,6 +204,7 @@ export function Shell() {
       if (dialogOpen) return;
       if (ctrl && lowerKey === "n") {
         event.preventDefault();
+        // On the groups' pages, their own handler makes a group (pages/groups/GroupDialog.tsx).
         if (section === "notes") void router.navigate({ page: "note-edit" });
         else if (section === "pins") addPin();
         else if (section in categories) void router.navigate({ page: "edit", category: section as Category });
@@ -345,6 +351,8 @@ function PageFor({ route }: { route: Route }): ReactNode {
     case "notes": return <NotesListPage />;
     case "note": return <NoteDetailPage id={route.id} />;
     case "note-edit": return <NoteEditorPage id={route.id} from={route.from} />;
+    case "groups": return <GroupsPage create={route.create} />;
+    case "group": return <GroupPage id={route.id} add={route.add} />;
     case "sync": return <SyncPage />;
     case "conflicts": return <ConflictsPage />;
     case "backups": return <BackupsPage />;
@@ -380,6 +388,8 @@ function useRouteTitle(route: Route): string {
     case "notes": return "Notes";
     case "note": return notes.some((note) => note.id === route.id) ? "Note" : "Note";
     case "note-edit": return route.id ? codeText.editNote : codeText.newNote;
+    case "groups": return groupsText.title;
+    case "group": return groupsText.pageTitle;
     case "sync": return codeText.devicesSync;
     case "conflicts": return strings.needsReview;
     case "backups": return driveBackupText.pageTitle;

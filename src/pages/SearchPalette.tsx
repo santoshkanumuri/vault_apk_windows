@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { Activity, AppWindow, ArrowRight, CircleHelp, Clock3, CornerDownLeft, FileText, Fingerprint, House, LockKeyhole, LogIn, MonitorSmartphone, Plus, Search, Settings, X, type LucideIcon } from "lucide-react";
+import { Activity, AppWindow, ArrowRight, CircleHelp, Clock3, CornerDownLeft, FileText, Fingerprint, House, Layers, LockKeyhole, LogIn, MonitorSmartphone, Plus, Search, Settings, X, type LucideIcon } from "lucide-react";
 import { Avatar, Highlighted, Kbd } from "../components/Display";
 import { IconButton } from "../components/Button";
 import { useLock } from "../app/hooks";
@@ -22,7 +22,7 @@ import { InfoButton } from "../components/InfoButton";
 import { searchText } from "../text/search";
 import { cx } from "../lib/format";
 import { buildIndex, fold, highlight, scoreDoc, tokenize, type SearchDoc } from "../lib/search";
-import { arrange, entryResultType, helpPlaces, pageScope, passkeyPlaces, recentlyOpened, scoreFields, settingsPlaces, signInPlaces, type PageScope, type Place, type ResultType } from "../lib/searchEverything";
+import { arrange, entryResultType, groupPlaces, helpPlaces, pageScope, passkeyPlaces, recentlyOpened, scoreFields, settingsPlaces, signInPlaces, type PageScope, type Place, type ResultType } from "../lib/searchEverything";
 import { useEntryActions, type QuickAction } from "./items/actions";
 import { codeText, driveBackupText, strings } from "../strings";
 import { CloudUpload, Pin, Star } from "lucide-react";
@@ -30,6 +30,9 @@ import { notebookText } from "../text/notebook";
 import { useMostUsedLogins } from "../app/mostUsed";
 import { MostUsedMark } from "../components/MostUsedMark";
 import { PaletteCode } from "./search/PaletteCode";
+import { groupsByName, membersByGroup, groupItems } from "../lib/groups";
+import { GroupMark, countLineOf } from "./groups/GroupMark";
+import { groupsText } from "../text/groups";
 import { passwordHealthCommand } from "./PasswordHealth";
 import { itemsForWindow, windowName, type PaletteWindow } from "../lib/paletteWindow";
 import { paletteWindowText } from "../text/palette-window";
@@ -52,6 +55,7 @@ const CATEGORY_OF: Partial<Record<ResultType, Category>> = { passwords: "logins"
 const OTHER_GROUPS: Partial<Record<ResultType, { title: string; icon: LucideIcon }>> = {
   pins: { title: searchText.pins, icon: KeypadIcon },
   notes: { title: searchText.notes, icon: FileText },
+  groups: { title: groupsText.title, icon: Layers },
   passkeys: { title: searchText.passkeys, icon: Fingerprint },
   signins: { title: searchText.signIns, icon: LogIn },
   settings: { title: searchText.settings, icon: Settings },
@@ -132,8 +136,10 @@ export function SearchPalette({ open, onClose, hideAfterCopy = false, fromWindow
     { id: "pins", title: pinsText.title, hint: codeText.openList, icon: KeypadIcon, keywords: "pins pin", run: () => goRoot({ page: "pins" }) },
     { id: "new-pin", title: pinsText.add, hint: codeText.create, icon: Plus, keywords: "new add create pin", run: () => { onClose(); addPin(); } },
     { id: "signins", title: searchText.signIns, hint: codeText.openList, icon: LogIn, keywords: "sign-ins sign in signin continue with providers", run: () => goRoot({ page: "signins" }) },
+    { id: "groups", title: groupsText.title, hint: codeText.openList, icon: Layers, keywords: "groups group together", run: () => goRoot({ page: "groups" }) },
     ...categoryOrder.map((key) => ({ id: `new-${key}`, title: codeText.new2(categories[key].singular), hint: codeText.create, icon: Plus, keywords: `new add create ${categories[key].singular}`, run: () => go({ page: "edit", category: key }) })),
     { id: "new-note", title: codeText.newNote, hint: codeText.create, icon: Plus, keywords: "new add create note", run: () => go({ page: "note-edit" }) },
+    { id: "new-group", title: groupsText.newGroup, hint: codeText.create, icon: Plus, keywords: "new add create group", run: () => goRoot({ page: "groups", create: true }) },
     { id: "backups", title: driveBackupText.pageTitle, hint: driveBackupText.cardTitle, icon: CloudUpload, keywords: "backup backups drive google cloud restore copy", run: () => goRoot({ page: "backups" }) },
     { id: "sync", title: codeText.devicesSync, hint: codeText.phoneSyncAndPairing, icon: MonitorSmartphone, keywords: "sync phone devices pair pairing", run: () => goRoot({ page: "sync" }) },
     { id: "activity", title: strings.activity, hint: codeText.recentEvents, icon: Activity, keywords: "activity log logs history events", run: () => goRoot({ page: "activity" }) },
@@ -147,7 +153,8 @@ export function SearchPalette({ open, onClose, hideAfterCopy = false, fromWindow
   const mostUsed = useMostUsedLogins(open);
   const isLogin = (doc: SearchDoc) => doc.kind === "entry" && doc.entry.type === "PASSWORD";
   const marksOf = (doc: SearchDoc) => isLogin(doc) ? (mostUsed.has(doc.id) ? 2 : 0) + (passkeyIds.has(doc.id) ? 1 : 0) : 0;
-  const places = useMemo(() => open ? [...passkeyPlaces(passkeys), ...signInPlaces(signIns, providerName), ...settingsPlaces(), ...helpPlaces(helpTopics)] : [], [open, passkeys, signIns]);
+  const members = useMemo(() => membersByGroup(open ? groupItems(entries, notes) : []), [open, entries, notes]);
+  const places = useMemo(() => open ? [...groupPlaces(groupsByName(folders).map((group) => ({ ...group, summary: countLineOf(members.get(group.id) ?? []) }))), ...passkeyPlaces(passkeys), ...signInPlaces(signIns, providerName), ...settingsPlaces(), ...helpPlaces(helpTopics)] : [], [open, passkeys, signIns, folders, members]);
   const tokens = useMemo(() => tokenize(query), [query]);
   // Names only, which is all this window has of a PIN.
   const pinNames = useMemo(() => open ? pinPlaces(pins.map((pin) => ({ id: pin.id, title: pin.title, linked: linkedItem(pin, entries)?.title.trim() ?? "" }))) : [], [open, pins, entries]);
@@ -225,6 +232,7 @@ export function SearchPalette({ open, onClose, hideAfterCopy = false, fromWindow
       // Its own dialog, which asks as always. Nothing here can show or copy it.
       case "pin": onClose(); openPin(target.id); break;
       case "signin": showFromSearch("signin", target.site); goRoot({ page: "signins" }); break;
+      case "group": go({ page: "group", id: target.id }); break;
       case "help": showFromSearch("help", target.question); goRoot({ page: "help" }); break;
       case "settings": goRoot(target.page === "settings" ? { page: "settings", section: target.section } : { page: target.page }); break;
     }
@@ -347,6 +355,7 @@ export function SearchPalette({ open, onClose, hideAfterCopy = false, fromWindow
                     return (
                       <div key={result.key} {...rowProps}>
                         {pin ? <span className="palette-pin"><PinMark pin={pin} linked={linkedItem(pin, entries)} entries={entries} size="sm" /></span>
+                          : result.kind === "place" && result.place.target.kind === "group" ? <GroupMark items={members.get(result.place.target.id) ?? []} entries={entries} size="sm" />
                           : <span className="palette-icon"><Icon aria-hidden="true" /></span>}
                         <span className="palette-text"><span className="palette-title"><Highlighted segments={highlight(title, tokens)} /></span><span className="palette-subtitle">{result.kind === "place" ? <Highlighted segments={highlight(hint, tokens)} /> : hint}</span></span>
                         {selected && <CornerDownLeft className="palette-enter" aria-hidden="true" />}

@@ -1,19 +1,16 @@
 import { useMemo } from "react";
-import { ChevronRight, Clock3, Copy, Plus } from "lucide-react";
-import { Button, IconButton } from "../../components/Button";
-import { Avatar, CountdownRing, EmptyState } from "../../components/Display";
-import { useCopy } from "../../app/clipboard";
+import { Clock3, Plus } from "lucide-react";
+import { Button } from "../../components/Button";
+import { EmptyState } from "../../components/Display";
 import { useNow } from "../../app/hooks";
 import { useRouter } from "../../app/router";
 import { useVault } from "../../app/vault";
 import { iconHints } from "../../lib/siteIcons";
-import { type VaultEntry } from "../../lib/api";
-import { cx, groupCode } from "../../lib/format";
-import { totpAt } from "../../lib/totp";
 import { AddButton } from "../items/Toolbar";
 import { TopbarTools } from "../../app/topbar";
-import { useTotpCodes, type LiveCode } from "./useTotp";
-import { codeText, strings } from "../../strings";
+import { CodeTile } from "./CodeTile";
+import { useTotpCodes } from "./useTotp";
+import { strings } from "../../strings";
 
 export function CodesPage() {
   const { entries } = useVault();
@@ -41,28 +38,3 @@ export function CodesPage() {
     </div>
   );
 }
-
-function CodeTile({ entry, hints, code, onOpen, highlighted }: { entry: VaultEntry; hints: { site?: string; brand?: string }; code?: LiveCode; onOpen: () => void; highlighted: boolean }) {
-  const copy = useCopy();
-  const copyCode = () => void copy(async () => (await totpAt(entry))?.value ?? null, { label: strings.code, secret: true, message: strings.codeCopied });
-  const urgent = code ? code.seconds <= 5 : false;
-  return (
-    <li className={cx("code-tile", highlighted && "is-highlighted", urgent && "is-urgent")} data-row-id={entry.id}>
-      <button type="button" className="code-main" onClick={copyCode} aria-label={codeText.copyCodeFor(entry.title)}>
-        <Avatar title={entry.title} size="sm" {...hints} />
-        <span className="code-text">
-          <span className="code-title truncate">{entry.title}</span>
-          {entry.primaryValue && <span className="code-account truncate">{entry.primaryValue}</span>}
-          <span className="code-value" aria-hidden="true">{code?.value ? groupCode(code.value) : "––– –––"}</span>
-          <span className="code-next" aria-hidden="true">{code?.next && urgent ? codeText.next(groupCode(code.next)) : " "}</span>
-        </span>
-      </button>
-      <div className="code-side">
-        {code && <CountdownRing seconds={code.seconds} period={code.period} />}
-        <IconButton label={strings.copyCode} icon={Copy} size="sm" tabIndex={-1} onClick={copyCode} />
-        <IconButton label={codeText.open2(entry.title)} icon={ChevronRight} size="sm" onClick={onOpen} />
-      </div>
-    </li>
-  );
-}
-

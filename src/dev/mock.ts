@@ -55,7 +55,11 @@ const state = {
     { id: id(), title: "Home Wi-Fi", body: "Network: Example-5G\nPassword is on the router sticker.", createdAt: minutes(9000), updatedAt: minutes(200), groupIds: [] },
     { id: id(), title: "Recovery steps", body: "1. Find the paper backup\n2. Restore on phone first", createdAt: minutes(20000), updatedAt: minutes(4000), groupIds: [] }
   ] as LocalNote[],
-  groups: [{ id: "g-work", name: "Work", notes: "", folderType: "PASSWORD" }, { id: "g-home", name: "Home", notes: "", folderType: "" }] as VaultGroup[],
+  groups: [
+    { id: "g-work", name: "Work", notes: "", folderType: "PASSWORD" }, { id: "g-guides", name: "Guides", notes: "", folderType: "NOTE" },
+    { id: "g-bank", name: "Bank of Example", notes: "Joint account. The customer number is on the back of the card.", folderType: "" },
+    { id: "g-home", name: "Home", notes: "", folderType: "" }, { id: "g-streaming", name: "Streaming", notes: "", folderType: "" }, { id: "g-car", name: "Car", notes: "", folderType: "" }
+  ] as VaultGroup[],
   passkeys: [{ id: id(), rpId: "github.com", username: "dev@example.com", displayName: "Dev", createdAt: minutes(30000) }] as PasskeySummary[],
   siteIcons: true,
   capturedIcons: {} as Record<string, string>,
@@ -76,6 +80,10 @@ const state = {
   cloud: { available: true, connected: false, account: "", lastSync: "", lastError: "", connecting: false, needsSignIn: false, checkSeconds: 15 } as CloudStatus
 };
 state.entries[0].groupIds = ["g-work"];
+// Two groups with something in them; Streaming and Car are empty, to try Add items on.
+for (const [group, titles] of Object.entries({ "g-bank": ["Bank of Example", "Everyday credit", "Groceries debit", "Bank security question"], "g-home": ["Home Wi-Fi", "Home bills"] })) {
+  for (const item of [...state.entries, ...state.notes]) if (titles.includes(item.title)) item.groupIds = [...item.groupIds, group];
+}
 // The GitHub login shows the GitHub code under it ("Linked code").
 state.entries[0].linkedAuthenticatorId = state.entries.find((item) => item.type === "AUTHENTICATOR")?.id ?? "";
 state.conflicts = [
@@ -354,7 +362,7 @@ export async function mockInvoke(command: string, args: Record<string, unknown> 
       // As card_code.rs: a saved card keeps its code unless the editor changed it.
       const before = state.entries.find((e) => e.id === draft.id);
       if (before?.type === "CARD" && !securityCodeChanged) draft.fourthValue = before.fourthValue;
-      const saved = { ...draft, id: draft.id ?? id(), createdAt: draft.createdAt ?? Date.now(), updatedAt: Date.now() };
+      const saved = { ...draft, groupIds: draft.groupIds ?? before?.groupIds ?? [], id: draft.id ?? id(), createdAt: draft.createdAt ?? Date.now(), updatedAt: Date.now() };
       state.entries = [saved, ...state.entries.filter((e) => e.id !== saved.id)];
       state.revision++; log("success", "items", "Item saved"); return withoutCardCode(saved);
     }
@@ -500,7 +508,7 @@ export async function mockInvoke(command: string, args: Record<string, unknown> 
     case "list_notes": requireUnlocked(); return state.notes.map((n) => ({ ...n }));
     case "save_note": {
       const existing = state.notes.find((n) => n.id === args.id);
-      const saved: LocalNote = { id: (args.id as string) ?? id(), title: String(args.title), body: String(args.body), groupIds: (args.groupIds as string[]) ?? [], createdAt: existing?.createdAt ?? Date.now(), updatedAt: Date.now(), rich: typeof args.rich === "string" ? args.rich : existing?.rich ?? "",
+      const saved: LocalNote = { id: (args.id as string) ?? id(), title: String(args.title), body: String(args.body), groupIds: (args.groupIds as string[]) ?? existing?.groupIds ?? [], createdAt: existing?.createdAt ?? Date.now(), updatedAt: Date.now(), rich: typeof args.rich === "string" ? args.rich : existing?.rich ?? "",
         favorite: typeof args.favorite === "boolean" ? args.favorite : existing?.favorite ?? false, tags: typeof args.tags === "string" ? args.tags.trim() : existing?.tags ?? "" };
       state.notes = [saved, ...state.notes.filter((n) => n.id !== saved.id)]; state.revision++; log("success", "items", "Note saved"); return saved;
     }
@@ -535,7 +543,23 @@ export async function mockInvoke(command: string, args: Record<string, unknown> 
       const saved: VaultGroup = { id: (args.id as string) ?? id(), name: String(args.name), notes: String(args.notes ?? ""), folderType: String(args.folderType ?? "") };
       state.groups = [...state.groups.filter((g) => g.id !== saved.id), saved]; state.revision++; log("success", "items", "Folder saved"); return saved;
     }
-    case "delete_group": state.groups = state.groups.filter((g) => g.id !== args.id); state.revision++; return null;
+    case "delete_group": {
+      state.groups = state.groups.filter((g) => g.id !== args.id);
+      for (const item of [...state.entries, ...state.notes]) item.groupIds = item.groupIds.filter((group) => group !== args.id);
+      state.revision++; return null;
+    }
+    // As vault.rs: membership only, so an item's "updated" date stays.
+    case "set_group_items": {
+      requireUnlocked();
+      const groupId = String(args.groupId);
+      const [add, remove] = [args.add as string[], args.remove as string[]];
+      if (!state.groups.some((g) => g.id === groupId && !g.folderType)) throw "That group no longer exists.";
+      for (const item of [...state.entries, ...state.notes]) {
+        if (add.includes(item.id) && !item.groupIds.includes(groupId)) item.groupIds = [...item.groupIds, groupId];
+        else if (remove.includes(item.id)) item.groupIds = item.groupIds.filter((group) => group !== groupId);
+      }
+      state.revision++; log("success", "items", "Group updated"); return null;
+    }
     case "site_icons": return siteIconsState();
     case "set_site_icons": state.siteIcons = Boolean(args.enabled); if (!state.siteIcons) state.capturedIcons = {}; return siteIconsState();
     case "clear_site_icons": state.capturedIcons = {}; return siteIconsState();

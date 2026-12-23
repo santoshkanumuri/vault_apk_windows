@@ -1,0 +1,110 @@
+/* Groups (pages/groups): their list, a group's page, the pickers, and the chips on items and in editors. Built from
+   the tokens and lists of styles.css. This file loads before it, so an override carries one more class. */
+
+/* ---------- A group's picture ---------- */
+/* --m: its size, --c: one of its up to four small pictures, --g: between them. */
+.group-mark { --m: 44px; --c: 16px; --g: 3px; flex: 0 0 auto; width: var(--m); height: var(--m); display: grid; grid-template-columns: repeat(2, var(--c)); grid-auto-rows: var(--c); gap: var(--g);
+  place-content: center; border: 1px solid var(--hairline); border-radius: 10px; background: var(--surface-2); color: var(--subtle); }
+.group-mark-sm { --m: 36px; --c: 13px; --g: 2px; border-radius: 8px; }
+.group-mark-lg { --m: 56px; --c: 21px; border-radius: 12px; }
+.palette-item .group-mark { --m: 30px; --c: 10px; --g: 2px; border-radius: 8px; }
+.group-mark.is-one, .group-mark.is-empty { --c: calc(var(--m) * .6); grid-template-columns: var(--c); }
+.group-mark .avatar { width: var(--c); height: var(--c); border-radius: 25%; font-size: calc(var(--c) * .55); }
+.group-mark .avatar svg { width: 62%; height: 62%; }
+.group-mark-card { display: grid; align-items: center; }
+.group-mark-card > span { height: calc(var(--c) * .64); border-radius: calc(var(--c) * .16); forced-color-adjust: none; }
+.group-mark-card > .is-outlined { box-shadow: inset 0 0 0 1px var(--outline); }
+.group-mark.is-empty > svg { width: 80%; height: 80%; place-self: center; stroke-width: 1.75; }
+
+/* ---------- Groups, and one group ---------- */
+.page.groups-page, .page.group-page { max-width: 960px; }
+.groups-list .list-row { min-height: 72px; }
+.group-notes { display: grid; justify-items: start; gap: 2px; margin-top: calc(var(--s1) * -1); }
+.group-notes > p { color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; }
+.group-notes > .is-short { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; line-clamp: 4; overflow: hidden; }
+.group-notes > .link-button { margin-left: -4px; }
+.group-section { display: grid; gap: var(--s2); }
+.group-section + .group-section { margin-top: var(--s2); }
+.group-count { margin-left: 4px; color: var(--subtle); font-weight: 500; font-variant-numeric: tabular-nums; }
+
+.group-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: var(--s4); }
+.group-cards > li { min-width: 0; max-width: 300px; }
+.group-card-under { min-height: 34px; display: flex; align-items: center; gap: 2px; padding: 4px 0 0 6px; color: var(--muted); font-size: 13px; }
+.group-card-under > span { flex: 1 1 auto; min-width: 0; }
+
+/* Remove shows with the pointer or the keyboard on its card or code, as a row's actions do. */
+.group-cards .group-remove, .group-page .code-side .group-remove { opacity: 0; transition: opacity var(--t-fast) var(--ease); }
+.group-cards > li:hover .group-remove, .group-cards > li:focus-within .group-remove, .code-tile:hover .code-side .group-remove, .code-tile:focus-within .code-side .group-remove { opacity: 1; }
+@media (hover: none) { .group-cards .group-remove, .group-page .code-side .group-remove { opacity: 1; } }
+
+/* ---------- Pickers: items for a group, groups for an item ---------- */
+/* The longest title must not set the width: it is cut short instead. */
+.group-picker .dialog-surface, .group-chooser .dialog-surface { grid-template-columns: minmax(0, 1fr); }
+.group-picker-body { min-width: 0; display: flex; flex-direction: column; gap: var(--s3); }
+/* Add items keeps its height while its list changes; only the list scrolls. In a very short window the dialog does. */
+.dialog.group-picker { height: min(640px, calc(100vh - 96px)); }
+.group-picker .dialog-surface { height: 100%; min-height: 340px; grid-template-rows: auto minmax(0, 1fr) auto; }
+.group-picker .dialog-body, .group-picker .group-picker-body { min-height: 0; height: 100%; }
+.group-picker .pick-list { flex: 1 1 0; min-height: 0; }
+.group-chooser .pick-list { max-height: max(180px, min(400px, 100vh - 340px)); }
+.group-chooser .dialog-description > .truncate { display: block; }
+
+.group-search { position: relative; flex: 0 0 auto; }
+.group-search > svg { position: absolute; top: 50%; left: 12px; width: 16px; height: 16px; margin-top: -8px; color: var(--muted); pointer-events: none; }
+.group-search > .input { padding-left: 38px; }
+.chip-filter.pick-kinds { flex: 0 0 auto; }
+
+.pick-list { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; display: grid; align-content: start; grid-auto-rows: max-content; gap: var(--s3); }
+.pick-section { min-width: 0; display: grid; gap: 6px; }
+.pick-rows { overflow: hidden; }
+.pick-row { min-height: 60px; display: flex; align-items: center; gap: 12px; padding: 8px 16px 8px 14px; cursor: pointer; user-select: none; content-visibility: auto; contain-intrinsic-size: auto 44px; }
+.pick-row + .pick-row { border-top: 1px solid var(--hairline); }
+.pick-row.is-ticked { background: color-mix(in srgb, var(--primary-container) 45%, transparent); }
+.pick-row:hover { background: var(--hover); }
+.pick-row.is-ticked:hover { background: color-mix(in srgb, var(--primary-container) 70%, var(--hover)); }
+.pick-row:focus-visible { outline-offset: -2px; border-radius: var(--r-control); }
+.pick-text { flex: 1 1 auto; min-width: 0; display: grid; gap: 1px; }
+.pick-title { font-weight: 600; }
+.pick-subtitle { color: var(--muted); font-size: 13px; }
+.pick-box { flex: 0 0 auto; width: 20px; height: 20px; display: grid; place-items: center; border: 2px solid var(--outline); border-radius: 4px; }
+.pick-box svg { width: 14px; height: 14px; stroke-width: 3.4; }
+.is-ticked .pick-box { border-color: var(--primary); background: var(--primary); color: var(--on-primary); }
+.pick-count { align-self: center; color: var(--muted); font-weight: 500; font-variant-numeric: tabular-nums; }
+.pick-none { padding: var(--s2) var(--s1); }
+
+.group-new { min-height: 48px; display: flex; align-items: center; gap: 12px; padding: 0 14px; border: 1px solid var(--hairline); border-radius: var(--r-card); background: transparent; font-weight: 600; text-align: left; }
+.group-new:not(:disabled):hover { background: var(--hover); }
+.group-new svg { width: 18px; height: 18px; color: var(--primary); }
+.group-new-name { display: flex; align-items: center; gap: var(--s2); }
+
+/* ---------- Groups on an item ---------- */
+.group-chips { min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin-top: 2px; }
+.group-chips > span { min-width: 0; max-width: 100%; }
+.group-chip { max-width: 100%; min-height: 30px; display: inline-flex; align-items: center; gap: 6px; padding: 0 12px 0 10px; border: 1px solid var(--outline); border-radius: var(--r-chip); background: var(--surface); color: var(--text); font-size: 13px; font-weight: 600; }
+.group-chip > svg { width: 15px; height: 15px; color: var(--primary); }
+button.group-chip:hover { background: var(--hover); border-color: var(--muted); }
+.group-chip.is-add { color: var(--muted); }
+.group-chip.is-add > svg { color: inherit; }
+.group-chip.has-remove { padding-right: 2px; }
+.group-chip > button { flex: 0 0 auto; width: 26px; height: 26px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--muted); }
+.group-chip > button:hover { background: var(--hover); color: var(--text); }
+.group-chip > button svg { width: 14px; height: 14px; }
+
+/* ---------- Narrow windows, contrast ---------- */
+@media (max-width: 759px) {
+  .group-cards { grid-template-columns: minmax(0, 1fr); }
+  .group-cards > li { max-width: 340px; }
+  .group-page .icon-btn-sm { width: 36px; height: 36px; }
+  .dialog.group-picker { width: calc(100vw - 16px); height: calc(100vh - 32px); max-height: none; }
+  .pick-kinds .filter-chip, .group-chip { min-height: 36px; }
+  .group-chip > button { width: 36px; height: 34px; }
+}
+/* The narrowest lists hide their rows' actions. Here Remove stays: it is nowhere else but in Add items. */
+@media (max-width: 479px) {
+  .group-page .list-row-actions { display: flex; }
+  .group-page .list-row-actions > :not(.group-remove) { display: none; }
+}
+@media (forced-colors: active) {
+  .pick-kinds .filter-chip.is-selected { border: 2px solid Highlight; }
+  .is-ticked .pick-box { forced-color-adjust: none; border-color: Highlight; background: Highlight; color: HighlightText; }
+}

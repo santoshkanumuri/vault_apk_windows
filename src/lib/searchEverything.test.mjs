@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  arrange, entryResultType, field, helpPlaces, pageScope, passkeyPlaces, recentlyOpened, scoreFields, settingsPlaces, signInPlaces,
+  arrange, entryResultType, field, groupPlaces, helpPlaces, pageScope, passkeyPlaces, recentlyOpened, scoreFields, settingsPlaces, signInPlaces,
 } from "./searchEverything.ts";
 import { SETTINGS_SECTIONS, resolveSettingsSection } from "./settingsSections.ts";
 import { tokenize } from "./text.ts";
@@ -185,4 +185,17 @@ test("equal matches: the flame, then a passkey, come before the more recently ch
     { type: "passwords", score: 32, updatedAt: 0, id: "better match" },
   ];
   assert.deepEqual(arrange(hits).groups[0].items.map((hit) => hit.id), ["better match", "both", "flame", "passkey", "recent"]);
+});
+
+test("groups are found by name and notes, after every kind of item; a group's page has no scope of its own", () => {
+  const [bank] = groupPlaces([{ id: "g1", name: "Northbank", notes: "Joint account", summary: "1 card · 2 passwords" }]);
+  assert.deepEqual([bank.title, bank.subtitle, bank.target], ["Northbank", "1 card · 2 passwords", { kind: "group", id: "g1" }]);
+  const score = (query) => scoreFields(bank.fields, tokenize(query), bank.title);
+  assert.ok(score("north") > score("joint"));
+  assert.ok(score("joint") > 0);
+  assert.equal(score("passwords"), 0, "the count line isn't searched");
+  const hits = [hit("groups", 50, "g1"), hit("passwords", 9, "p"), hit("cards", 5, "c"), hit("passkeys", 3, "k")];
+  assert.deepEqual(arrange(hits).groups.map((group) => group.type), ["passwords", "cards", "groups", "passkeys"]);
+  assert.equal(pageScope({ page: "groups" })?.type, "groups");
+  assert.equal(pageScope({ page: "group", id: "g1" }), null);
 });

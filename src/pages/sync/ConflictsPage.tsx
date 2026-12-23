@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { CircleCheck, FileText, Fingerprint, Folder, Image, KeyRound, Laptop, Smartphone, type LucideIcon } from "lucide-react";
+import { CircleCheck, FileText, Fingerprint, Folder, Image, KeyRound, Laptop, Layers, Smartphone, type LucideIcon } from "lucide-react";
 import { Button } from "../../components/Button";
 import { EmptyState } from "../../components/Display";
 import { Spinner } from "../../components/Spinner";
@@ -11,6 +11,8 @@ import { useToast } from "../../app/toast";
 import { useVault } from "../../app/vault";
 import { api, type SyncConflict } from "../../lib/api";
 import { formatDateTime, plural, relativeTime, toMillis } from "../../lib/format";
+import { isGroup } from "../../lib/groups";
+import { groupsText } from "../../text/groups";
 import { codeText, strings } from "../../strings";
 
 const typeInfo: Record<SyncConflict["entityType"], { label: string; icon: LucideIcon }> = {
@@ -23,19 +25,21 @@ const typeInfo: Record<SyncConflict["entityType"], { label: string; icon: Lucide
 
 export function ConflictsPage() {
   const conflicts = useConflicts(8000);
-  const { setSnapshot, refresh } = useVault();
+  const { groups, setSnapshot, refresh } = useVault();
   const router = useRouter();
   const toast = useToast();
   const confirm = useConfirm();
   const [busy, setBusy] = useState("");
   const [resolved, setResolved] = useState<string[]>([]);
+  // Folders and groups travel as one type.
+  const infoOf = ({ entityType, entityId }: SyncConflict) => entityType === "folder" && groups.some((group) => group.id === entityId && isGroup(group)) ? { label: groupsText.group, icon: Layers } : typeInfo[entityType] ?? typeInfo.entry;
   const list = (conflicts.data ?? []).filter((conflict) => !resolved.includes(conflict.id));
 
   const resolve = async (conflict: SyncConflict, keep: "local" | "remote") => {
     const device = conflict.remoteDevice || "your phone";
     const ok = await confirm({
       title: keep === "local" ? codeText.keepThisPcSVersion : codeText.keepTheVersionFrom(device),
-      message: `"${conflict.title || typeInfo[conflict.entityType]?.label || "This item"}" will match this choice on every device after the next sync.`,
+      message: `"${conflict.title || infoOf(conflict).label}" will match this choice on every device after the next sync.`,
       confirmLabel: keep === "local" ? strings.keepThisPcSVersion : strings.keepPhoneVersion
     });
     if (!ok) return;
@@ -65,7 +69,7 @@ export function ConflictsPage() {
             <StatusBanner kind="warning" title={`${plural(list.length, "change")} edited on both devices`}>{strings.bothVersionsAreKeptUntilYou}</StatusBanner>
             <ul className="conflict-list">
               {list.map((conflict) => {
-                const info = typeInfo[conflict.entityType] ?? typeInfo.entry;
+                const info = infoOf(conflict);
                 const Icon = info.icon;
                 const localNewer = toMillis(conflict.localUpdatedAt) >= toMillis(conflict.remoteUpdatedAt);
                 return (

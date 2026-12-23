@@ -67,6 +67,8 @@ export type VaultEntry = {
 };
 
 export type EntryDraft = Omit<VaultEntry, "id" | "createdAt" | "updatedAt"> & { id?: string };
+/** What a save sends. Without groupIds, a saved item keeps the groups it has in the vault. */
+export type EntrySave = Omit<EntryDraft, "groupIds"> & { groupIds?: string[] };
 /** `rich` is the note's formatting (lib/richNote.ts), "" for a plain note. */
 /** A note. `favorite` is Pin, and `tags` its tags as written; both are the entry's existing fields. */
 export type LocalNote = { id: string; title: string; body: string; createdAt: number; updatedAt: number; groupIds: string[]; rich?: string; favorite?: boolean; tags?: string };
@@ -135,6 +137,7 @@ export type TrashedItem = {
   /** "join": the group had another version when this PC joined, so this PC's version waits here for review. */
   reason?: "" | "join" | "removal";
 };
+/** A folder of one list (`folderType`: an entry type or "NOTE"), or a group of different things (blank). See lib/groups.ts. */
 export type VaultGroup = { id: string; name: string; notes: string; folderType: string };
 export type PasskeySummary = { id: string; rpId: string; username: string; displayName: string; createdAt: number };
 /** `coverWaits`: a cover from before covers in lists that lists on this PC don't show until it is chosen again (Show in lists). */
@@ -517,7 +520,7 @@ export const api = {
   declineCardCode: (id: string) => call<void>("decline_card_code", { id }),
 
   listEntries: () => call<VaultEntry[]>("list_entries"),
-  saveEntry: (entry: EntryDraft) => call<VaultEntry>("save_entry", { entry }),
+  saveEntry: (entry: EntrySave) => call<VaultEntry>("save_entry", { entry }),
   deleteEntry: (id: string) => call<void>("delete_entry", { id }),
   /** Opens a KeePass file (base64) in memory and lists what an import would add. */
   authenticatorsPreview: (sources: AuthenticatorSource[]) => call<AuthenticatorReview>("authenticators_preview", { sources }),
@@ -585,8 +588,8 @@ export const api = {
   listNotes: () => call<LocalNote[]>("list_notes"),
   /** `rich` replaces the note's formatting ("" makes it plain); leaving it out keeps what the note had. */
   /** `favorite` (Pin) and `tags` left out keep what the note has. */
-  saveNote: (note: { id?: string; title: string; body: string; groupIds: string[]; rich?: string; favorite?: boolean; tags?: string }) =>
-    call<LocalNote>("save_note", { id: note.id ?? null, title: note.title, body: note.body, groupIds: note.groupIds, rich: note.rich ?? null, favorite: note.favorite ?? null, tags: note.tags ?? null }),
+  saveNote: (note: { id?: string; title: string; body: string; groupIds?: string[]; rich?: string; favorite?: boolean; tags?: string }) =>
+    call<LocalNote>("save_note", { id: note.id ?? null, title: note.title, body: note.body, groupIds: note.groupIds ?? null, rich: note.rich ?? null, favorite: note.favorite ?? null, tags: note.tags ?? null }),
   deleteNote: (id: string) => call<void>("delete_note", { id }),
   /** A new item with the same details and folders, without the item's secrets (`item_copy.rs`). Not for authenticators. */
   duplicateEntry: (id: string) => call<VaultEntry>("duplicate_entry", { id }),
@@ -597,6 +600,11 @@ export const api = {
   saveGroup: (group: { id?: string; name: string; notes: string; folderType: string }) =>
     call<VaultGroup>("save_group", { id: group.id, name: group.name, notes: group.notes, folderType: group.folderType }),
   deleteGroup: (id: string) => call<void>("delete_group", { id }),
+  /**
+   * Puts items and notes in a group and takes others out, all in one go. Only ids travel: the backend saves each
+   * stored item with its new groups, and its "updated" date stays. Ids that are gone are skipped.
+   */
+  setGroupItems: (groupId: string, add: string[], remove: string[]) => call<void>("set_group_items", { groupId, add, remove }),
 
   listPasskeys: () => call<PasskeySummary[]>("list_passkeys"),
   /** Ids of the logins with a passkey for the same site and username ("passkey_mark"). */

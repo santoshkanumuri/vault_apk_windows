@@ -261,10 +261,15 @@ fn summary(entity_type: &str, local: Option<&Value>, remote: Option<&Value>) -> 
             }
         }
         "group" => {
-            for (field, label) in [("name", "Name"), ("notes", "Notes"), ("folderType", "Folder type")] {
+            for (field, label) in [("name", "Name"), ("notes", "Notes")] {
                 if local["group"][field] != remote["group"][field] {
                     different.push(label);
                 }
+            }
+            // A folder of cards is a plain group here, whatever an older device wrote.
+            let folder = |value: &Value| value["group"]["folderType"].as_str().map(|kind| crate::item_types::stored_folder(kind).to_owned());
+            if folder(local) != folder(remote) {
+                different.push("Folder type");
             }
         }
         "photo" => different.push("Image version"),
@@ -560,6 +565,13 @@ mod tests {
             "color": 1, "tags": "", "favorite": false, "lastOpenedAt": 0, "sortOrder": 1,
             "createdAt": 1, "updatedAt": 2
         }, "groupIds": []})
+    }
+
+    #[test]
+    fn a_folder_of_cards_and_the_plain_group_it_became_are_no_difference() {
+        let group = |name: &str, folder: &str| json!({"group": {"id": "g", "name": name, "notes": "", "folderType": folder}});
+        assert_eq!(summary("group", Some(&group("Bank", "")), Some(&group("Banks", "CARD"))), "Different: Name");
+        assert_eq!(summary("group", Some(&group("Bank", "")), Some(&group("Bank", "PASSWORD"))), "Different: Folder type");
     }
 
     #[allow(clippy::too_many_arguments)]

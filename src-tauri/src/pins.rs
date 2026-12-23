@@ -567,6 +567,7 @@ mod tests {
             assert!(matches!(vault.save_entry(refused.clone()), Err(VaultError::InvalidEntry)), "{refused}");
         }
         assert!(matches!(vault.duplicate_entry(&pin.id), Err(VaultError::InvalidEntry)));
+        assert_eq!(vault.set_group_items(&folder.id, std::slice::from_ref(&pin.id), &[]).unwrap(), 0, "a PIN is in no group");
         assert!(matches!(vault.list_entry_photos(&pin.id), Err(VaultError::EntryNotFound)));
         assert!(matches!(vault.add_entry_photo(&pin.id, "image/png", "iVBORw0KGgo="), Err(VaultError::EntryNotFound)));
         assert!(vault.previous_passwords(&pin.id).unwrap().is_empty());
