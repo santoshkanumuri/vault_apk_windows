@@ -31,10 +31,11 @@
 
 /* ---------- A PIN's dialog ---------- */
 /* More actions sits in the header, left of Close: 30 px square, 2 px between them. */
-.pin-dialog-menu { position: absolute; top: calc(var(--s4) - 1px); right: calc(var(--s5) + 22px); }
+.pin-dialog-menu { position: absolute; top: var(--s4); right: calc(var(--s5) + 22px); }
 .pin-dialog:has(.pin-dialog-menu) .dialog-header { align-items: flex-start; }
 .pin-dialog:has(.pin-dialog-menu) .dialog-header h2 { min-height: 30px; padding: 2px 34px 0 0; }
 .pin-dialog .dialog-header h2 { min-width: 0; overflow-wrap: anywhere; }
+.pin-dialog .dialog-body { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s3); }
 .pin-dialog .dialog-header + .dialog-description { margin-top: calc(var(--s3) * -1); overflow-wrap: anywhere; }
 .pin-stage { container-type: inline-size; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: center; gap: 20px; padding: 10px 0 2px; }
 .pin-stage:focus, .pin-stage:focus-visible { outline: none; }
