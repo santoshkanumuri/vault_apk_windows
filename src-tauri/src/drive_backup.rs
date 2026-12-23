@@ -384,7 +384,9 @@ fn write_then_upload(state: &ManagedState, force: bool) -> Pass {
         Ok(written) => written,
         Err(error) => {
             activity::diagnostic(Category::Vault, "Drive backup could not be written", &error);
-            let error = "Couldn't write the backup on this PC. Check free disk space.".to_owned();
+            let error = backup_export::vault_problem(&error)
+                .unwrap_or("Couldn't write the backup on this PC. Check free disk space.")
+                .to_owned();
             return finish(state, &backup_id, now, Err(error));
         }
     };

@@ -56,6 +56,12 @@ pub fn is_known(item_type: &str) -> bool {
     BASE.contains(&item_type) || FEATURES.iter().any(|(known, _)| *known == item_type)
 }
 
+/// Every type this build reads. A test that loops over these covers the next type too.
+#[cfg(test)]
+pub(crate) fn every_known() -> impl Iterator<Item = &'static str> {
+    BASE.into_iter().chain(FEATURES.into_iter().map(|(known, _)| known))
+}
+
 /// A type name a newer version could have written: `[A-Z][A-Z0-9_]{0,31}`.
 pub fn is_well_formed(item_type: &str) -> bool {
     let bytes = item_type.as_bytes();

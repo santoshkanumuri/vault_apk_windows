@@ -1157,6 +1157,48 @@ mod tests {
         plan.insert(&database()).unwrap();
     }
 
+    /// One item of every type this version reads, and of a newer one, through a whole backup file and back.
+    #[test]
+    fn restores_every_item_type_this_pc_exports() {
+        let kinds: Vec<&str> = crate::item_types::every_known().chain(["FUTURE"]).collect();
+        assert!(kinds.contains(&crate::item_types::PASS));
+        let folder = |kind: &str| format!("folder-{kind}");
+        let entries: Vec<Value> = kinds.iter().map(|kind| {
+            let mut entry = item(kind, kind, "Example");
+            // A setup key, for the code; an other card keeps its barcode format here.
+            entry["secondaryValue"] = "JBSWY3DPEHPK3PXP".into();
+            entry["fourthValue"] = "CODE_128".into();
+            entry
+        }).collect();
+        let contents = pvault::Contents {
+            vault_id: "vault-1".into(),
+            entries: entries.clone(),
+            groups: kinds.iter().map(|kind| pvault::Group { id: folder(kind), name: (*kind).into(), notes: String::new(), folder_type: (*kind).into() }).collect(),
+            links: kinds.iter().map(|kind| ((*kind).to_owned(), folder(kind))).collect(),
+            photos: kinds.iter().map(|kind| pvault::Photo { id: format!("photo-{kind}"), entry_id: (*kind).into(), is_cover: false, added_at: 5 }).collect(),
+            passkeys: Vec::new(),
+            appearance: None,
+        };
+        let metadata = pvault::metadata(&contents).unwrap();
+        let key = pvault::BackupKey::new(PASSWORD, pvault::Kdf::LEGACY).unwrap();
+        let file = pvault::write::<_, pvault::BackupError>(Vec::new(), &key, &metadata, |_| Ok(Zeroizing::new(JPEG.to_vec()))).unwrap();
+        let plan = read(Cursor::new(file), PASSWORD).unwrap();
+        assert_eq!(plan.summary(),
+            Summary { items: kinds.len(), codes: 1, folders: kinds.len(), photos: kinds.len(), passkeys: 0, kept_aside: 1 });
+        let db = database();
+        plan.insert(&db).unwrap();
+        for entry in entries.iter().filter(|entry| entry["type"] != "NOTE") {
+            let kind = entry["type"].as_str().unwrap();
+            let (stored_type, stored): (String, String) =
+                db.query_row("SELECT type, data_json FROM local_entries WHERE id = ?1", [kind], |row| Ok((row.get(0)?, row.get(1)?))).unwrap();
+            assert_eq!(stored_type, kind);
+            assert_eq!(serde_json::from_str::<Value>(&stored).unwrap(), *entry, "{kind} comes back as it was");
+        }
+        let count = |table: &str| db.query_row(&format!("SELECT count(*) FROM {table}"), [], |row| row.get::<_, i64>(0)).unwrap();
+        let every = i64::try_from(kinds.len()).unwrap();
+        assert_eq!((count("local_notes"), count("entry_groups"), count("local_entry_photos")), (1, every, every));
+    }
+
     fn kit_vectors() -> Value {
         serde_json::from_str(include_str!("../fixtures/recovery-kit-v1.json")).unwrap()
     }

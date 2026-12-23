@@ -2086,6 +2086,9 @@ fn finish_join(
         .unlocked
         .as_mut()
         .ok_or("Unlock the Windows vault before pairing")?;
+    // Before this PC takes the phone's password and answers `ready`: a refusal here leaves this PC as it was, and
+    // the phone without a new member.
+    session.check_local_items(vault).map_err(|error| error.to_string())?;
     adopt_pairing_password(&app.store, vault, password)?;
     let (joined, summary) = session
         .commit(prepared, vault, identity_store)
@@ -3755,8 +3758,12 @@ async fn export_backup(
 }
 
 fn backup_error(error: VaultError) -> String {
+    if let Some(problem) = backup_export::vault_problem(&error) {
+        activity::diagnostic(Category::Vault, "Encrypted backup failed", &error);
+        activity::log(Level::Warning, Category::Vault, "Encrypted backup failed");
+        return problem.to_owned();
+    }
     match error {
-        VaultError::Backup(pvault::BackupError::TooLarge) => "The vault is too large for one backup file.".to_owned(),
         VaultError::Io(_) | VaultError::Backup(_) => {
             activity::diagnostic(Category::Vault, "Encrypted backup failed", &error);
             activity::log(Level::Warning, Category::Vault, "Encrypted backup failed");

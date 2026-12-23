@@ -399,6 +399,35 @@ mod tests {
         assert_eq!(count, 1);
     }
 
+    /// A PC can hold an item of every type it reads, and of a newer one it keeps aside: none may stop a join.
+    #[test]
+    fn every_item_type_joins_with_its_folder() {
+        let add = |connection: &Connection, kind: &str| {
+            let entry = serde_json::json!({"id": kind, "type": kind, "title": kind, "updatedAt": 2});
+            connection.execute("INSERT INTO local_entries VALUES(?1,?1,?2,2)", [kind, &entry.to_string()]).unwrap();
+            connection.execute("INSERT INTO local_groups VALUES(?1,?1,'',?2)", [&format!("folder-{kind}"), kind]).unwrap();
+            connection.execute("INSERT INTO entry_groups VALUES(?1,?2)", [kind, &format!("folder-{kind}")]).unwrap();
+        };
+        let connection = Connection::open_in_memory().unwrap();
+        schema(&connection);
+        let mut kinds: Vec<&str> = crate::item_types::every_known().filter(|kind| *kind != "NOTE").chain(["FUTURE"]).collect();
+        kinds.sort_unstable();
+        assert!(kinds.contains(&crate::item_types::PASS));
+        for kind in &kinds {
+            add(&connection, kind);
+        }
+        let inventory = read(&connection).unwrap();
+        assert_eq!(inventory.entries.iter().map(|entry| entry["type"].as_str().unwrap()).collect::<Vec<_>>(), kinds);
+        assert_eq!((inventory.groups.len(), inventory.links.len()), (kinds.len(), kinds.len()));
+        // A note belongs in its own table, and a malformed type is still refused.
+        for refused in ["NOTE", "pass", ""] {
+            let connection = Connection::open_in_memory().unwrap();
+            schema(&connection);
+            add(&connection, refused);
+            assert!(matches!(read(&connection), Err(InventoryError::InvalidData)), "{refused}");
+        }
+    }
+
     #[test]
     fn rejects_orphan_links_and_invalid_photos() {
         let connection = Connection::open_in_memory().unwrap();
