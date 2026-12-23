@@ -21,7 +21,8 @@ test("a typed PIN is cleaned and checked as on the phone", () => {
 
 test("labels on the linked item's page", () => {
   for (const { title, linked, label } of shared.label) assert.equal(pinLabel(title, linked), label, title);
-  assert.equal(pinLabel("Travel card - ATM", "Travel card"), "ATM");
+  assert.equal(pinLabel("Travel card - ATM", "Travel card"), "ATM PIN");
+  assert.equal(pinLabel("Bank of Example app", "Bank of Example"), "App PIN");
   assert.equal(pinLabel("  ", ""), "PIN");
 });
 
@@ -62,7 +63,7 @@ test("two groups, each by name", () => {
   const { cards, others } = groupPins(pins, entries);
   assert.deepEqual(cards.map(({ pin }) => pin.title), ["Atm", "Travel card PIN"]);
   assert.deepEqual(others.map(({ pin }) => pin.title), ["Door 2", "Door 10", "gym", "Streamly"]);
-  assert.deepEqual(pinsLinkedTo(pins, "c1").map(({ id }) => id), ["6", "2"]);
+  assert.deepEqual(pinsLinkedTo(pins, entries[0]).map(({ id }) => id), ["2", "6"], "the card's plain PIN before the others");
   assert.equal(matchesPin(cards[1], "travel pin"), true);
   assert.equal(matchesPin(cards[0], "travel"), true, "the linked item's title counts");
   assert.equal(matchesPin(others[0], "travel"), false);

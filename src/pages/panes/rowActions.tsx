@@ -135,7 +135,7 @@ function useDeleteRow(onDeleted: (id: string) => void) {
     const photoCount = await api.listEntryPhotos(entry.id).then((list) => list.length).catch(() => -1);
     const ok = await confirm({
       title: codeText.delete2(entry.title),
-      message: `${deleteMessage}${photoCount > 0 ? twoPaneText.photosDeleted(photoCount) : ""}${alsoPinsStay(linkedTo(entry.id).length)}`,
+      message: `${deleteMessage}${photoCount > 0 ? twoPaneText.photosDeleted(photoCount) : ""}${alsoPinsStay(linkedTo(entry).length)}`,
       confirmLabel: strings.delete, danger: true
     });
     if (!ok) return;

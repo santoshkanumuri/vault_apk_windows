@@ -34,6 +34,7 @@ export type PinItem = {
 export type PinProblem = "empty" | "character" | "short" | "long";
 export type NormalizedPin = { pin: string } | { pin: null; reason: PinProblem };
 
+const WORD_BREAK = /[^\p{L}\p{N}]+/u;
 const PIN_CHARACTER = /^[0-9A-Za-z*#]$/;
 
 /** The PIN to save from what was typed: spaces and hyphens go, then 3 to 16 of 0-9, letters, * and #. */
@@ -57,14 +58,21 @@ export function typePin(current: string, next: string): { value: string; problem
   return { value: kept.join(""), problem: null };
 }
 
-/** How a PIN is named on its linked item's own page: without that item's name ("Mobile PIN", or "PIN"). */
+/**
+ * How a PIN is named on its linked item's own page: without that item's name ("Mobile PIN", or "PIN"). What
+ * is left without the word PIN gets it, so "Netflix profile" reads "Profile PIN" there.
+ */
 export function pinLabel(title: string, linked: string): string {
   const name = title.trim();
   const item = linked.trim();
   if (!item || name.slice(0, item.length).toLowerCase() !== item.toLowerCase()) return name || PIN_TYPE;
   const rest = name.slice(item.length);
-  if (rest && /^[\p{L}\p{N}]/u.test(rest)) return name;
-  return rest.replace(/^[\s:\-\u2013\u00b7]+/u, "").trim() || PIN_TYPE;
+  if (/^[\p{L}\p{N}]/u.test(rest)) return name;
+  const label = rest.replace(/^[\s:\-\u2013\u00b7]+/u, "").trim();
+  if (!label) return PIN_TYPE;
+  if (label.toLowerCase().split(WORD_BREAK).includes("pin")) return label;
+  const [first = ""] = label;
+  return `${first.toUpperCase()}${label.slice(first.length)} ${PIN_TYPE}`;
 }
 
 export type PinIcon = "door" | "phone" | "sim" | "lock" | "bank" | "tv" | "car" | "computer" | "home";
@@ -86,7 +94,7 @@ export const pinIconRules = { words: ICON_WORDS, order: ICON_ORDER };
 
 /** The drawing for a PIN that isn't linked, from whole words of its name; "" for a brand logo or the keypad. */
 export function pinIcon(title: string): PinIcon | "" {
-  const words = new Set(title.toLowerCase().split(/[^\p{L}\p{N}]+/u));
+  const words = new Set(title.toLowerCase().split(WORD_BREAK));
   return ICON_ORDER.find((icon) => ICON_WORDS[icon].some((word) => words.has(word))) ?? "";
 }
 
@@ -118,7 +126,11 @@ export function linkedItem<T extends Linkable>(pin: Pick<PinItem, "linkedId">, e
 
 const byName = (a: PinItem, b: PinItem) => a.title.localeCompare(b.title, undefined, { sensitivity: "base", numeric: true }) || (a.id < b.id ? -1 : 1);
 
-export const pinsLinkedTo = (pins: readonly PinItem[], id: string): PinItem[] => pins.filter((pin) => pin.linkedId === id).sort(byName);
+/** An item's PINs as its page lists them: the one that is simply its "PIN" first, the others by name. */
+export function pinsLinkedTo(pins: readonly PinItem[], item: { id: string; title: string }): PinItem[] {
+  const plain = (pin: PinItem) => pinLabel(pin.title, item.title) === PIN_TYPE;
+  return pins.filter((pin) => pin.linkedId === item.id).sort((a, b) => Number(plain(b)) - Number(plain(a)) || byName(a, b));
+}
 
 export type PinWithLink<T> = { pin: PinItem; linked: T | null };
 

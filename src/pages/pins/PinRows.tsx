@@ -12,7 +12,7 @@ import "./pins.css";
  */
 export function PinRows({ entry, offerAdd }: { entry: VaultEntry; offerAdd?: boolean }) {
   const { linkedTo, open, copy, add, loaded } = usePins();
-  const pins = linkedTo(entry.id);
+  const pins = linkedTo(entry);
   if (pins.length === 0) {
     if (!offerAdd || !loaded) return null;
     return (

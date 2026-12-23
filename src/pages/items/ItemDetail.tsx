@@ -98,7 +98,7 @@ export function ItemDetailPage({ id }: { id: string }) {
     const photoCount = await api.listEntryPhotos(entry.id).then((list) => list.length).catch(() => -1);
     const ok = await confirm({
       title: codeText.delete2(entry.title),
-      message: `${deleteMessage}${photoCount > 0 ? ` Its ${photoCount === 1 ? "photo is" : `${photoCount} photos are`} deleted for good.` : ""}${alsoPinsStay(linkedTo(entry.id).length)}`,
+      message: `${deleteMessage}${photoCount > 0 ? ` Its ${photoCount === 1 ? "photo is" : `${photoCount} photos are`} deleted for good.` : ""}${alsoPinsStay(linkedTo(entry).length)}`,
       confirmLabel: strings.delete, danger: true
     });
     if (!ok) return;

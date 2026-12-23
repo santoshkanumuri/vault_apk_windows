@@ -27,7 +27,8 @@ type PinsValue = {
   copy: (id: string) => void;
   /** Adds a PIN, linked to `linkedId` when given; explains it instead while adding waits. */
   add: (linkedId?: string) => void;
-  linkedTo: (id: string) => PinItem[];
+  /** An item's PINs, in the order its page lists them. */
+  linkedTo: (item: { id: string; title: string }) => PinItem[];
 };
 
 type Host = { key: number } & (
@@ -92,7 +93,7 @@ export function PinsProvider({ children }: { children: ReactNode }) {
     const known = waiting === "" ? Promise.resolve("") : askWaiting();
     void known.then((line) => show(line ? { kind: "waiting", line } : { kind: "edit", id: null, linkedId }), (failure: unknown) => { toast.error(failure, text.couldntSave); });
   }, [waiting, askWaiting, show, toast]);
-  const linkedTo = useCallback((id: string) => pinsLinkedTo(pins, id), [pins]);
+  const linkedTo = useCallback((item: { id: string; title: string }) => pinsLinkedTo(pins, item), [pins]);
 
   const remove = useCallback(async (pin: PinItem) => {
     if (!(await confirm({ title: text.deleteTitle(pin.title.trim() || text.untitled), message: text.deleteMessage, confirmLabel: text.delete, danger: true }))) return;
