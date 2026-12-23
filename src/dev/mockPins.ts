@@ -32,7 +32,7 @@ export function seedPins(entries: readonly VaultEntry[]) {
     ["Splitwise", "", ""],
   ];
   const wanted = has("nopins") ? [] : has("fewpins") ? samples.slice(7, 10) : samples;
-  state.pins = wanted.map(([title, pin, linkedId]) => ({ id: `mock-pin-${state.next++}`, title, pin, linkedId, updatedAt: Date.now() - state.next * 3_600_000 }));
+  state.pins = wanted.map(([title, pin, linkedId]) => ({ id: `mock-pin-${state.next++}`, title, pin, linkedId, locked: false, updatedAt: Date.now() - state.next * 3_600_000 }));
 }
 
 const listed = ({ pin: _pin, ...item }: Saved): PinItem => item;
@@ -47,6 +47,13 @@ export function mockRestorePin(data: unknown): { kind: "entry"; id: string; type
   const restored = { ...(data as Saved), id: `mock-pin-${state.next++}`, updatedAt: Date.now() };
   state.pins.push(restored);
   return { kind: "entry", id: restored.id, type: "PIN" };
+}
+
+/** The locks (mockLock.ts). */
+export const mockPinTitles = (): PinItem[] => state.pins.map(listed);
+export const mockPinLocked = (id: string) => state.pins.some((item) => item.id === id && item.locked === true);
+export function mockSetPinLocks(ids: readonly string[], locked: boolean) {
+  state.pins = state.pins.map((item) => ids.includes(item.id) ? { ...item, locked } : item);
 }
 
 /** Like the backend's check: null when it passed. */
@@ -74,7 +81,7 @@ export async function mockPins(command: string, args: Record<string, unknown>, h
       const before = state.pins.find((item) => item.id === draft.id);
       if (!before && mockPinFlags.waitingOn.length) throw `Update Nuvori on ${mockPinFlags.waitingOn[0]} to add PINs.`;
       if (before?.pin && typed?.pin && typed.pin !== before.pin) hooks.trash({ itemId: before.id, title: `${before.title} (old)`, data: { ...before, title: `${before.title} (old)` } });
-      const saved: Saved = { id: before?.id ?? `mock-pin-${state.next++}`, title: draft.title, linkedId: draft.linkedId, pin: typed?.pin ?? before?.pin ?? "", updatedAt: Date.now() };
+      const saved: Saved = { id: before?.id ?? `mock-pin-${state.next++}`, title: draft.title, linkedId: draft.linkedId, pin: typed?.pin ?? before?.pin ?? "", updatedAt: Date.now(), locked: before?.locked === true };
       state.pins = [...state.pins.filter((item) => item.id !== saved.id), saved];
       hooks.changed();
       return listed(saved);

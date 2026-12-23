@@ -4,6 +4,7 @@
 import type { ActivityEvent, Appearance, AppSnapshot, BrowserStatus, BuildStatus, CloudStatus, EntryPhoto, LocalNote, MembershipStatus, PairingStatus, PasskeyRequest, PasskeySummary, QuickSearchStatus, SyncConflict, SyncStatus, VaultEntry, VaultGroup, VaultSyncSchedule } from "../lib/api";
 import { MOCK_APPEARANCE_EVENT } from "../lib/api";
 import { appSiteGuess } from "../lib/appLogins";
+import { coverLocked, isLockCommand, mockLock, mockLockHere, refuseLocked, seedLocks } from "./mockLock";
 import { mockMovePins, mockPinFlags, mockPins, mockRestorePin, seedPins } from "./mockPins";
 
 const now = Date.now();
@@ -49,11 +50,16 @@ const state = {
     entry({ type: "AUTHENTICATOR", title: "AWS root", primaryValue: "ops@example.com", secondaryValue: "GEZDGNBVGY3TQOJQ", favorite: true }, 500),
     entry({ type: "AUTHENTICATOR", title: "Dropbox", primaryValue: "me@example.com", secondaryValue: "MFRGGZDFMZTWQ2LK", totpDigits: 8 }, 900),
     entry({ type: "QUESTION", title: "Bank security question", primaryValue: "First pet's name?", secondaryValue: "Biscuit" }, 7000),
+    entry({ type: "QUESTION", title: "Northbank", primaryValue: "First street you lived on?", secondaryValue: "Alder Row", notes: "Asked on the phone too." }, 7400),
+    // Saved without a name, so its title is the question.
+    entry({ type: "QUESTION", title: "Favorite teacher?", primaryValue: "Favorite teacher?", secondaryValue: "Ms. Okafor" }, 7600),
     entry({ type: "AUTOFILL", title: "Home", primaryValue: JSON.stringify({ name: "Jamie Doe", email: "jamie@example.com", phone: "+1 555 0100", address1: "1 Example Street", city: "Springfield", country: "US" }) }, 8000)
   ] as VaultEntry[],
   notes: [
     { id: id(), title: "Home Wi-Fi", body: "Network: Example-5G\nPassword is on the router sticker.", createdAt: minutes(9000), updatedAt: minutes(200), groupIds: [] },
-    { id: id(), title: "Recovery steps", body: "1. Find the paper backup\n2. Restore on phone first", createdAt: minutes(20000), updatedAt: minutes(4000), groupIds: [] }
+    { id: id(), title: "Recovery steps", body: "1. Find the paper backup\n2. Restore on phone first", createdAt: minutes(20000), updatedAt: minutes(4000), groupIds: [] },
+    { id: id(), title: "Letter to Sam", body: "Things I want to say before the move.\nStart with the summer at the lake.", createdAt: minutes(26000), updatedAt: minutes(500), groupIds: [], tags: "family" },
+    { id: id(), title: "Packing list", body: "[x] Chargers\n[x] Adapters\n[ ] Rain jackets\n[ ] Passports from the blue folder", createdAt: minutes(12000), updatedAt: minutes(1500), groupIds: [] }
   ] as LocalNote[],
   groups: [
     { id: "g-work", name: "Work", notes: "", folderType: "PASSWORD" }, { id: "g-guides", name: "Guides", notes: "", folderType: "NOTE" },
@@ -92,6 +98,8 @@ state.conflicts = [
 ];
 state.sync.conflicts = state.conflicts.length;
 seedPins(state.entries);
+if (mockLockHere) state.enrolled = false;
+seedLocks(state, ["Letter to Sam", "Northbank", "Front door"]);
 // Preview the phone's master password change (master_password.rs) with ?switch in the URL: the new
 // password is "new master password".
 const mockSwitch = { pending: window.location.search.includes("switch") };
@@ -254,7 +262,16 @@ let mockCardCodeCheckedAt = 0;
 const withoutCardCode = (entry: VaultEntry): VaultEntry => entry.type === "CARD" ? { ...entry, fourthValue: "", hasSecurityCode: /\d/.test(entry.fourthValue) } : { ...entry };
 
 export async function mockInvoke(command: string, args: Record<string, unknown> = {}): Promise<unknown> {
-  await delay(command.startsWith("list") || command.endsWith("status") || command === "app_snapshot" ? 30 : 250);
+  await delay(command.startsWith("list") || command.endsWith("status") || command === "app_snapshot" || command === "read_locked_item" || command === "lock_code_view" ? 30 : 250);
+  if (isLockCommand(command)) {
+    requireUnlocked();
+    return mockLock(command, args, state, { changed: () => { state.revision++; }, lockVault: () => { state.vault = "locked"; }, log: (message) => log("info", "security", message) });
+  }
+  refuseLocked(command, args, state);
+  return coverLocked(command, await run(command, args));
+}
+
+async function run(command: string, args: Record<string, unknown>): Promise<unknown> {
   switch (command) {
     case "app_snapshot": return snapshot();
     case "hello_available": return mockPinFlags.hello;
@@ -362,6 +379,7 @@ export async function mockInvoke(command: string, args: Record<string, unknown> 
       // As card_code.rs: a saved card keeps its code unless the editor changed it.
       const before = state.entries.find((e) => e.id === draft.id);
       if (before?.type === "CARD" && !securityCodeChanged) draft.fourthValue = before.fourthValue;
+      if (draft.type === "QUESTION") draft.network = before?.network ?? "";
       const saved = { ...draft, groupIds: draft.groupIds ?? before?.groupIds ?? [], id: draft.id ?? id(), createdAt: draft.createdAt ?? Date.now(), updatedAt: Date.now() };
       state.entries = [saved, ...state.entries.filter((e) => e.id !== saved.id)];
       state.revision++; log("success", "items", "Item saved"); return withoutCardCode(saved);
@@ -458,7 +476,7 @@ export async function mockInvoke(command: string, args: Record<string, unknown> 
       return snapshot();
     }
     case "restore_cancel": mockRestore.file = null; mockRestore.opened = false; return null;
-    case "list_trash": requireUnlocked(); return mockTrash.map(({ data: _data, ...item }) => item);
+    case "list_trash": requireUnlocked(); return mockTrash.map(({ data, ...item }) => ({ ...item, locked: (data as LocalNote).locked === true || item.itemType === "QUESTION" && (data as VaultEntry).network === "LOCKED" }));
     case "restore_trashed": {
       const item = mockTrash.find((t) => t.id === args.id);
       if (!item) throw "That item no longer exists.";
@@ -509,7 +527,7 @@ export async function mockInvoke(command: string, args: Record<string, unknown> 
     case "save_note": {
       const existing = state.notes.find((n) => n.id === args.id);
       const saved: LocalNote = { id: (args.id as string) ?? id(), title: String(args.title), body: String(args.body), groupIds: (args.groupIds as string[]) ?? existing?.groupIds ?? [], createdAt: existing?.createdAt ?? Date.now(), updatedAt: Date.now(), rich: typeof args.rich === "string" ? args.rich : existing?.rich ?? "",
-        favorite: typeof args.favorite === "boolean" ? args.favorite : existing?.favorite ?? false, tags: typeof args.tags === "string" ? args.tags.trim() : existing?.tags ?? "" };
+        favorite: typeof args.favorite === "boolean" ? args.favorite : existing?.favorite ?? false, tags: typeof args.tags === "string" ? args.tags.trim() : existing?.tags ?? "", locked: existing?.locked === true };
       state.notes = [saved, ...state.notes.filter((n) => n.id !== saved.id)]; state.revision++; log("success", "items", "Note saved"); return saved;
     }
     case "open_note_link": return null;
