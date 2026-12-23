@@ -634,12 +634,7 @@ impl UnlockedVault {
         if !self.is_enrolled()? {
             return Err(VaultError::NotSharing);
         }
-        let unresolved: i64 = self.connection.query_row(
-            "SELECT count(*) FROM sync_conflicts WHERE resolved_at_utc = ''",
-            [],
-            |row| row.get(0),
-        )?;
-        if require_resolved && unresolved != 0 {
+        if require_resolved && self.conflicts_hold_leaving()? {
             return Err(VaultError::PendingConflicts);
         }
         let transaction = self.connection.transaction()?;
@@ -687,9 +682,23 @@ impl UnlockedVault {
         transaction.commit()?;
         // Shared photo blobs are encrypted with the group's content key, which is gone now.
         let _ = self.blobs.remove_all();
+        // Nothing waits for the group's master password any more.
+        self.master_password_switch = None;
         // Before the independent history is signed, so it is signed by the new identity.
         self.replace_retired_identity()?;
         self.backfill_independent_history()
+    }
+
+    /// Open conflicts keep this PC in the group until the person chose. Once the managing phone is marked as lost,
+    /// only the ones they can review here do: one that waits for another device to settle it (its other side isn't
+    /// here, or is of a type this version can't show) would wait forever.
+    fn conflicts_hold_leaving(&self) -> Result<bool, VaultError> {
+        let open: bool = self.connection.query_row(
+            "SELECT EXISTS(SELECT 1 FROM sync_conflicts WHERE resolved_at_utc = '')",
+            [],
+            |row| row.get(0),
+        )?;
+        Ok(open && (!self.manager_lost()? || self.list_conflicts().is_ok_and(|shown| !shown.is_empty())))
     }
 
     /// Replaces this PC's identity when a leave retired it (`membership_exit::retire_identity`).
@@ -1564,6 +1573,14 @@ impl UnlockedVault {
         if verified.manager_device_id == identity.device_id {
             return Err(VaultError::ManagingDevice);
         }
+        if require_resolved {
+            if self.conflicts_hold_leaving()? {
+                return Err(VaultError::PendingConflicts);
+            }
+            if keep_items {
+                self.keep_unapplied_before_leaving();
+            }
+        }
         let secret: Vec<u8> = self.connection.query_row(
             "SELECT transport_secret FROM sync_group_state WHERE vault_id = ?1",
             [&verified.vault_id],
@@ -1607,6 +1624,23 @@ impl UnlockedVault {
             self.clear_local_items()?;
         }
         Ok(())
+    }
+
+    /// The person leaves and keeps this PC's items: received changes that never applied become items where they
+    /// can, and otherwise wait in Recently deleted, as after a removal ([`Self::keep_unapplied`]). The device that
+    /// sent them may be lost. It never stops the leave: a photo whose image never came can't be kept by anyone.
+    fn keep_unapplied_before_leaving(&mut self) {
+        let lost = self.manager_lost().unwrap_or(false);
+        let kept = now_millis().and_then(|now| self.keep_unapplied(now));
+        match kept {
+            Ok(kept) => {
+                if let Some(message) = kept.message() {
+                    let message = if lost { message.replace(" The devices that made them still have them.", "") } else { message };
+                    crate::activity::log(crate::activity::Level::Warning, crate::activity::Category::Sync, message);
+                }
+            }
+            Err(error) => crate::activity::diagnostic(crate::activity::Category::Sync, "Could not keep changes that had not finished syncing", &error),
+        }
     }
 
     /// Empties this vault after leaving so it can join another group with nothing to merge.
@@ -4391,8 +4425,12 @@ impl UnlockedVault {
         let Some(local) = self.local_device_id() else { return Ok(Vec::new()) };
         // A membership that doesn't verify keeps adding closed.
         let Ok(verified) = crate::membership::verify(&self.membership_events()?) else { return Ok(vec!["your other devices".to_owned()]) };
+        // A managing phone marked as lost will never be updated, so nothing waits for it. Should it come back on
+        // an older version, it sets the new item aside and asks for an update, as for any type it can't read.
+        let lost = self.manager_lost()?.then_some(verified.manager_device_id.as_str());
         Ok(crate::item_types::devices_without_in_vault(&self.connection, &verified, &local, item_type)
             .iter()
+            .filter(|device| Some(device.as_str()) != lost)
             .map(|device| self.member_name(device).unwrap_or_else(|| "a paired device".to_owned()))
             .collect())
     }

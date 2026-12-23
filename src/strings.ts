@@ -268,7 +268,7 @@ export const strings = {
   nothingDeletedRecently: "Nothing deleted recently",
   needsReview: "Needs review",
   removed: "Removed",
-  thisPcWasRemovedFromThe: "This PC was removed from the sync group before this change could apply",
+  thisPcWasRemovedFromThe: "This PC left the sync group before this change could apply",
   restore: "Restore",
   keptOnThisPcOnlyPhotos: "Kept on this PC only. Photos and passkeys are not kept; logins keep their previous passwords.",
   unlockWithWindowsHello: "Unlock with Windows Hello",
