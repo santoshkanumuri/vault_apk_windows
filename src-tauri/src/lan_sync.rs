@@ -3147,6 +3147,10 @@ fn handshake_error(error: PairingError) -> String {
 pub(crate) mod cloud;
 
 #[cfg(test)]
+#[path = "lost_manager_tests.rs"]
+mod lost_manager_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 

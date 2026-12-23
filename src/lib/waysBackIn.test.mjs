@@ -11,8 +11,10 @@ test("the Windows Hello row follows the Forgot it? rule", () => {
   const route = (state, available = true) => forgotRoute(state, available);
   assert.deepEqual(forgotRow(route({ helloEnabled: true, helloUnlock: "ready" })), { managing: false, description: "Can set a new one on this PC" });
   // A paired PC: only the managing phone sets the group's password, Windows Hello or not.
-  assert.deepEqual(forgotRow(route({ helloEnabled: true, enrolled: true }), "Pixel 8"), { managing: true, description: "Pixel 8 can set a new one for all your devices" });
-  assert.equal(forgotRow(route({ helloEnabled: false, enrolled: true })).description, "Your managing phone can set a new one for all your devices");
+  assert.deepEqual(forgotRow(route({ helloEnabled: true, enrolled: true }), "Pixel 8"), { managing: true, description: "Pixel 8 can set a new one for all your devices. If you lost it, see Devices & sync." });
+  assert.equal(forgotRow(route({ helloEnabled: false, enrolled: true })).description, "Your managing phone can set a new one for all your devices. If you lost it, see Devices & sync.");
+  assert.equal(forgotRow(route({ helloEnabled: false, enrolled: true }), "Pixel 8", true).description, "Pixel 8 is marked as lost. See how to set one without it");
+  assert.equal(forgotRow(route({ helloEnabled: false, enrolled: true }), "", true).description, "Your managing phone is marked as lost. See how to set one without it");
   assert.equal(forgotRow(route({ helloEnabled: true, helloUnlock: "password" })).description, "Off until you next enter your master password");
   assert.equal(forgotRow(route({ helloEnabled: true, helloUnlock: "everyUnlock" })).description, "Not used: the master password is asked at every unlock");
   assert.equal(forgotRow(route({ helloEnabled: true }, false)).description, "Windows can't use it right now");

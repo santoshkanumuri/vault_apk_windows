@@ -196,6 +196,17 @@ impl PreparedEnrollment {
     }
 }
 
+/// A merge join of a snapshot built by a test (`lost_manager_tests.rs`).
+#[cfg(test)]
+pub(crate) fn commit_for_test(
+    metadata: VerifiedSnapshotMetadata,
+    backup: PortableBackup,
+    connection: &mut Connection,
+    identity_store: &DeviceIdentityStore,
+) -> Result<JoinSummary, ImportError> {
+    PreparedEnrollment { metadata, backup }.commit_joining(connection, identity_store, true)
+}
+
 pub fn commit_empty(
     connection: &mut Connection,
     metadata: VerifiedSnapshotMetadata,
@@ -1032,8 +1043,8 @@ fn migrate_inventory(
         };
         let id = new_id(&mut used_ids);
         transaction.execute(
-            "INSERT INTO local_entry_photos (id, entry_id, mime_type, data) VALUES (?1, ?2, ?3, ?4)",
-            params![id, entry_id, photo.mime_type, &*photo.data],
+            "INSERT INTO local_entry_photos (id, entry_id, mime_type, data, is_cover, added_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            params![id, entry_id, photo.mime_type, &*photo.data, photo.is_cover, photo.added_at],
         )?;
     }
     Ok(summary)
@@ -1325,6 +1336,8 @@ fn merge_inventory(
         .chain(decisions.iter().filter(|d| matches!(d.3, Outcome::Add | Outcome::Conflict)).map(|d| d.0.clone()))
         .collect();
     let host_photo_ids: HashSet<&str> = backup.photos.iter().map(|photo| photo.metadata.id.as_str()).collect();
+    // One cover each: the group's choice stays, as on Android.
+    let host_covers: HashSet<&str> = backup.photos.iter().filter(|photo| photo.metadata.is_cover).map(|photo| photo.metadata.entry_id.as_str()).collect();
     for (id, mut entry, note, decision, account_match) in decisions {
         let links: Vec<String> = links_of(&id).into_iter().filter(|group| final_groups.contains(group)).collect();
         let title = text(&entry, "title").unwrap_or_default().to_owned();
@@ -1345,11 +1358,11 @@ fn merge_inventory(
                 continue;
             }
             (Outcome::Same, None) | (Outcome::KeepHost, _) => {
+                // The group's copy stays. A photo this PC added since may be nowhere else, so its photos still follow below.
                 summary.already_there += 1;
-                if decision == Outcome::KeepHost {
-                    continue;
+                if decision == Outcome::Same {
+                    hand_over_lock(transaction, backup, &entry, &id)?;
                 }
-                hand_over_lock(transaction, backup, &entry, &id)?;
             }
             (Outcome::Drop, None) => {
                 let copy = if note { note_copy(&title, &entry) } else { entry.clone() };
@@ -1376,6 +1389,7 @@ fn merge_inventory(
                     transaction.execute("DELETE FROM local_note_details WHERE id = ?1", [&id])?;
                     transaction.execute("DELETE FROM local_notes WHERE id = ?1", [&id])?;
                     transaction.execute("DELETE FROM entry_groups WHERE entry_id = ?1", [&id])?;
+                    let stays = previous_row.is_some();
                     if let Some(theirs) = previous_row {
                         let groups = host_links.get(id.as_str()).cloned().unwrap_or_default();
                         write_merged_entry(transaction, &id, &theirs, &groups)?;
@@ -1383,7 +1397,10 @@ fn merge_inventory(
                     let copy = if note { note_copy(&title, &entry) } else { entry.clone() };
                     crate::local_recovery::keep_join_copy(transaction, &id, kind, &item_type, &title, &copy, &links, now)?;
                     summary.needs_review += 1;
-                    continue;
+                    // With the item gone its photos have nowhere to be; otherwise they follow below.
+                    if !stays {
+                        continue;
+                    }
                 }
             }
         }
@@ -1394,8 +1411,8 @@ fn merge_inventory(
                 continue;
             }
             transaction.execute(
-                "INSERT OR IGNORE INTO local_entry_photos (id, entry_id, mime_type, data) VALUES (?1, ?2, ?3, ?4)",
-                params![photo.id, id, photo.mime_type, &*photo.data],
+                "INSERT OR IGNORE INTO local_entry_photos (id, entry_id, mime_type, data, is_cover, added_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                params![photo.id, id, photo.mime_type, &*photo.data, photo.is_cover && !host_covers.contains(id.as_str()), photo.added_at],
             )?;
         }
     }

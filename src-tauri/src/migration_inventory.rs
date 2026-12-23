@@ -63,6 +63,8 @@ pub struct LocalPhoto {
     pub entry_id: String,
     pub mime_type: String,
     pub data: Zeroizing<Vec<u8>>,
+    pub is_cover: bool,
+    pub added_at: i64,
 }
 
 pub fn read(connection: &Connection) -> Result<MigrationInventory, InventoryError> {
@@ -224,13 +226,15 @@ pub fn read(connection: &Connection) -> Result<MigrationInventory, InventoryErro
     let mut photos = Vec::new();
     {
         let mut statement = connection
-            .prepare("SELECT id, entry_id, mime_type, data FROM local_entry_photos ORDER BY id")?;
+            .prepare("SELECT id, entry_id, mime_type, data, is_cover, added_at FROM local_entry_photos ORDER BY id")?;
         for row in statement.query_map([], |row| {
             Ok(LocalPhoto {
                 id: row.get(0)?,
                 entry_id: row.get(1)?,
                 mime_type: row.get(2)?,
                 data: Zeroizing::new(row.get(3)?),
+                is_cover: row.get(4)?,
+                added_at: row.get(5)?,
             })
         })? {
             let photo = row?;
@@ -295,7 +299,8 @@ mod tests {
              CREATE TABLE local_groups(id TEXT PRIMARY KEY, name TEXT, notes TEXT, folder_type TEXT);
              CREATE TABLE entry_groups(entry_id TEXT, group_id TEXT);
              CREATE TABLE local_passkeys(id TEXT PRIMARY KEY, rp_id TEXT, data_json TEXT);
-             CREATE TABLE local_entry_photos(id TEXT PRIMARY KEY, entry_id TEXT, mime_type TEXT, data BLOB);",
+             CREATE TABLE local_entry_photos(id TEXT PRIMARY KEY, entry_id TEXT, mime_type TEXT, data BLOB,
+                 is_cover INTEGER NOT NULL DEFAULT 0, added_at INTEGER NOT NULL DEFAULT 0);",
         ).unwrap();
     }
 
@@ -381,7 +386,7 @@ mod tests {
             .unwrap();
         connection
             .execute(
-                "INSERT INTO local_entry_photos VALUES('photo-1','entry-1','image/png',?1)",
+                "INSERT INTO local_entry_photos (id, entry_id, mime_type, data) VALUES('photo-1','entry-1','image/png',?1)",
                 [b"\x89PNG\r\n\x1a\nbody".as_slice()],
             )
             .unwrap();

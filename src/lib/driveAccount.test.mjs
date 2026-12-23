@@ -34,10 +34,10 @@ test("S4: this PC on another account gets a switch to the group's account and th
     title: "This PC uses a different Google account",
     body: "Your devices use ada@example.com for Google Drive sync, so changes from this PC don't reach them through Drive. Wi-Fi sync still works.",
     action: "Switch to ada@example.com",
-    hint: "To use bob@example.com on every device instead, change it on Pixel 8, the managing device.",
+    hint: "To use bob@example.com on every device instead, change it on Pixel 8, the managing device. If you lost it, see Managing device below.",
   });
   const unknownManager = status({ account: "bob@example.com", driveAccount: view({ state: "differs", managerName: "" }) });
-  assert.equal(driveAccountCard(unknownManager).differs.hint, "To use bob@example.com on every device instead, change it on the managing device.");
+  assert.equal(driveAccountCard(unknownManager).differs.hint, "To use bob@example.com on every device instead, change it on the managing device. If you lost it, see Managing device below.");
   assert.equal(driveAccountNote(differs), "Drive sync can't reach your other devices: this PC uses a different Google account.");
   assert.equal(driveAccountCard(differs).offer, null);
 });

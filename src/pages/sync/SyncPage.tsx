@@ -21,6 +21,8 @@ import { ActivityList } from "../ActivityPage";
 import { useSyncNow } from "../Home";
 import { PairedNotice, PairingCard } from "./Pairing";
 import { CloudCard, DriveAccountNote } from "./Cloud";
+import { managerLabel } from "../../lib/deviceList";
+import { lostText } from "../../text/lost";
 import { settingsPagesText } from "../../text/settings-pages";
 import { pagesCleanupText as t } from "../../text/pages-cleanup";
 import { p2SyncText as p2 } from "../../text/p2-sync";
@@ -34,7 +36,7 @@ import { codeText, driveBackupText, strings, syncStatusText, syncWindowText, vau
  * the devices, the sync options, Google Drive sync, the managing device, recent activity, and the
  * red Leave group last. Before pairing: the pairing card.
  */
-export function SyncPage() {
+export function SyncPage({ lost }: { lost?: number }) {
   const { snapshot } = useVault();
   const router = useRouter();
   const sync = useSyncStatus(snapshot.enrolled ? 1500 : 10000);
@@ -73,7 +75,7 @@ export function SyncPage() {
       )}
       {snapshot.enrolled && sync.data?.waitingForKeys && (
         <StatusBanner kind="info" title={strings.waitingForNewSyncKeysFrom}>
-          <span className="row-inline">{t.waitingForKeysLine}<InfoButton topic={strings.waitingForNewSyncKeysFrom} title={strings.waitingForNewSyncKeysFrom}>{strings.aDeviceWasRemovedSoThe}</InfoButton></span>
+          <span className="row-inline">{t.waitingForKeysLine}<InfoButton topic={strings.waitingForNewSyncKeysFrom} title={strings.waitingForNewSyncKeysFrom}>{strings.aDeviceWasRemovedSoThe} {lostText.infoHere(managerLabel(membership.data?.managerName))}</InfoButton></span>
         </StatusBanner>
       )}
       {snapshot.enrolled && sync.data?.lockedChangesKept && (
@@ -103,9 +105,9 @@ export function SyncPage() {
         </SettingsGroup>
       )}
 
-      {snapshot.enrolled && sync.data && <PhoneConnection status={sync.data} reload={sync.reload} devices={membershipShown ? membership.data!.devices : []} />}
+      {snapshot.enrolled && sync.data && <PhoneConnection status={sync.data} reload={sync.reload} devices={membershipShown ? membership.data!.devices : []} managerLost={membership.data?.managerLost === true} />}
       {snapshot.enrolled && <CloudCard />}
-      {snapshot.enrolled && membershipShown && <ManagingGroup membership={membership.data!} reload={membership.reload} />}
+      {snapshot.enrolled && membershipShown && <ManagingGroup membership={membership.data!} reload={membership.reload} lostAsked={lost} conflicts={conflictCount} />}
       {snapshot.enrolled && membership.data?.managerLost && <PairingCard />}
 
       <section className="settings-group" aria-labelledby="sync-activity-title">
@@ -214,7 +216,7 @@ function ConnectionCard({ status, error, reload, overview }: { status: SyncStatu
 const WIFI_CHECK_LABELS: Record<string, string> = { "30": "30 seconds", "60": "minute", "300": "5 minutes", "900": "15 minutes" };
 const WIFI_CHECK_OPTIONS = [{ value: "30", label: "30 s" }, { value: "60", label: codeText.t1Min }, { value: "300", label: codeText.t5Min }, { value: "900", label: codeText.t15Min }];
 
-function PhoneConnection({ status, reload, devices }: { status: SyncStatus; reload: () => Promise<void>; devices: MemberDevice[] }) {
+function PhoneConnection({ status, reload, devices, managerLost }: { status: SyncStatus; reload: () => Promise<void>; devices: MemberDevice[]; managerLost: boolean }) {
   const toast = useToast();
   const [editing, setEditing] = useState(false);
   const [address, setAddress] = useState(status.phoneAddress);
@@ -346,7 +348,7 @@ function PhoneConnection({ status, reload, devices }: { status: SyncStatus; relo
         <SelectRow icon={Timer} title={strings.checkDevicesEvery} value={String(status.wifiCheckSeconds)} options={WIFI_CHECK_OPTIONS}
           info={{ title: strings.checkDevicesEvery, text: strings.howOftenThisPcLooksFor }} onChange={(value) => void changeInterval(value)} />
       )}
-      {schedule.data?.shared && <PhoneInterval schedule={schedule.data} busy={busy} syncsWhileLocked={status.keepSyncingLocked === true} onChange={(value) => void changePhoneInterval(value)}>
+      {schedule.data?.shared && <PhoneInterval schedule={schedule.data} busy={busy} syncsWhileLocked={status.keepSyncingLocked === true} lost={managerLost} onChange={(value) => void changePhoneInterval(value)}>
         <SyncWindowNote everyWindows={schedule.data.everyWindows} devices={devices} automatic={status.automatic} syncsWhileLocked={status.keepSyncingLocked === true} />
       </PhoneInterval>}
     </SettingsGroup>
@@ -357,7 +359,7 @@ function PhoneConnection({ status, reload, devices }: { status: SyncStatus; relo
  * The managing PC chooses how often phones check in; every other PC shows the choice. The note
  * that a locked PC doesn't sync is left out while "Keep syncing while Nuvori is locked" is on.
  */
-function PhoneInterval({ schedule, busy, syncsWhileLocked, onChange, children }: { schedule: VaultSyncSchedule; busy: boolean; syncsWhileLocked: boolean; onChange: (value: string) => void; children?: ReactNode }) {
+function PhoneInterval({ schedule, busy, syncsWhileLocked, lost, onChange, children }: { schedule: VaultSyncSchedule; busy: boolean; syncsWhileLocked: boolean; lost: boolean; onChange: (value: string) => void; children?: ReactNode }) {
   const text = vaultSyncScheduleText;
   // That a locked PC doesn't sync limits what the choice does, so it stays in view.
   const locked = syncsWhileLocked ? undefined : text.lockedNote;
@@ -368,7 +370,7 @@ function PhoneInterval({ schedule, busy, syncsWhileLocked, onChange, children }:
     );
   }
   // Why it can't be changed here stays in view.
-  const note = !schedule.isManager ? text.managedElsewhere(schedule.managerName)
+  const note = !schedule.isManager ? (lost ? lostText.scheduleLost(managerLabel(schedule.managerName ?? undefined)) : `${text.managedElsewhere(schedule.managerName)} ${lostText.onThisPage}`)
     : schedule.devicesNeedingUpdate.length > 0 ? text.needsUpdate(schedule.devicesNeedingUpdate) : text.pairFirst;
   return <SettingsRow icon={Smartphone} title={text.title} description={locked ? `${note} ${locked}` : note} value={text.every(schedule.everyWindows)}>{children}</SettingsRow>;
 }

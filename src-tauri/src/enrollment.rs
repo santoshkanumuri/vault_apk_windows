@@ -357,6 +357,9 @@ impl JoinSession {
     /// joined. A phone older than `unknown-types-v1` stops taking this PC's changes at the first item of a type
     /// it doesn't read, so it has to update first. So does a phone that would show a locked item open. Call with the vault lock that [`Self::commit`] runs under.
     pub fn check_local_items(&self, vault: &mut UnlockedVault) -> Result<(), EnrollmentError> {
+        if self.host_merges {
+            vault.keep_unapplied_before_joining();
+        }
         check_items(vault, self.host_keeps_newer_types, self.host_reads_locks)
     }
 

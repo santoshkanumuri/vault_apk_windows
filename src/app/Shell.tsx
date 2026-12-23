@@ -355,7 +355,7 @@ function PageFor({ route }: { route: Route }): ReactNode {
     case "note-edit": return <LockGate key={route.id} id={route.id} kind="note" editor><NoteEditorPage id={route.id} from={route.from} /></LockGate>;
     case "groups": return <GroupsPage create={route.create} />;
     case "group": return <GroupPage id={route.id} add={route.add} />;
-    case "sync": return <SyncPage />;
+    case "sync": return <SyncPage lost={route.lost} />;
     case "conflicts": return <ConflictsPage />;
     case "backups": return <BackupsPage />;
     case "settings": return <SettingsPage section={route.section} />;

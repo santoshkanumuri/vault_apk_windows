@@ -321,7 +321,7 @@ async function run(command: string, args: Record<string, unknown>): Promise<unkn
       return snapshot();
     case "change_master_password":
       requireUnlocked();
-      if (state.enrolled) throw new Error("Master password changes are unavailable on a paired PC. Paired devices keep your phone's master password: change it on your phone, and this PC asks for the new one.");
+      if (state.enrolled) throw new Error("Master password changes are unavailable on a paired PC. Paired devices keep your phone's master password: change it on your phone, and this PC asks for the new one. If you lost that phone, see Devices & sync.");
       if (String(args.replacement ?? "").length < 12) throw new Error("Use a new master password with at least 12 characters.");
       if (args.current === "wrong password") throw new Error("The current password is wrong.");
       log("success", "security", "Master password changed");
@@ -329,7 +329,7 @@ async function run(command: string, args: Record<string, unknown>): Promise<unkn
     // Like forgot_password.rs: the paired rule, the Windows Hello window, then the prompt ("cancel" cancels it).
     case "set_master_password_with_hello":
       requireUnlocked();
-      if (state.enrolled) throw new Error("Master password changes are unavailable on a paired PC. Paired devices keep your phone's master password: change it on your phone, and this PC asks for the new one.");
+      if (state.enrolled) throw new Error("Master password changes are unavailable on a paired PC. Paired devices keep your phone's master password: change it on your phone, and this PC asks for the new one. If you lost that phone, see Devices & sync.");
       if (mockHelloUnlock() !== "ready") throw new Error("Windows Hello can't stand in for your master password now. It does only for a while after the master password was last entered.");
       if (String(args.replacement ?? "").length < 12) throw new Error("Use a new master password with at least 12 characters.");
       if (String(args.replacement).startsWith("cancel")) throw "Windows Hello was canceled";
