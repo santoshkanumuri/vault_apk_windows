@@ -1228,7 +1228,7 @@ fn validate_payload(operation: &ChangeRecord, payload: &Value) -> Result<(), App
                     .ok_or(ApplyError::InvalidPayload)?;
                 if id != operation.entity_id
                     || name.trim().is_empty()
-                    || name.len() > 500
+                    || name.len() > crate::item_copy::MAX_KEPT_NAME_BYTES
                     || notes.len() > 1_048_576
                     // A folder of a newer item type is kept and not shown (`item_types.rs`).
                     || !(folder_type.is_empty() || crate::item_types::is_accepted(folder_type))
@@ -1260,7 +1260,7 @@ fn validate_payload(operation: &ChangeRecord, payload: &Value) -> Result<(), App
                 .get("type")
                 .and_then(Value::as_str)
                 .ok_or(ApplyError::InvalidPayload)?;
-            if id != operation.entity_id || title.trim().is_empty() || title.len() > 500 {
+            if id != operation.entity_id || title.trim().is_empty() || title.len() > crate::item_copy::MAX_KEPT_NAME_BYTES {
                 return Err(ApplyError::InvalidPayload);
             }
             // unknown-types-v1: an item of a newer type is stored as it came and not shown (`item_types.rs`),
@@ -3093,6 +3093,22 @@ mod tests {
         assert_eq!(IncomingApply::apply(&mut connection, &change, &CONTENT_KEY).unwrap(), ApplyOutcome::Applied);
         let data: String = connection.query_row("SELECT data_json FROM local_entries WHERE id = 'entry-a'", [], |row| row.get(0)).unwrap();
         assert_eq!(serde_json::from_str::<Value>(&data).unwrap()["title"], "mail.example.com");
+    }
+
+    /// A name over 500 bytes from the phone applies, so the phone's later changes do too. One over the
+    /// new limit is still refused.
+    #[test]
+    fn a_long_name_from_the_phone_applies() {
+        let mut connection = connection();
+        let signer = SigningKey::from_bytes(&[23; 32]);
+        let long = "\u{0c05}".repeat(300);
+        let change = operation(&signer, "device-b", 1, GENESIS_HASH, "mutation-long",
+            RecordVersion::from_entries([("device-b", 1)]), ChangeKind::Upsert, json!({"entry": entry("entry-a", &long), "groupIds": []}), 0);
+        insert_persisted(&connection, &change);
+        assert_eq!(IncomingApply::apply(&mut connection, &change, &CONTENT_KEY).unwrap(), ApplyOutcome::Applied);
+        let checked = |payload: Value| super::validate_payload(&change, &payload);
+        assert!(checked(json!({"entry": entry("entry-a", &"a".repeat(4_000)), "groupIds": []})).is_ok());
+        assert!(matches!(checked(json!({"entry": entry("entry-a", &"a".repeat(4_001)), "groupIds": []})), Err(super::ApplyError::InvalidPayload)));
     }
 
     /// L6: a login linked to an authenticator loses the link when the authenticator is deleted or

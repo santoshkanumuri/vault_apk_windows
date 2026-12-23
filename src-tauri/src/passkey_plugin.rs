@@ -581,6 +581,9 @@ fn new_passkey(rp_id: &str, user_id: &[u8], username: &str, display_name: &str, 
         created_at: now,
     };
     passkey.validate().map_err(|_| E_INVALIDARG)?;
+    if !passkey.phone_reads_site() {
+        return Err(E_INVALIDARG);
+    }
     Ok((passkey, credential_id, x, y))
 }
 

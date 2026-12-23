@@ -7,8 +7,13 @@ use serde_json::Value;
 
 /// What a copy's title adds, as on Android.
 const COPY_SUFFIX: &str = " copy";
-/// The longest title an item or a note may have, in bytes (`validate_entry`, `save_rich_note`).
+/// The longest title "Duplicate" makes, in bytes: released PCs (up to 2.5.6) refuse a longer one.
 const MAX_TITLE_BYTES: usize = 500;
+/// The longest name of an item, note or folder that this PC takes from another device, a backup or a
+/// pairing copy, and then keeps when it is edited here, in bytes. The phone allows 300 characters (900
+/// bytes in some scripts), and its imports had no limit. A refused name holds back every later change
+/// of the device that sent it.
+pub(crate) const MAX_KEPT_NAME_BYTES: usize = 4_000;
 
 /// "<title> copy", shortened at a character boundary when the title is already near the limit.
 pub fn copy_title(title: &str) -> String {

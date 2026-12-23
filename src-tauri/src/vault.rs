@@ -104,6 +104,16 @@ pub struct LocalNote {
     pub tags: String,
 }
 
+/// Where a saved item comes from, for what its save may leave out or keep.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum SaveKind {
+    Edit,
+    /// "Duplicate": the copy starts without its secret.
+    Copy,
+    /// From Recently deleted: it keeps the setup key it had.
+    Restored,
+}
+
 /// What a note save changes besides its text: `None` keeps what the note has.
 #[derive(Clone, Debug, Default)]
 pub struct NoteMarks {
@@ -815,7 +825,7 @@ impl UnlockedVault {
     ) -> Result<LocalNote, VaultError> {
         let title = title.trim();
         let body = body.trim();
-        if title.is_empty() || body.is_empty() || title.len() > 500 || body.len() > 1_048_576 {
+        if title.is_empty() || body.is_empty() || title.len() > crate::item_copy::MAX_KEPT_NAME_BYTES || body.len() > 1_048_576 {
             return Err(VaultError::InvalidNote);
         }
         let stored = match id {
@@ -984,7 +994,7 @@ impl UnlockedVault {
         let group_ids = self.group_ids(id)?;
         let draft = crate::item_copy::entry_copy(&stored, &group_ids, now_millis()?).ok_or(VaultError::InvalidEntry)?;
         // A new item only: entry_copy drops the id, so this can't blank an existing item's secret.
-        self.save_entry_checked(draft, true)
+        self.save_entry_checked(draft, SaveKind::Copy)
     }
 
     /// Saves a copy of note `id` as a new note: "<title> copy", with the same text, formatting,
@@ -2986,13 +2996,13 @@ impl UnlockedVault {
         if draft["type"] == crate::item_types::PIN || saved_type.as_deref() == Some(crate::item_types::PIN) {
             return Err(VaultError::InvalidEntry);
         }
-        self.save_entry_checked(draft, false)
+        self.save_entry_checked(draft, SaveKind::Edit)
     }
 
     fn save_entry_checked(
         &mut self,
         draft: serde_json::Value,
-        secret_may_be_blank: bool,
+        save: SaveKind,
     ) -> Result<serde_json::Value, VaultError> {
         let input = draft.as_object().ok_or(VaultError::InvalidEntry)?;
         let requested_id = match input.get("id") {
@@ -3022,6 +3032,7 @@ impl UnlockedVault {
         {
             return Err(VaultError::InvalidEntry);
         }
+        let saved_key = requested_id.and_then(|_| entry["secondaryValue"].as_str()).map(|key| Zeroizing::new(key.to_owned()));
         for field in [
             "type",
             "title",
@@ -3050,7 +3061,17 @@ impl UnlockedVault {
             }
         }
         entry["updatedAt"] = now.into();
-        validate_entry(&entry, secret_may_be_blank)?;
+        // A new or changed setup key is checked and saved in the one spelling every released phone and
+        // watch reads: a phone that can't read a change holds back this PC's later ones. An unchanged key
+        // stays as it is, so an older code with an unusual one can still be starred, edited or restored.
+        if entry["type"] == "AUTHENTICATOR" && entry["secondaryValue"].as_str() != saved_key.as_ref().map(|key| key.as_str()) {
+            match entry["secondaryValue"].as_str().and_then(crate::authenticator_import::normalize_secret) {
+                Some(key) => entry["secondaryValue"] = key.into(),
+                None if save == SaveKind::Restored => {}
+                None => return Err(VaultError::InvalidEntry),
+            }
+        }
+        validate_entry(&entry, save == SaveKind::Copy)?;
         // WALL-1: a new other card waits until every paired device reads them, whatever screen saves it (the add row
         // says so too). A device that doesn't would keep it aside and not show it. Editing one already here goes on.
         if requested_id.is_none() && entry["type"] == crate::item_types::PASS {
@@ -3146,7 +3167,7 @@ impl UnlockedVault {
 
     /// Writes a PIN. Only `pins.rs` calls this, which checks what was typed; [`Self::save_entry`] refuses one.
     pub(crate) fn save_pin_entry(&mut self, draft: serde_json::Value) -> Result<serde_json::Value, VaultError> {
-        self.save_entry_checked(draft, false)
+        self.save_entry_checked(draft, SaveKind::Edit)
     }
 
     /// The Android entry type of a non-note item, for display-safe activity messages.
@@ -3372,7 +3393,7 @@ impl UnlockedVault {
             let mut draft = data.as_object().cloned().ok_or(VaultError::InvalidEntry)?;
             draft.remove("id");
             draft.insert("groupIds".to_owned(), serde_json::to_value(&group_ids)?);
-            let entry = self.save_entry_checked(serde_json::Value::Object(draft), false)?;
+            let entry = self.save_entry_checked(serde_json::Value::Object(draft), SaveKind::Restored)?;
             let new_id = entry["id"].as_str().ok_or(VaultError::InvalidEntry)?.to_owned();
             crate::local_recovery::move_history(&self.connection, &item_id, &new_id)?;
             new_id
@@ -3848,7 +3869,7 @@ fn validate_entry(entry: &serde_json::Value, secret_may_be_blank: bool) -> Resul
         }
     }
     let title = entry["title"].as_str().ok_or(VaultError::InvalidEntry)?;
-    if title.trim().is_empty() || title.len() > 500 {
+    if title.trim().is_empty() || title.len() > crate::item_copy::MAX_KEPT_NAME_BYTES {
         return Err(VaultError::InvalidEntry);
     }
     if !matches!(entry["cardKind"].as_str(), Some("CREDIT" | "DEBIT"))
@@ -5125,6 +5146,50 @@ mod tests {
         vault.forget_trashed(&trash[0].id).unwrap();
         assert!(vault.trashed_items().unwrap().is_empty());
         assert!(matches!(vault.forget_trashed("missing"), Err(VaultError::EntryNotFound)));
+        drop(vault);
+        fs::remove_dir_all(directory).unwrap();
+    }
+
+    /// A new or changed setup key follows the rule shared with Android; a code that already has another
+    /// one can still be starred, renamed, deleted and restored.
+    #[test]
+    fn a_new_setup_key_is_checked_and_an_older_one_is_left_alone() {
+        let directory = std::env::temp_dir().join(format!("nuvori-setup-keys-{}", Uuid::new_v4()));
+        let mut vault = VaultStore::new(&directory).create("synthetic-test-password").unwrap();
+        let code = |key: &str| serde_json::json!({"type": "AUTHENTICATOR", "title": "Code", "secondaryValue": key});
+        for refused in ["JBSWY3DP", "JBSWY3DPEHPK3PX", "JBSWY3DPEHPK3PXPA", "not a key"] {
+            assert!(matches!(vault.save_entry(code(refused)), Err(VaultError::InvalidEntry)), "{refused}");
+        }
+        let saved = vault.save_entry(code("jbsw-y3dp ehpk 3pxp pb")).unwrap();
+        assert_eq!(saved["secondaryValue"], "JBSWY3DPEHPK3PXPPA", "the bits left over are zeroed");
+
+        // A key an earlier version saved.
+        let id = saved["id"].as_str().unwrap().to_owned();
+        vault.connection.execute("UPDATE local_entries SET data_json = json_set(data_json, '$.secondaryValue', 'JBSWY3DP') WHERE id = ?1", [&id]).unwrap();
+        assert_eq!(vault.save_entry(serde_json::json!({"id": id, "favorite": true})).unwrap()["secondaryValue"], "JBSWY3DP");
+        assert_eq!(vault.save_entry(serde_json::json!({"id": id, "title": "Renamed", "secondaryValue": "JBSWY3DP"})).unwrap()["title"], "Renamed");
+        assert!(matches!(vault.save_entry(serde_json::json!({"id": id, "secondaryValue": "JBSWY3DPE"})), Err(VaultError::InvalidEntry)));
+        vault.delete_entry(&id).unwrap();
+        let trash = vault.trashed_items().unwrap();
+        let restored = vault.restore_trashed(&trash[0].id).unwrap();
+        let entries = vault.list_entries().unwrap();
+        let entry = entries.iter().find(|entry| entry["id"] == restored["id"]).unwrap();
+        assert_eq!((entry["title"].as_str(), entry["secondaryValue"].as_str()), (Some("Renamed"), Some("JBSWY3DP")));
+        drop(vault);
+        fs::remove_dir_all(directory).unwrap();
+    }
+
+    /// The phone allows 300 characters, over 500 bytes in some scripts: such a name can be edited here.
+    #[test]
+    fn a_long_name_from_the_phone_can_be_kept() {
+        let directory = std::env::temp_dir().join(format!("nuvori-long-names-{}", Uuid::new_v4()));
+        let mut vault = VaultStore::new(&directory).create("synthetic-test-password").unwrap();
+        let long = "\u{0c05}".repeat(300);
+        let login = |title: &str| serde_json::json!({"type": "PASSWORD", "title": title, "secondaryValue": "pw"});
+        assert_eq!(vault.save_entry(login(&long)).unwrap()["title"], long.as_str());
+        assert_eq!(vault.save_note(None, &long, "body", None).unwrap().title, long);
+        assert!(crate::migration_inventory::read(&vault.connection.unchecked_transaction().unwrap()).is_ok(), "this PC can still pair");
+        assert!(matches!(vault.save_entry(login(&"a".repeat(4_001))), Err(VaultError::InvalidEntry)));
         drop(vault);
         fs::remove_dir_all(directory).unwrap();
     }

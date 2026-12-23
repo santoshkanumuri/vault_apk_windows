@@ -84,7 +84,7 @@ pub fn read(connection: &Connection) -> Result<MigrationInventory, InventoryErro
             let note = row?;
             if note.id.is_empty()
                 || note.title.trim().is_empty()
-                || note.title.len() > 500
+                || note.title.len() > crate::item_copy::MAX_KEPT_NAME_BYTES
                 || note.body.len() > 1_048_576
                 || note.created_at < 0
                 || note.updated_at < note.created_at
@@ -160,7 +160,7 @@ pub fn read(connection: &Connection) -> Result<MigrationInventory, InventoryErro
             let group = row?;
             if group.id.is_empty()
                 || group.name.trim().is_empty()
-                || group.name.len() > 500
+                || group.name.len() > crate::item_copy::MAX_KEPT_NAME_BYTES
                 || group.notes.len() > 1_048_576
                 || !(group.folder_type.is_empty() || crate::item_types::is_accepted(&group.folder_type))
             {

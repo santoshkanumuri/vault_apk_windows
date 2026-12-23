@@ -663,7 +663,7 @@ mark { background: transparent; color: var(--primary); font-weight: 650; }
 @keyframes dialog-in { from { opacity: 0; transform: translateY(6px) scale(.98); } }
 .dialog-surface { display: grid; gap: var(--s3); padding: var(--s4) var(--s5) var(--s5); }
 .dialog-header { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); margin-right: -10px; }
-.dialog-header h2 { font-size: 17px; font-weight: 600; }
+.dialog-header h2 { min-width: 0; font-size: 17px; font-weight: 600; overflow-wrap: anywhere; }
 .dialog-description { color: var(--muted); }
 .dialog-footer { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: var(--s2); padding-top: var(--s2); }
 /* In a short window the dialog scrolls; its actions stay in view at the bottom. */

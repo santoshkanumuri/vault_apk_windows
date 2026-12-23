@@ -40,8 +40,8 @@ pub const MAX_CHARS: usize = 4 * 1024 * 1024;
 pub const MAX_LOGINS: usize = 5000;
 /// A larger file always holds more than `MAX_CHARS` characters, so it's refused before decoding.
 pub const MAX_FILE_BYTES: usize = 4 * MAX_CHARS;
-/// Windows keeps item titles to 500 bytes (`vault.rs` `validate_entry`); a longer one, often a
-/// website used as the title, is shortened. Android has no such limit.
+/// A longer title, often a website used as the title, is shortened: released PCs (up to 2.5.6) refuse
+/// one over 500 bytes.
 const MAX_TITLE_BYTES: usize = 500;
 
 /// Windows saves a login only with a password that isn't blank, so a password of only spaces

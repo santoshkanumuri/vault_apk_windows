@@ -30,6 +30,13 @@ test("a code needs a name, a valid key and usable settings", () => {
   assert.deepEqual(checkItem(draft), {});
   assert.deepEqual(checkItem({ ...draft, title: "", secondaryValue: "nope!", totpDigits: 9, totpPeriod: 0 }),
     { title: "name", secondaryValue: "setupKey", totpDigits: "digits", totpPeriod: "period" });
+  // An unfinished key is named as such; bits left over after the last byte are fine.
+  assert.deepEqual(checkItem({ ...draft, secondaryValue: "JBSWY3DPEHPK3PX" }), { secondaryValue: "setupKeyIncomplete" });
+  assert.deepEqual(checkItem({ ...draft, secondaryValue: "JBSWY3DPEHPK3PXPA" }), { secondaryValue: "setupKeyIncomplete" });
+  assert.deepEqual(checkItem({ ...draft, secondaryValue: "JBSWY3DPEHPK3PXPPB" }), {});
+  // A code saved with an unusual key can still be renamed; a new unusual key is checked.
+  assert.deepEqual(checkItem({ ...draft, title: "Renamed", secondaryValue: "JBSWY3DP" }, "JBSWY3DP"), {});
+  assert.deepEqual(checkItem({ ...draft, secondaryValue: "JBSWY3DPE" }, "JBSWY3DP"), { secondaryValue: "setupKeyIncomplete" });
   assert.equal(unusualCodeSettings(draft), false);
   assert.equal(unusualCodeSettings({ ...draft, totpDigits: 8 }), true);
 });

@@ -5,10 +5,10 @@
 import type { EntryDraft, EntryType } from "./api";
 import type { Profile } from "./entries";
 import { hostFromUrl } from "./format.ts";
-import { isValidSecret } from "./totp.ts";
+import { setupKeyProblem } from "./setupKey.ts";
 
 /** What a field is missing, or null when it's fine. The page turns each into words. */
-export type ItemProblem = "name" | "nameOrSite" | "password" | "setupKey" | "digits" | "period" | "question" | "answer" | "profileEmpty";
+export type ItemProblem = "name" | "nameOrSite" | "password" | "setupKey" | "setupKeyIncomplete" | "digits" | "period" | "question" | "answer" | "profileEmpty";
 export type ItemProblems = Partial<Record<"title" | "primaryValue" | "secondaryValue" | "totpDigits" | "totpPeriod", ItemProblem>>;
 
 /** The name a login gets from its website when the name is left empty: the site's host, without "www.". */
@@ -25,14 +25,18 @@ export function nameToSave(draft: Pick<EntryDraft, "type" | "title" | "tertiaryV
   return "";
 }
 
-/** The fields that stop a save, by the field they belong to. */
-export function checkItem(draft: EntryDraft): ItemProblems {
+/**
+ * The fields that stop a save, by the field they belong to. `savedKey` is the setup key the code already has: left
+ * unchanged, it isn't checked again, so an older code with an unusual key can still be edited.
+ */
+export function checkItem(draft: EntryDraft, savedKey?: string): ItemProblems {
   const found: ItemProblems = {};
   const type: EntryType = draft.type;
   if (!nameToSave(draft)) found.title = type === "PASSWORD" ? "nameOrSite" : "name";
   if (type === "PASSWORD" && !draft.secondaryValue) found.secondaryValue = "password";
   if (type === "AUTHENTICATOR") {
-    if (!isValidSecret(draft.secondaryValue)) found.secondaryValue = "setupKey";
+    const keyProblem = savedKey && draft.secondaryValue === savedKey ? null : setupKeyProblem(draft.secondaryValue);
+    if (keyProblem) found.secondaryValue = keyProblem === "incomplete" ? "setupKeyIncomplete" : "setupKey";
     if (!(draft.totpDigits >= 6 && draft.totpDigits <= 8)) found.totpDigits = "digits";
     if (!(draft.totpPeriod >= 1 && draft.totpPeriod <= 300)) found.totpPeriod = "period";
   }
