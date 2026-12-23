@@ -3,6 +3,7 @@
 // `WaysBackInRules`. Everything is read on this PC and nothing is sent. A missing safety net is a neutral row
 // with an action, never red. Kept apart from the page so `node --test` covers the rules.
 import type { ForgotRoute } from "./forgotPassword.ts";
+import { lostText } from "../text/lost.ts";
 import { waysBackInText as text } from "../text/ways-back-in.ts";
 
 const DAY = 86_400_000;
@@ -13,10 +14,10 @@ export const KIT_CHECK_EVERY_MS = 365 * DAY;
  * The Windows Hello row says what Forgot it? would do ([forgotRoute], the lock screen's own rule), so the two
  * never disagree. A paired PC: only the managing phone sets the group's password.
  */
-export function forgotRow(route: ForgotRoute, managerName?: string): { managing: boolean; description: string } {
+export function forgotRow(route: ForgotRoute, managerName?: string, managerLost = false): { managing: boolean; description: string } {
   switch (route) {
     case "hello": return { managing: false, description: text.helloHere };
-    case "paired": return { managing: true, description: managerName ? text.managingCan(managerName) : text.managingCanUnnamed };
+    case "paired": return { managing: true, description: managerLost ? lostText.waysMarked(managerName || text.managingUnnamed) : managerName ? text.managingCan(managerName) : text.managingCanUnnamed };
     case "closed": return { managing: false, description: text.helloClosed };
     case "everyUnlock": return { managing: false, description: text.helloEveryUnlock };
     case "unavailable": return { managing: false, description: text.helloUnavailable };

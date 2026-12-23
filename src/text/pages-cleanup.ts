@@ -46,7 +46,6 @@ export const pagesCleanupText = {
   driveSameAccount: "Sign in to the same Google account on each device.",
   drivePhone: "On your phone, open Settings > Devices & sync and connect the same Google account. Changes then sync through Drive whenever a device is unlocked and online.",
   groupManaging: "Managing device",
-  lostRow: "Stop taking its changes. You can undo this.",
   leaveRow: "Keep this PC's items or start with an empty vault",
 
   // Check for updates

@@ -386,7 +386,7 @@ mod tests {
             .unwrap();
         connection
             .execute(
-                "INSERT INTO local_entry_photos VALUES('photo-1','entry-1','image/png',?1)",
+                "INSERT INTO local_entry_photos (id, entry_id, mime_type, data) VALUES('photo-1','entry-1','image/png',?1)",
                 [b"\x89PNG\r\n\x1a\nbody".as_slice()],
             )
             .unwrap();

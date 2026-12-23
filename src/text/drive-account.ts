@@ -2,6 +2,8 @@
 // card (lib/driveAccount.ts). Emails appear only inside the app, never in a notification or the
 // window title. The sentences Connect returns when it refuses an account live in Rust
 // (src-tauri/src/drive_account.rs), like the other Connect errors.
+import { lostText } from "./lost.ts";
+
 export const driveAccountText = {
   // Not connected, and the group already syncs with an account.
   offerSub: (email: string) => `Use ${email} for sync, like your other devices.`,
@@ -16,8 +18,8 @@ export const driveAccountText = {
   differsBody: (group: string) =>
     `Your devices use ${group} for Google Drive sync, so changes from this PC don't reach them through Drive. Wi-Fi sync still works.`,
   switchTo: (group: string) => `Switch to ${group}`,
-  changeOnManager: (own: string, manager: string) => `To use ${own} on every device instead, change it on ${manager}, the managing device.`,
-  changeOnTheManager: (own: string) => `To use ${own} on every device instead, change it on the managing device.`,
+  changeOnManager: (own: string, manager: string) => `To use ${own} on every device instead, change it on ${manager}, the managing device. ${lostText.onThisPage}`,
+  changeOnTheManager: (own: string) => `To use ${own} on every device instead, change it on the managing device. ${lostText.onThisPage}`,
   differsNote: "Drive sync can't reach your other devices: this PC uses a different Google account.",
 
   // Other devices use another account than the group.

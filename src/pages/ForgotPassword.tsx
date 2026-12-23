@@ -14,6 +14,7 @@ import { FORGOT_SECTION, forgotHelloError, forgotRoute, helloCanceled, newPasswo
 import { accountText, strings } from "../strings";
 import { forgotPasswordText as text } from "../text/forgot-password";
 import { p2ScreensText as p2 } from "../text/p2-screens";
+import { LostManagerLink } from "./sync/LostManager";
 import { MasterPasswordMeter, masterPasswordRefusal, useMasterPasswordVerdict } from "./MasterPasswordCheck";
 
 /**
@@ -203,7 +204,7 @@ export function ForgotPasswordDialog({ open, onClose, managerName }: { open: boo
       ) : (
         <div className="form-stack">
           {route === "paired"
-            ? <StatusBanner kind="info">{text.paired(managerLabel(managerName))}</StatusBanner>
+            ? <StatusBanner kind="info" action={<LostManagerLink managerName={managerName} before={onClose} />}>{text.paired(managerLabel(managerName))}</StatusBanner>
             : <StatusBanner kind={route === "checking" ? "info" : "warning"}>{settingsReason[route]}</StatusBanner>}
         </div>
       )}

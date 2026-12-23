@@ -7,7 +7,10 @@ import { useToast } from "../../app/toast";
 import { useVault } from "../../app/vault";
 import { api } from "../../lib/api";
 import { humanError } from "../../lib/errors";
-import { accountText, masterPasswordText } from "../../strings";
+import { managerLabel } from "../../lib/deviceList";
+import { accountText, codeText, masterPasswordText } from "../../strings";
+import { lostText } from "../../text/lost";
+import { LostManagerLink } from "./LostManager";
 
 /**
  * Protocol master-password-v1 (master_password.rs): the managing phone changed the vault's master
@@ -55,6 +58,7 @@ function SwitchDialog({ open, onClose }: { open: boolean; onClose: () => void })
         {busy && <StatusBanner kind="info">{masterPasswordText.checking}</StatusBanner>}
         <PasswordField label={masterPasswordText.newPassword} value={password} onValue={(value) => { setPassword(value); setError(""); }}
           autoComplete="current-password" capsLockWarning disabled={busy} data-autofocus />
+        <p className="muted">{lostText.unknownNewPassword(managerLabel(pending?.managerName))} <LostManagerLink label={codeText.devicesSync} before={close} /></p>
         <p className="muted">{masterPasswordText.paused}{snapshot.helloEnabled ? ` ${accountText.hello}` : ""}</p>
       </form>
     </Dialog>

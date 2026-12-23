@@ -1,0 +1,9 @@
+/* "Lost <phone>?" (LostManager.tsx). Theme tokens only. */
+.lost-manager { display: grid; gap: var(--s4); }
+.lost-manager p { margin: 0; color: var(--muted); }
+.lost-manager section { display: grid; gap: 8px; justify-items: start; }
+.lost-manager h3 { margin: 0; font-size: 14px; font-weight: 600; }
+.lost-manager ol { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; counter-reset: lost-step; }
+.lost-manager li { display: grid; grid-template-columns: 24px 1fr; gap: 10px; color: var(--muted); counter-increment: lost-step; }
+.lost-manager li::before { content: counter(lost-step); display: grid; place-items: center; width: 24px; height: 24px; border-radius: 8px; background: var(--primary-container, var(--surface-2)); color: var(--on-primary-container, var(--text)); font-size: 13px; font-weight: 600; }
+.lost-manager b { color: var(--text); font-weight: 600; }

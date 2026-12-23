@@ -55,7 +55,7 @@ export const recoveryKitText = {
   // The printed page (spec 7.3): no vault ID, account, email or QR code.
   printTitle: "Nuvori Recovery Kit",
   printHowTitle: "How to use it",
-  printHow: "On this PC's lock screen, choose Forgot the password or starting over?, then Use your Recovery Kit, and type the key. If this PC isn't paired, set a new master password. If it's paired, set the new one on your phone, and this PC asks for it. To restore a backup made while this kit was on, choose Restore from backup in Settings, then Use Recovery Kit instead.",
+  printHow: "On this PC's lock screen, choose Forgot the password or starting over?, then Use your Recovery Kit, and type the key. If this PC isn't paired, set a new master password. If it's paired, set the new one on your phone, and this PC asks for it. If you lost that phone, leave the sync group in Devices & sync, lock Nuvori and use this kit again. To restore a backup made while this kit was on, choose Restore from backup in Settings, then Use Recovery Kit instead.",
   printNever: "Nuvori never asks for this kit anywhere else. No person, email or website from Nuvori will ever ask for it.",
 
   // Typing it back (spec 6.2 step 4)
@@ -121,7 +121,7 @@ export const recoveryKitText = {
   cancel: "Cancel",
   unlocked: "New master password set. Vault unlocked.",
   // A paired PC opens as with the password (owner decision on #58); the switch prompt does the rest.
-  openedPaired: "Vault opened with your Recovery Kit. When your phone sets a new master password, this PC asks for it.",
+  openedPaired: "Vault opened with your Recovery Kit. When your phone sets a new master password, this PC asks for it. If you lost it, see Devices & sync.",
 
   // Restore (spec 5.3)
   useKitInstead: "Use Recovery Kit instead",
@@ -143,7 +143,7 @@ export const recoveryKitHelp = {
     "A key on paper that opens this PC's vault without your master password, so you can set a new one if you forget it. It's off unless you make one, in Settings under Security. It works on this PC only: your phone and other devices need their own. Anyone who has the kit and this PC, a copy of its files, or your Google Drive backups can open your vault, so keep it on paper somewhere safe, like your passport, and don't photograph it, email it or keep it in a notes app.",
   forgotQuestion: "How do I use my Recovery Kit if I forget my master password?",
   forgotAnswer:
-    "On the unlock screen, choose Forgot the password or starting over?, then Use your Recovery Kit, and type the 28-character key. If this PC isn't paired, set a new master password next: nothing else opens until you do, and everything on this PC is kept. The kit keeps working afterwards. If this PC is paired, the kit opens the vault as your password would, because paired devices keep your phone's master password: set a new one on your phone (Forgot it? on its lock screen), and this PC asks for it.",
+    "On the unlock screen, choose Forgot the password or starting over?, then Use your Recovery Kit, and type the 28-character key. If this PC isn't paired, set a new master password next: nothing else opens until you do, and everything on this PC is kept. The kit keeps working afterwards. If this PC is paired, the kit opens the vault as your password would, because paired devices keep your phone's master password: set a new one on your phone (Forgot it? on its lock screen), and this PC asks for it. If you lost that phone and have no other phone or tablet with your vault, open Devices & sync, choose Lost and its name, then Leave the group. This PC keeps every item. Then lock Nuvori and use the kit again: now you set the new password here.",
   backupQuestion: "Do my backups open with the Recovery Kit?",
   backupAnswer:
     "Backups made while a kit is on open with your master password and with the kit: encrypted backups you export, and Google Drive backups. To restore one with the kit, choose Restore from backup in Settings, then Use Recovery Kit instead. Making a new kit or removing it stops the old kit opening this PC and future backups, and this PC's older Google Drive backups go once a new one is up. Files you exported earlier still open with the old kit, so delete them if it may be lost.",

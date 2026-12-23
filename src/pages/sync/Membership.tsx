@@ -15,11 +15,13 @@ import { useVault } from "../../app/vault";
 import { api, type MemberDevice, type MembershipStatus } from "../../lib/api";
 import { humanError, isUnavailable } from "../../lib/errors";
 import { cx, formatDateTime, plural, relativeTime } from "../../lib/format";
-import { deviceNameProblem, isStale, managerLabel, removeHelp, splitDevices, staleHint } from "../../lib/deviceList";
+import { deviceNameProblem, isStale, managerLabel, managerLabelStart, removeHelp, splitDevices, staleHint } from "../../lib/deviceList";
 import { accountText, codeText, strings } from "../../strings";
 import { pagesCleanupText as t } from "../../text/pages-cleanup";
 import { deviceCleanupText } from "../../text/device-cleanup";
 import { p2SyncText as p2 } from "../../text/p2-sync";
+import { lostText } from "../../text/lost";
+import { LostManagerDialog, useLostDialog } from "./LostManager";
 import "../p2-sync.css";
 import { peerAckText } from "../../lib/syncOverview";
 import type { SyncOverviewState } from "../../app/useSyncOverview";
@@ -31,6 +33,7 @@ type LeaveChoice = "keep" | "empty";
 /**
  * Leave the sync group. The user chooses to keep this PC's items or start with an empty vault (ready to join
  * another group). A signed leave request goes to the managing phone at the saved address.
+ * With `lost`, from "Lost <phone>?", the phone is marked as lost first: nothing waits for it then.
  * Falls back to the older stop_sharing command when leave_group isn't available. Render `dialog`.
  */
 export function useLeaveGroup(managerName?: string) {
@@ -41,16 +44,24 @@ export function useLeaveGroup(managerName?: string) {
   const [open, setOpen] = useState(false);
   const [choice, setChoice] = useState<LeaveChoice>("keep");
   const [phoneAddress, setPhoneAddress] = useState<string | null>(null);
+  const [lost, setLost] = useState(false);
+  const [photosWaiting, setPhotosWaiting] = useState(0);
+  const markFirst = useRef(false);
   const after = useRef<(() => void | Promise<void>) | undefined>(undefined);
   const phone = managerName && !/^this device$/i.test(managerName) ? managerName : "your phone";
 
-  const run = useCallback(async (then?: () => void | Promise<void>) => {
+  const run = useCallback(async (then?: () => void | Promise<void>, phoneLost = false) => {
     after.current = then;
+    markFirst.current = phoneLost;
     setChoice("keep");
     setPhoneAddress(null);
+    setLost(phoneLost);
+    setPhotosWaiting(0);
     setOpen(true);
+    api.photoSyncStatus().then((photos) => setPhotosWaiting(photos.waiting), () => { /* An older backend: nothing to say. */ });
     try {
       const [membership, sync] = await Promise.all([api.membershipStatus(), api.syncStatus()]);
+      if (membership.managerLost) { setLost(true); markFirst.current = false; }
       setPhoneAddress(membership.leaveAddress || sync.phoneAddress);
     } catch { setPhoneAddress(""); }
   }, []);
@@ -71,22 +82,24 @@ export function useLeaveGroup(managerName?: string) {
     try {
       let next;
       try {
+        if (markFirst.current) await api.markManagerLost(true);
         next = await api.leaveGroup(choice === "keep");
       } catch (failure) {
         if (!isUnavailable(failure) || choice === "empty") throw failure;
         next = await api.stopSharing();
       }
       setSnapshot(next);
-      progress.success(choice === "keep" ? codeText.leftTheSyncGroupThisPc : codeText.leftTheSyncGroupThisPc2);
+      progress.success(choice === "keep" ? (lost ? lostText.inCharge : codeText.leftTheSyncGroupThisPc) : codeText.leftTheSyncGroupThisPc2);
       await after.current?.();
     } catch (failure) {
       progress.error(failure, codeText.couldnTLeaveTheSyncGroup);
     } finally {
       setBusy(false);
     }
-  }, [choice, confirm, setSnapshot, toast]);
+  }, [choice, confirm, lost, setSnapshot, toast]);
 
-  const told = phoneAddress === null ? null
+  const told = lost ? lostText.leaveTold(managerLabelStart(managerName))
+    : phoneAddress === null ? null
     : phoneAddress
       ? `${phone === "your phone" ? "Your phone" : phone} is told at ${phoneAddress}, now or the next time this PC reaches it.`
       : codeText.thisPcHasNoSavedRoute(phone);
@@ -108,7 +121,8 @@ export function useLeaveGroup(managerName?: string) {
           <span><strong>{strings.startWithAnEmptyVault}</strong><small>{strings.removeEveryItemFromThisPc}</small></span>
         </label>
       </div>
-      {told && <StatusBanner kind={phoneAddress ? "info" : "warning"}>{told}</StatusBanner>}
+      {told && <StatusBanner kind={lost || phoneAddress ? "info" : "warning"}>{told}</StatusBanner>}
+      {photosWaiting > 0 && <StatusBanner kind="warning">{lostText.photosNeverCame(photosWaiting)}</StatusBanner>}
     </Dialog>
   );
   return { busy, run, dialog };
@@ -209,22 +223,25 @@ export function useMarkLost(membership: MembershipStatus, reload?: () => Promise
   const toast = useToast();
   const confirm = useConfirm();
   const [busy, setBusy] = useState(false);
-  const phone = membership.managerName || "the managing phone";
-  const run = async (lost: boolean) => {
+  const phone = managerLabel(membership.managerName);
+  /** True once it is done; false when the person said no or it failed. */
+  const run = async (lost: boolean): Promise<boolean> => {
     if (lost && !(await confirm({
       title: codeText.markAsLost(phone),
       message: codeText.thisPcStopsTakingChangesFrom(phone),
       confirmLabel: strings.markAsLost,
       danger: true,
-    }))) return;
+    }))) return false;
     setBusy(true);
     try {
       await api.markManagerLost(lost);
       if (lost) toast.success(codeText.markedAsLostPairThisPc);
       else toast.info(codeText.theManagingPhoneIsTrustedAgain);
       await reload?.();
+      return true;
     } catch (failure) {
       toast.error(failure, codeText.couldnTChangeThat);
+      return false;
     } finally {
       setBusy(false);
     }
@@ -310,7 +327,7 @@ export function DevicesGroup({ membership, reload, overview }: { membership: Mem
             <StatusBanner kind="info" title={strings.oldSyncHistoryIsKept}>
               <span className="p2-line">
                 <span>{membership.cleanupHint[1]}</span>
-                <InfoButton topic={strings.oldSyncHistoryIsKept} title={p2.cleanupInfoTitle}>{removeHelp(membership.managerName)}</InfoButton>
+                <InfoButton topic={strings.oldSyncHistoryIsKept} title={p2.cleanupInfoTitle}>{removeHelp(membership.managerName)} {lostText.infoHere(managerLabel(membership.managerName))}</InfoButton>
               </span>
             </StatusBanner>
           </div>
@@ -318,7 +335,7 @@ export function DevicesGroup({ membership, reload, overview }: { membership: Mem
         {active.map(row)}
         {!self?.isManager && (
           <SettingsRow icon={MonitorSmartphone} title={t.addDeviceTitle} value={t.addDeviceValue(managerLabel(membership.managerName))}
-            info={{ title: t.addDeviceTitle, text: `${t.addDeviceInfo} ${removeHelp(membership.managerName)}` }} />
+            info={{ title: t.addDeviceTitle, text: `${t.addDeviceInfo} ${removeHelp(membership.managerName)} ${lostText.infoHere(managerLabel(membership.managerName))}` }} />
         )}
       </SettingsGroup>
       {/* Removed devices are rarely needed: one closed row under the active list. */}
@@ -340,23 +357,33 @@ export function DevicesGroup({ membership, reload, overview }: { membership: Mem
 }
 
 /**
- * The managing device: a move of the managing role under way, and "Lost <phone>?" for a managing
- * phone that is gone (with "It's back" once marked). Nothing when none of these applies.
+ * The managing device: a move of the managing role under way, and "Lost <phone>?" for a managing phone that is
+ * gone: its two ways on (LostManager.tsx), then the banner with "It's back" and "Leave the group" once it is
+ * marked. `lostAsked` opens the dialog. Nothing when none of these applies.
  */
-export function ManagingGroup({ membership, reload }: { membership: MembershipStatus; reload?: () => Promise<void> }) {
+export function ManagingGroup({ membership, reload, lostAsked }: { membership: MembershipStatus; reload?: () => Promise<void>; lostAsked?: number }) {
   const lost = useMarkLost(membership, reload);
-  const phone = membership.managerName || "the managing phone";
+  const leave = useLeaveGroup(membership.managerName);
+  const ways = useLostDialog(lostAsked);
+  const phone = managerLabel(membership.managerName);
   const self = membership.devices.find((device) => device.isThisDevice);
   const target = membership.devices.find((device) => device.deviceId === membership.pendingTransferTo);
   const canMarkLost = !self?.isManager && !membership.managerLost;
   if (!target && !membership.managerLost && !canMarkLost) return null;
+  const leaveGroup = () => { ways.close(); void leave.run(reload, true); };
 
   return (
     <SettingsGroup title={t.groupManaging}>
       {membership.managerLost && (
         <div className="group-banner">
-          <StatusBanner kind="warning" title={codeText.isMarkedAsLost(phone)}
-            action={<Button size="sm" variant="ghost" busy={lost.busy} onClick={() => void lost.run(false)}>{strings.itSBack}</Button>}>{strings.thisPcNoLongerTakesChanges}</StatusBanner>
+          <StatusBanner kind="warning" title={codeText.isMarkedAsLost(managerLabelStart(membership.managerName))}
+            action={<div className="button-row">
+              <Button size="sm" busy={leave.busy} disabled={lost.busy} onClick={leaveGroup}>{lostText.leave}</Button>
+              <Button size="sm" variant="ghost" busy={lost.busy} disabled={leave.busy} onClick={() => void lost.run(false)}>{strings.itSBack}</Button>
+            </div>}>
+            <span>{strings.thisPcNoLongerTakesChanges} {lostText.markedAnother}</span>
+            <span>{lostText.markedOnlyPc}</span>
+          </StatusBanner>
         </div>
       )}
       {target && (
@@ -369,9 +396,13 @@ export function ManagingGroup({ membership, reload }: { membership: MembershipSt
         </div>
       )}
       {canMarkLost && (
-        <ActionRow icon={ShieldAlert} title={codeText.lost(phone)} description={t.lostRow}
-          info={{ title: codeText.lost(phone), text: strings.markItAsLostThisPc }} busy={lost.busy} onClick={() => void lost.run(true)} />
+        <ActionRow icon={ShieldAlert} title={lostText.title(phone)} description={lostText.row} busy={lost.busy || leave.busy} onClick={ways.show} />
       )}
+      {(canMarkLost || membership.managerLost) && (
+        <LostManagerDialog open={ways.open} onClose={ways.close} phone={phone} marked={membership.managerLost === true} busy={lost.busy}
+          onMarkLost={() => void lost.run(true).then((done) => { if (done) ways.close(); })} onLeave={leaveGroup} />
+      )}
+      {leave.dialog}
     </SettingsGroup>
   );
 }
