@@ -233,7 +233,7 @@
 .wf-flip > .wf-back { transform: rotateY(180deg); }
 .wf-flip.is-back { transform: rotateY(180deg); }
 .cw-moment { min-height: 1.45em; margin-top: -6px; text-align: center; color: var(--muted); font-size: 13px; }
-.cw-more { display: flex; justify-content: center; align-items: center; gap: 4px; }
+.cw-more { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px; }
 .cw-value-row { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .cw-code-wait { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: 13px; }
 .cw-code-wait svg { width: 16px; height: 16px; color: var(--primary); animation: cw-breathe 1.8s ease-in-out infinite; }

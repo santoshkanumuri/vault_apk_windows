@@ -178,6 +178,12 @@ mark { background: transparent; color: var(--primary); font-weight: 650; }
 }
 /* Short icon rail (e.g. 800x600, or 1280x800 at 125-150% scaling): the rail would be taller than the
    window, so theme and lock move to the top bar and the items get more compact. */
+/* A lower window: a little closer, so every page still shows without scrolling. */
+@media (min-width: 1100px) and (max-height: 859px) {
+  .sidebar { gap: var(--s2); }
+  .nav-item { min-height: 36px; }
+  .nav-divider { margin: 4px 8px; }
+}
 @media (max-width: 1099px) and (min-width: 760px) and (max-height: 719px) {
   .sidebar-footer { display: none; }
   .narrow-only { display: inline-grid !important; }
