@@ -826,6 +826,8 @@ fn migrate_inventory(
     }
     let entry_ids: HashMap<String, String> =
         plans.iter().map(|(old, plan)| (old.clone(), plan.id().to_owned())).collect();
+    // The PINs already in Recently deleted follow too, for a restore after the join. Before this join adds its own.
+    crate::local_recovery::move_trashed_pin_links(transaction, &moved)?;
     let mut head = metadata
         .heads
         .iter()
@@ -1280,6 +1282,8 @@ fn merge_inventory(
         let decision = outcome("entry", &id, &mine, theirs);
         decisions.push((id, entry, note, decision, None));
     }
+    // The PINs already in Recently deleted follow too, for a restore after the join. Before this join adds its own.
+    crate::local_recovery::move_trashed_pin_links(transaction, &moved)?;
     let final_entries: HashSet<String> = host_entries
         .keys()
         .map(|id| (*id).to_owned())
@@ -2116,48 +2120,59 @@ mod tests {
     /// PINs along: the same PIN isn't added twice, and another one waits in Recently deleted.
     #[test]
     fn a_joins_pins_follow_their_card_and_match_by_name_and_link() {
-        let directory = std::env::temp_dir().join(format!("nuvori-join-pins-{}", Uuid::new_v4()));
-        let store = VaultStore::new(&directory);
-        let mut vault = store.create("twelve-character-password").unwrap();
-        let card = vault.save_entry(json!({"type": "CARD", "title": "Travel card", "primaryValue": "4111111111111111"})).unwrap();
-        let card_id = card["id"].as_str().unwrap().to_owned();
-        let only = vault.save_entry(json!({"type": "PASSWORD", "title": "Bank", "primaryValue": "sam", "secondaryValue": "pw",
-            "tertiaryValue": "https://bank.example"})).unwrap();
-        let only_id = only["id"].as_str().unwrap().to_owned();
-        for (title, linked, value) in [("Travel card PIN", card_id.as_str(), "4821"), ("Travel card ATM", card_id.as_str(), "1111"),
-            ("Bank PIN", only_id.as_str(), "704218"), ("Front door", "", "4490#")] {
-            vault.save_pin_entry(json!({"type": "PIN", "title": title, "tertiaryValue": linked, "secondaryValue": value})).unwrap();
-        }
-        let identity_store = DeviceIdentityStore::new(directory.join("device-identity-v1.json"));
-        let identity = identity_store.get_or_create().unwrap();
-        let mut body = backup(b"\xff\xd8\xff\xe0image".to_vec());
-        let mut phone_card = phone_login("card-a", "", "4111 1111 1111 1111", "");
-        phone_card["type"] = "CARD".into();
-        phone_card["title"] = "Travel card".into();
-        body.entries.push(phone_card);
-        body.entries.push(phone_pin("pin-a", "Travel card PIN", "card-a", "4821"));
-        body.entries.push(phone_pin("pin-b", "Travel card ATM", "card-a", "2222"));
-        let summary = PreparedEnrollment { metadata: member_metadata(&identity), backup: body }
-            .commit_preserving_local(vault.connection(), &identity_store)
-            .unwrap();
-        // Already there: the card and its PIN. In review: the other ATM PIN. Added: the login, its PIN and the door's.
-        assert_eq!(summary, JoinSummary { already_there: 2, needs_review: 1, added: 3, ..Default::default() });
+        // A first join gives this PC's items new IDs; a merging one keeps them.
+        for merging in [false, true] {
+            let directory = std::env::temp_dir().join(format!("nuvori-join-pins-{}", Uuid::new_v4()));
+            let store = VaultStore::new(&directory);
+            let mut vault = store.create("twelve-character-password").unwrap();
+            let card = vault.save_entry(json!({"type": "CARD", "title": "Travel card", "primaryValue": "4111111111111111"})).unwrap();
+            let card_id = card["id"].as_str().unwrap().to_owned();
+            let only = vault.save_entry(json!({"type": "PASSWORD", "title": "Bank", "primaryValue": "sam", "secondaryValue": "pw",
+                "tertiaryValue": "https://bank.example"})).unwrap();
+            let only_id = only["id"].as_str().unwrap().to_owned();
+            for (title, linked, value) in [("Travel card PIN", card_id.as_str(), "4821"), ("Travel card ATM", card_id.as_str(), "1111"),
+                ("Bank PIN", only_id.as_str(), "704218"), ("Front door", "", "4490#")] {
+                vault.save_pin_entry(json!({"type": "PIN", "title": title, "tertiaryValue": linked, "secondaryValue": value})).unwrap();
+            }
+            // Two more are in Recently deleted already.
+            for (title, linked) in [("Travel card old PIN", card_id.as_str()), ("Bank old PIN", only_id.as_str())] {
+                let pin = vault.save_pin_entry(json!({"type": "PIN", "title": title, "tertiaryValue": linked, "secondaryValue": "9999"})).unwrap();
+                vault.delete_entry(pin["id"].as_str().unwrap()).unwrap();
+            }
+            let identity_store = DeviceIdentityStore::new(directory.join("device-identity-v1.json"));
+            let identity = identity_store.get_or_create().unwrap();
+            let mut body = backup(b"\xff\xd8\xff\xe0image".to_vec());
+            let mut phone_card = phone_login("card-a", "", "4111 1111 1111 1111", "");
+            phone_card["type"] = "CARD".into();
+            phone_card["title"] = "Travel card".into();
+            body.entries.push(phone_card);
+            body.entries.push(phone_pin("pin-a", "Travel card PIN", "card-a", "4821"));
+            body.entries.push(phone_pin("pin-b", "Travel card ATM", "card-a", "2222"));
+            let prepared = PreparedEnrollment { metadata: member_metadata(&identity), backup: body };
+            let summary = prepared.commit_joining(vault.connection(), &identity_store, merging).unwrap();
+            // Already there: the card and its PIN. In review: the other ATM PIN. Added: the login, its PIN and the door's.
+            assert_eq!(summary, JoinSummary { already_there: 2, needs_review: 1, added: 3, ..Default::default() });
 
-        let pins = crate::pins::list(vault.connection()).unwrap();
-        let linked = |title: &str| pins.iter().find(|pin| pin.title == title).unwrap().linked_id.clone();
-        assert_eq!(pins.len(), 4);
-        assert_eq!(linked("Travel card PIN"), "card-a");
-        assert_eq!(linked("Front door"), "");
-        let bank = vault.list_entries().unwrap().into_iter().find(|entry| entry["title"] == "Bank").unwrap();
-        assert_ne!(bank["id"], only_id.as_str(), "a join gives this PC's items new IDs");
-        assert_eq!(linked("Bank PIN"), bank["id"], "and the PIN follows");
-        let trash = vault.trashed_items().unwrap();
-        assert_eq!((trash.len(), trash[0].reason.as_str(), trash[0].item_type.as_str(), trash[0].title.as_str()), (1, "join", "PIN", "Travel card ATM"));
-        let kept: String = vault.connection()
-            .query_row("SELECT json_extract(data_json, '$.tertiaryValue') FROM local_trash", [], |row| row.get(0)).unwrap();
-        assert_eq!(kept, "card-a", "restored, it would be the group's card's PIN");
-        drop(vault);
-        std::fs::remove_dir_all(directory).unwrap();
+            let pins = crate::pins::list(vault.connection()).unwrap();
+            let linked = |title: &str| pins.iter().find(|pin| pin.title == title).unwrap().linked_id.clone();
+            assert_eq!(pins.len(), 4);
+            assert_eq!(linked("Travel card PIN"), "card-a");
+            assert_eq!(linked("Front door"), "");
+            let bank = vault.list_entries().unwrap().into_iter().find(|entry| entry["title"] == "Bank").unwrap();
+            assert_eq!(bank["id"] == only_id.as_str(), merging, "a first join gives this PC's items new IDs");
+            assert_eq!(linked("Bank PIN"), bank["id"], "and the PIN follows");
+            let connection = vault.connection();
+            let kept = |title: &str| -> (String, String) {
+                connection.query_row("SELECT reason, json_extract(data_json, '$.tertiaryValue') FROM local_trash WHERE title = ?1", [title],
+                    |row| Ok((row.get(0)?, row.get(1)?))).unwrap()
+            };
+            assert_eq!(kept("Travel card ATM"), ("join".to_owned(), "card-a".to_owned()), "restored, it would be the group's card's PIN");
+            assert_eq!(kept("Travel card old PIN"), (String::new(), "card-a".to_owned()), "and so would one deleted before the join");
+            assert_eq!(kept("Bank old PIN").1, bank["id"].as_str().unwrap());
+            assert_eq!(vault.trashed_items().unwrap().len(), 3);
+            drop(vault);
+            std::fs::remove_dir_all(directory).unwrap();
+        }
     }
 
     fn host_change(id: &str, sequence: u64, previous: &str, version: RecordVersion) -> ChangeRecord {

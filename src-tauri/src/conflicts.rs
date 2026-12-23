@@ -357,8 +357,14 @@ pub fn resolve<E>(
     let own = counters.entry(device_id.to_owned()).or_default();
     *own = own.checked_add(1).ok_or(ConflictError::Data)?;
     let plaintext = Zeroizing::new(payload::decrypt(content_key, selected).map_err(|_| ConflictError::Data)?);
+    // The PIN the other device saved. Taking that side keeps this PC's own (`note_local_entry_write`).
+    let lost = (!keep_remote && conflict.entity_type == "entry" && sides.remote.kind == ChangeKind::Upsert)
+        .then(|| decrypt(content_key, &sides.remote))
+        .transpose()?
+        .map(|mut payload| payload["entry"].take())
+        .filter(|entry| entry["type"] == crate::item_types::PIN);
     write_change(db, &conflict.id, selected, selected.kind.clone(), RecordVersion::new(counters), sides.revision,
-        &plaintext, content_key, device_id, blobs, sign)
+        &plaintext, content_key, device_id, blobs, lost, sign)
 }
 
 /// The per-device minimum of two versions, zero counters dropped: the version of the change both
@@ -436,12 +442,13 @@ fn merge_one<E>(
     let kind = if crate::entry_merge::is_delete(&merged) { ChangeKind::Delete } else { ChangeKind::Upsert };
     let plaintext = Zeroizing::new(serde_json::to_vec(&merged).map_err(|_| ConflictError::Data)?);
     write_change(db, &conflict.id, &sides.local, kind, sides.local_version.merged(&conflict.remote_version),
-        sides.revision, &plaintext, content_key, device_id, blobs, |bytes| sign(bytes))?;
+        sides.revision, &plaintext, content_key, device_id, blobs, None, |bytes| sign(bytes))?;
     Ok(true)
 }
 
 /// Signs `plaintext` as this device's next change of `record`'s entity and applies it, in one
-/// transaction that only commits when conflict `conflict_id` closed.
+/// transaction that only commits when conflict `conflict_id` closed. `lost`: the PIN that wasn't chosen, which
+/// stays in Recently deleted (`local_recovery::keep_lost_pin`).
 #[allow(clippy::too_many_arguments)]
 fn write_change<E>(
     db: &mut Connection,
@@ -454,6 +461,7 @@ fn write_change<E>(
     content_key: &[u8],
     device_id: &str,
     blobs: Option<&PhotoBlobs>,
+    lost: Option<Value>,
     sign: impl FnOnce(&[u8]) -> Result<[u8; 64], E>,
 ) -> Result<ChangeRecord, ConflictError> {
     let payload_json: Value = serde_json::from_slice(plaintext).map_err(|_| ConflictError::Data)?;
@@ -499,6 +507,10 @@ fn write_change<E>(
     let payload_json = incoming_apply::resolve_links(&transaction, &operation, &payload_json)?;
     // Signed here: a password the chosen side replaces joins this PC's previous passwords and syncs.
     incoming_apply::materialize_checked_by(&transaction, &operation, &payload_json, content_key, blobs, true)?;
+    if let Some(lost) = lost {
+        let kept = payload_json["entry"]["secondaryValue"].as_str();
+        crate::local_recovery::keep_lost_pin(&transaction, &operation.entity_id, lost, kept, crate::password_history_sync::now_millis())?;
+    }
     let open: bool = transaction.query_row(
         "SELECT EXISTS(SELECT 1 FROM sync_conflicts WHERE conflict_id = ?1 AND resolved_at_utc = '')",
         [conflict_id],
@@ -803,6 +815,67 @@ mod tests {
         for value in ["Gym", "Locker", "4821", "5520", "card-a", "card-b", "Secret value"] {
             assert!(!line.contains(value), "{line}");
         }
+    }
+
+    /// The PINs in Recently deleted, as (name, PIN).
+    fn old_pins(db: &Connection) -> Vec<(String, String)> {
+        crate::local_recovery::initialize(db).unwrap();
+        db.prepare("SELECT title, json_extract(data_json, '$.secondaryValue') FROM local_trash ORDER BY rowid").unwrap()
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?))).unwrap()
+            .collect::<rusqlite::Result<_>>().unwrap()
+    }
+
+    /// The review shows no values, so the person chooses a PIN blind: the other one stays in this PC's Recently
+    /// deleted, once, whichever side was chosen.
+    #[test]
+    fn the_pin_that_was_not_chosen_stays_in_recently_deleted() {
+        let pin = |title: &str, value: &str| {
+            let mut pin = entry(title, value);
+            pin["entry"]["type"] = "PIN".into();
+            pin
+        };
+        let base = change(42, "phone", 1, GENESIS_HASH, RecordVersion::from_entries([("phone", 1)]), 0, pin("Gym", "1111"), "2026-10-01T10:00:00Z");
+        let windows = change(41, "windows", 1, GENESIS_HASH, RecordVersion::from_entries([("phone", 1), ("windows", 1)]), 1, pin("Gym", "2222"), "2026-10-01T11:00:00Z");
+        let phone = change(42, "phone", 2, &base.hash, RecordVersion::from_entries([("phone", 2)]), 1, pin("Gym locker", "3333"), "2026-10-01T12:00:00Z");
+        let settle = |changes: &[&ChangeRecord], keep_remote: bool| {
+            let mut pc = database();
+            for operation in changes {
+                receive(&mut pc, operation);
+            }
+            assert!(old_pins(&pc).is_empty());
+            let id = list(&pc, &KEY).unwrap()[0].id.clone();
+            let signer = SigningKey::from_bytes(&[41; 32]);
+            resolve(&mut pc, &id, keep_remote, &KEY, "windows", None, |bytes| Ok::<_, ()>(signer.sign(bytes).to_bytes())).unwrap();
+            assert_eq!(open_count(&pc), 0);
+            pc
+        };
+        let pc = settle(&[&base, &windows, &phone], false);
+        assert_eq!((password(&pc), old_pins(&pc)), ("2222".to_owned(), vec![("Gym locker (old)".to_owned(), "3333".to_owned())]));
+        let pc = settle(&[&base, &windows, &phone], true);
+        assert_eq!((password(&pc), old_pins(&pc)), ("3333".to_owned(), vec![("Gym (old)".to_owned(), "2222".to_owned())]));
+
+        // Only the names differ: no PIN was lost.
+        let renamed = change(41, "windows", 1, GENESIS_HASH, RecordVersion::from_entries([("phone", 1), ("windows", 1)]), 1, pin("Sports", "3333"), "2026-10-01T11:00:00Z");
+        for keep_remote in [false, true] {
+            assert!(old_pins(&settle(&[&base, &renamed, &phone], keep_remote)).is_empty());
+        }
+    }
+
+    #[test]
+    fn choosing_this_pcs_delete_keeps_the_pin_the_phone_changed() {
+        let mut pin = entry("Gym", "1111")["entry"].take();
+        pin["type"] = "PIN".into();
+        let db = database();
+        let keep = |kept: Option<&str>| crate::local_recovery::keep_lost_pin(&db, "entry-a", pin.clone(), kept, 5).unwrap();
+        keep(Some("1111"));
+        assert!(old_pins(&db).is_empty());
+        keep(None);
+        keep(None);
+        assert_eq!(old_pins(&db), [("Gym (old)".to_owned(), "1111".to_owned())], "the copy that is here is enough");
+        // A login has its previous passwords instead.
+        pin["type"] = "PASSWORD".into();
+        crate::local_recovery::keep_lost_pin(&db, "entry-a", pin.clone(), Some("2222"), 5).unwrap();
+        assert_eq!(old_pins(&db).len(), 1);
     }
 
     /// The other way round: choosing the delete removes the held photos with the item.

@@ -11,7 +11,7 @@
 //! Only [`save`] and [`move_links`] write a PIN; the generic item commands refuse one. Nothing here logs
 //! or reports a PIN, its name or how long it is.
 
-use std::sync::Arc;
+use std::{collections::HashMap, sync::Arc};
 
 use rusqlite::{Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
@@ -166,7 +166,7 @@ pub(crate) fn move_links(vault: &mut UnlockedVault, from: &str, to: &str) -> Res
             pin.zeroize();
         }
     }
-    crate::local_recovery::move_trashed_pin_links(vault.connection(), from, to)?;
+    crate::local_recovery::move_trashed_pin_links(vault.connection(), &HashMap::from([(from.to_owned(), to.to_owned())]))?;
     Ok(linked.len())
 }
 
@@ -579,6 +579,36 @@ mod tests {
         let restored = id_of(&restored);
         assert_ne!(restored, pin.id);
         assert_eq!((test.value(&restored).as_str(), test.value(&pin.id).as_str()), ("381", "5520"));
+    }
+
+    /// The longest name with " (old)" after it couldn't be saved here or on the phone.
+    #[test]
+    fn an_old_pins_name_can_be_saved_again() {
+        let mut test = TestVault::new();
+        let pin = test.pin(&format!("{} {}", "n".repeat(113), "é".repeat(6)), "", "381");
+        save(test.vault(), draft(Some(&pin.id), &pin.title, "", Some("5520"))).unwrap();
+        let old = test.vault().trashed_items().unwrap().remove(0);
+        assert_eq!(old.title, format!("{} (old)", "n".repeat(113)));
+        let restored = id_of(&test.vault().restore_trashed(&old.id).unwrap());
+        assert!(save(test.vault(), draft(Some(&restored), &old.title, "", Some("7777"))).is_ok());
+        assert!(save(test.vault(), draft(None, &old.title, "", Some("7777"))).is_ok());
+    }
+
+    /// An ID that is one item's old and another's new is followed once.
+    #[test]
+    fn trashed_links_move_in_one_pass() {
+        let mut test = TestVault::new();
+        let (a, b) = (test.card("A"), test.card("B"));
+        for linked in [&a, &b] {
+            let pin = test.pin(linked, linked, "4821");
+            test.vault().delete_entry(&pin.id).unwrap();
+        }
+        let moved = [(a.clone(), b.clone()), (b.clone(), "c".to_owned())].into();
+        crate::local_recovery::move_trashed_pin_links(test.vault().connection(), &moved).unwrap();
+        let linked = |test: &mut TestVault, title: &str| -> String {
+            test.vault().connection().query_row("SELECT json_extract(data_json, '$.tertiaryValue') FROM local_trash WHERE title = ?1", [title], |row| row.get(0)).unwrap()
+        };
+        assert_eq!((linked(&mut test, &a), linked(&mut test, &b)), (b, "c".to_owned()));
     }
 
     #[test]

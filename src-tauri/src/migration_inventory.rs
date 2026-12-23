@@ -9,7 +9,7 @@ use zeroize::Zeroizing;
 
 use crate::passkeys::VaultPasskey;
 
-#[derive(Debug)]
+/// Everything the vault holds, so its `Debug` prints counts only.
 pub struct MigrationInventory {
     pub notes: Vec<LocalNote>,
     pub entries: Vec<Value>,
@@ -17,6 +17,20 @@ pub struct MigrationInventory {
     pub links: Vec<EntryGroupLink>,
     pub passkeys: Vec<VaultPasskey>,
     pub photos: Vec<LocalPhoto>,
+}
+
+impl std::fmt::Debug for MigrationInventory {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("MigrationInventory")
+            .field("notes", &self.notes.len())
+            .field("entries", &self.entries.len())
+            .field("groups", &self.groups.len())
+            .field("links", &self.links.len())
+            .field("passkeys", &self.passkeys.len())
+            .field("photos", &self.photos.len())
+            .finish()
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -312,6 +326,16 @@ mod tests {
                 .to_owned(),
             created_at: 10,
         }
+    }
+
+    #[test]
+    fn printing_an_inventory_shows_counts_only() {
+        let inventory = MigrationInventory {
+            notes: vec![], entries: vec![serde_json::json!({"title": "Front door", "secondaryValue": "4490#"})],
+            groups: vec![], links: vec![], passkeys: vec![passkey()], photos: vec![],
+        };
+        let printed = format!("{inventory:?}");
+        assert!(printed.contains("entries: 1") && !printed.contains("4490") && !printed.contains("Front") && !printed.contains("alice"), "{printed}");
     }
 
     #[test]

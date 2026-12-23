@@ -156,16 +156,48 @@ fn keep_replaced_pin(connection: &Connection, id: &str, new_entry: &serde_json::
         .query_row("SELECT data_json FROM local_entries WHERE id = ?1 AND type = 'PIN'", [id], |row| row.get(0))
         .optional()?;
     let old = old.map(zeroize::Zeroizing::new);
-    let Some(mut old) = old.and_then(|json| serde_json::from_str::<serde_json::Value>(&json).ok()) else {
+    let Some(old) = old.and_then(|json| serde_json::from_str::<serde_json::Value>(&json).ok()) else {
         return Ok(());
     };
     let replaced = old["secondaryValue"].as_str().is_some_and(|pin| !pin.is_empty() && new_entry["secondaryValue"] != pin);
     if !replaced {
         return Ok(());
     }
-    let title = format!("{} (old)", old["title"].as_str().unwrap_or_default());
+    insert_old_pin(connection, id, old, now)
+}
+
+/// A conflict over PIN `id` was settled for the other side: the PIN that wasn't chosen (`lost`) goes to this PC's
+/// Recently deleted, like one replaced here. The review names no values, so the person chose without seeing them,
+/// and no other device keeps it. `kept`: the chosen PIN, `None` when the delete was chosen; the copy that delete
+/// left here is enough when it holds the same PIN.
+pub fn keep_lost_pin(connection: &Connection, id: &str, lost: serde_json::Value, kept: Option<&str>, now: i64) -> rusqlite::Result<()> {
+    let value = lost["secondaryValue"].as_str().unwrap_or_default();
+    if lost["type"] != crate::item_types::PIN || value.is_empty() || kept == Some(value) {
+        return Ok(());
+    }
+    initialize(connection)?;
+    let here: bool = kept.is_none()
+        && connection.query_row(
+            "SELECT EXISTS(SELECT 1 FROM local_trash WHERE item_id = ?1 AND item_type = 'PIN'
+                 AND CASE WHEN json_valid(data_json) THEN json_extract(data_json, '$.secondaryValue') = ?2 ELSE 0 END)",
+            params![id, value],
+            |row| row.get(0),
+        )?;
+    if here { Ok(()) } else { insert_old_pin(connection, id, lost, now) }
+}
+
+/// Adds PIN `old` to Recently deleted as "<name> (old)", cut so that the whole name can be saved again (as on
+/// Android, `PinRules.oldName`).
+fn insert_old_pin(connection: &Connection, id: &str, mut old: serde_json::Value, now: i64) -> rusqlite::Result<()> {
+    const OLD: &str = " (old)";
+    let name = old["title"].as_str().unwrap_or_default().trim();
+    let name: String = name.chars().take(crate::pins::pin_grant::NAME_MAX - OLD.len()).collect();
+    let title = format!("{}{OLD}", name.trim_end());
     old["title"] = title.as_str().into();
     let data = zeroize::Zeroizing::new(old.to_string());
+    if let serde_json::Value::String(pin) = &mut old["secondaryValue"] {
+        zeroize::Zeroize::zeroize(pin);
+    }
     connection.execute(
         "INSERT INTO local_trash (id, item_id, kind, item_type, title, data_json, group_ids, deleted_at, deleted_elsewhere)
          VALUES (?1, ?2, 'entry', ?3, ?4, ?5, '[]', ?6, 0)",
@@ -174,15 +206,23 @@ fn keep_replaced_pin(connection: &Connection, id: &str, new_entry: &serde_json::
     Ok(())
 }
 
-/// The copies of PINs in Recently deleted follow a card or login that got a new ID, as the saved PINs do
-/// (`pins::move_links`). This PC only: Recently deleted never syncs.
-pub fn move_trashed_pin_links(connection: &Connection, from: &str, to: &str) -> rusqlite::Result<()> {
+/// The copies of PINs in Recently deleted follow the cards and logins that got a new ID, as the saved PINs do
+/// (`pins::move_links`, a join): `moved` maps the old IDs to the new ones. All in one pass, so an ID that is one
+/// item's old and another's new is followed once. This PC only: Recently deleted never syncs.
+pub fn move_trashed_pin_links(connection: &Connection, moved: &std::collections::HashMap<String, String>) -> rusqlite::Result<()> {
     initialize(connection)?;
-    connection.execute(
-        "UPDATE local_trash SET data_json = json_set(data_json, '$.tertiaryValue', ?2)
-         WHERE item_type = 'PIN' AND CASE WHEN json_valid(data_json) THEN json_extract(data_json, '$.tertiaryValue') = ?1 ELSE 0 END",
-        params![from, to],
-    )?;
+    let linked: Vec<(String, String)> = connection
+        .prepare(
+            "SELECT id, CASE WHEN json_valid(data_json) THEN CAST(json_extract(data_json, '$.tertiaryValue') AS TEXT) END
+             FROM local_trash WHERE item_type = 'PIN'",
+        )?
+        .query_map([], |row| Ok((row.get(0)?, row.get::<_, Option<String>>(1)?.unwrap_or_default())))?
+        .collect::<rusqlite::Result<_>>()?;
+    for (id, from) in linked {
+        if let Some(to) = moved.get(&from).filter(|to| **to != from) {
+            connection.execute("UPDATE local_trash SET data_json = json_set(data_json, '$.tertiaryValue', ?2) WHERE id = ?1", params![id, to])?;
+        }
+    }
     Ok(())
 }
 

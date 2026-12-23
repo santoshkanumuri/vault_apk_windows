@@ -3377,14 +3377,15 @@ impl UnlockedVault {
             crate::local_recovery::move_history(&self.connection, &item_id, &new_id)?;
             new_id
         };
-        self.connection.execute("DELETE FROM local_trash WHERE id = ?1", [trash_id])?;
         // The PINs linked to the deleted card or login follow it to its new ID, unless the item itself is still
         // here (a copy a join kept). The item is back either way: a PIN that couldn't follow stays, by its own name.
+        // Before its copy in Recently deleted goes: an app that stops here can restore it once more.
         if matches!(self.entry_type(&item_id), Ok(None))
             && let Err(error) = crate::pins::move_links(self, &item_id, &restored_id)
         {
             crate::activity::diagnostic(crate::activity::Category::Items, "Could not link the PINs of a restored item", &error);
         }
+        self.connection.execute("DELETE FROM local_trash WHERE id = ?1", [trash_id])?;
         Ok(serde_json::json!({"kind": kind, "id": restored_id, "type": item_type}))
     }
 
