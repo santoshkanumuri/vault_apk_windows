@@ -11,6 +11,8 @@ type DialogProps = {
   onClose: () => void;
   children?: ReactNode;
   footer?: ReactNode;
+  /** Buttons beside Close, e.g. a More actions menu. */
+  actions?: ReactNode;
   size?: "sm" | "md" | "lg";
   className?: string;
   /** Prevent closing with Esc / backdrop while something is in progress. */
@@ -19,7 +21,7 @@ type DialogProps = {
 };
 
 /** Modal built on the native <dialog>, which makes the rest of the app inert and traps focus. */
-export function Dialog({ open, title, description, onClose, children, footer, size = "sm", className, locked, initialFocus }: DialogProps) {
+export function Dialog({ open, title, description, onClose, children, footer, actions, size = "sm", className, locked, initialFocus }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const descriptionId = useId();
@@ -51,7 +53,9 @@ export function Dialog({ open, title, description, onClose, children, footer, si
       {open && <div className="dialog-surface">
         <header className="dialog-header">
           <h2 id={titleId}>{title}</h2>
-          <IconButton label={strings.close} icon={X} size="sm" onClick={() => onCloseRef.current()} disabled={locked} />
+          {actions
+            ? <span className="dialog-header-actions">{actions}<IconButton label={strings.close} icon={X} size="sm" onClick={() => onCloseRef.current()} disabled={locked} /></span>
+            : <IconButton label={strings.close} icon={X} size="sm" onClick={() => onCloseRef.current()} disabled={locked} />}
         </header>
         {description && <div id={descriptionId} className="dialog-description">{description}</div>}
         {children && <div className="dialog-body">{children}</div>}

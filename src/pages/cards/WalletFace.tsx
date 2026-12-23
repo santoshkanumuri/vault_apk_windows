@@ -33,13 +33,13 @@ type Props = {
   button?: ButtonHTMLAttributes<HTMLButtonElement> & { ref?: Ref<HTMLButtonElement>; "data-nav"?: string; "data-card"?: string };
 };
 
-function faceStyle(color: number | undefined): CSSProperties {
+export function faceStyle(color: number | undefined): CSSProperties {
   const value = color ?? DEFAULT_CARD_COLOR;
   return { "--card": css(value), "--ink": inkFor(value) } as CSSProperties;
 }
 
 /** The network's mark, or its word for a network without one (unless `markOnly`). */
-function NetworkMark({ network, ink, markOnly }: { network: string; ink: string; markOnly?: boolean }) {
+export function NetworkMark({ network, ink, markOnly }: { network: string; ink: string; markOnly?: boolean }) {
   const mark = networkMark(network, ink === "#ffffff");
   const word = markOnly ? "" : networkWord(network);
   if (mark) return <svg viewBox={mark.viewBox} aria-hidden="true" focusable="false" dangerouslySetInnerHTML={{ __html: mark.body }} />;
