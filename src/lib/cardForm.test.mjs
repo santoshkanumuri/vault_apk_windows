@@ -107,6 +107,6 @@ test("a card's groups: the changes made here, on the groups it has now; a new ca
   const save = (draft, base) => cardToSave(draft, base, "x", groups).groupIds;
   const draft = editCardDraft(entry({ groupIds: ["g1"] }), []);
   assert.deepEqual(save({ ...draft, groupIds: ["g2"] }, entry({ groupIds: ["g1", "g3"] })), ["g3", "g2"]);
-  assert.deepEqual(save(draft, entry({ groupIds: [] })), [], "taken out elsewhere while it was open");
+  assert.deepEqual(save(draft, entry({ groupIds: [] })), undefined, "taken out elsewhere while it was open");
   assert.deepEqual(save(newCardDraft({ groupIds: ["g1"] }, []), base), ["g1"], "The number changed");
 });

@@ -44,9 +44,12 @@ test("the folder is one choice: the lowest id of two, and choosing keeps every i
 
 test("saving an editor writes one folder, keeps unknown ids, and keeps what synced meanwhile", () => {
   const save = (start, draft, latest) => idsToSave({ start, draft, latest, groups, type: "PASSWORD" });
-  assert.deepEqual(save(["f1", "f0", "gone"], ["f1", "f0", "gone"], ["f1", "f0", "gone"]), ["gone", "f0"], "two folders, untouched");
+  assert.deepEqual(save(["f1", "f0", "gone"], ["f1", "f0", "gone"], ["f1", "f0", "gone"]), undefined, "untouched: the vault keeps what it has");
+  assert.deepEqual(save(["f1", "f0", "gone"], ["f1", "f0", "gone", "g1"], ["f1", "f0", "gone"]), ["gone", "g1", "f0"], "two folders become one");
+  assert.deepEqual(save([], ["deleted", "g1"], []), ["g1"], "a chosen group that was deleted meanwhile");
+  assert.deepEqual(save(["deleted", "g1"], ["deleted", "g1"], undefined), ["g1"], "a new item from one whose group is gone");
   assert.deepEqual(save(["f0", "gone"], ["gone", "f1", "g1"], ["f0", "gone", "g2"]), ["gone", "g2", "g1", "f1"], "folder and group chosen, g2 arrived");
-  assert.deepEqual(save(["g1"], ["g1"], []), [], "taken out of g1 elsewhere, not put back");
+  assert.deepEqual(save(["g1"], ["g1"], []), undefined, "taken out of g1 elsewhere, not put back");
   assert.deepEqual(save(["g1", "f0"], ["f0"], ["g1", "f1"]), ["f1"], "g1 removed here, the folder changed elsewhere");
   assert.deepEqual(save([], ["g1", "f1"], undefined), ["g1", "f1"], "a new item");
   assert.deepEqual(save(["g1"], ["g1"], undefined), ["g1"], "a new item that starts in a group");

@@ -108,9 +108,14 @@ export function settled(start: string[], ids: string[]): string[] {
 /**
  * The groupIds an editor saves: the ones the item has now (`latest`; none for a new item) with the changes
  * made in the editor, so ids it didn't show and changes that synced meanwhile stay, and at most one folder.
+ * Undefined for a saved item whose groups weren't changed: the vault then keeps what it has. A group deleted
+ * since it was chosen is left out, or the item could never be saved.
  */
-export function idsToSave({ start, draft, latest, groups, type }: { start: readonly string[]; draft: readonly string[]; latest?: readonly string[]; groups: readonly GroupRow[]; type: string }): string[] {
-  const ids = applyChange(latest ?? start, difference(start, draft));
+export function idsToSave({ start, draft, latest, groups, type }: { start: readonly string[]; draft: readonly string[]; latest?: readonly string[]; groups: readonly GroupRow[]; type: string }): string[] | undefined {
+  const change = difference(start, draft);
+  if (latest && !isChanged(change)) return undefined;
+  const here = (id: string) => groups.some((group) => group.id === id);
+  const ids = applyChange(latest ?? start.filter(here), { ...change, add: change.add.filter(here) });
   const chosen = folderOf(draft, groups, type);
   const folder = chosen !== folderOf(start, groups, type) ? chosen : folderOf(ids, groups, type);
   return withFolder(ids, groups, type, folder);

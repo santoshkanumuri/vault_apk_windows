@@ -38,6 +38,8 @@
 @media (hover: none) { .group-cards .group-remove, .group-page .code-side .group-remove { opacity: 1; } }
 
 /* ---------- Pickers: items for a group, groups for an item ---------- */
+/* The longest title must not set the width: it is cut short instead. */
+.group-picker .dialog-surface, .group-chooser .dialog-surface { grid-template-columns: minmax(0, 1fr); }
 .group-picker-body { min-width: 0; display: flex; flex-direction: column; gap: var(--s3); }
 /* Add items keeps its height while its list changes; only the list scrolls. In a very short window the dialog does. */
 .dialog.group-picker { height: min(640px, calc(100vh - 96px)); }
@@ -76,7 +78,7 @@
 .group-new-name { display: flex; align-items: center; gap: var(--s2); }
 
 /* ---------- Groups on an item ---------- */
-.group-chips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin-top: 2px; }
+.group-chips { min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin-top: 2px; }
 .group-chips > span { min-width: 0; max-width: 100%; }
 .group-chip { max-width: 100%; min-height: 30px; display: inline-flex; align-items: center; gap: 6px; padding: 0 12px 0 10px; border: 1px solid var(--outline); border-radius: var(--r-chip); background: var(--surface); color: var(--text); font-size: 13px; font-weight: 600; }
 .group-chip > svg { width: 15px; height: 15px; color: var(--primary); }

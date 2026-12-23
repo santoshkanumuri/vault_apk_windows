@@ -565,13 +565,13 @@ impl VaultStore {
             master_password_switch: None,
         };
         vault.replace_retired_identity()?;
-        // Folders of cards from older versions become plain groups, as on the phone. Like the housekeeping below it
-        // never blocks unlocking, but it runs before a history is written from the folders.
-        let _ = crate::item_types::convert_card_folders(&vault.connection);
         vault.backfill_independent_history()?;
         // Keys of rotated epochs into memory while unlocked, for reading changes (`epoch_keys.rs`);
         // this vault's drop releases its claim. Without them the vault does not open.
         crate::epoch_keys::load(&vault.connection, &vault.keyring)?;
+        // Folders of cards from older versions become plain groups, as on the phone; like the housekeeping below it
+        // never blocks unlocking.
+        let _ = vault.card_folders_to_groups();
         // Local housekeeping only; a failure here must not block unlocking.
         let _ = now_millis().map(|now| crate::local_recovery::purge(&vault.connection, now));
         let _ = crate::site_icons::purge(&vault.connection, crate::site_icons::enabled());
@@ -2388,6 +2388,43 @@ impl UnlockedVault {
         }))
     }
 
+    /// Makes folders of cards plain groups ([`crate::item_types::convert_card_folders`]) and puts back the items an
+    /// older version left out of them: it kept only cards in such a folder, so a login the phone had put there
+    /// arrived without it, and the next edit here would have taken it out on the phone too. What each item belongs
+    /// to is read from its own newest change. On this PC only; nothing is written to sync.
+    fn card_folders_to_groups(&mut self) -> Result<(), VaultError> {
+        let transaction = self.connection.unchecked_transaction()?;
+        let folders: BTreeSet<String> = transaction
+            .prepare("SELECT id FROM local_groups WHERE folder_type = 'CARD'")?
+            .query_map([], |row| row.get(0))?
+            .collect::<Result<_, _>>()?;
+        if folders.is_empty() {
+            return Ok(());
+        }
+        crate::item_types::convert_card_folders(&transaction)?;
+        let items: Vec<String> = transaction
+            .prepare("SELECT id FROM local_entries UNION SELECT id FROM local_notes")?
+            .query_map([], |row| row.get(0))?
+            .collect::<Result<_, _>>()?;
+        for id in items {
+            let Some(record) = ChangeStore::record(&transaction, "entry", &id)? else { continue };
+            let Ok(changes) = crate::conflicts::operations_for(&transaction, "entry", &id) else { continue };
+            let Some(change) = changes.iter().find(|change| {
+                change.kind == ChangeKind::Upsert && change.payload_ciphertext == record.payload_ciphertext
+            }) else { continue };
+            // A change this PC holds no key for stays as it is.
+            let Ok(plaintext) = payload::decrypt(&self.key, change).map(Zeroizing::new) else { continue };
+            let payload: serde_json::Value = serde_json::from_slice(&plaintext)?;
+            for group in payload["groupIds"].as_array().into_iter().flatten().filter_map(serde_json::Value::as_str) {
+                if folders.contains(group) {
+                    transaction.execute("INSERT OR IGNORE INTO entry_groups (entry_id, group_id) VALUES (?1, ?2)", params![id, group])?;
+                }
+            }
+        }
+        transaction.commit()?;
+        Ok(())
+    }
+
     pub fn delete_group(&mut self, id: &str) -> Result<(), VaultError> {
         if self
             .connection
@@ -3507,6 +3544,8 @@ impl UnlockedVault {
         if enrolled {
             return Ok(());
         }
+        // The history is written from the folders as they are now.
+        let _ = crate::item_types::convert_card_folders(&self.connection);
         for group in self.list_groups()? {
             if ChangeStore::record(&self.connection, "group", &group.id)?.is_none() {
                 let id = group.id.clone();
@@ -6699,6 +6738,34 @@ mod tests {
         assert_eq!(saved.folder_type, "");
         assert_eq!(newest_payload(&vault, "group", &folder).0["group"]["folderType"], "");
         assert_eq!(vault.group_ids(&login_id).unwrap(), [folder]);
+        drop(vault);
+        fs::remove_dir_all(directory).unwrap();
+    }
+
+    /// An older version applied a login from the phone without its folder of cards; the login's change still names it.
+    #[test]
+    fn items_left_out_of_a_folder_of_cards_come_back_when_it_becomes_a_group() {
+        let directory = std::env::temp_dir().join(format!("nuvori-card-folder-items-{}", Uuid::new_v4()));
+        let store = VaultStore::new(&directory);
+        let mut vault = store.create("synthetic-test-password").unwrap();
+        let folder = vault.save_group(None, "Bank", "", "").unwrap().id;
+        let other = vault.save_group(None, "Work", "", "").unwrap().id;
+        let inside = login(&mut vault, "a", &[&folder, &other]);
+        let taken_out = login(&mut vault, "b", &[&folder]);
+        vault.set_group_items(&folder, &[], &ids(&[&taken_out])).unwrap();
+        let note = vault.save_note(None, "Branch", "Open until five", Some(vec![folder.clone()])).unwrap().id;
+        vault.connection.execute("DELETE FROM entry_groups WHERE group_id = ?1", [&folder]).unwrap();
+        vault.connection.execute("UPDATE local_groups SET folder_type = 'CARD' WHERE id = ?1", [&folder]).unwrap();
+        let operations = ChangeStore::operation_count(&vault.connection).unwrap();
+
+        vault.card_folders_to_groups().unwrap();
+        let mut both = [folder.clone(), other];
+        both.sort();
+        assert_eq!(vault.group_ids(&inside).unwrap(), both);
+        assert_eq!(vault.group_ids(&note).unwrap(), [folder.clone()]);
+        assert!(vault.group_ids(&taken_out).unwrap().is_empty(), "the newest change counts, not an older one");
+        assert!(vault.list_groups().unwrap().iter().all(|group| group.folder_type.is_empty()));
+        assert_eq!(ChangeStore::operation_count(&vault.connection).unwrap(), operations, "nothing goes to sync");
         drop(vault);
         fs::remove_dir_all(directory).unwrap();
     }

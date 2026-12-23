@@ -10,7 +10,7 @@ import { useConfirm } from "../../app/confirm";
 import { useRouter } from "../../app/router";
 import { useToast } from "../../app/toast";
 import { useVault } from "../../app/vault";
-import { api, type EntryDraft, type VaultEntry } from "../../lib/api";
+import { api, type EntryDraft, type EntrySave, type VaultEntry } from "../../lib/api";
 import { DEFAULT_CARD_COLOR, css, inkFor, needsOutline, toHex, usedColors } from "../../lib/cardColors";
 import { expiryState, formatExpiry, typeExpiry } from "../../lib/cardRules";
 import { emptyEntry } from "../../lib/entries";
@@ -334,7 +334,7 @@ export function OtherCardForm({ entry, titleId, colors, onClose, onSaved, onDirt
     if (!draft.title.trim() && !draft.issuer.trim()) return;
     if (formatError) return;
     const base: EntryDraft = entry ?? emptyEntry(OTHER_CARD_TYPE);
-    const next: EntryDraft = {
+    const next: EntrySave = {
       ...base,
       type: OTHER_CARD_TYPE,
       title: draft.title.trim() || draft.issuer.trim(),

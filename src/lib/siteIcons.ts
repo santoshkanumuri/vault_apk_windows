@@ -104,15 +104,35 @@ export type IconHintItem = { id: string; type: string; title: string; tertiaryVa
  * Android uses the same rules (`codeIconSite` in CodeIconSites.kt).
  */
 export function codeSite(code: IconHintItem, items: readonly IconHintItem[]): string | undefined {
-  const logins = items.filter((item) => item.type === "PASSWORD" && hostOf(loginIconSite(item)));
-  const linked = logins.find((item) => item.linkedAuthenticatorId === code.id);
+  const logins = loginSites(items);
+  const linked = logins.byCode.get(code.id);
   if (linked) return loginIconSite(linked);
   if (hostOf(code.title) && /\.[a-z]{2,}$/i.test(code.title.trim())) return code.title.trim();
   const title = code.title.trim().toLowerCase();
   if (!title) return undefined;
-  const same = logins.filter((item) => item.title.trim().toLowerCase() === title);
+  const same = logins.byTitle.get(title) ?? [];
   const hosts = new Set(same.map((item) => hostOf(loginIconSite(item))));
   return hosts.size === 1 ? loginIconSite(same[0]) : undefined;
+}
+
+type LoginSites = { byCode: Map<string, IconHintItem>; byTitle: Map<string, IconHintItem[]> };
+const sitesOfLists = new WeakMap<readonly IconHintItem[], LoginSites>();
+
+/** The logins with a website, by the code they link and by title. Worked out once per list: a list asks for every code in it. */
+function loginSites(items: readonly IconHintItem[]): LoginSites {
+  let sites = sitesOfLists.get(items);
+  if (!sites) {
+    sites = { byCode: new Map(), byTitle: new Map() };
+    for (const item of items) {
+      if (item.type !== "PASSWORD" || !hostOf(loginIconSite(item))) continue;
+      if (item.linkedAuthenticatorId && !sites.byCode.has(item.linkedAuthenticatorId)) sites.byCode.set(item.linkedAuthenticatorId, item);
+      const title = item.title.trim().toLowerCase();
+      const same = sites.byTitle.get(title);
+      if (same) same.push(item); else sites.byTitle.set(title, [item]);
+    }
+    sitesOfLists.set(items, sites);
+  }
+  return sites;
 }
 
 /** A login's icon site: its website, or for a login saved for an Android app, the website it also fills on (else the site its package names). */

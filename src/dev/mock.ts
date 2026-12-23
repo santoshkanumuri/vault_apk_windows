@@ -353,7 +353,7 @@ export async function mockInvoke(command: string, args: Record<string, unknown> 
       // As card_code.rs: a saved card keeps its code unless the editor changed it.
       const before = state.entries.find((e) => e.id === draft.id);
       if (before?.type === "CARD" && !securityCodeChanged) draft.fourthValue = before.fourthValue;
-      const saved = { ...draft, id: draft.id ?? id(), createdAt: draft.createdAt ?? Date.now(), updatedAt: Date.now() };
+      const saved = { ...draft, groupIds: draft.groupIds ?? before?.groupIds ?? [], id: draft.id ?? id(), createdAt: draft.createdAt ?? Date.now(), updatedAt: Date.now() };
       state.entries = [saved, ...state.entries.filter((e) => e.id !== saved.id)];
       state.revision++; log("success", "items", "Item saved"); return withoutCardCode(saved);
     }
@@ -497,7 +497,7 @@ export async function mockInvoke(command: string, args: Record<string, unknown> 
     case "list_notes": requireUnlocked(); return state.notes.map((n) => ({ ...n }));
     case "save_note": {
       const existing = state.notes.find((n) => n.id === args.id);
-      const saved: LocalNote = { id: (args.id as string) ?? id(), title: String(args.title), body: String(args.body), groupIds: (args.groupIds as string[]) ?? [], createdAt: existing?.createdAt ?? Date.now(), updatedAt: Date.now(), rich: typeof args.rich === "string" ? args.rich : existing?.rich ?? "",
+      const saved: LocalNote = { id: (args.id as string) ?? id(), title: String(args.title), body: String(args.body), groupIds: (args.groupIds as string[]) ?? existing?.groupIds ?? [], createdAt: existing?.createdAt ?? Date.now(), updatedAt: Date.now(), rich: typeof args.rich === "string" ? args.rich : existing?.rich ?? "",
         favorite: typeof args.favorite === "boolean" ? args.favorite : existing?.favorite ?? false, tags: typeof args.tags === "string" ? args.tags.trim() : existing?.tags ?? "" };
       state.notes = [saved, ...state.notes.filter((n) => n.id !== saved.id)]; state.revision++; log("success", "items", "Note saved"); return saved;
     }

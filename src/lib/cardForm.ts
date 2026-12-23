@@ -1,7 +1,7 @@
 // The add and edit card form: its draft, what stops Save, what only asks for a second Save, the name a card gets
 // when none is typed, and what Save writes. Plain logic, tested in cardForm.test.mjs. The saved fields are the
 // same ones the old forms wrote, so stored items and sync stay as they were.
-import type { EntryDraft, VaultEntry, VaultGroup } from "./api";
+import type { EntryDraft, EntrySave, VaultEntry, VaultGroup } from "./api";
 import { defaultCardColor } from "./cardColors.ts";
 import { detectNetwork, digitsOf, expiryEnd, formatExpiry, luhnValid, networkWord, parseExpiry } from "./cardRules.ts";
 import { idsToSave } from "./groups.ts";
@@ -155,9 +155,9 @@ export function networkFieldOpen(draft: Pick<CardDraft, "changingNetwork" | "typ
  * when typed: an edit sends it with `securityCodeChanged`, and an empty code with no flag keeps the saved one.
  * `groups` are all of the vault's (idsToSave).
  */
-export function cardToSave(draft: CardDraft, base: EntryDraft, title: string, groups: readonly VaultGroup[]): EntryDraft {
+export function cardToSave(draft: CardDraft, base: EntryDraft, title: string, groups: readonly VaultGroup[]): EntrySave {
   const editing = draft.id !== undefined;
-  const save: EntryDraft = {
+  const save: EntrySave = {
     ...base, title, cardKind: draft.kind, secondaryValue: draft.holder, network: draftNetwork(draft).trim(), color: draft.color,
     notes: draft.notes, tags: draft.tags, favorite: draft.favorite,
     groupIds: idsToSave({ start: draft.start.groupIds, draft: draft.groupIds, latest: editing ? base.groupIds : undefined, groups, type: "CARD" }),

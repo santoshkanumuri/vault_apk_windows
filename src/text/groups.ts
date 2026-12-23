@@ -37,7 +37,6 @@ export const groupsText = {
   gone: "This group isn't here anymore",
   showMore: "Show more",
   showLess: "Show less",
-  open: (title: string) => `Open ${title}`,
   noNumber: "No number",
   removeItem: (title: string) => `Remove ${title} from group`,
   removed: (group: string) => `Removed from ${group}`,
