@@ -49,7 +49,7 @@
 .pin-mark { display: inline-grid; }
 .pin-mark .avatar.avatar-lg { width: 56px; height: 56px; border-radius: 14px; }
 .pin-mark .avatar.avatar-lg svg { width: 27px; height: 27px; }
-.pin-note { min-height: 30px; display: flex; align-items: center; justify-content: center; gap: 8px; color: var(--muted); font-size: 13px; text-align: center; font-variant-numeric: tabular-nums; }
+.pin-note { min-height: 32px; display: flex; align-items: center; justify-content: center; gap: 8px; color: var(--muted); font-size: 13px; text-align: center; font-variant-numeric: tabular-nums; }
 .pin-note.is-other { min-height: 0; margin-top: calc(var(--s2) * -1); }
 .pin-note.is-error { color: var(--error); font-weight: 500; }
 .pin-note svg.pin-waiting { width: 18px; height: 18px; color: var(--primary); animation: pin-wait 1.8s ease-in-out infinite; }
@@ -98,6 +98,7 @@
 .pins-empty { container-type: inline-size; display: grid; justify-items: center; gap: var(--s2); padding: 72px var(--s4) var(--s6); text-align: center; }
 .pins-empty .pin-slots { margin-bottom: var(--s3); }
 .pins-empty .pin-slot { border-style: dashed; border-color: var(--outline); background: transparent; box-shadow: none; color: var(--muted); }
+.pins-empty .pin-slot i { display: none; }
 .pins-empty strong { font-size: 17px; font-weight: 600; }
 .pins-empty p { max-width: 36ch; color: var(--muted); text-wrap: balance; }
 .pins-empty .btn { margin-top: var(--s2); }
