@@ -178,6 +178,8 @@ pub struct JoinSession {
     confirmation: String,
     /// The phone announced `merge-join-v1`: this PC's items keep their IDs (`merge_join.rs`).
     host_merges: bool,
+    /// The phone announced `unknown-types-v1`: it keeps an item of a type it doesn't read (`item_types.rs`).
+    host_keeps_newer_types: bool,
 }
 
 impl JoinSession {
@@ -306,6 +308,7 @@ impl JoinSession {
             pairing_key: Zeroizing::new(result.key),
             confirmation: result.confirmation.clone(),
             host_merges: result.peer_features.iter().any(|feature| feature == crate::merge_join::FEATURE),
+            host_keeps_newer_types: result.peer_features.iter().any(|feature| feature == crate::item_types::UNKNOWN_TYPES_FEATURE),
         })
     }
 
@@ -346,6 +349,14 @@ impl JoinSession {
         })
     }
 
+    /// Reads this PC's items as the join will (`migration_inventory`), before this PC answers `ready`: the phone
+    /// adds this PC as a member on `ready`, so an item found unreadable after it would leave a member that never
+    /// joined. A phone older than `unknown-types-v1` stops taking this PC's changes at the first item of a type
+    /// it doesn't read, so it has to update first. Call with the vault lock that [`Self::commit`] runs under.
+    pub fn check_local_items(&self, vault: &mut UnlockedVault) -> Result<(), EnrollmentError> {
+        check_items(vault, self.host_keeps_newer_types)
+    }
+
     pub fn commit(
         &mut self,
         prepared: PreparedEnrollment,
@@ -361,6 +372,17 @@ impl JoinSession {
         crate::lan_sync::remember_peer_endpoint(vault, &self.invitation.vault, &self.peer.device_id, address)?;
         Ok((self.channel.send(b"committed").is_ok(), summary))
     }
+}
+
+fn check_items(vault: &mut UnlockedVault, host_keeps_newer_types: bool) -> Result<(), EnrollmentError> {
+    let inventory = crate::migration_inventory::read(vault.connection()).map_err(|_| EnrollmentError::UnreadableItem)?;
+    let newer = inventory.entries.iter().filter_map(|entry| entry["type"].as_str())
+        .chain(inventory.groups.iter().map(|group| group.folder_type.as_str()))
+        .any(|kind| !kind.is_empty() && !crate::item_types::BASE.contains(&kind));
+    if newer && !host_keeps_newer_types {
+        return Err(EnrollmentError::PhoneNeedsUpdate);
+    }
+    Ok(())
 }
 
 fn read_reverse_vault<R: Read, W: io::Write>(
@@ -469,6 +491,10 @@ pub enum EnrollmentError {
         "The phone stopped before sending the vault copy. Check the message on the phone, keep it unlocked, and pair again with a new QR."
     )]
     PhoneSentNothing,
+    #[error("Nuvori couldn't read one of this PC's items, so this PC wasn't paired. Your items haven't changed.")]
+    UnreadableItem,
+    #[error("This PC has items your phone can't read yet. Update Nuvori on the phone, then pair again.")]
+    PhoneNeedsUpdate,
     #[error("Could not save the paired device address: {0}")]
     Storage(#[from] rusqlite::Error),
     #[error("Device identity is unavailable: {0}")]
@@ -518,6 +544,29 @@ mod tests {
         ] {
             assert!(!error.phone_unreachable(), "{error:?}");
         }
+    }
+
+    /// Every type this PC reads joins, and an item that can't come along stops the pairing before `ready`.
+    #[test]
+    fn an_item_that_cannot_join_is_found_before_ready() {
+        let directory = std::env::temp_dir().join(format!("nuvori-join-check-{}", uuid::Uuid::new_v4()));
+        let store = crate::vault::VaultStore::new(&directory);
+        let mut vault = store.create("synthetic-test-password").unwrap();
+        check_items(&mut vault, false).unwrap();
+        for kind in crate::item_types::every_known().filter(|kind| *kind != "NOTE").chain(["FUTURE"]) {
+            vault.connection().execute("INSERT INTO local_entries (id, type, data_json, updated_at) VALUES (?1, ?1, ?2, 1)",
+                [kind, &json!({"id": kind, "type": kind, "title": kind, "updatedAt": 1}).to_string()]).unwrap();
+        }
+        vault.save_note(None, "Plans", "synthetic body", None).unwrap();
+        check_items(&mut vault, true).unwrap();
+        // A phone that would stop at the other card: nothing is paired until it updates.
+        assert!(matches!(check_items(&mut vault, false), Err(EnrollmentError::PhoneNeedsUpdate)));
+        vault.connection().execute("UPDATE local_entries SET data_json = '{}' WHERE id = 'PASS'", []).unwrap();
+        let refused = check_items(&mut vault, true).unwrap_err();
+        assert!(matches!(refused, EnrollmentError::UnreadableItem));
+        assert!(refused.to_string().contains("wasn't paired"));
+        drop(vault);
+        std::fs::remove_dir_all(directory).unwrap();
     }
 
     #[test]

@@ -169,9 +169,31 @@ pub fn save(vault: &UnlockedVault, path: &Path, key: &BackupKey, appearance: Opt
     Ok(Saved { file_name: file_name.to_owned(), items, photos: metadata.photo_ids.len() })
 }
 
+/// Why no backup was written when the vault itself is the cause: a message that doesn't send the user to the
+/// folder or the free space. `None` for a failure to write the file.
+pub fn vault_problem(error: &VaultError) -> Option<&'static str> {
+    match error {
+        VaultError::Backup(pvault::BackupError::TooLarge) => Some("The vault is too large for one backup file."),
+        VaultError::Backup(pvault::BackupError::InvalidItem) | VaultError::PhotoNotFound => {
+            Some("Nuvori couldn't add one of your items to the backup, so no backup was saved.")
+        }
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_a_failed_write_blames_the_disk() {
+        let item = VaultError::Backup(pvault::BackupError::InvalidItem);
+        assert!(vault_problem(&item).unwrap().contains("one of your items"));
+        assert_eq!(vault_problem(&VaultError::PhotoNotFound), vault_problem(&item));
+        assert!(vault_problem(&VaultError::Backup(pvault::BackupError::TooLarge)).unwrap().contains("too large"));
+        assert_eq!(vault_problem(&VaultError::Io(std::io::ErrorKind::StorageFull.into())), None);
+        assert_eq!(vault_problem(&VaultError::Backup(pvault::BackupError::Io(std::io::ErrorKind::StorageFull.into()))), None);
+    }
 
     #[test]
     fn the_suggested_name_has_the_date_and_extension() {
