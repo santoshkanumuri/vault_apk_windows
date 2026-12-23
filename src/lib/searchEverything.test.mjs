@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  arrange, entryResultType, field, helpPlaces, pageScope, passkeyPlaces, recentlyOpened, scoreFields, settingsPlaces, signInPlaces,
+  arrange, entryResultType, field, helpPlaces, pageScope, passkeyPlaces, pinPlaces, recentlyOpened, scoreFields, settingsPlaces, signInPlaces,
 } from "./searchEverything.ts";
 import { SETTINGS_SECTIONS, resolveSettingsSection } from "./settingsSections.ts";
 import { tokenize } from "./text.ts";
@@ -18,6 +18,7 @@ test("each list page narrows search to its own group; Codes also covers passkeys
   // Codes and passkeys are separate pages, so Ctrl+F on each searches only its own.
   assert.deepEqual(pageScope({ page: "codes" }), { type: "codes", types: ["codes"] });
   assert.deepEqual(pageScope({ page: "passkeys" }), { type: "passkeys", types: ["passkeys"] });
+  assert.deepEqual(pageScope({ page: "pins" }), { type: "pins", types: ["pins"] });
   for (const page of ["notes", "note", "note-edit"]) assert.equal(pageScope({ page, id: "n" })?.type, "notes");
   assert.equal(pageScope({ page: "signins" })?.type, "signins");
   assert.equal(pageScope({ page: "settings" })?.type, "settings");
@@ -47,6 +48,16 @@ test("every word has to match; the start of a field counts most, and the title m
   assert.equal(scoreFields(fields, tokenize("git nothing"), "GitHub"), 0);
   assert.equal(scoreFields(fields, [], "GitHub"), 0);
   assert.equal(scoreFields(fields, tokenize("hub"), "GitHub", true), 12);
+});
+
+test("a PIN is found by its name and its linked item's title, and never by the PIN", () => {
+  const [linked, plain, sameName] = pinPlaces([{ id: "a", title: "Travel card PIN", linked: "Travel card", pin: "4821" }, { id: "b", title: "Front door", linked: "" }, { id: "c", title: "Streamly", linked: "Streamly" }]);
+  assert.deepEqual([linked.type, linked.title, linked.subtitle, linked.target], ["pins", "Travel card PIN", "Travel card", { kind: "pin", id: "a" }]);
+  assert.deepEqual([plain.subtitle, sameName.subtitle], ["PIN", "PIN"]);
+  assert.ok(scoreFields(linked.fields, tokenize("travel card"), linked.title) > 0);
+  assert.ok(scoreFields(plain.fields, tokenize("pin door"), plain.title) > 0);
+  assert.equal(scoreFields(linked.fields, tokenize("4821"), linked.title), 0);
+  assert.ok(!JSON.stringify(linked).includes("4821"));
 });
 
 test("a passkey is found by its site and user name, and nothing from its key", () => {

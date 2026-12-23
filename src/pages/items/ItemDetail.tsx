@@ -37,12 +37,18 @@ import { barcodeLabel, groupedNumber } from "../../lib/otherCards";
 import "./p2-entry.css";
 import { Photos } from "../photos/Photos";
 import { MentionedIn } from "../notes/NoteMentions";
+import { alsoPinsStay } from "../../lib/pins";
+import { pinsText } from "../../text/pins";
+import { KeypadIcon } from "../pins/PinParts";
+import { PinRows } from "../pins/PinRows";
+import { usePins } from "../pins/PinsProvider";
 
 export function ItemDetailPage({ id }: { id: string }) {
   const { entries, groups, loaded, upsertEntry, removeEntry, refresh } = useVault();
   const router = useRouter();
   const toast = useToast();
   const confirm = useConfirm();
+  const { linkedTo, add: addPin } = usePins();
   const entry = entries.find((item) => item.id === id);
   const [busy, setBusy] = useState(false);
   // The More actions button: an action picked in its menu starts from it, so a dialog closed with Cancel gives focus back to it.
@@ -92,7 +98,7 @@ export function ItemDetailPage({ id }: { id: string }) {
     const photoCount = await api.listEntryPhotos(entry.id).then((list) => list.length).catch(() => -1);
     const ok = await confirm({
       title: codeText.delete2(entry.title),
-      message: `${deleteMessage}${photoCount > 0 ? ` Its ${photoCount === 1 ? "photo is" : `${photoCount} photos are`} deleted for good.` : ""}`,
+      message: `${deleteMessage}${photoCount > 0 ? ` Its ${photoCount === 1 ? "photo is" : `${photoCount} photos are`} deleted for good.` : ""}${alsoPinsStay(linkedTo(entry.id).length)}`,
       confirmLabel: strings.delete, danger: true
     });
     if (!ok) return;
@@ -124,6 +130,7 @@ export function ItemDetailPage({ id }: { id: string }) {
 
   // Edit stays a button; the rarer actions sit in one menu beside it, Delete last and red.
   const moreItems: MenuItem[] = [
+    ...(entry.type === "CARD" || entry.type === "PASSWORD" ? [{ key: "add-pin", label: pinsText.add, icon: KeypadIcon, onSelect: () => { moreButton.current?.focus(); addPin(entry.id); } }] : []),
     ...(entry.type !== "AUTHENTICATOR" ? [{ key: "duplicate", label: strings.duplicate, icon: CopyPlus, onSelect: () => { moreButton.current?.focus(); void duplicate(); } }] : []),
     { key: "delete", label: strings.delete, icon: Trash2, danger: true, onSelect: () => { moreButton.current?.focus(); void remove(); } }
   ];
@@ -261,12 +268,14 @@ function EntryFields({ entry, entries }: { entry: VaultEntry; entries: VaultEntr
       <DetailField label={strings.password} value={entry.secondaryValue} secret mono onCopied={() => recordLoginUse(entry.id)} />
       <LoginWebsites entry={entry} />
       {code && <LiveCodeField entry={code} label={strings.linkedCode} note={codeLabel(code)} />}
+      <PinRows entry={entry} />
     </>;
     case "CARD": return <>
       <DetailField label={strings.cardNumber} value={entry.primaryValue} secret mono masked={maskCard(entry.primaryValue) || "••••"} display={groupCardNumber(entry.primaryValue)} copyValue={entry.primaryValue.replace(/\D/g, "")} />
       <DetailField label={strings.nameOnCard} value={entry.secondaryValue} />
       <DetailField label={strings.expiry} value={entry.tertiaryValue} mono />
       <CardSecurityCodeField entry={entry} />
+      <PinRows entry={entry} offerAdd />
       <DetailField label={strings.type} value={`${entry.cardKind === "DEBIT" ? "Debit" : "Credit"}${entry.network ? ` · ${entry.network}` : ""}`} copy={false} />
     </>;
     case "AUTHENTICATOR": return <>

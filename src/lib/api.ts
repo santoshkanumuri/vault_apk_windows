@@ -122,7 +122,7 @@ export type TrashedItem = {
   /** The deleted item's ID. */
   itemId: string;
   kind: "entry" | "note" | "passkey";
-  itemType: EntryType | "NOTE" | "PASSKEY";
+  itemType: EntryType | "NOTE" | "PASSKEY" | "PIN";
   /** The title; a passkey's site. */
   title: string;
   /** A passkey's account: its display name, else its user name. */
@@ -562,7 +562,7 @@ export const api = {
   editSignIn: (id: string, account: string) => call<SignInsState>("edit_sign_in", { id, account: account.trim() || null }),
   listTrash: () => call<TrashedItem[]>("list_trash"),
   /** Restores as a new item, a passkey under its own ID. Returns its kind, ID and type. */
-  restoreTrashed: (id: string) => call<{ kind: "entry" | "note" | "passkey"; id: string; type: EntryType | "NOTE" | "PASSKEY" }>("restore_trashed", { id }),
+  restoreTrashed: (id: string) => call<{ kind: "entry" | "note" | "passkey"; id: string; type: EntryType | "NOTE" | "PASSKEY" | "PIN" }>("restore_trashed", { id }),
   forgetTrashed: (id: string) => call<void>("forget_trashed", { id }),
   emptyTrash: () => call<void>("empty_trash"),
   listEntryPhotos: (entryId: string) => call<EntryPhoto[]>("list_entry_photos", { entryId }),

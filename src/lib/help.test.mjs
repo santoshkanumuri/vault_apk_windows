@@ -5,7 +5,7 @@ import { helpSections, helpTopics, searchHelp } from "./help.ts";
 import { SETTINGS_SECTIONS, resolveSettingsSection } from "./settingsSections.ts";
 
 /** Every page a help shortcut may open. A typo here would be a button that goes nowhere. */
-const PAGES = ["home", "codes", "signins", "notes", "sync", "backups", "settings", "activity", "trash", "more"];
+const PAGES = ["home", "codes", "pins", "signins", "notes", "sync", "backups", "settings", "activity", "trash", "more"];
 
 test("every answer is a question with an answer and a section", () => {
   assert.ok(helpTopics.length > 10, "the page is worth opening");

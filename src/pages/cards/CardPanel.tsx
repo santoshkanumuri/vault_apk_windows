@@ -9,6 +9,7 @@ import { useConfirm } from "../../app/confirm";
 import { useRouter } from "../../app/router";
 import { useToast } from "../../app/toast";
 import { useVault } from "../../app/vault";
+import { alsoPinsStay } from "../../lib/pins";
 import { api, type EntryDraft, type VaultEntry } from "../../lib/api";
 import { cardGroup, digitsOf, displayNetwork, expiryEnd, expiryState, formatExpiry, groupDigits, maskedParts, networkKey, parseExpiry, securityCodeLength, typeExpiry, type Renewal } from "../../lib/cardRules";
 import { cx, formatDateTime } from "../../lib/format";
@@ -21,6 +22,10 @@ import { OnYourDevices } from "../items/OnYourDevices";
 import { InfoButton } from "../../components/InfoButton";
 import { p2ScreensText as p2 } from "../../text/p2-screens";
 import "../p2-screens.css";
+import { pinsText } from "../../text/pins";
+import { KeypadIcon } from "../pins/PinParts";
+import { PinRows } from "../pins/PinRows";
+import { usePins } from "../pins/PinsProvider";
 
 type CodeMoment = ReturnType<typeof useCodeMoment>;
 /** The renewal form's expiry field, which the gallery's "Got the new card?" focuses. */
@@ -55,6 +60,8 @@ export function CardPanel({ entry, now, renewal, kept, access, code, helloAvaila
   const toast = useToast();
   const confirm = useConfirm();
   const copy = useCopy();
+  const { linkedTo, add: addPin } = usePins();
+  const pinCount = linkedTo(entry.id).length;
   const [numberShown, setNumberShown] = useState(false);
   const [renewOpen, setRenewOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -105,7 +112,7 @@ export function CardPanel({ entry, now, renewal, kept, access, code, helloAvaila
   const remove = async () => {
     // As the card's page does: Recently deleted keeps the fields and folders, not the photos.
     const photos = await api.listEntryPhotos(entry.id).then((list) => list.length).catch(() => -1);
-    const ok = await confirm({ title: text.deleteTitle(title), message: `${deleteMessage}${photos > 0 ? text.photosToo(photos) : ""}`, confirmLabel: text.delete, danger: true });
+    const ok = await confirm({ title: text.deleteTitle(title), message: `${deleteMessage}${photos > 0 ? text.photosToo(photos) : ""}${alsoPinsStay(pinCount)}`, confirmLabel: text.delete, danger: true });
     if (!ok) return;
     setBusy(true);
     try {
@@ -169,6 +176,7 @@ export function CardPanel({ entry, now, renewal, kept, access, code, helloAvaila
         <PlainRow label={text.expiry} value={formatExpiry(entry.tertiaryValue)} mono onCopy={() => void copy(formatExpiry(entry.tertiaryValue), { label: text.expiry })}
           chip={state === "expired" ? <StatusChip kind="error" label={text.chipExpired} /> : state === "month" ? <StatusChip kind="warning" label={text.chipThisMonth} /> : state === "soon" ? <StatusChip kind="warning" label={text.chipSoon} /> : null} />
         <CodeRow entry={entry} access={access} code={code} saved={saved} dots={dots} helloAvailable={helloAvailable} />
+        <PinRows entry={entry} offerAdd />
         <div className="detail-field">
           <div className="detail-field-text">
             <span className="detail-label">{text.type}</span>
@@ -179,6 +187,8 @@ export function CardPanel({ entry, now, renewal, kept, access, code, helloAvaila
 
       <NotesCard entry={entry} />
       <div className="cw-more">
+        {/* With a PIN its row is there; without one the fields offer Add PIN themselves. */}
+        {pinCount > 0 && <Button variant="ghost" size="sm" icon={KeypadIcon} onClick={() => addPin(entry.id)}>{pinsText.add}</Button>}
         <Button variant="ghost" size="sm" icon={Images} onClick={() => void router.navigate({ page: "item", id: entry.id })}>{text.photosAndMore}</Button>
         {/* The copy keys are behind (i), beside the panel's last action. */}
         <InfoButton topic={p2.cardsKeysTitle} title={p2.cardsKeysTitle}>

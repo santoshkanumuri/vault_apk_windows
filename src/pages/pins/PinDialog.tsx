@@ -249,7 +249,8 @@ export function PinDialog({ pin, linked, entries, copyFirst, onClose, onEdit, on
             <Button variant={shown ? "primary" : "secondary"} icon={Copy} aria-disabled={waiting || undefined}
               onClick={() => { if (shown) void copyShown(); else request("copy"); }}>{text.copy}</Button>
           </div>
-          {!shown && !waiting && hello && <button type="button" className="link-button pin-other-way" onClick={() => openForm(asking)}>{text.useMasterPassword}</button>}
+          {/* Its line stays while it can't be pressed, so the dialog keeps its height. */}
+          {hello && <div className="pin-foot">{!shown && !waiting && <button type="button" className="link-button" onClick={() => openForm(asking)}>{text.useMasterPassword}</button>}</div>}
         </>
       )}
     </Dialog>

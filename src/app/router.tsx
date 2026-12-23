@@ -6,6 +6,7 @@ export type Route =
   | { page: "home" }
   | { page: "list"; category: Exclude<Category, "codes">; card?: string }
   | { page: "codes" }
+  | { page: "pins" }
   | { page: "passkeys" }
   | { page: "signins" }
   | { page: "item"; id: string }

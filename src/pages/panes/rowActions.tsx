@@ -9,6 +9,8 @@ import type { MenuItem } from "../../components/Menu";
 import { api, type LocalNote, type VaultEntry } from "../../lib/api";
 import { typeLabel } from "../../lib/entries";
 import { linkedCode } from "../../lib/linkedCode";
+import { alsoPinsStay } from "../../lib/pins";
+import { usePins } from "../pins/PinsProvider";
 import { deleteMessage, restoreDeleted } from "../../lib/trash";
 import type { PaneKind } from "../../lib/twoPane";
 import { codeText, strings } from "../../strings";
@@ -125,6 +127,7 @@ function useDeleteRow(onDeleted: (id: string) => void) {
   const { removeEntry, removeNote, refresh } = useVault();
   const confirm = useConfirm();
   const toast = useToast();
+  const { linkedTo } = usePins();
   const busy = useRef(new Set<string>());
 
   const deleteEntry = useCallback(async (entry: VaultEntry) => {
@@ -132,7 +135,7 @@ function useDeleteRow(onDeleted: (id: string) => void) {
     const photoCount = await api.listEntryPhotos(entry.id).then((list) => list.length).catch(() => -1);
     const ok = await confirm({
       title: codeText.delete2(entry.title),
-      message: `${deleteMessage}${photoCount > 0 ? twoPaneText.photosDeleted(photoCount) : ""}`,
+      message: `${deleteMessage}${photoCount > 0 ? twoPaneText.photosDeleted(photoCount) : ""}${alsoPinsStay(linkedTo(entry.id).length)}`,
       confirmLabel: strings.delete, danger: true
     });
     if (!ok) return;
@@ -158,7 +161,7 @@ function useDeleteRow(onDeleted: (id: string) => void) {
     } catch (failure) {
       toast.error(failure, codeText.couldnTDeleteThisItem);
     }
-  }, [confirm, removeEntry, refresh, toast, onDeleted]);
+  }, [confirm, removeEntry, refresh, toast, onDeleted, linkedTo]);
 
   const deleteNote = useCallback(async (note: LocalNote) => {
     if (!(await confirm({ title: codeText.delete2(note.title), message: deleteMessage, confirmLabel: strings.delete, danger: true }))) return;

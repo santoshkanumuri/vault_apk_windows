@@ -15,7 +15,7 @@ export const searchText = {
   typesLabel: "Show results from",
   allChip: "All",
   recentlyOpened: "Recently opened",
-  noResults: (query: string) => `No results for "${query}". Search looks at titles, usernames, websites, folders, card last 4, passkeys, sign-ins, settings and help.`,
+  noResults: (query: string) => `No results for "${query}". Search looks at titles, usernames, websites, folders, card last 4, PIN names, passkeys, sign-ins, settings and help.`,
   noResultsIn: (query: string, page: string) => `No results for "${query}" in ${page}.`,
   searchEverythingInstead: "Search everything",
   typeToSearchIn: (page: string) => `Type to search ${page}.`,
@@ -29,6 +29,9 @@ export const searchText = {
   notes: "Notes",
   passkeys: "Passkeys",
   signIns: "Sign-ins",
+  pins: "PINs",
+  /** Under a PIN that isn't linked, or that is named like its linked item. */
+  pin: "PIN",
   settings: "Settings",
   help: "Help",
   goTo: "Go to",

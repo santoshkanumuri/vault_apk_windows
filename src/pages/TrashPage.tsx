@@ -21,10 +21,16 @@ import { pagesCleanupText as t } from "../text/pages-cleanup";
 import "./pages-cleanup.css";
 import { p2ScreensText as p2 } from "../text/p2-screens";
 import "./p2-screens.css";
+import { pinsText } from "../text/pins";
+import { NamedPinMark } from "./pins/PinParts";
+import { usePins } from "./pins/PinsProvider";
 
 function label(item: TrashedItem): string {
-  return item.itemType === "NOTE" ? "Note" : item.itemType === "PASSKEY" ? passkeyTrashText.passkey : typeLabel(item.itemType);
+  return item.itemType === "NOTE" ? "Note" : item.itemType === "PIN" ? pinsText.one : item.itemType === "PASSKEY" ? passkeyTrashText.passkey : typeLabel(item.itemType);
 }
+
+/** The kind inside a sentence. "PIN" keeps its capitals. */
+const word = (item: TrashedItem) => item.itemType === "PIN" ? pinsText.one : label(item).toLowerCase();
 
 function daysLeft(item: TrashedItem, now: number): string {
   const days = Math.max(0, Math.ceil((item.expiresAt - now) / 86_400_000));
@@ -45,6 +51,7 @@ export function TrashPage() {
   const confirm = useConfirm();
   const router = useRouter();
   const { refresh } = useVault();
+  const pins = usePins();
   const now = useNow(60000);
   const trash = usePolling<TrashedItem[]>(() => api.listTrash(), 10000);
   const items = trash.data ?? [];
@@ -55,12 +62,14 @@ export function TrashPage() {
       const restored = await api.restoreTrashed(item.id);
       await refresh();
       await trash.reload();
-      const open = restored.kind === "passkey" ? () => void router.navigate({ page: "codes" })
+      if (restored.type === "PIN") await pins.reload();
+      const open = restored.type === "PIN" ? () => pins.open(restored.id)
+        : restored.kind === "passkey" ? () => void router.navigate({ page: "codes" })
         : restored.kind === "note"
         ? () => void router.navigate({ page: "note", id: restored.id })
         : () => void router.navigate({ page: "item", id: restored.id });
-      toast.success(item.reason === "join" ? codeText.thisPcSVersionRestoredAs(label(item).toLowerCase())
-        : item.reason === "removal" ? codeText.thatVersionRestoredAsANew(label(item).toLowerCase())
+      toast.success(item.reason === "join" ? codeText.thisPcSVersionRestoredAs(word(item))
+        : item.reason === "removal" ? codeText.thatVersionRestoredAsANew(word(item))
         : codeText.restored(label(item)), { action: { label: strings.open, run: open } });
     } catch (failure) {
       toast.error(failure, codeText.couldnTRestoreThisItem);
@@ -116,7 +125,7 @@ export function TrashPage() {
           <ul className="card list trash-list">
             {items.map((item) => isKeptPasskey(item) ? <TrashPasskeyRow key={item.id} item={item} now={now} onRestore={() => void restore(item)} onForgotten={trash.reload} /> : (
               <li key={item.id} className="trash-row">
-                <Avatar title={item.title || "?"} />
+                {item.itemType === "PIN" ? <NamedPinMark title={item.title} /> : <Avatar title={item.title || "?"} />}
                 <span className="trash-text">
                   <span className="trash-title">{item.title || codeText.untitled}</span>
                   <span className="trash-meta">

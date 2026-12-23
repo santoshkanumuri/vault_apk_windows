@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { PINS_FEATURE, PIN_LIMITS, PIN_TYPE, groupPins, linkedItem, matchesPin, nameTooLong, normalizePin, pinIcon, pinIconRules, pinLabel, pinsLinkedTo, pinsStayNote, pinsWaitingLine, slotRows, spokenCharacter, startingName, typePin } from "./pins.ts";
+import { PINS_FEATURE, PIN_LIMITS, PIN_TYPE, groupPins, linkedItem, matchesPin, nameTooLong, normalizePin, pinIcon, pinIconRules, pinLabel, pinsLinkedTo, pinsStayNote, pinsWaitingLine, slotRows, alsoPinsStay, spokenCharacter, startingName, typePin } from "./pins.ts";
 
 // The same file as in the Android repository, which tests its own rules against it.
 const shared = JSON.parse(readFileSync(new URL("../../docs/pins/pins.json", import.meta.url), "utf8"));
@@ -76,6 +76,8 @@ test("names", () => {
   assert.equal(nameTooLong("\u{1F511}".repeat(120)), false, "characters, as the backend counts");
   assert.equal(nameTooLong("n".repeat(121)), true);
   assert.equal(pinsStayNote(0), "");
+  assert.equal(alsoPinsStay(0), "");
+  assert.equal(alsoPinsStay(2), " Its 2 PINs stay in PINs.");
   assert.equal(pinsStayNote(1), "Its PIN stays in PINs.");
   assert.equal(pinsStayNote(3), "Its 3 PINs stay in PINs.");
 });

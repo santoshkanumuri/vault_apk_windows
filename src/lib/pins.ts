@@ -140,6 +140,9 @@ export function pinsStayNote(count: number): string {
   return count === 1 ? "Its PIN stays in PINs." : `Its ${count} PINs stay in PINs.`;
 }
 
+/** The same after another sentence of that question. */
+export const alsoPinsStay = (count: number): string => count > 0 ? ` ${pinsStayNote(count)}` : "";
+
 /** The characters of a shown PIN, one per slot, in one row up to 8 and two even rows up to 16. */
 export function slotRows(characters: readonly string[]): string[][] {
   if (characters.length <= 8) return [[...characters]];

@@ -12,7 +12,7 @@ globalThis.localStorage = {
 beforeEach(() => store.clear());
 
 test("pages, lists, items and notes come back as they were", () => {
-  for (const route of [{ page: "codes" }, { page: "sync" }, { page: "trash" }, { page: "help" }, { page: "list", category: "logins" },
+  for (const route of [{ page: "codes" }, { page: "pins" }, { page: "sync" }, { page: "trash" }, { page: "help" }, { page: "list", category: "logins" },
     { page: "list", category: "cards", card: "c1" }, { page: "item", id: "a1b2" }, { page: "note", id: "n1" },
     { page: "settings" }, { page: "settings", section: "lock" }, { page: "settings", section: "general" }]) {
     assert.deepEqual(restorableRoute(route), route);

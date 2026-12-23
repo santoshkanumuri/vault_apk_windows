@@ -27,9 +27,13 @@ const ICONS: Record<PinIcon, LucideIcon> = {
 
 /** A PIN's own tile: its login's logo, a drawing from its name, a brand the app knows, else the keypad. */
 export function PinMark({ pin, linked, entries, size = "md" }: { pin: PinItem; linked: VaultEntry | null; entries: VaultEntry[]; size?: "sm" | "md" | "lg" }) {
-  if (linked) return <LinkedMark entry={linked} entries={entries} size={size} />;
-  const icon = pinIcon(pin.title);
-  return icon ? <Avatar title={pin.title} size={size} icon={ICONS[icon]} /> : <Avatar title={pin.title} size={size} brand={pin.title} icon={KeypadIcon} />;
+  return linked ? <LinkedMark entry={linked} entries={entries} size={size} /> : <NamedPinMark title={pin.title} size={size} />;
+}
+
+/** The same by its name alone: a PIN that isn't linked, or one in Recently deleted. */
+export function NamedPinMark({ title, size = "md" }: { title: string; size?: "sm" | "md" | "lg" }) {
+  const icon = pinIcon(title);
+  return icon ? <Avatar title={title} size={size} icon={ICONS[icon]} /> : <Avatar title={title} size={size} brand={title} icon={KeypadIcon} />;
 }
 
 /** The mark of a card or a login: a small face in the card's color, or the login's logo. */
