@@ -36,7 +36,7 @@ import { paletteWindowText } from "../text/palette-window";
 import { linkedItem } from "../lib/pins";
 import { pinPlaces } from "../lib/searchEverything";
 import { pinsText } from "../text/pins";
-import { KeypadIcon } from "./pins/PinParts";
+import { KeypadIcon, PinMark } from "./pins/PinParts";
 import { usePins } from "./pins/PinsProvider";
 import "./SearchPalette.css";
 import "./p2-screens.css";
@@ -339,12 +339,15 @@ export function SearchPalette({ open, onClose, hideAfterCopy = false, fromWindow
                   const selected = current === active;
                   const rowProps = { id: `palette-${current}`, "data-index": current, role: "option", "aria-selected": selected, className: cx("palette-item", selected && "is-active"), onMouseMove: () => setActive(current), onClick: () => choose(result) };
                   if (result.kind === "command" || result.kind === "place") {
+                    const pinId = result.kind === "place" && result.place.target.kind === "pin" ? result.place.target.id : "";
+                    const pin = pinId ? pins.find((item) => item.id === pinId) : undefined;
                     const Icon = result.kind === "command" ? result.command.icon : placeIcon(result.place);
                     const title = result.kind === "command" ? result.command.title : result.place.title;
                     const hint = result.kind === "command" ? result.command.hint : result.place.subtitle;
                     return (
                       <div key={result.key} {...rowProps}>
-                        <span className="palette-icon"><Icon aria-hidden="true" /></span>
+                        {pin ? <span className="palette-pin"><PinMark pin={pin} linked={linkedItem(pin, entries)} entries={entries} size="sm" /></span>
+                          : <span className="palette-icon"><Icon aria-hidden="true" /></span>}
                         <span className="palette-text"><span className="palette-title"><Highlighted segments={highlight(title, tokens)} /></span><span className="palette-subtitle">{result.kind === "place" ? <Highlighted segments={highlight(hint, tokens)} /> : hint}</span></span>
                         {selected && <CornerDownLeft className="palette-enter" aria-hidden="true" />}
                       </div>

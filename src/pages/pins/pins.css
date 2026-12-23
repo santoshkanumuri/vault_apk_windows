@@ -26,7 +26,7 @@
 .pin-slots.is-on-card.is-shown .pin-slot { animation-delay: calc(var(--i) * 60ms + 240ms); }
 .pin-slots.is-on-card .pin-slot:focus-visible { outline-color: #151815; outline-offset: -4px; }
 /* A value longer than any PIN saved here, whole. */
-.pin-long { max-width: 100%; font-size: 18px; font-weight: 600; line-height: 1.4; text-align: center; overflow-wrap: anywhere; }
+.pin-long { max-width: 100%; user-select: none; font-size: 18px; font-weight: 600; line-height: 1.4; text-align: center; overflow-wrap: anywhere; }
 .pin-long.is-on-card { max-height: 100%; padding: 6px 10px; border-radius: 6px; overflow-y: auto; background: #ffffff; color: #151815; font-size: 15px; }
 
 /* ---------- A PIN's dialog ---------- */
@@ -50,14 +50,15 @@
 .pin-mark .avatar.avatar-lg { width: 56px; height: 56px; border-radius: 14px; }
 .pin-mark .avatar.avatar-lg svg { width: 27px; height: 27px; }
 .pin-note { min-height: 30px; display: flex; align-items: center; justify-content: center; gap: 8px; color: var(--muted); font-size: 13px; text-align: center; font-variant-numeric: tabular-nums; }
+.pin-note.is-other { min-height: 0; margin-top: calc(var(--s2) * -1); }
 .pin-note.is-error { color: var(--error); font-weight: 500; }
 .pin-note svg.pin-waiting { width: 18px; height: 18px; color: var(--primary); animation: pin-wait 1.8s ease-in-out infinite; }
 @keyframes pin-wait { 0%, 100% { opacity: .45; } 50% { opacity: 1; } }
 .pin-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.pin-actions.is-one { grid-template-columns: minmax(0, 1fr); }
 .pin-actions .btn { min-width: 0; padding: 0 10px; }
 .pin-actions .btn[aria-disabled="true"] { opacity: .55; cursor: default; }
 .pin-password { display: grid; gap: var(--s4); }
-.pin-foot { min-height: 24px; display: flex; justify-content: center; margin-bottom: -6px; }
 
 /* ---------- Tiles ---------- */
 .pins-page { gap: var(--s5); }
@@ -98,7 +99,7 @@
 .pins-empty .pin-slots { margin-bottom: var(--s3); }
 .pins-empty .pin-slot { border-style: dashed; border-color: var(--outline); background: transparent; box-shadow: none; color: var(--muted); }
 .pins-empty strong { font-size: 17px; font-weight: 600; }
-.pins-empty p { max-width: 36ch; color: var(--muted); }
+.pins-empty p { max-width: 36ch; color: var(--muted); text-wrap: balance; }
 .pins-empty .btn { margin-top: var(--s2); }
 
 /* ---------- Editor ---------- */
@@ -132,8 +133,11 @@
 .pin-link-icon svg { width: 17px; height: 17px; }
 .pin-mini-card { flex: none; width: 36px; height: 23px; border-radius: 4px; background: var(--card); box-shadow: inset 0 0 0 1px rgb(0 0 0 / .14); }
 .pin-mini-card.is-outlined { box-shadow: inset 0 0 0 1px var(--outline); }
+/* In search, as wide as the other results' marks. */
+.palette-pin { flex: none; width: 30px; display: grid; justify-items: center; }
+.palette-pin .pin-mini-card { width: 30px; height: 19px; }
 .pin-picker-body { min-width: 0; display: grid; gap: var(--s3); }
-.pin-picker-list { max-height: min(430px, 52vh); display: grid; align-content: start; gap: var(--s2); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.pin-picker-list { max-height: min(430px, 52vh); display: grid; grid-auto-rows: max-content; align-content: start; gap: var(--s2); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 .pin-picker-list > .card { overflow: hidden; }
 .pin-picker-list > .group-caption { margin-top: var(--s2); }
 .pin-pick + .pin-pick { border-top: 1px solid var(--hairline); }

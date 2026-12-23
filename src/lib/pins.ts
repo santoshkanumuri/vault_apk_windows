@@ -155,6 +155,20 @@ export function pinsStayNote(count: number): string {
 /** The same after another sentence of that question. */
 export const alsoPinsStay = (count: number): string => count > 0 ? ` ${pinsStayNote(count)}` : "";
 
+/** A point in time on both clocks, in milliseconds: the wall clock and one that only goes forward. */
+export type Moment = { wall: number; steady: number };
+export const momentNow = (): Moment => ({ wall: Date.now(), steady: performance.now() });
+
+/**
+ * How many seconds a PIN shown at `from` stays on screen, 0 when it must go. Time passes by the larger of the two
+ * clocks, as in the backend (`pin_grant.rs`): a wall clock set back can't keep it there longer, and neither can
+ * one that stops while the PC sleeps.
+ */
+export function shownSecondsLeft(from: Moment, now: Moment): number {
+  const passed = Math.max(0, now.wall - from.wall, now.steady - from.steady);
+  return Math.max(0, Math.ceil(PIN_LIMITS.shownSeconds - passed / 1000));
+}
+
 /** The characters of a shown PIN, one per slot, in one row up to 8 and two even rows up to 16. */
 export function slotRows(characters: readonly string[]): string[][] {
   if (characters.length <= 8) return [[...characters]];

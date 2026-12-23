@@ -1,6 +1,7 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { Plus, Search } from "lucide-react";
 import { Button } from "../../components/Button";
+import type { MenuClose } from "../../components/Menu";
 import { InfoButton } from "../../components/InfoButton";
 import { Spinner } from "../../components/Spinner";
 import { StatusBanner } from "../../components/Status";
@@ -8,18 +9,23 @@ import { TopbarTools } from "../../app/topbar";
 import { useVault } from "../../app/vault";
 import type { VaultEntry } from "../../lib/api";
 import { groupPins, matchesPin, type PinWithLink } from "../../lib/pins";
+import { isMenuKey } from "../../lib/twoPane";
 import { strings } from "../../strings";
 import { pinsText as text } from "../../text/pins";
 import { AddButton } from "../items/Toolbar";
+import { RowMenu, type MenuPoint } from "../panes/RowMenu";
 import { HiddenSlots } from "./PinSlots";
-import { PinPlate } from "./PinParts";
+import { PinPlate, pinMenuItems } from "./PinParts";
 import { usePins } from "./PinsProvider";
 import "./pins.css";
 
 /** With no more than this many, a search field is only in the way. */
 const SEARCH_ABOVE = 8;
 
-/** Every PIN as a tile: a card's in the card's color, the others in their item's tint. None shows here. */
+/**
+ * Every PIN as a tile: a card's in the card's color, the others in their item's tint. None shows here; a right click
+ * or Shift+F10 edits or deletes one without asking who it is, as neither shows it.
+ */
 export function PinsPage() {
   const { entries } = useVault();
   const { pins, loaded, loadError, waiting, reload, add } = usePins();
@@ -66,7 +72,32 @@ export function PinsPage() {
 }
 
 function Tiles({ title, items, entries }: { title: string | null; items: PinWithLink<VaultEntry>[]; entries: VaultEntry[] }) {
-  const { open } = usePins();
+  const { open, edit, remove, openLinked } = usePins();
+  const [menu, setMenu] = useState<{ id: string; tile: HTMLButtonElement; point: MenuPoint } | null>(null);
+  /** When the Menu key or Shift+F10 opened the menu: the browser's own event for that key follows. */
+  const keyMenuAt = useRef(-Infinity);
+
+  const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>, id: string) => {
+    if (!isMenuKey(event)) return;
+    event.preventDefault();
+    keyMenuAt.current = performance.now();
+    const tile = event.currentTarget;
+    const box = tile.getBoundingClientRect();
+    setMenu({ id, tile, point: { x: box.left + 24, y: box.bottom - 6, flipY: box.top + 6 } });
+  };
+  const onContextMenu = (event: MouseEvent<HTMLButtonElement>, id: string) => {
+    event.preventDefault();
+    if (performance.now() - keyMenuAt.current < 1000) return;
+    event.currentTarget.focus({ preventScroll: true });
+    setMenu({ id, tile: event.currentTarget, point: { x: event.clientX, y: event.clientY } });
+  };
+  const closeMenu = (how: MenuClose | "away") => {
+    // Back on the tile, before a chosen action runs: its dialog then returns the focus there too.
+    if (how !== "away") menu?.tile.focus({ preventScroll: true });
+    setMenu(null);
+  };
+  const chosen = menu ? items.find(({ pin }) => pin.id === menu.id) : undefined;
+
   return (
     <section className="pins-section" aria-label={title ?? text.title}>
       {title && <h2 className="group-caption">{title}</h2>}
@@ -76,9 +107,10 @@ function Tiles({ title, items, entries }: { title: string | null; items: PinWith
           const under = linked?.title.trim() ?? "";
           return (
             <li key={pin.id}>
-              <button type="button" className="pin-tile" aria-label={text.tileLabel(name)} onClick={() => open(pin.id)}>
+              <button type="button" className="pin-tile" aria-label={text.tileLabel(name)} onClick={() => open(pin.id)}
+                onKeyDown={(event) => onKeyDown(event, pin.id)} onContextMenu={(event) => onContextMenu(event, pin.id)}>
                 <PinPlate pin={pin} linked={linked} entries={entries} />
-                <span className="pin-tile-name truncate">{name}</span>
+                <span className="pin-tile-name truncate" title={name}>{name}</span>
                 {/* An empty line keeps the tiles of a row level. */}
                 <span className="pin-tile-under truncate">{under && under !== name ? under : "\u00a0"}</span>
               </button>
@@ -86,6 +118,10 @@ function Tiles({ title, items, entries }: { title: string | null; items: PinWith
           );
         })}
       </ul>
+      {menu && chosen && (
+        <RowMenu label={text.tileMenu(chosen.pin.title.trim() || text.untitled)} point={menu.point} onClose={closeMenu}
+          items={pinMenuItems(chosen.linked, { edit: () => edit(chosen.pin), openLinked: () => { if (chosen.linked) openLinked(chosen.linked); }, remove: () => void remove(chosen.pin) })} />
+      )}
     </section>
   );
 }

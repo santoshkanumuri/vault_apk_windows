@@ -1,8 +1,14 @@
-import { useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
+import { useRef, useState, type CSSProperties, type KeyboardEvent, type SyntheticEvent } from "react";
 import { cx } from "../../lib/format";
 import { PIN_LIMITS, slotRows, spokenCharacter } from "../../lib/pins";
 import { pinsText as text } from "../../text/pins";
 import "./pins.css";
+
+/**
+ * For `onCopy` and `onCut` around a PIN's characters. Ctrl+C would put them on the ordinary clipboard, with its
+ * history and cloud sync, and nothing would clear them; Copy PIN asks and clears (src-tauri/src/pins.rs).
+ */
+export const keepOffClipboard = (event: SyntheticEvent) => event.preventDefault();
 
 const perRow = (count: number) => ({ "--n": count }) as CSSProperties;
 
@@ -63,7 +69,7 @@ export function ShownSlots({ characters, onCard }: { characters: readonly string
 export function TypedSlots({ value, shown, peek, saved, selected }: { value: string; shown: boolean; peek: number | null; saved: boolean; selected: boolean }) {
   const characters = [...value];
   const least = PIN_LIMITS.maskedSlots;
-  const count = Math.max(least, Math.min(PIN_LIMITS.pinMax, characters.length + 1));
+  const count = Math.max(least, Math.min(PIN_LIMITS.pinMax, characters.length));
   const rows = count <= 8 ? [count] : [8, count - 8];
   let index = -1;
   return (

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { PINS_FEATURE, PIN_LIMITS, PIN_TYPE, groupPins, linkedItem, matchesPin, nameTooLong, normalizePin, pinIcon, pinIconRules, pinLabel, pinsLinkedTo, pinsStayNote, pinsWaitingLine, slotRows, alsoPinsStay, spokenCharacter, startingName, typePin } from "./pins.ts";
+import { PINS_FEATURE, PIN_LIMITS, PIN_TYPE, groupPins, linkedItem, matchesPin, nameTooLong, normalizePin, pinIcon, pinIconRules, pinLabel, pinsLinkedTo, pinsStayNote, pinsWaitingLine, shownSecondsLeft, slotRows, alsoPinsStay, spokenCharacter, startingName, typePin } from "./pins.ts";
 
 // The same file as in the Android repository, which tests its own rules against it.
 const shared = JSON.parse(readFileSync(new URL("../../docs/pins/pins.json", import.meta.url), "utf8"));
@@ -81,6 +81,19 @@ test("names", () => {
   assert.equal(alsoPinsStay(2), " Its 2 PINs stay in PINs.");
   assert.equal(pinsStayNote(1), "Its PIN stays in PINs.");
   assert.equal(pinsStayNote(3), "Its 3 PINs stay in PINs.");
+});
+
+test("a shown PIN goes after 15 seconds on either clock", () => {
+  const from = { wall: 1_000_000, steady: 500 };
+  const left = (wall, steady) => shownSecondsLeft(from, { wall: from.wall + wall, steady: from.steady + steady });
+  assert.equal(left(0, 0), 15);
+  assert.equal(left(250, 250), 15);
+  assert.equal(left(1000, 1000), 14);
+  assert.equal(left(14_999, 14_999), 1);
+  assert.equal(left(15_000, 15_000), 0);
+  assert.equal(left(-3_600_000, 15_000), 0, "the clock was set back an hour");
+  assert.equal(left(-3_600_000, 2_000), 13);
+  assert.equal(left(60_000, 100), 0, "the PC slept");
 });
 
 test("slots: one row up to 8, two even rows up to 16", () => {

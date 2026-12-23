@@ -1,27 +1,27 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { Copy, CreditCard, Ellipsis, Eye, EyeOff, Fingerprint, KeyRound, Pencil, Trash2 } from "lucide-react";
+import { Copy, Ellipsis, Eye, EyeOff, Fingerprint, Pencil } from "lucide-react";
 import { Button, IconButton } from "../../components/Button";
 import { CountdownRing } from "../../components/Display";
 import { Dialog } from "../../components/Dialog";
 import { PasswordField } from "../../components/Field";
-import { Menu, type MenuItem } from "../../components/Menu";
+import { Menu } from "../../components/Menu";
 import { useHelloAvailable } from "../../app/hooks";
 import { usePreferences } from "../../app/settings";
 import { useToast } from "../../app/toast";
 import type { VaultEntry } from "../../lib/api";
 import { humanError } from "../../lib/errors";
 import { cx } from "../../lib/format";
-import { PIN_LIMITS, pinLabel, type PinItem } from "../../lib/pins";
+import { PIN_LIMITS, momentNow, pinLabel, shownSecondsLeft, type Moment, type PinItem } from "../../lib/pins";
 import { onPinsHidden, pinsApi, type PinAccess } from "../../lib/pinsApi";
 import { pinsText as text } from "../../text/pins";
 import { WalletFace } from "../cards/WalletFace";
-import { HiddenSlots, ShownSlots } from "./PinSlots";
-import { PinCardBack, PinMark } from "./PinParts";
+import { HiddenSlots, ShownSlots, keepOffClipboard } from "./PinSlots";
+import { PinCardBack, PinMark, pinMenuItems } from "./PinParts";
 import { usePinScreen } from "./usePinScreen";
 import "./pins.css";
 
 type Purpose = "show" | "copy";
-type Shown = { characters: string[]; until: number };
+type Shown = { characters: string[]; at: Moment };
 type Note = { text: string; tone?: "error" };
 
 type Props = {
@@ -56,6 +56,8 @@ export function PinDialog({ pin, linked, entries, copyFirst, onClose, onEdit, on
   const [password, setPassword] = useState("");
   const [passwordError, setPasswordError] = useState("");
   const [note, setNote] = useState<Note | null>(null);
+  /** The check passed and there was nothing to show or copy. */
+  const [empty, setEmpty] = useState(false);
   const [said, setSaid] = useState("");
   const [, setTick] = useState(0);
   // Every hide and every new check makes an answer still on its way stale.
@@ -93,7 +95,7 @@ export function PinDialog({ pin, linked, entries, copyFirst, onClose, onEdit, on
       case "shown":
         setForm(false);
         setNote(null);
-        setShown({ characters: [...answer.pin], until: Date.now() + PIN_LIMITS.shownSeconds * 1000 });
+        setShown({ characters: [...answer.pin], at: momentNow() });
         setSaid(text.announceShown(PIN_LIMITS.shownSeconds));
         window.setTimeout(() => mainButton.current?.focus(), 0);
         break;
@@ -104,8 +106,10 @@ export function PinDialog({ pin, linked, entries, copyFirst, onClose, onEdit, on
         break;
       case "empty":
         setForm(false);
+        setEmpty(true);
         setNote({ text: text.emptyPin });
         setSaid(text.emptyPin);
+        window.setTimeout(() => mainButton.current?.focus(), 0);
         break;
       case "wrongPassword": wrong(text.wrongPassword(answer.left)); break;
       case "locked": onLocked(); break;
@@ -168,12 +172,14 @@ export function PinDialog({ pin, linked, entries, copyFirst, onClose, onEdit, on
     return () => { document.removeEventListener("visibilitychange", onVisibility); off(); };
   }, [conceal]);
 
-  const until = shown?.until ?? null;
+  const shownAt = shown?.at ?? null;
   useEffect(() => {
-    if (until === null) return;
-    const timer = window.setInterval(() => { if (Date.now() >= until) conceal(); else setTick((value) => value + 1); }, 250);
-    return () => window.clearInterval(timer);
-  }, [until, conceal]);
+    if (shownAt === null) return;
+    const timer = window.setInterval(() => { if (shownSecondsLeft(shownAt, momentNow()) === 0) conceal(); else setTick((value) => value + 1); }, 250);
+    // No clock at all, should a tick go missing.
+    const end = window.setTimeout(conceal, PIN_LIMITS.shownSeconds * 1000);
+    return () => { window.clearInterval(timer); window.clearTimeout(end); };
+  }, [shownAt, conceal]);
 
   /** The PIN on screen: no new check, and it stays as it is. */
   const copyShown = async () => {
@@ -189,24 +195,33 @@ export function PinDialog({ pin, linked, entries, copyFirst, onClose, onEdit, on
   const request = (purpose: Purpose) => { if (busy) return; setAsking(purpose); if (hello) void ask(purpose); else openForm(purpose); };
   const submitFor = (purpose: Purpose) => {
     if (busy) return;
+    setAsking(purpose);
     if (!password) { setPasswordError(text.enterPassword); passwordInput.current?.focus(); return; }
     void ask(purpose, password);
   };
   const submit = (event: FormEvent) => { event.preventDefault(); submitFor(asking); };
-  const label = (purpose: Purpose) => purpose === "copy" ? text.copy : text.show;
+  /** Show stays left and Copy right; the green, and Enter, are the one that was asked for. */
+  const formButton = (purpose: Purpose) => {
+    const wanted = asking === purpose;
+    return (
+      <Button type={wanted ? "submit" : "button"} variant={wanted ? "primary" : "secondary"} icon={purpose === "copy" ? Copy : Eye} busy={wanted && busy === "password"} disabled={!wanted && busy !== ""}
+        // It becomes the submit button as it is pressed: only this press counts, not the form's own too.
+        onClick={wanted ? undefined : (event) => { event.preventDefault(); submitFor(purpose); }}>{purpose === "copy" ? text.copy : text.show}</Button>
+    );
+  };
 
   const card = linked?.type === "CARD" ? linked : null;
-  const secondsLeft = shown ? Math.max(0, Math.min(PIN_LIMITS.shownSeconds, Math.ceil((shown.until - Date.now()) / 1000))) : 0;
+  const secondsLeft = shown ? shownSecondsLeft(shown.at, momentNow()) : 0;
   const name = pin.title.trim() || text.untitled;
   const waiting = busy === "hello";
+  /** The other way to confirm. The four dots already say that the PIN is hidden, so it takes that line. */
+  const other = !hello ? null
+    : form ? <button type="button" className="link-button" disabled={busy !== ""} onClick={() => { setPassword(""); void ask(asking); }}>{text.useHello}</button>
+    : <button type="button" className="link-button" onClick={() => openForm(asking)}>{text.useMasterPassword}</button>;
   // The dialog's name already says it when the PIN is named after its item.
   const under = linked && linked.title.trim() && pinLabel(pin.title, linked.title) === name && name !== linked.title.trim() ? linked.title.trim() : undefined;
 
-  const items: MenuItem[] = [
-    { key: "edit", label: text.edit, icon: Pencil, onSelect: onEdit },
-    ...(linked ? [{ key: "open", label: card ? text.openCard : text.openLogin, icon: card ? CreditCard : KeyRound, onSelect: onOpenLinked }] : []),
-    { key: "delete", label: text.delete, icon: Trash2, danger: true, onSelect: () => { moreButton.current?.focus(); conceal(); onDelete(); } },
-  ];
+  const items = pinMenuItems(linked, { edit: onEdit, openLinked: onOpenLinked, remove: () => { moreButton.current?.focus(); conceal(); onDelete(); } });
 
   return (
     <Dialog open title={name} description={under} className="pin-dialog" onClose={onClose} initialFocus="[data-pin-stage]">
@@ -215,7 +230,7 @@ export function PinDialog({ pin, linked, entries, copyFirst, onClose, onEdit, on
         <Menu label={text.more} items={items}
           trigger={(props) => <IconButton {...props} ref={(element) => { props.ref(element); moreButton.current = element; }} label={text.more} icon={Ellipsis} size="sm" />} />
       </div>
-      <div className="pin-stage" data-pin-stage tabIndex={-1}>
+      <div className="pin-stage" data-pin-stage tabIndex={-1} onCopy={keepOffClipboard} onCut={keepOffClipboard}>
         {card ? (
           <div className="pin-card">
             <div className={cx("wf-flip", shown && "is-back")}>
@@ -229,32 +244,27 @@ export function PinDialog({ pin, linked, entries, copyFirst, onClose, onEdit, on
       <p className={cx("pin-note", note?.tone === "error" && !shown && "is-error")}>
         {shown ? <><CountdownRing seconds={secondsLeft} period={PIN_LIMITS.shownSeconds} /><span>{text.hidesIn(secondsLeft)}</span></>
           : waiting ? <><Fingerprint aria-hidden="true" className="pin-waiting" /><span>{text.waitingHello}</span></>
-          : <span>{note?.text ?? (form ? (asking === "copy" ? text.confirmCopy : text.confirmFirst) : text.hiddenLine)}</span>}
+          : note ? <span>{note.text}</span>
+          : other ?? <span>{form ? (asking === "copy" ? text.confirmCopy : text.confirmFirst) : text.hiddenLine}</span>}
       </p>
+      {/* A line of its own only when there is something to say above it, so the dialog keeps its height. */}
+      {note && !shown && !waiting && !empty && other && <p className="pin-note is-other">{other}</p>}
       <p className="sr-only" role="status" aria-live="polite">{said}</p>
       {form ? (
         <form className="pin-password" onSubmit={submit} noValidate>
           <PasswordField ref={passwordInput} label={text.masterPassword} name="masterPassword" value={password} autoComplete="current-password" error={passwordError || undefined}
             onValue={(value) => { setPassword(value); if (passwordError) setPasswordError(""); }} disabled={busy !== ""} capsLockWarning />
-          <div className="pin-actions">
-            {hello
-              ? <Button icon={Fingerprint} disabled={busy !== ""} onClick={() => { setPassword(""); void ask(asking); }}>{text.useHello}</Button>
-              : <Button icon={asking === "copy" ? Eye : Copy} disabled={busy !== ""} onClick={() => submitFor(asking === "copy" ? "show" : "copy")}>{label(asking === "copy" ? "show" : "copy")}</Button>}
-            <Button type="submit" variant="primary" icon={asking === "copy" ? Copy : Eye} busy={busy === "password"}>{label(asking)}</Button>
-          </div>
+          <div className="pin-actions">{formButton("show")}{formButton("copy")}</div>
         </form>
       ) : (
-        <>
-          <div className="pin-actions">
-            {/* One button that stays in place, so the keyboard keeps its focus through a check. */}
-            <Button ref={mainButton} variant={shown ? "secondary" : "primary"} icon={shown ? EyeOff : Eye} aria-disabled={waiting || undefined}
-              onClick={() => { if (shown) conceal(); else request("show"); }}>{shown ? text.hide : text.show}</Button>
-            <Button variant={shown ? "primary" : "secondary"} icon={Copy} aria-disabled={waiting || undefined}
-              onClick={() => { if (shown) void copyShown(); else request("copy"); }}>{text.copy}</Button>
-          </div>
-          {/* Its line stays while it can't be pressed, so the dialog keeps its height. */}
-          {hello && <div className="pin-foot">{!shown && !waiting && <button type="button" className="link-button" onClick={() => openForm(asking)}>{text.useMasterPassword}</button>}</div>}
-        </>
+        <div className={cx("pin-actions", empty && "is-one")}>
+          {/* One button that stays in place, so the keyboard keeps its focus through a check. */}
+          {empty ? <Button ref={mainButton} variant="primary" icon={Pencil} onClick={onEdit}>{text.edit}</Button>
+            : <Button ref={mainButton} variant={shown ? "secondary" : "primary"} icon={shown ? EyeOff : Eye} aria-disabled={waiting || undefined}
+              onClick={() => { if (shown) conceal(); else request("show"); }}>{shown ? text.hide : text.show}</Button>}
+          {!empty && <Button variant={shown ? "primary" : "secondary"} icon={Copy} aria-disabled={waiting || undefined}
+            onClick={() => { if (shown) void copyShown(); else request("copy"); }}>{text.copy}</Button>}
+        </div>
       )}
     </Dialog>
   );

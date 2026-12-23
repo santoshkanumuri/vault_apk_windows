@@ -4792,10 +4792,12 @@ pub fn run() {
         // Minimized (a size of nothing) or closed: a PIN on screen goes with it (pins.rs).
         if let tauri::RunEvent::WindowEvent { label, event: window, .. } = &event
             && label == desktop::MAIN_WINDOW
-            && (matches!(window, tauri::WindowEvent::Destroyed)
-                || matches!(window, tauri::WindowEvent::Resized(size) if size.width == 0 && size.height == 0))
         {
-            pins::window_hidden(app);
+            match window {
+                tauri::WindowEvent::Destroyed => pins::window_closed(app),
+                tauri::WindowEvent::Resized(size) if size.width == 0 && size.height == 0 => pins::window_hidden(app),
+                _ => {}
+            }
         }
         // Closing the last window keeps Nuvori in the tray, so browser filling keeps working.
         // "Quit Nuvori" in the tray exits with a code and is not stopped here.

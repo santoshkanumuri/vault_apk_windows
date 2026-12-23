@@ -9,10 +9,10 @@ import type { VaultEntry } from "../../lib/api";
 import { cardLast4, cx } from "../../lib/format";
 import { fold, tokenize } from "../../lib/text";
 import { PIN_LIMITS, linkedItem, nameTooLong, normalizePin, startingName, typePin, type PinItem } from "../../lib/pins";
-import { pinsApi } from "../../lib/pinsApi";
+import { onPinsHidden, pinsApi } from "../../lib/pinsApi";
 import { pinsText as text } from "../../text/pins";
 import { LinkedMark } from "./PinParts";
-import { TypedSlots } from "./PinSlots";
+import { TypedSlots, keepOffClipboard } from "./PinSlots";
 import { usePinScreen } from "./usePinScreen";
 import "./pins.css";
 
@@ -60,6 +60,15 @@ export function PinEditor({ pin, linkedId, entries, onClose, onSaved }: Props) {
     const timer = window.setTimeout(() => setPeek(null), PEEK_MS);
     return () => window.clearTimeout(timer);
   }, [peek, typed]);
+
+  // Out of sight, or a lock: what was typed is dots again when the window comes back.
+  useEffect(() => {
+    const cover = () => { setShown(false); setPeek(null); };
+    const onVisibility = () => { if (document.visibilityState === "hidden") cover(); };
+    document.addEventListener("visibilitychange", onVisibility);
+    const off = onPinsHidden(cover);
+    return () => { document.removeEventListener("visibilitychange", onVisibility); off(); };
+  }, []);
 
   const type = (next: string) => {
     const { value, problem } = typePin(typed, next);
@@ -142,6 +151,7 @@ export function PinEditor({ pin, linkedId, entries, onClose, onSaved }: Props) {
             <div className={cx("pin-entry-slots", pinError && "has-error")}>
               <input ref={pinInput} id="pin-value" data-pin-input className="pin-input" type={shown ? "text" : "password"} value={typed} autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false} disabled={busy}
                 aria-invalid={pinError ? true : undefined} aria-describedby="pin-value-note"
+                onCopy={keepOffClipboard} onCut={keepOffClipboard} onDragStart={keepOffClipboard}
                 onChange={(event) => type(event.target.value)} onSelect={keepCaretAtEnd} onBlur={() => { setAllSelected(false); setPeek(null); }} />
               <TypedSlots value={typed} shown={shown} peek={peek} saved={keepsSaved} selected={allSelected} />
             </div>

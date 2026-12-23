@@ -11,7 +11,10 @@
 //! Only [`save`] and [`move_links`] write a PIN; the generic item commands refuse one. Nothing here logs
 //! or reports a PIN, its name or how long it is.
 
-use std::{collections::HashMap, sync::Arc};
+use std::{
+    collections::HashMap,
+    sync::{Arc, atomic::{AtomicBool, Ordering}},
+};
 
 use rusqlite::{Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
@@ -36,7 +39,10 @@ use pin_grant::{PinGate, Ticket, Wrong};
 /// Only the backend knows who was checked, for which PIN and when.
 static GATE: PinGate = PinGate::new();
 
-/// Tells the main window that it was hidden: a PIN on screen goes at once.
+/// A PIN's dialog or its editor is open in the main window, as it says itself.
+static DIALOG_OPEN: AtomicBool = AtomicBool::new(false);
+
+/// Tells the main window to hide a PIN on screen at once: it was hidden, or the vault locked.
 const HIDDEN_EVENT: &str = "pins-hidden";
 
 const UNLOCK_FIRST: &str = "Unlock the vault first";
@@ -189,17 +195,26 @@ pub enum PinAccess {
     Locked,
 }
 
-/// The vault opened or closed: every grant, count and check still open is void.
+/// The vault opened or closed: every grant, count and check still open is void, and a PIN on screen goes at once,
+/// without waiting for the window to ask what changed. The windows stay out of screen captures until its dialog
+/// is gone ([`protect_pin_screen`]): until then the PIN may still be drawn.
 pub(crate) fn vault_changed(app: &AppHandle) {
     GATE.vault_changed();
-    screen_capture::force_for_pin(app, false);
+    let _ = app.emit_to(desktop::MAIN_WINDOW, HIDDEN_EVENT, ());
 }
 
-/// The main window was minimized, hidden to the tray or closed: the PIN on screen goes with it.
+/// The main window was minimized or hidden to the tray: the PIN on screen goes with it. The protection stays
+/// here too: Windows keeps a hidden window's last picture for its previews.
 pub(crate) fn window_hidden(app: &AppHandle) {
     GATE.hide();
-    screen_capture::force_for_pin(app, false);
     let _ = app.emit_to(desktop::MAIN_WINDOW, HIDDEN_EVENT, ());
+}
+
+/// The main window is gone, and with it any dialog that would end the protection.
+pub(crate) fn window_closed(app: &AppHandle) {
+    GATE.hide();
+    DIALOG_OPEN.store(false, Ordering::SeqCst);
+    screen_capture::force_for_pin(app, false);
 }
 
 /// Five wrong passwords: locks as Ctrl+L does. The lock screen's own waiting applies from there.
@@ -330,11 +345,11 @@ pub async fn reveal_pin(
             Err(answer) => return Ok(answer),
         };
         let pin = read(&state, &id)?;
-        // Out of screenshots and screen sharing before it can be drawn. A lock or a close in between releases
-        // it again and voids the ticket, so then nothing is shown.
+        // Out of screenshots and screen sharing before it can be drawn, whatever its dialog asked. A lock or a
+        // close in between voids the ticket: nothing is shown, and an open dialog alone keeps the protection.
         screen_capture::force_for_pin(&app, true);
         if !GATE.show(ticket, &id, pin_grant::now()) {
-            screen_capture::force_for_pin(&app, false);
+            screen_capture::force_for_pin(&app, DIALOG_OPEN.load(Ordering::SeqCst));
             return Ok(PinAccess::NotConfirmed { canceled: true });
         }
         if pin.is_empty() {
@@ -387,9 +402,11 @@ pub fn hide_pin() {
 }
 
 /// While a PIN's dialog or its editor is open, every window stays out of screenshots, recordings and screen
-/// sharing, even with "Allow screenshots of Nuvori" on.
+/// sharing, even with "Allow screenshots of Nuvori" on. Only the dialog ends it, once it is off the screen, or
+/// [`window_closed`].
 #[tauri::command]
 pub fn protect_pin_screen(on: bool, app: AppHandle) {
+    DIALOG_OPEN.store(on, Ordering::SeqCst);
     screen_capture::force_for_pin(&app, on);
 }
 

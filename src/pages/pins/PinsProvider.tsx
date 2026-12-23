@@ -5,7 +5,7 @@ import { useConfirm } from "../../app/confirm";
 import { useRouter } from "../../app/router";
 import { useToast } from "../../app/toast";
 import { useVault } from "../../app/vault";
-import { api } from "../../lib/api";
+import { api, type VaultEntry } from "../../lib/api";
 import { PIN_TYPE, linkedItem, pinsLinkedTo, pinsWaitingLine, type PinItem } from "../../lib/pins";
 import { pinsApi } from "../../lib/pinsApi";
 import { restoreDeleted } from "../../lib/trash";
@@ -25,6 +25,11 @@ type PinsValue = {
   open: (id: string) => void;
   /** The same, to copy it without showing it. */
   copy: (id: string) => void;
+  /** Its editor and its delete question. Neither shows the PIN, so neither asks who it is. */
+  edit: (pin: PinItem) => void;
+  remove: (pin: PinItem) => Promise<void>;
+  /** The page of its card or login. */
+  openLinked: (item: VaultEntry) => void;
   /** Adds a PIN, linked to `linkedId` when given; explains it instead while adding waits. */
   add: (linkedId?: string) => void;
   /** An item's PINs, in the order its page lists them. */
@@ -88,6 +93,11 @@ export function PinsProvider({ children }: { children: ReactNode }) {
 
   const open = useCallback((id: string) => show({ kind: "pin", id, copyFirst: false }), [show]);
   const copy = useCallback((id: string) => show({ kind: "pin", id, copyFirst: true }), [show]);
+  const edit = useCallback((pin: PinItem) => show({ kind: "edit", id: pin.id, linkedId: pin.linkedId }), [show]);
+  const openLinked = useCallback((item: VaultEntry) => {
+    close();
+    void router.navigate(item.type === "CARD" ? { page: "list", category: "cards", card: item.id } : { page: "item", id: item.id });
+  }, [close, router]);
   const add = useCallback((linkedId = "") => {
     // Asked again when it isn't known or adding waits. The save checks once more, whatever this says.
     const known = waiting === "" ? Promise.resolve("") : askWaiting();
@@ -121,7 +131,7 @@ export function PinsProvider({ children }: { children: ReactNode }) {
     await changed();
   }, [confirm, toast, close, changed]);
 
-  const value = useMemo<PinsValue>(() => ({ pins, loaded, loadError, waiting, reload, open, copy, add, linkedTo }), [pins, loaded, loadError, waiting, reload, open, copy, add, linkedTo]);
+  const value = useMemo<PinsValue>(() => ({ pins, loaded, loadError, waiting, reload, open, copy, edit, remove, openLinked, add, linkedTo }), [pins, loaded, loadError, waiting, reload, open, copy, edit, remove, openLinked, add, linkedTo]);
 
   const hosted = host && host.kind !== "waiting" && host.id ? pins.find((pin) => pin.id === host.id) ?? null : null;
   // Deleted on another device while its dialog was open.
@@ -129,18 +139,12 @@ export function PinsProvider({ children }: { children: ReactNode }) {
   useEffect(() => { if (gone) close(); }, [gone, close]);
   const linked = hosted ? linkedItem(hosted, entries) : null;
 
-  const openLinked = () => {
-    if (!linked) return;
-    close();
-    void router.navigate(linked.type === "CARD" ? { page: "list", category: "cards", card: linked.id } : { page: "item", id: linked.id });
-  };
-
   return (
     <PinsContext.Provider value={value}>
       {children}
       {host?.kind === "pin" && hosted && (
         <PinDialog key={host.key} pin={hosted} linked={linked} entries={entries} copyFirst={host.copyFirst} onClose={close}
-          onEdit={() => show({ kind: "edit", id: hosted.id, linkedId: hosted.linkedId })} onOpenLinked={openLinked} onDelete={() => void remove(hosted)} onLocked={() => void refresh()} />
+          onEdit={() => edit(hosted)} onOpenLinked={() => { if (linked) openLinked(linked); }} onDelete={() => void remove(hosted)} onLocked={() => void refresh()} />
       )}
       {host?.kind === "edit" && (host.id === null || hosted) && (
         <PinEditor key={host.key} pin={hosted} linkedId={host.linkedId} entries={entries} onClose={close} onSaved={() => { close(); void changed(); }} />

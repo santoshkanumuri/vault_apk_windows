@@ -20,11 +20,12 @@ export const pinsText = {
   empty: "No PINs yet",
   emptyBody: "Keep the PINs for your cards, apps and doors here.",
   tileLabel: (name: string) => `${name}, PIN hidden. Show PIN`,
+  tileMenu: (name: string) => `Actions for ${name}`,
   untitled: "PIN",
   couldntLoad: "Couldn't load your PINs.",
   waitTitle: "Add PIN",
-  waitInfo: "PINs sync to every device, and older versions of Nuvori can't show them. Nothing you have changes.",
-  gotIt: "Got it",
+  waitInfo: "PINs sync to every device, and older versions of Nuvori can't show them. Nothing in your vault changes.",
+  gotIt: "OK",
 
   // The PIN's own dialog
   more: "More actions",
@@ -90,6 +91,6 @@ export const pinsText = {
 
   // A card's and a login's page
   masked: "\u2022\u2022\u2022\u2022",
-  showNamed: (label: string) => `Show ${label}`,
-  copyNamed: (label: string) => `Copy ${label}`,
+  showNamed: (label: string) => `Show ${label}, asks first`,
+  copyNamed: (label: string) => `Copy ${label}, asks first`,
 };

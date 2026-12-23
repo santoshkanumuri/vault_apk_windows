@@ -1,12 +1,14 @@
 import type { ReactNode } from "react";
-import { Car, DoorClosed, House, Landmark, Laptop, LockKeyhole, Smartphone, Tv, createLucideIcon, type LucideIcon } from "lucide-react";
+import { Car, CreditCard, DoorClosed, House, KeyRound, Landmark, Laptop, LockKeyhole, Pencil, Smartphone, Trash2, Tv, createLucideIcon, type LucideIcon } from "lucide-react";
 import { Avatar } from "../../components/Display";
+import type { MenuItem } from "../../components/Menu";
 import type { VaultEntry } from "../../lib/api";
 import { cardLast4, cx, hashIndex } from "../../lib/format";
 import { displayNetwork, networkKey } from "../../lib/cardRules";
 import { DEFAULT_CARD_COLOR, inkFor, needsOutline } from "../../lib/cardColors";
 import { PIN_LIMITS, pinIcon, type PinIcon, type PinItem } from "../../lib/pins";
 import { iconHints } from "../../lib/siteIcons";
+import { pinsText as text } from "../../text/pins";
 import { NetworkMark, faceStyle } from "../cards/WalletFace";
 import "../cards/cards.css";
 import "./pins.css";
@@ -24,6 +26,16 @@ const SimIcon: LucideIcon = createLucideIcon("sim", [
 const ICONS: Record<PinIcon, LucideIcon> = {
   door: DoorClosed, phone: Smartphone, sim: SimIcon, lock: LockKeyhole, bank: Landmark, tv: Tv, car: Car, computer: Laptop, home: House,
 };
+
+/** What can be done with a PIN without seeing it: its dialog's menu, and a tile's. Delete comes last, in red. */
+export function pinMenuItems(linked: VaultEntry | null, run: { edit: () => void; openLinked: () => void; remove: () => void }): MenuItem[] {
+  const card = linked?.type === "CARD";
+  return [
+    { key: "edit", label: text.edit, icon: Pencil, onSelect: run.edit },
+    ...(linked ? [{ key: "open", label: card ? text.openCard : text.openLogin, icon: card ? CreditCard : KeyRound, onSelect: run.openLinked }] : []),
+    { key: "delete", label: text.delete, icon: Trash2, danger: true, onSelect: run.remove },
+  ];
+}
 
 /** A PIN's own tile: its login's logo, a drawing from its name, a brand the app knows, else the keypad. */
 export function PinMark({ pin, linked, entries, size = "md" }: { pin: PinItem; linked: VaultEntry | null; entries: VaultEntry[]; size?: "sm" | "md" | "lg" }) {
