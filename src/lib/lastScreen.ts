@@ -9,7 +9,7 @@ const MAX_ABOVE_HOME = 7;
 
 const LIST_CATEGORIES = new Set(["logins", "cards", "questions", "autofill"]);
 const EDIT_CATEGORIES = new Set(["logins", "cards", "codes", "questions", "autofill"]);
-const PLAIN_PAGES = new Set(["home", "codes", "pins", "passkeys", "signins", "notes", "sync", "conflicts", "backups", "activity", "trash", "health", "updates", "help", "more"]);
+const PLAIN_PAGES = new Set(["home", "codes", "passkeys", "signins", "notes", "sync", "conflicts", "backups", "activity", "trash", "health", "updates", "help", "more"]);
 
 function isId(value: unknown): value is string {
   return typeof value === "string" && value.length > 0 && value.length <= 200 && !/[\u0000-\u001f\u007f]/.test(value);
@@ -49,6 +49,8 @@ export function restorableRoute(value: unknown): Route | null {
     case "note": return isId(route.id) ? { page: "note", id: route.id } : null;
     case "note-edit": return isId(route.id) ? { page: "note", id: route.id } : null;
     case "settings": return settingsRoute(route.section);
+    // The page of PINs. No PIN and no dialog of one is ever remembered.
+    case "pins": return { page: "pins" };
     default: return null;
   }
 }

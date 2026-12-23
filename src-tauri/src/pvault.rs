@@ -608,7 +608,7 @@ pub fn metadata(contents: &Contents) -> Result<Metadata, BackupError> {
         let (Some(id), Some(entry_type)) = (entry["id"].as_str(), entry["type"].as_str()) else {
             return Err(BackupError::InvalidItem);
         };
-        // An item of a newer type that this PC keeps aside goes into the backup as it came (`item_types.rs`).
+        // Every type this version reads, and an item of a newer type that this PC keeps aside, as it came (`item_types.rs`).
         if id.is_empty() || !crate::item_types::is_accepted(entry_type)
             || types.insert(id, entry_type).is_some() {
             return Err(BackupError::InvalidItem);

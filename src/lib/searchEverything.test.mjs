@@ -2,10 +2,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  arrange, entryResultType, field, helpPlaces, pageScope, passkeyPlaces, pinPlaces, recentlyOpened, scoreFields, settingsPlaces, signInPlaces,
+  arrange, entryResultType, field, helpPlaces, pageScope, passkeyPlaces, recentlyOpened, scoreFields, settingsPlaces, signInPlaces,
 } from "./searchEverything.ts";
 import { SETTINGS_SECTIONS, resolveSettingsSection } from "./settingsSections.ts";
 import { tokenize } from "./text.ts";
+import { pinPlaces } from "./searchEverything.ts";
 
 const types = { a: "PASSWORD", c: "CARD", q: "QUESTION" };
 const typeOf = (id) => types[id];

@@ -99,9 +99,9 @@ export function scoreFields(fields: readonly Field[], tokens: readonly string[],
 
 /** Where a place's result goes: the page, and what that page shows or scrolls to. */
 export type PlaceTarget =
+  | { kind: "pin"; id: string }
   | { kind: "passkey"; id: string }
   | { kind: "signin"; site: string }
-  | { kind: "pin"; id: string }
   | { kind: "settings"; page: "settings" | "trash" | "updates"; section?: string }
   | { kind: "help"; question: string };
 

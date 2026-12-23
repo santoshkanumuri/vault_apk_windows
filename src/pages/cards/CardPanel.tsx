@@ -60,13 +60,13 @@ export function CardPanel({ entry, now, renewal, kept, access, code, helloAvaila
   const toast = useToast();
   const confirm = useConfirm();
   const copy = useCopy();
-  const { linkedTo, add: addPin } = usePins();
-  const pinCount = linkedTo(entry.id).length;
   const [numberShown, setNumberShown] = useState(false);
   const [renewOpen, setRenewOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   useEffect(() => { setNumberShown(false); setRenewOpen(false); }, [entry.id]);
   useEffect(() => { if (renewRequest?.id === entry.id) setRenewOpen(true); }, [renewRequest, entry.id]);
+  const { linkedTo, add: addPin } = usePins();
+  const pinCount = linkedTo(entry.id).length;
   // "Update" opens the renewal form with the cursor in its expiry.
   const focusRenew = useRef(false);
   useEffect(() => {

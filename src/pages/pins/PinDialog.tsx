@@ -209,9 +209,12 @@ export function PinDialog({ pin, linked, entries, copyFirst, onClose, onEdit, on
   ];
 
   return (
-    <Dialog open title={name} description={under} className="pin-dialog" onClose={onClose} initialFocus="[data-pin-stage]"
-      actions={<Menu label={text.more} items={items}
-        trigger={(props) => <IconButton {...props} ref={(element) => { props.ref(element); moreButton.current = element; }} label={text.more} icon={Ellipsis} size="sm" />} />}>
+    <Dialog open title={name} description={under} className="pin-dialog" onClose={onClose} initialFocus="[data-pin-stage]">
+      {/* Beside Close, in the header (pins.css). */}
+      <div className="pin-dialog-menu">
+        <Menu label={text.more} items={items}
+          trigger={(props) => <IconButton {...props} ref={(element) => { props.ref(element); moreButton.current = element; }} label={text.more} icon={Ellipsis} size="sm" />} />
+      </div>
       <div className="pin-stage" data-pin-stage tabIndex={-1}>
         {card ? (
           <div className="pin-card">

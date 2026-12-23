@@ -139,7 +139,7 @@ pub(crate) fn save(vault: &mut UnlockedVault, mut draft: PinDraft) -> Result<Pin
         entry["secondaryValue"] = pin.as_str().into();
     }
     // Without a new PIN the saved one stays, whatever another device put in it.
-    let mut entry = vault.save_entry_checked(entry, pin.is_none()).map_err(public_vault_error)?;
+    let mut entry = vault.save_pin_entry(entry).map_err(public_vault_error)?;
     let item = PinItem {
         id: entry["id"].as_str().unwrap_or_default().to_owned(),
         title: entry["title"].as_str().unwrap_or_default().to_owned(),
@@ -161,7 +161,7 @@ pub(crate) fn move_links(vault: &mut UnlockedVault, from: &str, to: &str) -> Res
     }
     let linked: Vec<String> = list(vault.connection())?.into_iter().filter(|pin| pin.linked_id == from).map(|pin| pin.id).collect();
     for id in &linked {
-        let mut saved = vault.save_entry_checked(serde_json::json!({"id": id, "tertiaryValue": to}), true)?;
+        let mut saved = vault.save_pin_entry(serde_json::json!({"id": id, "tertiaryValue": to}))?;
         if let serde_json::Value::String(pin) = &mut saved["secondaryValue"] {
             pin.zeroize();
         }

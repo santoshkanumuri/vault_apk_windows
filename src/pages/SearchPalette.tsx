@@ -22,7 +22,7 @@ import { InfoButton } from "../components/InfoButton";
 import { searchText } from "../text/search";
 import { cx } from "../lib/format";
 import { buildIndex, fold, highlight, scoreDoc, tokenize, type SearchDoc } from "../lib/search";
-import { arrange, entryResultType, helpPlaces, pageScope, passkeyPlaces, pinPlaces, recentlyOpened, scoreFields, settingsPlaces, signInPlaces, type PageScope, type Place, type ResultType } from "../lib/searchEverything";
+import { arrange, entryResultType, helpPlaces, pageScope, passkeyPlaces, recentlyOpened, scoreFields, settingsPlaces, signInPlaces, type PageScope, type Place, type ResultType } from "../lib/searchEverything";
 import { useEntryActions, type QuickAction } from "./items/actions";
 import { codeText, driveBackupText, strings } from "../strings";
 import { CloudUpload, Pin, Star } from "lucide-react";
@@ -34,6 +34,7 @@ import { passwordHealthCommand } from "./PasswordHealth";
 import { itemsForWindow, windowName, type PaletteWindow } from "../lib/paletteWindow";
 import { paletteWindowText } from "../text/palette-window";
 import { linkedItem } from "../lib/pins";
+import { pinPlaces } from "../lib/searchEverything";
 import { pinsText } from "../text/pins";
 import { KeypadIcon } from "./pins/PinParts";
 import { usePins } from "./pins/PinsProvider";
@@ -129,10 +130,10 @@ export function SearchPalette({ open, onClose, hideAfterCopy = false, fromWindow
     ...categoryOrder.map((key) => ({ id: key, title: categories[key].label, hint: codeText.openList, icon: categories[key].icon, keywords: `${categories[key].label} ${categories[key].singular}${key === "logins" ? " logins login" : ""}`, run: () => goRoot(key === "codes" ? { page: "codes" } : { page: "list", category: key }) })),
     { id: "notes", title: strings.notes, hint: codeText.openList, icon: FileText, keywords: "notes", run: () => goRoot({ page: "notes" }) },
     { id: "pins", title: pinsText.title, hint: codeText.openList, icon: KeypadIcon, keywords: "pins pin", run: () => goRoot({ page: "pins" }) },
+    { id: "new-pin", title: pinsText.add, hint: codeText.create, icon: Plus, keywords: "new add create pin", run: () => { onClose(); addPin(); } },
     { id: "signins", title: searchText.signIns, hint: codeText.openList, icon: LogIn, keywords: "sign-ins sign in signin continue with providers", run: () => goRoot({ page: "signins" }) },
     ...categoryOrder.map((key) => ({ id: `new-${key}`, title: codeText.new2(categories[key].singular), hint: codeText.create, icon: Plus, keywords: `new add create ${categories[key].singular}`, run: () => go({ page: "edit", category: key }) })),
     { id: "new-note", title: codeText.newNote, hint: codeText.create, icon: Plus, keywords: "new add create note", run: () => go({ page: "note-edit" }) },
-    { id: "new-pin", title: pinsText.add, hint: codeText.create, icon: Plus, keywords: "new add create pin", run: () => { onClose(); addPin(); } },
     { id: "backups", title: driveBackupText.pageTitle, hint: driveBackupText.cardTitle, icon: CloudUpload, keywords: "backup backups drive google cloud restore copy", run: () => goRoot({ page: "backups" }) },
     { id: "sync", title: codeText.devicesSync, hint: codeText.phoneSyncAndPairing, icon: MonitorSmartphone, keywords: "sync phone devices pair pairing", run: () => goRoot({ page: "sync" }) },
     { id: "activity", title: strings.activity, hint: codeText.recentEvents, icon: Activity, keywords: "activity log logs history events", run: () => goRoot({ page: "activity" }) },
@@ -146,8 +147,10 @@ export function SearchPalette({ open, onClose, hideAfterCopy = false, fromWindow
   const mostUsed = useMostUsedLogins(open);
   const isLogin = (doc: SearchDoc) => doc.kind === "entry" && doc.entry.type === "PASSWORD";
   const marksOf = (doc: SearchDoc) => isLogin(doc) ? (mostUsed.has(doc.id) ? 2 : 0) + (passkeyIds.has(doc.id) ? 1 : 0) : 0;
-  const places = useMemo(() => open ? [...pinPlaces(pins.map((pin) => ({ id: pin.id, title: pin.title, linked: linkedItem(pin, entries)?.title.trim() ?? "" }))), ...passkeyPlaces(passkeys), ...signInPlaces(signIns, providerName), ...settingsPlaces(), ...helpPlaces(helpTopics)] : [], [open, passkeys, signIns, pins, entries]);
+  const places = useMemo(() => open ? [...passkeyPlaces(passkeys), ...signInPlaces(signIns, providerName), ...settingsPlaces(), ...helpPlaces(helpTopics)] : [], [open, passkeys, signIns]);
   const tokens = useMemo(() => tokenize(query), [query]);
+  // Names only, which is all this window has of a PIN.
+  const pinNames = useMemo(() => open ? pinPlaces(pins.map((pin) => ({ id: pin.id, title: pin.title, linked: linkedItem(pin, entries)?.title.trim() ?? "" }))) : [], [open, pins, entries]);
   const scope = scoped && page ? page.types : null;
   const pageName = page ? groupTitle(page.type) : "";
   /** The same inside a sentence. "PINs" keeps its capitals. */
@@ -180,7 +183,7 @@ export function SearchPalette({ open, onClose, hideAfterCopy = false, fromWindow
       const score = type ? scoreDoc(doc, tokens) : 0;
       if (type && score > 0) hits.push({ kind: "doc", key: `${doc.kind}:${doc.id}`, type, score, updatedAt: doc.updatedAt, marks: marksOf(doc), doc });
     }
-    for (const place of places) {
+    for (const place of [...pinNames, ...places]) {
       const score = scoreFields(place.fields, tokens, place.title);
       if (score > 0) hits.push({ kind: "place", key: place.key, type: place.type, score, place });
     }
@@ -192,7 +195,7 @@ export function SearchPalette({ open, onClose, hideAfterCopy = false, fromWindow
       shownGroups: arranged.groups.map((group): Group => ({ key: group.type, title: groupTitle(group.type), icon: groupIcon(group.type), total: group.total, items: group.type === "goto" ? group.items.slice(0, 5) : group.items })),
       chips: arranged.chips, total: arranged.total, chipOn: arranged.show,
     };
-  }, [docs, places, tokens, commands, page, scope, show, mostUsed, passkeyIds, fromWindow]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [docs, places, pinNames, tokens, commands, page, scope, show, mostUsed, passkeyIds, fromWindow]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const flat = useMemo(() => shownGroups.flatMap((group) => group.items), [shownGroups]);
   // Only the rows on screen get their copy buttons.

@@ -121,6 +121,7 @@ pub fn read(connection: &Connection) -> Result<MigrationInventory, InventoryErro
                 || entry["id"] != id
                 || entry["type"] != kind
                 || entry["updatedAt"].as_i64() != Some(updated_at)
+                // Notes have their own tables; any other type a sync or a restore can store here comes along.
                 || kind == "NOTE"
                 || !crate::item_types::is_accepted(&kind)
             {

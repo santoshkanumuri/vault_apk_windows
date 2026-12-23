@@ -76,7 +76,6 @@ const state = {
   cloud: { available: true, connected: false, account: "", lastSync: "", lastError: "", connecting: false, needsSignIn: false, checkSeconds: 15 } as CloudStatus
 };
 state.entries[0].groupIds = ["g-work"];
-seedPins(state.entries);
 // The GitHub login shows the GitHub code under it ("Linked code").
 state.entries[0].linkedAuthenticatorId = state.entries.find((item) => item.type === "AUTHENTICATOR")?.id ?? "";
 state.conflicts = [
@@ -84,6 +83,7 @@ state.conflicts = [
   { id: "c-2", entityType: "note", entityId: state.notes[0].id, title: state.notes[0].title, localUpdatedAt: minutes(300), remoteUpdatedAt: minutes(260), remoteDevice: "Pixel 8", summary: "Note text edited on both devices" }
 ];
 state.sync.conflicts = state.conflicts.length;
+seedPins(state.entries);
 // Preview the phone's master password change (master_password.rs) with ?switch in the URL: the new
 // password is "new master password".
 const mockSwitch = { pending: window.location.search.includes("switch") };

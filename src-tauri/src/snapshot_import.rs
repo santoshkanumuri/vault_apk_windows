@@ -2126,7 +2126,7 @@ mod tests {
         let only_id = only["id"].as_str().unwrap().to_owned();
         for (title, linked, value) in [("Travel card PIN", card_id.as_str(), "4821"), ("Travel card ATM", card_id.as_str(), "1111"),
             ("Bank PIN", only_id.as_str(), "704218"), ("Front door", "", "4490#")] {
-            vault.save_entry_checked(json!({"type": "PIN", "title": title, "tertiaryValue": linked, "secondaryValue": value}), false).unwrap();
+            vault.save_pin_entry(json!({"type": "PIN", "title": title, "tertiaryValue": linked, "secondaryValue": value})).unwrap();
         }
         let identity_store = DeviceIdentityStore::new(directory.join("device-identity-v1.json"));
         let identity = identity_store.get_or_create().unwrap();

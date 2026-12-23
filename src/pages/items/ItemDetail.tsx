@@ -33,15 +33,15 @@ import { StatusBanner } from "../../components/Status";
 import { cardExpiryKind } from "../../lib/cardExpiry";
 import { p2EntryText } from "../../text/p2-entry";
 import { otherCardsText } from "../../text/other-cards";
-import { barcodeLabel, groupedNumber } from "../../lib/otherCards";
-import "./p2-entry.css";
-import { Photos } from "../photos/Photos";
-import { MentionedIn } from "../notes/NoteMentions";
 import { alsoPinsStay } from "../../lib/pins";
 import { pinsText } from "../../text/pins";
 import { KeypadIcon } from "../pins/PinParts";
 import { PinRows } from "../pins/PinRows";
 import { usePins } from "../pins/PinsProvider";
+import { barcodeLabel, groupedNumber } from "../../lib/otherCards";
+import "./p2-entry.css";
+import { Photos } from "../photos/Photos";
+import { MentionedIn } from "../notes/NoteMentions";
 
 export function ItemDetailPage({ id }: { id: string }) {
   const { entries, groups, loaded, upsertEntry, removeEntry, refresh } = useVault();
@@ -130,8 +130,8 @@ export function ItemDetailPage({ id }: { id: string }) {
 
   // Edit stays a button; the rarer actions sit in one menu beside it, Delete last and red.
   const moreItems: MenuItem[] = [
-    ...(entry.type === "CARD" || entry.type === "PASSWORD" ? [{ key: "add-pin", label: pinsText.add, icon: KeypadIcon, onSelect: () => { moreButton.current?.focus(); addPin(entry.id); } }] : []),
     ...(entry.type !== "AUTHENTICATOR" ? [{ key: "duplicate", label: strings.duplicate, icon: CopyPlus, onSelect: () => { moreButton.current?.focus(); void duplicate(); } }] : []),
+    ...(entry.type === "CARD" || entry.type === "PASSWORD" ? [{ key: "add-pin", label: pinsText.add, icon: KeypadIcon, onSelect: () => { moreButton.current?.focus(); addPin(entry.id); } }] : []),
     { key: "delete", label: strings.delete, icon: Trash2, danger: true, onSelect: () => { moreButton.current?.focus(); void remove(); } }
   ];
 

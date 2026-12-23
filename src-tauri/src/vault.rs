@@ -2989,7 +2989,7 @@ impl UnlockedVault {
         self.save_entry_checked(draft, false)
     }
 
-    pub(crate) fn save_entry_checked(
+    fn save_entry_checked(
         &mut self,
         draft: serde_json::Value,
         secret_may_be_blank: bool,
@@ -3142,6 +3142,11 @@ impl UnlockedVault {
         })?;
         entry["groupIds"] = serde_json::to_value(group_ids)?;
         Ok(entry)
+    }
+
+    /// Writes a PIN. Only `pins.rs` calls this, which checks what was typed; [`Self::save_entry`] refuses one.
+    pub(crate) fn save_pin_entry(&mut self, draft: serde_json::Value) -> Result<serde_json::Value, VaultError> {
+        self.save_entry_checked(draft, false)
     }
 
     /// The Android entry type of a non-note item, for display-safe activity messages.
@@ -3367,9 +3372,7 @@ impl UnlockedVault {
             let mut draft = data.as_object().cloned().ok_or(VaultError::InvalidEntry)?;
             draft.remove("id");
             draft.insert("groupIds".to_owned(), serde_json::to_value(&group_ids)?);
-            let draft = serde_json::Value::Object(draft);
-            // A PIN comes back whatever another device had saved in it.
-            let entry = if item_type == crate::item_types::PIN { self.save_entry_checked(draft, true)? } else { self.save_entry(draft)? };
+            let entry = self.save_entry_checked(serde_json::Value::Object(draft), false)?;
             let new_id = entry["id"].as_str().ok_or(VaultError::InvalidEntry)?.to_owned();
             crate::local_recovery::move_history(&self.connection, &item_id, &new_id)?;
             new_id
@@ -3875,8 +3878,9 @@ fn validate_entry(entry: &serde_json::Value, secret_may_be_blank: bool) -> Resul
         "AUTHENTICATOR" => !secondary.trim().is_empty(),
         // An other card needs only its name; the number and barcode are optional.
         "PASS" => true,
-        // Which characters a new PIN may have is checked where one is typed (`pin_grant::normalize`).
-        "PIN" => secret_may_be_blank || !secondary.is_empty(),
+        // What a new PIN may be is checked where one is typed (`pins::save`). One that another device or a
+        // backup brought is never refused, whatever it holds: it can be renamed, linked and restored.
+        "PIN" => true,
         "QUESTION" => !primary.trim().is_empty() && (secret_may_be_blank || !secondary.trim().is_empty()),
         "AUTOFILL" => serde_json::from_str::<serde_json::Value>(primary)
             .ok()
@@ -6721,9 +6725,9 @@ mod tests {
         let directory = std::env::temp_dir().join(format!("nuvori-pin-gate-{}", Uuid::new_v4()));
         let mut vault = VaultStore::new(&directory).create("twelve-character-password").unwrap();
         let pin = |title: &str| serde_json::json!({"type": "PIN", "title": title, "secondaryValue": "4821"});
-        let saved = vault.save_entry_checked(pin("Before pairing"), false).unwrap();
+        let saved = vault.save_pin_entry(pin("Before pairing")).unwrap();
         let id = saved["id"].as_str().unwrap().to_owned();
-        let gone = vault.save_entry_checked(pin("Deleted"), false).unwrap();
+        let gone = vault.save_pin_entry(pin("Deleted")).unwrap();
         vault.delete_entry(gone["id"].as_str().unwrap()).unwrap();
         let trashed = vault.trashed_items().unwrap()[0].id.clone();
         enroll_this_pc(&mut vault, "android-vault", [7; 32], None);
@@ -6733,13 +6737,13 @@ mod tests {
                 crate::appearance::record_peer_features(&vault.connection, "android-vault", "host", features).unwrap();
             }
             assert_eq!(vault.devices_without_item_type("PIN").unwrap().len(), 1);
-            assert!(matches!(vault.save_entry_checked(pin("New"), false), Err(VaultError::ItemTypeWaiting(line)) if line.ends_with("to add PINs.")));
+            assert!(matches!(vault.save_pin_entry(pin("New")), Err(VaultError::ItemTypeWaiting(line)) if line.ends_with("to add PINs.")));
             assert!(matches!(vault.restore_trashed(&trashed), Err(VaultError::ItemTypeWaiting(_))));
             assert_eq!(vault.trashed_items().unwrap().len(), 1, "it stays there until it can come back");
         }
-        vault.save_entry_checked(serde_json::json!({"id": id, "title": "Renamed"}), true).expect("a saved PIN can still be changed");
+        vault.save_pin_entry(serde_json::json!({"id": id, "title": "Renamed"})).expect("a saved PIN can still be changed");
         crate::appearance::record_peer_features(&vault.connection, "android-vault", "host", &[crate::item_types::PINS_FEATURE.to_owned()]).unwrap();
-        vault.save_entry_checked(pin("New"), false).unwrap();
+        vault.save_pin_entry(pin("New")).unwrap();
         vault.restore_trashed(&trashed).unwrap();
         drop(vault);
         fs::remove_dir_all(directory).unwrap();
