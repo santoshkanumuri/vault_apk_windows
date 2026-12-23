@@ -97,7 +97,7 @@ pub fn now() -> Moment {
 
 /// Time passes by the larger of the two clocks (`card_code_grace.rs`): a wall clock set back can't
 /// stretch a grant, and neither can a monotonic clock that stops while the PC sleeps.
-fn within(from: Moment, now: Moment, limit: Duration) -> bool {
+pub fn within(from: Moment, now: Moment, limit: Duration) -> bool {
     let monotonic = now.0.saturating_duration_since(from.0);
     let wall = now.1.duration_since(from.1).unwrap_or_default();
     monotonic.max(wall) <= limit

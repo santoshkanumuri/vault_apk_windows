@@ -52,6 +52,8 @@ pub enum ConflictError {
     PhotoPending,
     #[error("The other version refers to a folder or code that has not arrived yet. Sync again, then choose.")]
     DependencyPending,
+    #[error("This item is locked. Open it with your lock code first.")]
+    Locked,
     #[error("The conflict history is incomplete.")]
     MissingHistory,
     #[error("The conflict could not be resolved.")]
@@ -252,6 +254,7 @@ fn summary(entity_type: &str, local: Option<&Value>, remote: Option<&Value>) -> 
                         ("title", "PIN") => "Name",
                         ("secondaryValue", "PIN") => "PIN",
                         ("tertiaryValue", "PIN") => "Linked item",
+                        (crate::lock_code::MARK_FIELD, kind) if crate::lock_code::is_lockable(kind) => "Lock",
                         _ => label,
                     });
                 }
@@ -284,7 +287,12 @@ fn summary(entity_type: &str, local: Option<&Value>, remote: Option<&Value>) -> 
     }
 }
 
-fn title_of(entity_type: &str, value: &Value) -> String {
+/// A locked item goes by the name it has in the lists (`locked_items::covered_title`): a question saved without a name is
+/// called after its own text.
+fn title_of(entity_type: &str, value: &Value, locked: bool) -> String {
+    if locked && entity_type == "entry" {
+        return crate::vault::locked_items::covered_title(value["entry"]["type"].as_str().unwrap_or_default(), &value["entry"]);
+    }
     match entity_type {
         "entry" => value["entry"]["title"].as_str(),
         "group" => value["group"]["name"].as_str(),
@@ -320,6 +328,7 @@ pub fn list(db: &Connection, content_key: &[u8]) -> Result<Vec<SyncConflict>, Co
         }) {
             continue;
         }
+        let locked = [local.as_ref(), remote.as_ref()].into_iter().flatten().any(|value| crate::lock_code::is_locked(&value["entry"]));
         let entity_type = match conflict.entity_type.as_str() {
             "entry" if shown.is_some_and(|value| value["entry"]["type"] == "NOTE") => "note",
             "entry" => "entry",
@@ -331,7 +340,7 @@ pub fn list(db: &Connection, content_key: &[u8]) -> Result<Vec<SyncConflict>, Co
             id: conflict.id.clone(),
             entity_type,
             entity_id: conflict.entity_id.clone(),
-            title: shown.map_or_else(|| "Deleted item".to_owned(), |value| title_of(&conflict.entity_type, value)),
+            title: shown.map_or_else(|| "Deleted item".to_owned(), |value| title_of(&conflict.entity_type, value, locked)),
             local_updated_at: millis(&sides.local.occurred_at_utc),
             remote_updated_at: millis(&sides.remote.occurred_at_utc),
             remote_device: device_label(db, &sides.remote.device_id),
@@ -361,13 +370,30 @@ pub fn resolve<E>(
     let mut counters = sides.local_version.merged(&conflict.remote_version).counters().clone();
     let own = counters.entry(device_id.to_owned()).or_default();
     *own = own.checked_add(1).ok_or(ConflictError::Data)?;
-    let plaintext = Zeroizing::new(payload::decrypt(content_key, selected).map_err(|_| ConflictError::Data)?);
+    let mut plaintext = Zeroizing::new(payload::decrypt(content_key, selected).map_err(|_| ConflictError::Data)?);
+    // An item stays locked when either version is: a choice between two texts must not take a lock off.
+    let locked = conflict.entity_type == "entry"
+        && [&sides.local, &sides.remote].into_iter().filter(|side| side.kind == ChangeKind::Upsert)
+            .any(|side| decrypt(content_key, side).is_ok_and(|payload| crate::lock_code::is_locked(&payload["entry"])));
+    if locked && selected.kind == ChangeKind::Upsert {
+        let mut payload: Value = serde_json::from_slice(&plaintext).map_err(|_| ConflictError::Data)?;
+        if payload["entry"]["type"].as_str().is_some_and(crate::lock_code::is_lockable) && !crate::lock_code::is_locked(&payload["entry"]) {
+            payload["entry"][crate::lock_code::MARK_FIELD] = crate::lock_code::MARK.into();
+            plaintext = Zeroizing::new(serde_json::to_vec(&payload).map_err(|_| ConflictError::Data)?);
+        }
+    }
     // The PIN the other device saved. Taking that side keeps this PC's own (`note_local_entry_write`).
     let lost = (!keep_remote && conflict.entity_type == "entry" && sides.remote.kind == ChangeKind::Upsert)
         .then(|| decrypt(content_key, &sides.remote))
         .transpose()?
         .map(|mut payload| payload["entry"].take())
-        .filter(|entry| entry["type"] == crate::item_types::PIN);
+        .filter(|entry| entry["type"] == crate::item_types::PIN)
+        .map(|mut entry| {
+            if locked {
+                entry[crate::lock_code::MARK_FIELD] = crate::lock_code::MARK.into();
+            }
+            entry
+        });
     write_change(db, &conflict.id, selected, selected.kind.clone(), RecordVersion::new(counters), sides.revision,
         &plaintext, content_key, device_id, blobs, lost, sign)
 }

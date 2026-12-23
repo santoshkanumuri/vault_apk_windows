@@ -48,6 +48,9 @@ pub mod join_match;
 pub mod keepass_import;
 pub mod password_import;
 pub mod local_recovery;
+pub mod lock_code;
+mod lock_commands;
+pub(crate) mod lock_gate;
 pub mod login_match;
 mod browser_logins;
 pub mod master_password;
@@ -2097,6 +2100,10 @@ fn finish_join(
     let _ = vault.forget_own_pending_leave();
     // Joined after any password check of the phone, so no switch waits (`master_password.rs`).
     let _ = vault.refresh_master_password();
+    // The group's lock code counts from now on, and the locks this PC had stay (`locked_items.rs`).
+    if let Err(error) = vault.refresh_lock_code() {
+        activity::diagnostic(Category::Pairing, "Could not read the group's lock code", &error);
+    }
     drop(guard);
     controller.note_join(summary);
     Ok(joined)
@@ -2857,6 +2864,8 @@ fn vault_changed(app: &AppHandle, unlocked: bool) {
     card_code::vault_changed(unlocked);
     // A PIN asks every time: an unlock counts for nothing there, and a lock hides the one on screen.
     pins::vault_changed(app);
+    // An opened locked item closes, and a check still running opens nothing (lock_commands.rs).
+    lock_commands::vault_changed(app);
     if unlocked {
         // This install has now opened the vault: no "Welcome back" on the next start.
         install_marker::record_current();
@@ -3158,6 +3167,10 @@ fn refresh_master_password(state: &ManagedState) -> bool {
     if let Err(error) = vault.sync_schedule() {
         activity::diagnostic(Category::Sync, "Could not read the background sync interval", &error);
     }
+    // The managing device may have turned the lock code on, off or changed it (`lock_code.rs`).
+    if let Err(error) = vault.refresh_lock_code() {
+        activity::diagnostic(Category::Sync, "Could not read the lock code state", &error);
+    }
     vault.master_password_switch().is_some()
 }
 
@@ -3240,7 +3253,7 @@ fn save_note(
         .unlocked
         .as_mut()
         .ok_or("Unlock the vault first".to_owned())?
-        .save_marked_note(id.as_deref(), &title, &body, rich.as_deref(), group_ids, vault::NoteMarks { favorite, tags })
+        .save_marked_note(id.as_deref(), &title, &body, rich.as_deref(), group_ids, vault::NoteMarks { favorite, tags, ..Default::default() })
         .map_err(public_vault_error)?;
     activity::log(Level::Success, Category::Items, activity::item_saved_message("NOTE", id.is_none()));
     Ok(note)
@@ -4025,8 +4038,9 @@ fn set_cover_photo(photo_id: String, state: State<'_, ManagedState>) -> Result<(
 #[tauri::command]
 fn list_cover_thumbnails(state: State<'_, ManagedState>) -> Result<Vec<cover_thumbs::CoverThumb>, String> {
     let mut app = state.lock().map_err(|_| "Vault state is unavailable")?;
+    // None of a locked item: its photos show in no list.
     let vault = app.unlocked.as_mut().ok_or("Unlock the vault first".to_owned())?;
-    cover_thumbs::list(vault.connection()).map_err(public_vault_error)
+    vault.cover_thumbnails().map_err(public_vault_error)
 }
 
 /// A cover's image, for the webview to make its small picture from. Only covers that may show.
@@ -4034,6 +4048,9 @@ fn list_cover_thumbnails(state: State<'_, ManagedState>) -> Result<Vec<cover_thu
 fn cover_photo_source(photo_id: String, state: State<'_, ManagedState>) -> Result<Option<cover_thumbs::CoverSource>, String> {
     let mut app = state.lock().map_err(|_| "Vault state is unavailable")?;
     let vault = app.unlocked.as_mut().ok_or("Unlock the vault first".to_owned())?;
+    if !vault.may_be_cover(&photo_id).map_err(public_vault_error)? {
+        return Ok(None);
+    }
     cover_thumbs::source(vault.connection(), &photo_id).map_err(public_vault_error)
 }
 
@@ -4042,6 +4059,7 @@ fn cover_photo_source(photo_id: String, state: State<'_, ManagedState>) -> Resul
 fn show_cover_in_lists(photo_id: String, state: State<'_, ManagedState>) -> Result<(), String> {
     let mut app = state.lock().map_err(|_| "Vault state is unavailable")?;
     let vault = app.unlocked.as_mut().ok_or("Unlock the vault first".to_owned())?;
+    vault.require_photo_open(&photo_id).map_err(public_vault_error)?;
     cover_thumbs::show_in_lists(vault.connection(), &photo_id).map_err(public_vault_error)
 }
 
@@ -4050,6 +4068,9 @@ fn show_cover_in_lists(photo_id: String, state: State<'_, ManagedState>) -> Resu
 fn save_cover_thumbnail(photo_id: String, size: i64, thumb: String, state: State<'_, ManagedState>) -> Result<bool, String> {
     let mut app = state.lock().map_err(|_| "Vault state is unavailable")?;
     let vault = app.unlocked.as_mut().ok_or("Unlock the vault first".to_owned())?;
+    if !vault.may_be_cover(&photo_id).map_err(public_vault_error)? {
+        return Ok(false);
+    }
     cover_thumbs::save(vault.connection(), &photo_id, size, &thumb).map_err(public_vault_error)
 }
 
@@ -4182,6 +4203,9 @@ fn delete_passkey(id: String, state: State<'_, ManagedState>) -> Result<(), Stri
     Ok(())
 }
 
+/// The window knows this one (`src/lib/lock.ts`): it asks for the lock code and tries again.
+const ITEM_LOCKED: &str = "This item is locked. Open it with your lock code first.";
+
 fn public_vault_error(error: VaultError) -> String {
     match error {
         VaultError::PasswordTooShort => {
@@ -4210,6 +4234,10 @@ fn public_vault_error(error: VaultError) -> String {
         }
         VaultError::PhotoNotFound => "That photo no longer exists.".to_owned(),
         VaultError::InvalidGroup => "Check the group or folder name.".to_owned(),
+        VaultError::ItemLocked => ITEM_LOCKED.to_owned(),
+        VaultError::InvalidLockCode => "A lock code has 4 or 6 digits.".to_owned(),
+        VaultError::LockCodeOff => "The lock code is off.".to_owned(),
+        VaultError::LockCodeManaged => "Your managing device sets the lock code.".to_owned(),
         VaultError::GroupNotFound => "That group or folder no longer exists.".to_owned(),
         VaultError::TooManyGroups => "An item can be in at most 100 groups.".to_owned(),
         VaultError::Passkey(_) => "That passkey has invalid key material.".to_owned(),
@@ -4429,6 +4457,7 @@ fn take_quick_search_window(search: State<'_, quick_search::QuickSearch>) -> Opt
 #[tauri::command]
 fn hide_main_window(app: AppHandle) {
     pins::window_hidden(&app);
+    lock_commands::window_hidden(&app);
     if let Some(window) = app.get_webview_window(desktop::MAIN_WINDOW) {
         let _ = window.hide();
     }
@@ -4805,6 +4834,18 @@ pub fn run() {
             pins::copy_pin,
             pins::hide_pin,
             pins::protect_pin_screen,
+            lock_commands::lock_code_view,
+            lock_commands::open_locked_item,
+            lock_commands::read_locked_item,
+            lock_commands::close_locked_item,
+            lock_commands::lock_items,
+            lock_commands::remove_item_locks,
+            lock_commands::confirm_lock_code_change,
+            lock_commands::set_lock_code,
+            lock_commands::turn_off_lock_code,
+            lock_commands::set_lock_scramble,
+            lock_commands::set_item_favorite,
+            lock_commands::protect_locked_screen,
             drive_backup::drive_backup_status,
             drive_backup::set_drive_backup,
             drive_backup::set_drive_backup_interval,
@@ -4824,13 +4865,19 @@ pub fn run() {
         {
             app.state::<Arc<SyncController>>().request_open_pass();
         }
-        // Minimized (a size of nothing) or closed: a PIN on screen goes with it (pins.rs).
+        // Minimized (a size of nothing) or closed: a PIN on screen and an opened locked item go with it (pins.rs, lock_commands.rs).
         if let tauri::RunEvent::WindowEvent { label, event: window, .. } = &event
             && label == desktop::MAIN_WINDOW
         {
             match window {
-                tauri::WindowEvent::Destroyed => pins::window_closed(app),
-                tauri::WindowEvent::Resized(size) if size.width == 0 && size.height == 0 => pins::window_hidden(app),
+                tauri::WindowEvent::Destroyed => {
+                    pins::window_closed(app);
+                    lock_commands::window_closed(app);
+                }
+                tauri::WindowEvent::Resized(size) if size.width == 0 && size.height == 0 => {
+                    pins::window_hidden(app);
+                    lock_commands::window_hidden(app);
+                }
                 _ => {}
             }
         }

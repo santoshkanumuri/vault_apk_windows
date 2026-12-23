@@ -1,0 +1,634 @@
+{
+ "feature": "lock-code-v1",
+ "entityType": "lock_code",
+ "label": "nuvori-lock-code-v1",
+ "mark": "LOCKED",
+ "markField": "network",
+ "lockableTypes": [
+  "NOTE",
+  "QUESTION",
+  "PIN"
+ ],
+ "wrongTries": 5,
+ "maxSetAtMs": 9007199254740991,
+ "parse": [
+  {
+   "name": "four digits",
+   "plaintext": "{\"lockCode\":{\"on\":true,\"digits\":4,\"scramble\":true,\"setAtMs\":1000,\"salt\":\"AAECAwQFBgcICQoLDA0ODw==\",\"memoryKib\":65536,\"iterations\":3,\"parallelism\":1,\"check\":\"UfHWXzZ9vQtVHDJ1KG9GZCKWeIq+OuPYWKy7zDKTZgw=\"}}",
+   "valid": true,
+   "on": true,
+   "setAtMs": 1000
+  },
+  {
+   "name": "six digits, not scrambled",
+   "plaintext": "{\"lockCode\":{\"on\":true,\"digits\":6,\"scramble\":false,\"setAtMs\":2000,\"salt\":\"ZGVmZ2hpamtsbW5vcHFycw==\",\"memoryKib\":65536,\"iterations\":3,\"parallelism\":1,\"check\":\"S8wJf2ybUcezWu2g1OWZP85kke3tj0tF7cfJ1DQoXfY=\"}}",
+   "valid": true,
+   "on": true,
+   "setAtMs": 2000
+  },
+  {
+   "name": "off",
+   "plaintext": "{\"lockCode\":{\"on\":false,\"setAtMs\":3000}}",
+   "valid": true,
+   "on": false,
+   "setAtMs": 3000
+  },
+  {
+   "name": "off ignores leftovers of a code",
+   "plaintext": "{\"lockCode\":{\"on\":false,\"digits\":4,\"scramble\":true,\"setAtMs\":1000,\"salt\":\"AAECAwQFBgcICQoLDA0ODw==\",\"memoryKib\":65536,\"iterations\":3,\"parallelism\":1,\"check\":\"UfHWXzZ9vQtVHDJ1KG9GZCKWeIq+OuPYWKy7zDKTZgw=\"}}",
+   "valid": true,
+   "on": false,
+   "setAtMs": 1000
+  },
+  {
+   "name": "extra keys are ignored",
+   "plaintext": "{\"lockCode\":{\"on\":true,\"digits\":4,\"scramble\":true,\"setAtMs\":1000,\"salt\":\"AAECAwQFBgcICQoLDA0ODw==\",\"memoryKib\":65536,\"iterations\":3,\"parallelism\":1,\"check\":\"UfHWXzZ9vQtVHDJ1KG9GZCKWeIq+OuPYWKy7zDKTZgw=\",\"later\":[1]}}",
+   "valid": true,
+   "on": true,
+   "setAtMs": 1000
+  },
+  {
+   "name": "extra top-level key",
+   "plaintext": "{\"x\":1,\"lockCode\":{\"on\":true,\"digits\":4,\"scramble\":true,\"setAtMs\":1000,\"salt\":\"AAECAwQFBgcICQoLDA0ODw==\",\"memoryKib\":65536,\"iterations\":3,\"parallelism\":1,\"check\":\"UfHWXzZ9vQtVHDJ1KG9GZCKWeIq+OuPYWKy7zDKTZgw=\"}}",
+   "valid": true,
+   "on": true,
+   "setAtMs": 1000
+  },
+  {
+   "name": "no body",
+   "plaintext": "{}",
+   "valid": false
+  },
+  {
+   "name": "not an object",
+   "plaintext": "{\"lockCode\":[]}",
+   "valid": false
+  },
+  {
+   "name": "on missing",
+   "plaintext": "{\"lockCode\":{\"digits\":4,\"scramble\":true,\"setAtMs\":1000,\"salt\":\"AAECAwQFBgcICQoLDA0ODw==\",\"memoryKib\":65536,\"iterations\":3,\"parallelism\":1,\"check\":\"UfHWXzZ9vQtVHDJ1KG9GZCKWeIq+OuPYWKy7zDKTZgw=\"}}",
+   "valid": false
+  },
+  {
+   "name": "on is text",
+   "plaintext": "{\"lockCode\":{\"on\":\"true\",\"digits\":4,\"scramble\":true,\"setAtMs\":1000,\"salt\":\"AAECAwQFBgcICQoLDA0ODw==\",\"memoryKib\":65536,\"iterations\":3,\"parallelism\":1,\"check\":\"UfHWXzZ9vQtVHDJ1KG9GZCKWeIq+OuPYWKy7zDKTZgw=\"}}",
+   "valid": false
+  },
+  {
+   "name": "five digits",
+   "plaintext": "{\"lockCode\":{\"on\":true,\"digits\":5,\"scramble\":true,\"setAtMs\":1000,\"salt\":\"AAECAwQFBgcICQoLDA0ODw==\",\"memoryKib\":65536,\"iterations\":3,\"parallelism\":1,\"check\":\"UfHWXzZ9vQtVHDJ1KG9GZCKWeIq+OuPYWKy7zDKTZgw=\"}}",
+   "valid": false
+  },
+  {
+   "name": "digits missing",
+   "plaintext": "{\"lockCode\":{\"on\":true,\"scramble\":true,\"setAtMs\":1000,\"salt\":\"AAECAwQFBgcICQoLDA0ODw==\",\"memoryKib\":65536,\"iterations\":3,\"parallelism\":1,\"check\":\"UfHWXzZ9vQtVHDJ1KG9GZCKWeIq+OuPYWKy7zDKTZgw=\"}}",
+   "valid": false
+  },
+  {
+   "name": "digits as a fraction",
+   "plaintext": "{\"lockCode\":{\"on\":true,\"digits\":4.0,\"scramble\":true,\"setAtMs\":1000,\"salt\":\"AAECAwQFBgcICQoLDA0ODw==\",\"memoryKib\":65536,\"iterations\":3,\"parallelism\":1,\"check\":\"UfHWXzZ9vQtVHDJ1KG9GZCKWeIq+OuPYWKy7zDKTZgw=\"}}",
+   "valid": false
+  },
+  {
+   "name": "scramble missing",
+   "plaintext": "{\"lockCode\":{\"on\":true,\"digits\":4,\"setAtMs\":1000,\"salt\":\"AAECAwQFBgcICQoLDA0ODw==\",\"memoryKib\":65536,\"iterations\":3,\"parallelism\":1,\"check\":\"UfHWXzZ9vQtVHDJ1KG9GZCKWeIq+OuPYWKy7zDKTZgw=\"}}",
+   "valid": false
+  },
+  {
+   "name": "scramble is a number",
+   "plaintext": "{\"lockCode\":{\"on\":true,\"digits\":4,\"scramble\":1,\"setAtMs\":1000,\"salt\":\"AAECAwQFBgcICQoLDA0ODw==\",\"memoryKib\":65536,\"iterations\":3,\"parallelism\":1,\"check\":\"UfHWXzZ9vQtVHDJ1KG9GZCKWeIq+OuPYWKy7zDKTZgw=\"}}",
+   "valid": false
+  },
+  {
+   "name": "time missing",
+   "plaintext": "{\"lockCode\":{\"on\":true,\"digits\":4,\"scramble\":true,\"salt\":\"AAECAwQFBgcICQoLDA0ODw==\",\"memoryKib\":65536,\"iterations\":3,\"parallelism\":1,\"check\":\"UfHWXzZ9vQtVHDJ1KG9GZCKWeIq+OuPYWKy7zDKTZgw=\"}}",
+   "valid": false
+  },
+  {
+   "name": "time negative",
+   "plaintext": "{\"lockCode\":{\"on\":true,\"digits\":4,\"scramble\":true,\"setAtMs\":-1,\"salt\":\"AAECAwQFBgcICQoLDA0ODw==\",\"memoryKib\":65536,\"iterations\":3,\"parallelism\":1,\"check\":\"UfHWXzZ9vQtVHDJ1KG9GZCKWeIq+OuPYWKy7zDKTZgw=\"}}",
+   "valid": false
+  },
+  {
+   "name": "time 2^53",
+   "plaintext": "{\"lockCode\":{\"on\":true,\"digits\":4,\"scramble\":true,\"setAtMs\":9007199254740992,\"salt\":\"AAECAwQFBgcICQoLDA0ODw==\",\"memoryKib\":65536,\"iterations\":3,\"parallelism\":1,\"check\":\"UfHWXzZ9vQtVHDJ1KG9GZCKWeIq+OuPYWKy7zDKTZgw=\"}}",
+   "valid": false
+  },
+  {
+   "name": "time 2^53 - 1",
+   "plaintext": "{\"lockCode\":{\"on\":true,\"digits\":4,\"scramble\":true,\"setAtMs\":9007199254740991,\"salt\":\"AAECAwQFBgcICQoLDA0ODw==\",\"memoryKib\":65536,\"iterations\":3,\"parallelism\":1,\"check\":\"UfHWXzZ9vQtVHDJ1KG9GZCKWeIq+OuPYWKy7zDKTZgw=\"}}",
+   "valid": true,
+   "on": true,
+   "setAtMs": 9007199254740991
+  },
+  {
+   "name": "other memory",
+   "plaintext": "{\"lockCode\":{\"on\":true,\"digits\":4,\"scramble\":true,\"setAtMs\":1000,\"salt\":\"AAECAwQFBgcICQoLDA0ODw==\",\"memoryKib\":1024,\"iterations\":3,\"parallelism\":1,\"check\":\"UfHWXzZ9vQtVHDJ1KG9GZCKWeIq+OuPYWKy7zDKTZgw=\"}}",
+   "valid": false
+  },
+  {
+   "name": "two lanes",
+   "plaintext": "{\"lockCode\":{\"on\":true,\"digits\":4,\"scramble\":true,\"setAtMs\":1000,\"salt\":\"AAECAwQFBgcICQoLDA0ODw==\",\"memoryKib\":65536,\"iterations\":3,\"parallelism\":2,\"check\":\"UfHWXzZ9vQtVHDJ1KG9GZCKWeIq+OuPYWKy7zDKTZgw=\"}}",
+   "valid": false
+  },
+  {
+   "name": "two passes",
+   "plaintext": "{\"lockCode\":{\"on\":true,\"digits\":4,\"scramble\":true,\"setAtMs\":1000,\"salt\":\"AAECAwQFBgcICQoLDA0ODw==\",\"memoryKib\":65536,\"iterations\":2,\"parallelism\":1,\"check\":\"UfHWXzZ9vQtVHDJ1KG9GZCKWeIq+OuPYWKy7zDKTZgw=\"}}",
+   "valid": false
+  },
+  {
+   "name": "65 passes",
+   "plaintext": "{\"lockCode\":{\"on\":true,\"digits\":4,\"scramble\":true,\"setAtMs\":1000,\"salt\":\"AAECAwQFBgcICQoLDA0ODw==\",\"memoryKib\":65536,\"iterations\":65,\"parallelism\":1,\"check\":\"UfHWXzZ9vQtVHDJ1KG9GZCKWeIq+OuPYWKy7zDKTZgw=\"}}",
+   "valid": false
+  },
+  {
+   "name": "salt too short",
+   "plaintext": "{\"lockCode\":{\"on\":true,\"digits\":4,\"scramble\":true,\"setAtMs\":1000,\"salt\":\"AAECAwQFBgcICQoLDA0O\",\"memoryKib\":65536,\"iterations\":3,\"parallelism\":1,\"check\":\"UfHWXzZ9vQtVHDJ1KG9GZCKWeIq+OuPYWKy7zDKTZgw=\"}}",
+   "valid": false
+  },
+  {
+   "name": "salt without padding",
+   "plaintext": "{\"lockCode\":{\"on\":true,\"digits\":4,\"scramble\":true,\"setAtMs\":1000,\"salt\":\"AAECAwQFBgcICQoLDA0ODw\",\"memoryKib\":65536,\"iterations\":3,\"parallelism\":1,\"check\":\"UfHWXzZ9vQtVHDJ1KG9GZCKWeIq+OuPYWKy7zDKTZgw=\"}}",
+   "valid": false
+  },
+  {
+   "name": "salt missing",
+   "plaintext": "{\"lockCode\":{\"on\":true,\"digits\":4,\"scramble\":true,\"setAtMs\":1000,\"memoryKib\":65536,\"iterations\":3,\"parallelism\":1,\"check\":\"UfHWXzZ9vQtVHDJ1KG9GZCKWeIq+OuPYWKy7zDKTZgw=\"}}",
+   "valid": false
+  },
+  {
+   "name": "check too short",
+   "plaintext": "{\"lockCode\":{\"on\":true,\"digits\":4,\"scramble\":true,\"setAtMs\":1000,\"salt\":\"AAECAwQFBgcICQoLDA0ODw==\",\"memoryKib\":65536,\"iterations\":3,\"parallelism\":1,\"check\":\"eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eA==\"}}",
+   "valid": false
+  },
+  {
+   "name": "check missing",
+   "plaintext": "{\"lockCode\":{\"on\":true,\"digits\":4,\"scramble\":true,\"setAtMs\":1000,\"salt\":\"AAECAwQFBgcICQoLDA0ODw==\",\"memoryKib\":65536,\"iterations\":3,\"parallelism\":1}}",
+   "valid": false
+  },
+  {
+   "name": "text after the object",
+   "plaintext": "{\"lockCode\":{\"on\":true,\"digits\":4,\"scramble\":true,\"setAtMs\":1000,\"salt\":\"AAECAwQFBgcICQoLDA0ODw==\",\"memoryKib\":65536,\"iterations\":3,\"parallelism\":1,\"check\":\"UfHWXzZ9vQtVHDJ1KG9GZCKWeIq+OuPYWKy7zDKTZgw=\"}} 1",
+   "valid": false
+  },
+  {
+   "name": "not JSON",
+   "plaintext": "lockCode",
+   "valid": false
+  }
+ ],
+ "check": [
+  {
+   "name": "four digits",
+   "code": "2580",
+   "record": {
+    "on": true,
+    "digits": 4,
+    "scramble": true,
+    "setAtMs": 1000,
+    "salt": "AAECAwQFBgcICQoLDA0ODw==",
+    "memoryKib": 65536,
+    "iterations": 3,
+    "parallelism": 1,
+    "check": "UfHWXzZ9vQtVHDJ1KG9GZCKWeIq+OuPYWKy7zDKTZgw="
+   },
+   "matches": true
+  },
+  {
+   "name": "leading zero kept",
+   "code": "048163",
+   "record": {
+    "on": true,
+    "digits": 6,
+    "scramble": false,
+    "setAtMs": 2000,
+    "salt": "ZGVmZ2hpamtsbW5vcHFycw==",
+    "memoryKib": 65536,
+    "iterations": 3,
+    "parallelism": 1,
+    "check": "S8wJf2ybUcezWu2g1OWZP85kke3tj0tF7cfJ1DQoXfY="
+   },
+   "matches": true
+  },
+  {
+   "name": "wrong digit",
+   "code": "2581",
+   "record": {
+    "on": true,
+    "digits": 4,
+    "scramble": true,
+    "setAtMs": 1000,
+    "salt": "AAECAwQFBgcICQoLDA0ODw==",
+    "memoryKib": 65536,
+    "iterations": 3,
+    "parallelism": 1,
+    "check": "UfHWXzZ9vQtVHDJ1KG9GZCKWeIq+OuPYWKy7zDKTZgw="
+   },
+   "matches": false
+  },
+  {
+   "name": "leading zero dropped",
+   "code": "48163",
+   "record": {
+    "on": true,
+    "digits": 6,
+    "scramble": false,
+    "setAtMs": 2000,
+    "salt": "ZGVmZ2hpamtsbW5vcHFycw==",
+    "memoryKib": 65536,
+    "iterations": 3,
+    "parallelism": 1,
+    "check": "S8wJf2ybUcezWu2g1OWZP85kke3tj0tF7cfJ1DQoXfY="
+   },
+   "matches": false
+  },
+  {
+   "name": "empty",
+   "code": "",
+   "record": {
+    "on": true,
+    "digits": 4,
+    "scramble": true,
+    "setAtMs": 1000,
+    "salt": "AAECAwQFBgcICQoLDA0ODw==",
+    "memoryKib": 65536,
+    "iterations": 3,
+    "parallelism": 1,
+    "check": "UfHWXzZ9vQtVHDJ1KG9GZCKWeIq+OuPYWKy7zDKTZgw="
+   },
+   "matches": false
+  },
+  {
+   "name": "other script's digits",
+   "code": "\u0662\u0665\u0668\u0660",
+   "record": {
+    "on": true,
+    "digits": 4,
+    "scramble": true,
+    "setAtMs": 1000,
+    "salt": "AAECAwQFBgcICQoLDA0ODw==",
+    "memoryKib": 65536,
+    "iterations": 3,
+    "parallelism": 1,
+    "check": "UfHWXzZ9vQtVHDJ1KG9GZCKWeIq+OuPYWKy7zDKTZgw="
+   },
+   "matches": false
+  }
+ ],
+ "current": [
+  {
+   "name": "newest of the managing device",
+   "manager": "m",
+   "candidates": [
+    [
+     "m",
+     "aa",
+     1000
+    ],
+    [
+     "m",
+     "bb",
+     2000
+    ]
+   ],
+   "current": "bb"
+  },
+  {
+   "name": "another device never counts, however new",
+   "manager": "m",
+   "candidates": [
+    [
+     "m",
+     "aa",
+     1000
+    ],
+    [
+     "x",
+     "bb",
+     9000
+    ]
+   ],
+   "current": "aa"
+  },
+  {
+   "name": "a former managing device doesn't count",
+   "manager": "n",
+   "candidates": [
+    [
+     "m",
+     "aa",
+     1000
+    ]
+   ],
+   "current": null
+  },
+  {
+   "name": "same time: greatest hash",
+   "manager": "m",
+   "candidates": [
+    [
+     "m",
+     "ab",
+     1000
+    ],
+    [
+     "m",
+     "b0",
+     1000
+    ]
+   ],
+   "current": "b0"
+  },
+  {
+   "name": "no manager",
+   "manager": null,
+   "candidates": [
+    [
+     "m",
+     "aa",
+     1000
+    ]
+   ],
+   "current": null
+  },
+  {
+   "name": "none",
+   "manager": "m",
+   "candidates": [],
+   "current": null
+  }
+ ],
+ "state": [
+  {
+   "name": "a group record wins over the one kept here",
+   "current": "on",
+   "kept": "off",
+   "state": "on"
+  },
+  {
+   "name": "the kept one until the new managing device wrote its own",
+   "current": null,
+   "kept": "on",
+   "state": "on"
+  },
+  {
+   "name": "turned off by the managing device",
+   "current": "off",
+   "kept": "on",
+   "state": "off"
+  },
+  {
+   "name": "nothing known",
+   "current": null,
+   "kept": null,
+   "state": "unknown"
+  }
+ ],
+ "opens": [
+  {
+   "name": "not marked",
+   "type": "NOTE",
+   "mark": "",
+   "state": "on",
+   "needs": "nothing"
+  },
+  {
+   "name": "note",
+   "type": "NOTE",
+   "mark": "LOCKED",
+   "state": "on",
+   "needs": "code"
+  },
+  {
+   "name": "question",
+   "type": "QUESTION",
+   "mark": "LOCKED",
+   "state": "on",
+   "needs": "code"
+  },
+  {
+   "name": "PIN",
+   "type": "PIN",
+   "mark": "LOCKED",
+   "state": "on",
+   "needs": "code"
+  },
+  {
+   "name": "turned off",
+   "type": "NOTE",
+   "mark": "LOCKED",
+   "state": "off",
+   "needs": "nothing"
+  },
+  {
+   "name": "no code known here is never open",
+   "type": "NOTE",
+   "mark": "LOCKED",
+   "state": "unknown",
+   "needs": "masterPassword"
+  },
+  {
+   "name": "five wrong",
+   "type": "NOTE",
+   "mark": "LOCKED",
+   "state": "on",
+   "wrong": 5,
+   "needs": "masterPassword"
+  },
+  {
+   "name": "four wrong",
+   "type": "NOTE",
+   "mark": "LOCKED",
+   "state": "on",
+   "wrong": 4,
+   "needs": "code"
+  },
+  {
+   "name": "a card's network is not a mark",
+   "type": "CARD",
+   "mark": "LOCKED",
+   "state": "on",
+   "needs": "nothing"
+  },
+  {
+   "name": "a login can't be locked",
+   "type": "PASSWORD",
+   "mark": "LOCKED",
+   "state": "on",
+   "needs": "nothing"
+  },
+  {
+   "name": "other text is not a mark",
+   "type": "NOTE",
+   "mark": "locked",
+   "state": "on",
+   "needs": "nothing"
+  }
+ ],
+ "inherit": [
+  {
+   "name": "new managing device writes the code it kept",
+   "manages": true,
+   "transferPending": false,
+   "others": 1,
+   "allAnnounced": true,
+   "own": null,
+   "kept": "on",
+   "write": true
+  },
+  {
+   "name": "also when it was off",
+   "manages": true,
+   "transferPending": false,
+   "others": 1,
+   "allAnnounced": true,
+   "own": null,
+   "kept": "off",
+   "write": true
+  },
+  {
+   "name": "has its own",
+   "manages": true,
+   "transferPending": false,
+   "others": 1,
+   "allAnnounced": true,
+   "own": "on",
+   "kept": "on",
+   "write": false
+  },
+  {
+   "name": "doesn't manage",
+   "manages": false,
+   "transferPending": false,
+   "others": 1,
+   "allAnnounced": true,
+   "own": null,
+   "kept": "on",
+   "write": false
+  },
+  {
+   "name": "handover still pending",
+   "manages": true,
+   "transferPending": true,
+   "others": 1,
+   "allAnnounced": true,
+   "own": null,
+   "kept": "on",
+   "write": false
+  },
+  {
+   "name": "alone",
+   "manages": true,
+   "transferPending": false,
+   "others": 0,
+   "allAnnounced": true,
+   "own": null,
+   "kept": "on",
+   "write": false
+  },
+  {
+   "name": "an older device in the group",
+   "manages": true,
+   "transferPending": false,
+   "others": 2,
+   "allAnnounced": false,
+   "own": null,
+   "kept": "on",
+   "write": false
+  },
+  {
+   "name": "nothing kept",
+   "manages": true,
+   "transferPending": false,
+   "others": 1,
+   "allAnnounced": true,
+   "own": null,
+   "kept": null,
+   "write": false
+  }
+ ],
+ "merge": [
+  {
+   "mine": "LOCKED",
+   "theirs": "",
+   "result": "LOCKED"
+  },
+  {
+   "mine": "",
+   "theirs": "LOCKED",
+   "result": "LOCKED"
+  },
+  {
+   "mine": "",
+   "theirs": "",
+   "result": ""
+  },
+  {
+   "mine": "LOCKED",
+   "theirs": "LOCKED",
+   "result": "LOCKED"
+  }
+ ],
+ "easy": [
+  {
+   "code": "0000",
+   "easy": true
+  },
+  {
+   "code": "111111",
+   "easy": true
+  },
+  {
+   "code": "1234",
+   "easy": true
+  },
+  {
+   "code": "4321",
+   "easy": true
+  },
+  {
+   "code": "123456",
+   "easy": true
+  },
+  {
+   "code": "7890",
+   "easy": true
+  },
+  {
+   "code": "0987",
+   "easy": true
+  },
+  {
+   "code": "1212",
+   "easy": true
+  },
+  {
+   "code": "121212",
+   "easy": true
+  },
+  {
+   "code": "123123",
+   "easy": true
+  },
+  {
+   "code": "2580",
+   "easy": true
+  },
+  {
+   "code": "1357",
+   "easy": false
+  },
+  {
+   "code": "4907",
+   "easy": false
+  },
+  {
+   "code": "048163",
+   "easy": false
+  },
+  {
+   "code": "2468",
+   "easy": false
+  }
+ ]
+}

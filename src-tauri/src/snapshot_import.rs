@@ -180,6 +180,8 @@ impl PreparedEnrollment {
             &present,
             current_records,
         )?;
+        // The group's lock code counts from here on, not this PC's own (`locked_items.rs`). The locks stay on the items.
+        vault::locked_items::forget_record(&transaction)?;
         let summary = match &old {
             Some(old) => merge_inventory(&transaction, inventory, &self.metadata, &self.backup, identity_store, &identity, old)?,
             None => migrate_inventory(&transaction, inventory, &self.metadata, &self.backup, identity_store, &identity)?,
@@ -203,6 +205,7 @@ pub fn commit_empty(
     let transaction = connection.transaction()?;
     require_empty(&transaction)?;
     insert_snapshot(&transaction, &metadata, &backup, &present, current_records)?;
+    vault::locked_items::forget_record(&transaction)?;
     transaction.commit()?;
     adopt_appearance(&metadata);
     adopt_site_icons(connection, &metadata);
@@ -726,6 +729,23 @@ fn photos_covered(inventory: &MigrationInventory, backup: &PortableBackup, local
     })
 }
 
+/// This PC's copy `mine` gives way to the group's item `theirs`: when only `mine` is locked, the group's gets the lock
+/// once the join is done (`lock_code::merged_mark`), so a join never opens what was locked here.
+fn hand_over_lock(transaction: &Transaction<'_>, backup: &PortableBackup, mine: &Value, theirs: &str) -> Result<(), ImportError> {
+    let open_there = backup.entries.iter().any(|entry| {
+        entry["id"] == theirs && entry["type"].as_str().is_some_and(crate::lock_code::is_lockable) && !crate::lock_code::is_locked(entry)
+    });
+    if crate::lock_code::is_locked(mine) && open_there {
+        vault::locked_items::lock_after_join(transaction, theirs)?;
+    }
+    Ok(())
+}
+
+/// This PC's note as Recently deleted keeps it, with its lock.
+fn note_copy(title: &str, entry: &Value) -> Value {
+    vault::locked_items::trashed_note(title, entry["notes"].as_str().unwrap_or_default(), entry[crate::lock_code::MARK_FIELD].as_str())
+}
+
 /// Adds this PC's items to the group's vault. An item the group already has is not added twice,
 /// and an item the group has in another version is kept in Recently deleted for review. New
 /// items and folders are signed as this PC's own changes, so they sync like any edit.
@@ -869,12 +889,14 @@ fn migrate_inventory(
     for (note, mut entry) in inventory.notes.iter().zip(notes) {
         let group_links = links_for(&note.id)?;
         let id = match plans.get(&note.id).ok_or(ImportError::Mismatch)? {
-            Plan::Same(_) => {
+            Plan::Same(theirs) => {
+                hand_over_lock(transaction, backup, &entry, theirs)?;
                 summary.already_there += 1;
                 continue;
             }
-            Plan::Review(_) => {
-                let copy = serde_json::json!({"title": note.title, "body": note.body});
+            Plan::Review(theirs) => {
+                hand_over_lock(transaction, backup, &entry, theirs)?;
+                let copy = vault::locked_items::trashed_note(&note.title, &note.body, entry[crate::lock_code::MARK_FIELD].as_str());
                 crate::local_recovery::keep_join_copy(transaction, &note.id, "note", "NOTE", &note.title, &copy, &group_links, now)?;
                 summary.needs_review += 1;
                 continue;
@@ -929,12 +951,14 @@ fn migrate_inventory(
         }
         let id = match plans.get(&old_id).ok_or(ImportError::Mismatch)? {
             Plan::Same(theirs) => {
+                hand_over_lock(transaction, backup, &entry, theirs)?;
                 // This PC's previous passwords for the login stay with the group's copy.
                 crate::local_recovery::move_history(transaction, &old_id, theirs)?;
                 summary.already_there += 1;
                 continue;
             }
-            Plan::Review(_) => {
+            Plan::Review(theirs) => {
+                hand_over_lock(transaction, backup, &entry, theirs)?;
                 // Its previous passwords stay under the old ID; a restore moves them along.
                 let kind = text(&entry, "type")?.to_owned();
                 let title = text(&entry, "title")?.to_owned();
@@ -1283,7 +1307,14 @@ fn merge_inventory(
             }
             continue;
         }
-        let decision = outcome("entry", &id, &mine, theirs);
+        // A lock on one side only is no other version to review: the item stays locked (`hand_over_lock`).
+        let mut compared = mine.clone();
+        if let Some(theirs) = &theirs
+            && crate::lock_code::is_locked(&mine["entry"]) != crate::lock_code::is_locked(&theirs["entry"])
+        {
+            compared["entry"][crate::lock_code::MARK_FIELD] = theirs["entry"][crate::lock_code::MARK_FIELD].clone();
+        }
+        let decision = outcome("entry", &id, &compared, theirs);
         decisions.push((id, entry, note, decision, None));
     }
     // The PINs already in Recently deleted follow too, for a restore after the join. Before this join adds its own.
@@ -1301,12 +1332,14 @@ fn merge_inventory(
         let item_type = text(&entry, "type").unwrap_or("NOTE").to_owned();
         match (decision, account_match) {
             (Outcome::Same, Some(theirs)) => {
+                hand_over_lock(transaction, backup, &entry, &theirs)?;
                 crate::local_recovery::move_history(transaction, &id, &theirs)?;
                 summary.already_there += 1;
                 continue;
             }
-            (Outcome::Drop, Some(_)) => {
-                let copy = if note { serde_json::json!({"title": title, "body": text(&entry, "notes").unwrap_or_default()}) } else { entry.clone() };
+            (Outcome::Drop, Some(theirs)) => {
+                hand_over_lock(transaction, backup, &entry, &theirs)?;
+                let copy = if note { note_copy(&title, &entry) } else { entry.clone() };
                 crate::local_recovery::keep_join_copy(transaction, &id, kind, &item_type, &title, &copy, &links, now)?;
                 summary.needs_review += 1;
                 continue;
@@ -1316,9 +1349,10 @@ fn merge_inventory(
                 if decision == Outcome::KeepHost {
                     continue;
                 }
+                hand_over_lock(transaction, backup, &entry, &id)?;
             }
             (Outcome::Drop, None) => {
-                let copy = if note { serde_json::json!({"title": title, "body": text(&entry, "notes").unwrap_or_default()}) } else { entry.clone() };
+                let copy = if note { note_copy(&title, &entry) } else { entry.clone() };
                 crate::local_recovery::keep_join_copy(transaction, &id, kind, &item_type, &title, &copy, &links, now)?;
                 summary.deleted_in_group += 1;
                 continue;
@@ -1346,7 +1380,7 @@ fn merge_inventory(
                         let groups = host_links.get(id.as_str()).cloned().unwrap_or_default();
                         write_merged_entry(transaction, &id, &theirs, &groups)?;
                     }
-                    let copy = if note { serde_json::json!({"title": title, "body": text(&entry, "notes").unwrap_or_default()}) } else { entry.clone() };
+                    let copy = if note { note_copy(&title, &entry) } else { entry.clone() };
                     crate::local_recovery::keep_join_copy(transaction, &id, kind, &item_type, &title, &copy, &links, now)?;
                     summary.needs_review += 1;
                     continue;

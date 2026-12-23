@@ -2034,6 +2034,7 @@ fn known_entity_type(entity_type: &str) -> bool {
         || entity_type == crate::sign_in_sync::ENTITY_TYPE
         || entity_type == crate::password_history_sync::ENTITY_TYPE
         || entity_type == crate::sync_schedule::ENTITY_TYPE
+        || entity_type == crate::lock_code::ENTITY_TYPE
 }
 
 /// Waiting changes that need a newer Nuvori on this PC, per author: `(author, count)`.
