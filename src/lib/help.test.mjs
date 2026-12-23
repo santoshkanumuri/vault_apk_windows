@@ -88,13 +88,13 @@ test("the recovery answers send people to steps that keep their items", () => {
   }
   assert.doesNotMatch(forgot, /needs the current one|can't open the vault without it|still has the vault|Danger zone/);
   // A lost phone: a phone that didn't manage is removed on the one that does, before anything
-  // touches this PC. Mark as lost keeps this PC's items for the next group; leaving adds them again.
+  // touches this PC. Leaving and marking as lost both keep this PC's items and add no copies (lost_manager_tests.rs).
   const lost = answer("I lost or reset my phone. What now?");
   assert.match(lost, /^If the lost phone wasn't your managing device/);
   assert.match(lost, /Mark as lost/);
   assert.match(lost, /Create QR/);
   assert.match(lost, /no duplicates.*conflicts for you to review/);
-  assert.match(answer("How do I stop syncing this PC?"), /Mark as lost/);
+  assert.match(answer("How do I stop syncing this PC?"), /choose Lost and its name/);
   // A new phone: the managing role moves only after both phones synced (Android's own order).
   assert.match(answer("How do I move to a new phone?"), /managing device.*Create QR.*If the old phone manages.*sync both phones, tap Accept managing role.*sync both again, and tap Complete transfer/);
   assert.ok(searchHelp("lost phone").some((topic) => topic.question === "I lost or reset my phone. What now?"));

@@ -64,7 +64,7 @@ test("the words say where the update comes from and never promise an install", (
 
 test("the reminder opens in place of Home after unlock, never over a page in use", () => {
   const app = readFileSync(new URL("../App.tsx", import.meta.url), "utf8");
-  assert.match(app, /if \(!unlocked\) return <UnlockPage \/>;\s+return homeReady \? <PinsProvider><Shell \/><UpdateNotice \/><\/PinsProvider> : null;/);
+  assert.match(app, /if \(!unlocked\) return <UnlockPage \/>;\s+return homeReady \? <LockProvider><PinsProvider><Shell \/><UpdateNotice \/><\/PinsProvider><\/LockProvider> : null;/);
   const page = readFileSync(new URL("../pages/UpdateReminders.tsx", import.meta.url), "utf8");
   // The route is the update reminder's, or else a new browser's (pages/NewBrowser.tsx): one screen at most.
   assert.match(page, /if \(live && route && !shown\.current && headedHome\(\)\) await routerRef\.current\.navigate\(route, \{ replace: true \}\)/);

@@ -180,6 +180,8 @@ pub struct JoinSession {
     host_merges: bool,
     /// The phone announced `unknown-types-v1`: it keeps an item of a type it doesn't read (`item_types.rs`).
     host_keeps_newer_types: bool,
+    /// The phone announced `lock-code-v1`: it hides a locked item (`lock_code.rs`).
+    host_reads_locks: bool,
 }
 
 impl JoinSession {
@@ -309,6 +311,7 @@ impl JoinSession {
             confirmation: result.confirmation.clone(),
             host_merges: result.peer_features.iter().any(|feature| feature == crate::merge_join::FEATURE),
             host_keeps_newer_types: result.peer_features.iter().any(|feature| feature == crate::item_types::UNKNOWN_TYPES_FEATURE),
+            host_reads_locks: result.peer_features.iter().any(|feature| feature == crate::lock_code::FEATURE),
         })
     }
 
@@ -352,9 +355,12 @@ impl JoinSession {
     /// Reads this PC's items as the join will (`migration_inventory`), before this PC answers `ready`: the phone
     /// adds this PC as a member on `ready`, so an item found unreadable after it would leave a member that never
     /// joined. A phone older than `unknown-types-v1` stops taking this PC's changes at the first item of a type
-    /// it doesn't read, so it has to update first. Call with the vault lock that [`Self::commit`] runs under.
+    /// it doesn't read, so it has to update first. So does a phone that would show a locked item open. Call with the vault lock that [`Self::commit`] runs under.
     pub fn check_local_items(&self, vault: &mut UnlockedVault) -> Result<(), EnrollmentError> {
-        check_items(vault, self.host_keeps_newer_types)
+        if self.host_merges {
+            vault.keep_unapplied_before_joining();
+        }
+        check_items(vault, self.host_keeps_newer_types, self.host_reads_locks)
     }
 
     pub fn commit(
@@ -374,13 +380,18 @@ impl JoinSession {
     }
 }
 
-fn check_items(vault: &mut UnlockedVault, host_keeps_newer_types: bool) -> Result<(), EnrollmentError> {
+fn check_items(vault: &mut UnlockedVault, host_keeps_newer_types: bool, host_reads_locks: bool) -> Result<(), EnrollmentError> {
     let inventory = crate::migration_inventory::read(vault.connection()).map_err(|_| EnrollmentError::UnreadableItem)?;
     let newer = inventory.entries.iter().filter_map(|entry| entry["type"].as_str())
         .chain(inventory.groups.iter().map(|group| group.folder_type.as_str()))
         .any(|kind| !kind.is_empty() && !crate::item_types::BASE.contains(&kind));
     if newer && !host_keeps_newer_types {
         return Err(EnrollmentError::PhoneNeedsUpdate);
+    }
+    let locked = inventory.entries.iter().chain(inventory.notes.iter().filter_map(|note| note.details.as_ref()))
+        .any(crate::lock_code::is_locked);
+    if locked && !host_reads_locks {
+        return Err(EnrollmentError::PhoneShowsLocked);
     }
     Ok(())
 }
@@ -495,6 +506,8 @@ pub enum EnrollmentError {
     UnreadableItem,
     #[error("This PC has items your phone can't read yet. Update Nuvori on the phone, then pair again.")]
     PhoneNeedsUpdate,
+    #[error("This PC has locked items, and your phone's Nuvori would show them open. Update Nuvori on the phone, then pair again.")]
+    PhoneShowsLocked,
     #[error("Could not save the paired device address: {0}")]
     Storage(#[from] rusqlite::Error),
     #[error("Device identity is unavailable: {0}")]
@@ -552,17 +565,23 @@ mod tests {
         let directory = std::env::temp_dir().join(format!("nuvori-join-check-{}", uuid::Uuid::new_v4()));
         let store = crate::vault::VaultStore::new(&directory);
         let mut vault = store.create("synthetic-test-password").unwrap();
-        check_items(&mut vault, false).unwrap();
+        check_items(&mut vault, false, false).unwrap();
         for kind in crate::item_types::every_known().filter(|kind| *kind != "NOTE").chain(["FUTURE"]) {
             vault.connection().execute("INSERT INTO local_entries (id, type, data_json, updated_at) VALUES (?1, ?1, ?2, 1)",
                 [kind, &json!({"id": kind, "type": kind, "title": kind, "updatedAt": 1}).to_string()]).unwrap();
         }
         vault.save_note(None, "Plans", "synthetic body", None).unwrap();
-        check_items(&mut vault, true).unwrap();
+        check_items(&mut vault, true, false).unwrap();
         // A phone that would stop at the other card: nothing is paired until it updates.
-        assert!(matches!(check_items(&mut vault, false), Err(EnrollmentError::PhoneNeedsUpdate)));
+        assert!(matches!(check_items(&mut vault, false, true), Err(EnrollmentError::PhoneNeedsUpdate)));
+        // A locked item goes only to a phone that hides it.
+        vault.set_lock_code("4907").unwrap();
+        let note = vault.list_notes().unwrap()[0].id.clone();
+        assert_eq!(vault.lock_items(&[note]).unwrap(), 1);
+        assert!(matches!(check_items(&mut vault, true, false), Err(EnrollmentError::PhoneShowsLocked)));
+        check_items(&mut vault, true, true).unwrap();
         vault.connection().execute("UPDATE local_entries SET data_json = '{}' WHERE id = 'PASS'", []).unwrap();
-        let refused = check_items(&mut vault, true).unwrap_err();
+        let refused = check_items(&mut vault, true, true).unwrap_err();
         assert!(matches!(refused, EnrollmentError::UnreadableItem));
         assert!(refused.to_string().contains("wasn't paired"));
         drop(vault);

@@ -228,7 +228,7 @@ pub(crate) fn check_sign_in(expected: Option<&Account>, user: &DriveUser) -> Res
     }
     Err(Refusal {
         message: format!(
-            "You signed in as {}, but your devices use {} for Google Drive sync, so nothing changed.",
+            "You signed in as {}, but your devices use {} for Google Drive sync, so nothing changed. To use another account, change it on your managing phone. If you lost it, see Managing device in Devices & sync.",
             user.email, expected.email
         ),
         log: "Google Drive not connected: a different Google account",
@@ -276,7 +276,7 @@ mod tests {
         assert_eq!(check_sign_in(Some(&ada), &user("ADA@example.com", "")), Ok(()));
         assert_eq!(check_sign_in(Some(&ada), &user("ada.new@example.com", "111")), Ok(()), "the same Google account under a new email");
         let refused = check_sign_in(Some(&ada), &user("bob@example.com", "222")).unwrap_err();
-        assert_eq!(refused.message, "You signed in as bob@example.com, but your devices use ada@example.com for Google Drive sync, so nothing changed.");
+        assert_eq!(refused.message, "You signed in as bob@example.com, but your devices use ada@example.com for Google Drive sync, so nothing changed. To use another account, change it on your managing phone. If you lost it, see Managing device in Devices & sync.");
         assert_eq!(refused.log, "Google Drive not connected: a different Google account");
         let unknown = check_sign_in(Some(&ada), &user("", "111")).unwrap_err();
         assert_eq!(unknown.message, "Couldn't check which Google account you signed in with, so nothing changed. Try again.");

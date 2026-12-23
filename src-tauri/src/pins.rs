@@ -44,6 +44,8 @@ static DIALOG_OPEN: AtomicBool = AtomicBool::new(false);
 
 /// Tells the main window to hide a PIN on screen at once: it was hidden, or the vault locked.
 const HIDDEN_EVENT: &str = "pins-hidden";
+/// Tells the main window why the vault locks: five wrong master passwords (`src/app/vault.tsx`).
+const TRIES_EVENT: &str = "vault-locked-by-tries";
 
 const UNLOCK_FIRST: &str = "Unlock the vault first";
 const GONE: &str = "That PIN no longer exists.";
@@ -56,12 +58,15 @@ const GONE: &str = "That PIN no longer exists.";
 pub struct PinItem {
     pub id: String,
     pub title: String,
+    /// It carries the lock code's lock (`lock_code.rs`): the code comes before the PIN's own check.
+    pub locked: bool,
     /// The linked card or login, or "". An ID that isn't here (deleted, not synced yet) reads as not linked.
     pub linked_id: String,
     pub updated_at: i64,
 }
 
-const COLUMNS: &str = "id, json_extract(data_json, '$.title'), json_extract(data_json, '$.tertiaryValue'), updated_at";
+const COLUMNS: &str = "id, json_extract(data_json, '$.title'), json_extract(data_json, '$.tertiaryValue'), updated_at,
+    json_extract(data_json, '$.network') = 'LOCKED'";
 
 fn pin_item(row: &rusqlite::Row<'_>) -> rusqlite::Result<PinItem> {
     Ok(PinItem {
@@ -69,6 +74,7 @@ fn pin_item(row: &rusqlite::Row<'_>) -> rusqlite::Result<PinItem> {
         title: row.get::<_, Option<String>>(1)?.unwrap_or_default(),
         linked_id: row.get::<_, Option<String>>(2)?.unwrap_or_default(),
         updated_at: row.get(3)?,
+        locked: row.get::<_, Option<bool>>(4)?.unwrap_or_default(),
     })
 }
 
@@ -113,7 +119,11 @@ pub(crate) fn save(vault: &mut UnlockedVault, mut draft: PinDraft) -> Result<Pin
     let typed = draft.pin.take().map(Zeroizing::new);
     let id = draft.id.take().filter(|id| !id.is_empty());
     let saved = match &id {
-        Some(id) => Some(find(vault.connection(), id).map_err(storage_error)?.ok_or(GONE)?),
+        Some(id) => {
+            // A locked PIN could be replaced here without anyone knowing the code.
+            vault.require_open(id).map_err(public_vault_error)?;
+            Some(find(vault.connection(), id).map_err(storage_error)?.ok_or(GONE)?)
+        }
         None => None,
     };
     let title = draft.title.trim();
@@ -151,6 +161,7 @@ pub(crate) fn save(vault: &mut UnlockedVault, mut draft: PinDraft) -> Result<Pin
         title: entry["title"].as_str().unwrap_or_default().to_owned(),
         linked_id: entry["tertiaryValue"].as_str().unwrap_or_default().to_owned(),
         updated_at: entry["updatedAt"].as_i64().unwrap_or_default(),
+        locked: crate::lock_code::is_locked(&entry),
     };
     if let serde_json::Value::String(pin) = &mut entry["secondaryValue"] {
         pin.zeroize();
@@ -225,9 +236,70 @@ fn lock_vault(app: &AppHandle) {
         app.state::<Arc<crate::PairingController>>().inner(),
     );
     if locked.is_ok() {
-        activity::log(Level::Warning, Category::Security, "Vault locked: five wrong master passwords for a PIN");
+        activity::log(Level::Warning, Category::Security, "Vault locked: five wrong master passwords in a row");
+        // First, so the unlock page says it from the start.
+        let _ = app.emit_to(desktop::MAIN_WINDOW, TRIES_EVENT, ());
         crate::vault_changed(app, false);
     }
+}
+
+pub(crate) const VAULT_LOCKED: &str = "That was the fifth wrong master password in a row, so Nuvori locked.";
+
+/// Why a master password opened nothing.
+pub(crate) enum PasswordRefused {
+    /// The vault locks after `left` more.
+    Wrong { left: u32 },
+    /// The fifth wrong one in a row: the vault is locked.
+    Locked,
+}
+
+/// The one check of a master password inside the open vault, for a PIN, for the lock code (`lock_commands.rs`) and for
+/// everything else that asks for it ([`require_master_password`]): wrong ones count together, and the fifth in a row locks
+/// the vault, so no page lets anyone try without end. `what` starts the line in the activity log.
+pub(crate) fn master_password(app: &AppHandle, state: &ManagedState, password: &str, what: &str) -> Result<Result<(), PasswordRefused>, String> {
+    let wrong = {
+        let vault = state.lock().map_err(|_| "Vault state is unavailable")?;
+        if vault.unlocked.is_none() {
+            return Err(UNLOCK_FIRST.to_owned());
+        }
+        // Read with the vault held: tries sent at the same time take turns here.
+        if GATE.is_closed() {
+            drop(vault);
+            lock_vault(app);
+            return Ok(Err(PasswordRefused::Locked));
+        }
+        match vault.store.verify_password(password) {
+            Ok(()) => {
+                GATE.passed();
+                return Ok(Ok(()));
+            }
+            Err(VaultError::WrongPasswordOrCorruptKey) => GATE.wrong_password(),
+            Err(error) => return Err(public_vault_error(error)),
+        }
+    };
+    Ok(Err(match wrong {
+        Wrong::Left(left) => {
+            activity::log(Level::Warning, Category::Security, format!("{what} check failed: wrong master password"));
+            PasswordRefused::Wrong { left }
+        }
+        Wrong::Lock => {
+            lock_vault(app);
+            PasswordRefused::Locked
+        }
+    }))
+}
+
+/// What `left` more tries mean, in the words of the lock code's own page (`src/text/lock.ts`).
+pub(crate) fn tries_line(left: u32) -> String {
+    format!("The vault locks after {left} more {}.", if left == 1 { "try" } else { "tries" })
+}
+
+/// [`master_password`] for a page that shows one line when it was wrong. Call it without the vault lock.
+pub(crate) fn require_master_password(app: &AppHandle, state: &ManagedState, password: &str, what: &str) -> Result<(), String> {
+    master_password(app, state, password, what)?.map_err(|refused| match refused {
+        PasswordRefused::Wrong { left } => format!("That password didn't work. {}", tries_line(left)),
+        PasswordRefused::Locked => VAULT_LOCKED.to_owned(),
+    })
 }
 
 /// Windows Hello (no `password`) or the master password. The ticket is from before the check began, so a lock
@@ -249,34 +321,11 @@ fn check(
     }
     let ticket = GATE.ticket();
     match password {
-        Some(password) => {
-            let wrong = {
-                let vault = state.lock().map_err(|_| "Vault state is unavailable")?;
-                if vault.unlocked.is_none() {
-                    return Err(UNLOCK_FIRST.to_owned());
-                }
-                // Read again with the vault held: tries sent at the same time take turns here.
-                if GATE.is_closed() {
-                    return Ok(Err(PinAccess::Locked));
-                }
-                match vault.store.verify_password(&password) {
-                    Ok(()) => None,
-                    Err(VaultError::WrongPasswordOrCorruptKey) => Some(GATE.wrong_password()),
-                    Err(error) => return Err(public_vault_error(error)),
-                }
-            };
-            match wrong {
-                None => {}
-                Some(Wrong::Left(left)) => {
-                    activity::log(Level::Warning, Category::Security, "PIN check failed: wrong master password");
-                    return Ok(Err(PinAccess::WrongPassword { left }));
-                }
-                Some(Wrong::Lock) => {
-                    lock_vault(app);
-                    return Ok(Err(PinAccess::Locked));
-                }
-            }
-        }
+        Some(password) => match master_password(app, state, &password, "PIN")? {
+            Ok(()) => {}
+            Err(PasswordRefused::Wrong { left }) => return Ok(Err(PinAccess::WrongPassword { left })),
+            Err(PasswordRefused::Locked) => return Ok(Err(PinAccess::Locked)),
+        },
         None => {
             // The prompt runs without the vault lock held.
             if let Err(reason) = hello::verify_for(windows::Win32::Foundation::HWND(hwnd as *mut _), message) {
@@ -291,9 +340,17 @@ fn check(
     Ok(Ok(ticket))
 }
 
+/// A locked PIN asks for the lock code first, before Windows shows anything.
+fn require_open(state: &ManagedState, id: &str) -> Result<(), String> {
+    let app = state.lock().map_err(|_| "Vault state is unavailable")?;
+    app.unlocked.as_ref().ok_or(UNLOCK_FIRST)?.require_open(id).map_err(public_vault_error)
+}
+
 fn read(state: &ManagedState, id: &str) -> Result<Zeroizing<String>, String> {
     let mut app = state.lock().map_err(|_| "Vault state is unavailable")?;
     let vault = app.unlocked.as_mut().ok_or(UNLOCK_FIRST)?;
+    // The code of a locked PIN is still in force: Windows Hello or the master password alone never replaces it.
+    vault.require_open(id).map_err(public_vault_error)?;
     let pin = value(vault.connection(), id).map_err(storage_error)?;
     Ok(pin.ok_or(GONE)?)
 }
@@ -340,6 +397,7 @@ pub async fn reveal_pin(
     let hwnd = window.hwnd().map_err(|_| "Windows Hello needs an app window")?.0 as isize;
     let (app, state) = (window.app_handle().clone(), state.inner().clone());
     tauri::async_runtime::spawn_blocking(move || {
+        require_open(&state, &id)?;
         let ticket = match check(&app, &state, hwnd, "Show your PIN", password)? {
             Ok(ticket) => ticket,
             Err(answer) => return Ok(answer),
@@ -376,6 +434,7 @@ pub async fn copy_pin(
     let hwnd = window.hwnd().map_err(|_| "Windows Hello needs an app window")?.0 as isize;
     let (app, state) = (window.app_handle().clone(), state.inner().clone());
     tauri::async_runtime::spawn_blocking(move || {
+        require_open(&state, &id)?;
         if !GATE.is_shown(&id, pin_grant::now())
             && let Err(answer) = check(&app, &state, hwnd, "Copy your PIN", password)?
         {
@@ -526,7 +585,7 @@ mod tests {
         assert_eq!(list(vault.connection()).unwrap(), vec![pin.clone()]);
         let listed = serde_json::to_value(&pin).unwrap();
         assert_eq!(listed.as_object().unwrap().keys().collect::<std::collections::BTreeSet<_>>(),
-            ["id", "linkedId", "title", "updatedAt"].map(str::to_owned).iter().collect::<std::collections::BTreeSet<_>>());
+            ["id", "linkedId", "locked", "title", "updatedAt"].map(str::to_owned).iter().collect::<std::collections::BTreeSet<_>>());
 
         // The window's list, and with it search, quick search, health, duplicates, auto-type, imports and exports.
         let entries = vault.list_entries().unwrap();
@@ -578,12 +637,12 @@ mod tests {
     #[test]
     fn an_edit_without_a_pin_keeps_the_saved_one_and_a_new_one_keeps_the_old() {
         let mut test = TestVault::new();
-        let pin = test.pin("Gym", "", "381");
+        let pin = test.pin("Gym", "", "38#1");
         let renamed = save(test.vault(), draft(Some(&pin.id), "Gym locker", "", None)).unwrap();
         assert_eq!((renamed.id.as_str(), renamed.title.as_str()), (pin.id.as_str(), "Gym locker"));
-        assert_eq!(test.value(&pin.id), "381");
+        assert_eq!(test.value(&pin.id), "38#1");
         assert!(test.vault().trashed_items().unwrap().is_empty(), "a new name replaces no PIN");
-        save(test.vault(), draft(Some(&pin.id), "Gym locker", "", Some("3-8-1"))).unwrap();
+        save(test.vault(), draft(Some(&pin.id), "Gym locker", "", Some("3-8-#1"))).unwrap();
         assert!(test.vault().trashed_items().unwrap().is_empty(), "nor does the same PIN typed again");
 
         save(test.vault(), draft(Some(&pin.id), "Gym locker", "", Some("5520"))).unwrap();
@@ -591,12 +650,12 @@ mod tests {
         let trash = test.vault().trashed_items().unwrap();
         assert_eq!(trash.len(), 1);
         assert_eq!((trash[0].title.as_str(), trash[0].item_type.as_str(), trash[0].kind.as_str()), ("Gym locker (old)", "PIN", "entry"));
-        assert!(!serde_json::to_string(&trash).unwrap().contains("381"), "Recently deleted never shows it");
+        assert!(!serde_json::to_string(&trash).unwrap().contains("38#1"), "Recently deleted never shows it");
         let restored = test.vault().restore_trashed(&trash[0].id).unwrap();
         assert_eq!(restored["type"], "PIN");
         let restored = id_of(&restored);
         assert_ne!(restored, pin.id);
-        assert_eq!((test.value(&restored).as_str(), test.value(&pin.id).as_str()), ("381", "5520"));
+        assert_eq!((test.value(&restored).as_str(), test.value(&pin.id).as_str()), ("38#1", "5520"));
     }
 
     /// The longest name with " (old)" after it couldn't be saved here or on the phone.

@@ -19,7 +19,8 @@ export type Route =
   | { page: "groups"; create?: boolean }
   /** One group's page. `add` opens Add items once (a group just made). */
   | { page: "group"; id: string; add?: boolean }
-  | { page: "sync" }
+  /** Devices & sync. `lost` opens "Lost <phone>?" once per value (pages/sync/LostManager.tsx). */
+  | { page: "sync"; lost?: number }
   | { page: "conflicts" }
   | { page: "backups" }
   | { page: "settings"; section?: string }

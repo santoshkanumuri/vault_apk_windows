@@ -1,4 +1,4 @@
-import { ArchiveRestore, CircleHelp, Database, FileDown, FileUp, Fingerprint, Info, LifeBuoy, LockKeyhole, LogIn, MonitorSmartphone, Palette, Puzzle, ShieldCheck, SlidersHorizontal } from "lucide-react";
+import { ArchiveRestore, CircleHelp, Database, FileDown, FileUp, Fingerprint, Info, LifeBuoy, Lock, LockKeyhole, LogIn, MonitorSmartphone, Palette, Puzzle, ShieldCheck, SlidersHorizontal } from "lucide-react";
 import { SettingsGroup, SettingsRow } from "../components/Display";
 import { StatusChip } from "../components/Status";
 import { useBrowserStatus, useBuildStatus, useCloudStatus, useLastSync, useSyncStatus } from "../app/hooks";
@@ -11,6 +11,8 @@ import { browserIndicator, syncIndicator } from "../lib/syncState";
 import { codeText } from "../strings";
 import { settingsPagesText as t } from "../text/settings-pages";
 import { waysBackInText as waysText } from "../text/ways-back-in";
+import { lockText } from "../text/lock";
+import { useLockCode } from "./lock/LockProvider";
 import { useKitStatus } from "./RecoveryKit";
 import { UpdateSettingsCard } from "./UpdateReminders";
 
@@ -39,6 +41,7 @@ export function SettingsHome() {
   const browser = useBrowserStatus(4000);
   const extension = browserIndicator(snapshot, browser.data, Boolean(browser.error));
   const kit = useKitStatus();
+  const { view: lockCode } = useLockCode();
   const open = (section: SettingsPage) => void router.navigate({ page: "settings", section });
 
   return (
@@ -48,6 +51,7 @@ export function SettingsHome() {
       <SettingsGroup title={t.groupSecurity} id="settings-group-security">
         <SettingsRow icon={LogIn} title={waysText.title} description={waysText.row} onClick={() => open("ways")} />
         <SettingsRow icon={LockKeyhole} title={t.lockTitle} description={t.lockRow} onClick={() => open("lock")} />
+        <SettingsRow icon={Lock} title={lockText.title} description={lockText.row} value={lockCode?.state === "on" ? t.on : lockCode?.state === "off" ? t.off : undefined} onClick={() => open("lock-code")} />
         <SettingsRow icon={LifeBuoy} title={t.kitTitle} value={kit?.state === "on" ? t.on : kit?.state === "none" ? t.off : undefined} onClick={() => open("kit")} />
       </SettingsGroup>
 

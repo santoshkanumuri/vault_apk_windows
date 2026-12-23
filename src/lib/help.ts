@@ -107,6 +107,13 @@ export const helpTopics: HelpTopic[] = [
   },
   {
     section: "Locking and unlocking",
+    question: "Can I lock single notes, questions or PINs with a code?",
+    answer:
+      "Yes, with a lock code of 4 or 6 digits, in Settings under Lock code. Then choose Lock in an item's menu, or Select in a list to lock several. Lists and search show a locked item's name only, and opening it asks for the code each time, on a keypad whose digits change places. It locks again when you leave it or the window is minimized. After five wrong codes, or if you forget it, your master password opens it. The code is the same on all your devices, and the managing device sets it. Logins, passkeys, cards and sign-in codes can't be locked, because autofill and the browser extension use them.",
+    go: { label: "Open Lock code", route: { page: "settings", section: "lock-code" } },
+  },
+  {
+    section: "Locking and unlocking",
     question: "When does Nuvori lock itself?",
     answer:
       "After the time you choose for auto-lock, from 1 minute to 8 hours, measured from your last mouse or keyboard activity, and also whenever Windows locks or the PC goes to sleep. Choose When Windows locks to lock only then. Choose Never to leave it unlocked, also when Windows locks or sleeps, until you lock it yourself, quit Nuvori or restart the PC. Closing the window doesn't lock it: Nuvori keeps running in the tray, and opens again on the page you left.",
@@ -130,7 +137,7 @@ export const helpTopics: HelpTopic[] = [
     section: "Locking and unlocking",
     question: "I forgot my master password. What now?",
     answer:
-      "Nuvori can't recover it: the vault's key comes from that password and nobody else holds it. You may still be able to set a new one: if Windows Hello is on, it unlocks this PC without the password until Nuvori asks for it again, 1 day after you last typed it unless you changed that in Settings. If this PC isn't paired, choose Forgot the password or starting over? on the unlock screen, then Unlock with Windows Hello, and set a new master password. If it's already unlocked, open Change master password under Lock & unlock in Settings and choose Don't remember it? there. If this PC is paired, your devices share one master password and only your managing phone or tablet can set a new one: choose Forgot it? on its lock screen while fingerprint or face unlock still works there. Unlock this PC with Windows Hello while it still can, and it asks for the new password at the next sync. A backup opens only with the master password it was made with. If none of this works, choose Forgot the password or starting over? on the unlock screen, then Start fresh on this PC and type RESET. That deletes this PC's vault without its password, and items that are only on this PC are lost. Pairing again asks for your phone's master password.",
+      "Nuvori can't recover it: the vault's key comes from that password and nobody else holds it. You may still be able to set a new one: if Windows Hello is on, it unlocks this PC without the password until Nuvori asks for it again, 1 day after you last typed it unless you changed that in Settings. If this PC isn't paired, choose Forgot the password or starting over? on the unlock screen, then Unlock with Windows Hello, and set a new master password. If it's already unlocked, open Change master password under Lock & unlock in Settings and choose Don't remember it? there. If this PC is paired, your devices share one master password and only your managing phone or tablet can set a new one: choose Forgot it? on its lock screen while fingerprint or face unlock still works there. Unlock this PC with Windows Hello while it still can, and it asks for the new password at the next sync. If you lost that phone, choose Lost and its name in Devices & sync: another phone can take over, or this PC can leave the group and set its own. A backup opens only with the master password it was made with. If none of this works, choose Forgot the password or starting over? on the unlock screen, then Start fresh on this PC and type RESET. That deletes this PC's vault without its password, and items that are only on this PC are lost. Pairing again asks for your phone's master password.",
     go: { label: "Open Lock & unlock", route: LOCK },
   },
   { section: kit.section, question: kit.whatQuestion, answer: kit.whatAnswer, go: { label: "Open Recovery Kit", route: KIT } },
@@ -176,14 +183,14 @@ export const helpTopics: HelpTopic[] = [
     section: "Sync with your phone",
     question: "Why can't this PC add or remove devices?",
     answer:
-      "Only the managing device signs those changes, and that is a phone or tablet. This PC can sync edits, but invitations and removals happen on the managing phone. If a device is listed as removed here, your phone removed it and this PC was told at the next sync.",
+      "Only the managing device signs those changes, and that is a phone or tablet. This PC can sync edits, but invitations and removals happen on the managing phone. If a device is listed as removed here, your phone removed it and this PC was told at the next sync. If you lost the managing phone, choose Lost and its name in Devices & sync.",
     go: { label: "Open Devices & sync", route: SYNC },
   },
   {
     section: "Sync with your phone",
     question: "I lost or reset my phone. What now?",
     answer:
-      "If the lost phone wasn't your managing device, open Devices & sync on the phone or tablet that is, and tap Remove and the lost phone's name. You don't need to change anything on this PC. If it was your managing device, this PC keeps your items and keeps working: don't leave the group or reset this PC. Open Devices & sync and, under Devices, choose Mark as lost, so this PC stops taking changes from the old phone. Then a phone or tablet has to manage your devices again. If another one still has your vault, mark the old phone as lost there too and tap Make this the managing device. If not, set up Nuvori on the new phone with this PC's master password and choose New vault, or Restore a backup to start from a Google Drive backup. Either way, tap Create QR in that device's Devices & sync, then pair this PC with it on the Devices & sync page: this PC keeps its items, with no duplicates, and the phone gets them. Items that differ are kept as conflicts for you to review. Changes that never left the old phone are lost unless a backup has them.",
+      "If the lost phone wasn't your managing device, open Devices & sync on the phone or tablet that is, and tap Remove and the lost phone's name. You don't need to change anything on this PC. If it was your managing device, this PC keeps your items and keeps working, and you have two ways on. The first is another phone or tablet. If one still has your vault, mark the old phone as lost there and tap Make this the managing device. If not, set up Nuvori on the new phone with this PC's master password and choose New vault, or Restore a backup to start from a Google Drive backup. Either way, tap Create QR in that device's Devices & sync. On this PC, open Devices & sync, choose Lost and the old phone's name, then Mark as lost, and pair with that device: this PC keeps its items, with no duplicates, and the phone gets them. Items that differ are kept as conflicts for you to review. The second way is this PC alone: choose Leave the group instead. Every item stays, and you change this PC's master password and Google account here from then on. You can still pair a new phone later, with no duplicates. How often phones check in the background may start again at 15 minutes; the device that manages next sets it. If you find the old phone again, open Devices & sync there, tap Start a separate group on this device instead, then Scan QR of the device that manages now. Changes that never left the old phone are lost unless a backup has them.",
     go: { label: "Open Devices & sync", route: SYNC },
   },
   {
@@ -211,7 +218,7 @@ export const helpTopics: HelpTopic[] = [
     section: "Sync with your phone",
     question: "How do I stop syncing this PC?",
     answer:
-      "Open Devices & sync and choose Leave group under Danger zone. You can keep this PC's items or start with an empty vault. Your phone is told the next time the devices reach each other, and your other devices are not touched. If your phone is lost, choose Mark as lost on the Devices & sync page instead: items a PC keeps after leaving are added as new copies if it pairs again.",
+      "Open Devices & sync and choose Leave group under Danger zone. You can keep this PC's items or start with an empty vault. Your phone is told the next time the devices reach each other, and your other devices are not touched. If this PC pairs again later, its items are matched with the ones already there, with no duplicates. If your phone is lost, choose Lost and its name on the Devices & sync page: it shows your ways on.",
     go: { label: "Open Devices & sync", route: SYNC },
   },
   {

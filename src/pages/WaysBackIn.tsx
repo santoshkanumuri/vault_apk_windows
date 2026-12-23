@@ -57,7 +57,7 @@ export function WaysBackIn() {
     .sort((left, right) => left.name.toLowerCase() < right.name.toLowerCase() ? -1 : 1);
   const warning = backupWarning(drive, health, now) !== null;
   const driveState = drive && drive.available ? driveRow(drive.enabled, drive.lastBackupAt, warning, drive.needsSignIn) : null;
-  const forgot = forgotRow(forgotRoute(snapshot, available), membership.data?.managerName);
+  const forgot = forgotRow(forgotRoute(snapshot, available), membership.data?.managerName, membership.data?.managerLost);
 
   return (
     <div className="page page-narrow settings">
@@ -88,7 +88,8 @@ export function WaysBackIn() {
 
       <SettingsGroup title={text.forgetGroup} id="settings-ways-forget" info={{ title: text.forgetGroup, text: text.forgetInfo }}>
         {forgot.managing
-          ? <SettingsRow icon={Smartphone} title={text.managing} description={forgot.description} onClick={() => void router.navigate({ page: "sync" })} />
+          ? <SettingsRow icon={Smartphone} title={text.managing} description={forgot.description}
+            onClick={() => void router.navigate(membership.data?.managerLost ? { page: "sync", lost: Date.now() } : { page: "sync" })} />
           : <SettingsRow icon={Fingerprint} title={text.hello} description={forgot.description} onClick={() => open("lock")} />}
         {kit?.state === "on" && <SettingsRow icon={LifeBuoy} title={text.kit(kit.kitId)} onClick={() => open("kit")}
           description={kit.checkedAt ? text.kitChecked(shortDate(kit.createdAt, now), shortDate(kit.checkedAt, now)) : text.kitUnchecked(shortDate(kit.createdAt, now))} />}

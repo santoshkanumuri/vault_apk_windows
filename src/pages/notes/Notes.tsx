@@ -42,6 +42,11 @@ import { noteTemplateText } from "../../text/note-templates";
 import { NoteExpiryLine, NoteMoreMenu, TemplateStart, useTitleFromNote } from "./NoteTemplates";
 import { MentionedIn, useMentionTargets } from "./NoteMentions";
 import { withCurrentNames } from "../../lib/noteMentions";
+import { useNote } from "../lock/LockGate";
+import { LocksAgain } from "../lock/LockMark";
+import { useLockCode } from "../lock/LockProvider";
+import { SelectButton, SelectList, useSelecting } from "../lock/SelectList";
+import { lockApi } from "../../lib/lockApi";
 
 const loadNote = (note: LocalNote): Loaded => load(note.body, note.rich ?? "");
 
@@ -63,6 +68,7 @@ export function NotesListPage() {
   const visible = notebook.rows;
   const fresh = useNewIds(visible.map((row) => row.note.id));
   const add = () => void router.navigate({ page: "note-edit" });
+  const selecting = useSelecting();
   // Pinned notes are a group of their own: one card each, under the one heading style.
   const groupsOfRows = visible.reduce<NotebookRow[][]>((all, row) => {
     if (row.caption || all.length === 0) all.push([]);
@@ -76,11 +82,13 @@ export function NotesListPage() {
         <SortPicker value={sort} onChange={setSort} withFavorites={false} />
         {folder.picker}
         <TagPicker tags={notebook.tags} value={notebook.tag} onChange={setTag} />
+        <SelectButton selecting={selecting} show={visible.length > 0} />
         <AddButton label={strings.addNote} onClick={add} />
       </TopbarTools>
       {!loaded ? <div className="card card-padded center"><Spinner label={strings.loading} /></div>
         : notes.length === 0 ? <div className="card"><EmptyState icon={FileText} title={strings.noNotesYet} action={<Button variant="primary" icon={Plus} onClick={add}>{strings.addNote}</Button>} /></div>
         : visible.length === 0 ? <div className="card"><EmptyState icon={SearchX} title={notebook.tag && !folder.chosen ? notebookText.noNotesWithTag : strings.noMatches} action={<Button onClick={() => { setFolderId(""); setTag(""); }}>{strings.clearFilters}</Button>} /></div>
+        : selecting.on ? <SelectList selecting={selecting} rows={visible.map(({ note }) => ({ item: { id: note.id, type: "NOTE", title: note.title, locked: note.locked === true }, subtitle: relativeTime(note.updatedAt), leading: noteAvatar(note) }))} />
         : groupsOfRows.map((rows) => (
           <div className="notebook-group" key={rows[0].note.id}>
             {rows[0].caption && <h2 className="group-caption">{rows[0].caption}</h2>}
@@ -99,12 +107,15 @@ export function NotesListPage() {
 }
 
 export function NoteDetailPage({ id }: { id: string }) {
-  const { notes, loaded, removeNote, upsertNote, refresh } = useVault();
+  const { loaded, removeNote, upsertNote, refresh } = useVault();
   const router = useRouter();
   const toast = useToast();
   const confirm = useConfirm();
+  const { view: lockView, menuItem } = useLockCode();
   const [busy, setBusy] = useState(false);
-  const note = notes.find((item) => item.id === id);
+  const note = useNote(id);
+  /** Its lock counts now, so this page is behind the lock code. */
+  const guarded = note?.locked === true && lockView?.state !== "off";
   const { inGroups, folder, openGroups, groupsAction, groupsDialog } = useItemGroups(note, "NOTE");
   const shown = useMemo(() => (note ? loadNote(note) : null), [note]);
   // The note's photos: drawn where they're placed in the text, the rest in the Photos section.
@@ -117,9 +128,12 @@ export function NoteDetailPage({ id }: { id: string }) {
   const togglePin = async () => {
     setBusy(true);
     try {
-      const saved = await api.saveNote({ id: note.id, title: note.title, body: note.body, groupIds: note.groupIds ?? [], favorite: !note.favorite });
-      upsertNote(saved);
-      toast.success(saved.favorite ? notebookText.pinnedDone : notebookText.unpinnedDone);
+      if (note.locked) {
+        // On the stored note alone: what the lists have of it is without its text.
+        await lockApi.setFavorite(note.id, !note.favorite);
+        void refresh();
+      } else upsertNote(await api.saveNote({ id: note.id, title: note.title, body: note.body, groupIds: note.groupIds ?? [], favorite: !note.favorite }));
+      toast.success(note.favorite ? notebookText.unpinnedDone : notebookText.pinnedDone);
     } catch (failure) {
       toast.error(failure, notebookText.couldNotPin);
     } finally {
@@ -219,14 +233,17 @@ export function NoteDetailPage({ id }: { id: string }) {
           <NoteExpiryLine plain={note.body} />
         </div>
         <div className="detail-hero-actions">
-          <CopyButton value={note.body} label={strings.note} />
+          <CopyButton value={note.body} label={strings.note} secret={guarded} />
           <Button icon={Pencil} onClick={() => void router.navigate({ page: "note-edit", id: note.id })}>{strings.edit}</Button>
           <IconButton label={note.favorite ? notebookText.unpin : notebookText.pin} icon={note.favorite ? PinOff : Pin} onClick={() => void togglePin()} disabled={busy} />
           <IconButton label={strings.duplicate} icon={CopyPlus} onClick={() => void duplicate()} disabled={busy} />
-          <NoteMoreMenu disabled={busy} groups={groupsAction} onUseAsTemplate={() => void router.navigate({ page: "note-edit", from: note.id })} onUntick={canUntick ? () => void untick() : undefined} />
+          <NoteMoreMenu disabled={busy} groups={groupsAction} lock={menuItem({ id: note.id, type: "NOTE", title: note.title, locked: note.locked === true })}
+            // A new note has no lock, so a locked one is no template: Duplicate keeps the lock.
+            onUseAsTemplate={note.locked ? undefined : () => void router.navigate({ page: "note-edit", from: note.id })} onUntick={canUntick ? () => void untick() : undefined} />
           <IconButton label={strings.delete} icon={Trash2} className="btn-danger-text" onClick={() => void remove()} disabled={busy} />
         </div>
       </section>
+      {guarded && <LocksAgain />}
       <FormattingNotice source={shown.source} />
       <article className="card card-padded note-body"><RichNoteView document={shown.document} onToggleCheck={shown.source === "rich" || shown.source === "plain" ? (index) => void toggle(index) : undefined}
         photoUrl={(photoId) => photoStore.photos?.find((photo) => photo.id === photoId)?.dataUrl} onOpenPhoto={setViewingPhoto} /></article>
@@ -250,12 +267,12 @@ export function NoteEditorPage({ id, from }: { id?: string; from?: string }) {
   const { notes, groups, upsertNote, refresh } = useVault();
   const router = useRouter();
   const toast = useToast();
-  const existing = id ? notes.find((note) => note.id === id) : undefined;
+  const existing = useNote(id);
   const initial = useMemo(() => ({ title: existing?.title ?? "", groupIds: [...(existing?.groupIds ?? [])], tags: existing?.tags ?? "" }), [existing?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const opened = useMemo(() => (existing ? loadNote(existing) : load("", "")), [existing?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const [draft, setDraft] = useState(initial);
   // "Use as template": a new note like [from], every box unticked and without its photos. Nothing is saved until Save.
-  const source = !id && from ? notes.find((note) => note.id === from) : undefined;
+  const source = !id && from ? notes.find((note) => note.id === from && !note.covered) : undefined;
   const startDocument = useMemo(() => (source ? asTemplate(loadNote(source).document) : opened.document), []); // eslint-disable-line react-hooks/exhaustive-deps
   const [noteDoc, setNoteDoc] = useState<RichDocument>(startDocument);
   // A template picked while the new note was still empty; the editor starts again from it.
@@ -328,7 +345,7 @@ export function NoteEditorPage({ id, from }: { id?: string; from?: string }) {
       const { added, failed } = await addPlacedPhotos(saved.id, noteDoc, staged);
       if (failed.length) {
         const [fixedBody, fixedRich] = storageFields(withoutPhotos(toSave, failed));
-        saved = await api.saveNote({ id: saved.id, title: saved.title, body: fixedBody, groupIds, rich: fixedRich });
+        saved = await api.saveNote({ id: saved.id, title: draft.title.trim(), body: fixedBody, groupIds, rich: fixedRich });
       }
       upsertNote(saved);
       if (failed.length) toast.warning(notePhotoText.photosNotAdded(failed.length));

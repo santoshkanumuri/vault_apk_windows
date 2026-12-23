@@ -8,6 +8,7 @@ export const settingsPlacesText = {
   security: { title: "Lock & unlock", hint: "Windows Hello, auto-lock and copied secrets", words: "security lock locking protect protection unlock" },
   hello: { title: "Windows Hello", hint: "Unlock with your face, fingerprint or PIN", words: "hello fingerprint face pin biometric unlock" },
   masterPassword: { title: "Change master password", hint: "In Lock & unlock", words: "master password change new forgot" },
+  lockCode: { title: "Lock code", hint: "A code for chosen notes, questions and PINs", words: "lock code pin private hide note question keypad scramble digits" },
   recoveryKit: { title: "Recovery Kit", hint: "A paper key for a forgotten password", words: "recovery kit forgot lost emergency print paper" },
   autoLock: { title: "Auto-lock", hint: "Lock after a while without use", words: "auto lock timeout idle minutes inactivity" },
   clipboard: { title: "Clear copied secrets", hint: "Clear the clipboard after copying", words: "clipboard copy copied clear seconds" },

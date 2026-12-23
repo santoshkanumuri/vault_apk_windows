@@ -180,6 +180,8 @@ impl PreparedEnrollment {
             &present,
             current_records,
         )?;
+        // The group's lock code counts from here on, not this PC's own (`locked_items.rs`). The locks stay on the items.
+        vault::locked_items::forget_record(&transaction)?;
         let summary = match &old {
             Some(old) => merge_inventory(&transaction, inventory, &self.metadata, &self.backup, identity_store, &identity, old)?,
             None => migrate_inventory(&transaction, inventory, &self.metadata, &self.backup, identity_store, &identity)?,
@@ -194,6 +196,17 @@ impl PreparedEnrollment {
     }
 }
 
+/// A merge join of a snapshot built by a test (`lost_manager_tests.rs`).
+#[cfg(test)]
+pub(crate) fn commit_for_test(
+    metadata: VerifiedSnapshotMetadata,
+    backup: PortableBackup,
+    connection: &mut Connection,
+    identity_store: &DeviceIdentityStore,
+) -> Result<JoinSummary, ImportError> {
+    PreparedEnrollment { metadata, backup }.commit_joining(connection, identity_store, true)
+}
+
 pub fn commit_empty(
     connection: &mut Connection,
     metadata: VerifiedSnapshotMetadata,
@@ -203,6 +216,7 @@ pub fn commit_empty(
     let transaction = connection.transaction()?;
     require_empty(&transaction)?;
     insert_snapshot(&transaction, &metadata, &backup, &present, current_records)?;
+    vault::locked_items::forget_record(&transaction)?;
     transaction.commit()?;
     adopt_appearance(&metadata);
     adopt_site_icons(connection, &metadata);
@@ -726,6 +740,32 @@ fn photos_covered(inventory: &MigrationInventory, backup: &PortableBackup, local
     })
 }
 
+/// This PC's copy `mine` gives way to the group's item `theirs`: when only `mine` is locked, the group's gets the lock
+/// once the join is done (`lock_code::merged_mark`), so a join never opens what was locked here.
+fn hand_over_lock(transaction: &Transaction<'_>, backup: &PortableBackup, mine: &Value, theirs: &str) -> Result<(), ImportError> {
+    let open_there = backup.entries.iter().any(|entry| {
+        entry["id"] == theirs && entry["type"].as_str().is_some_and(crate::lock_code::is_lockable) && !crate::lock_code::is_locked(entry)
+    });
+    if crate::lock_code::is_locked(mine) && open_there {
+        vault::locked_items::lock_after_join(transaction, theirs)?;
+    }
+    Ok(())
+}
+
+/// The other direction: the group's item `theirs` is locked, so this PC's version `mine` is too, wherever it goes: a
+/// conflict to review, or Recently deleted.
+fn take_lock(backup: &PortableBackup, mine: &mut Value, theirs: &str) {
+    let locked_there = backup.entries.iter().any(|entry| entry["id"] == theirs && crate::lock_code::is_locked(entry));
+    if locked_there && mine["type"].as_str().is_some_and(crate::lock_code::is_lockable) {
+        mine[crate::lock_code::MARK_FIELD] = crate::lock_code::MARK.into();
+    }
+}
+
+/// This PC's note as Recently deleted keeps it, with its lock.
+fn note_copy(title: &str, entry: &Value) -> Value {
+    vault::locked_items::trashed_note(title, entry["notes"].as_str().unwrap_or_default(), entry[crate::lock_code::MARK_FIELD].as_str())
+}
+
 /// Adds this PC's items to the group's vault. An item the group already has is not added twice,
 /// and an item the group has in another version is kept in Recently deleted for review. New
 /// items and folders are signed as this PC's own changes, so they sync like any edit.
@@ -869,12 +909,15 @@ fn migrate_inventory(
     for (note, mut entry) in inventory.notes.iter().zip(notes) {
         let group_links = links_for(&note.id)?;
         let id = match plans.get(&note.id).ok_or(ImportError::Mismatch)? {
-            Plan::Same(_) => {
+            Plan::Same(theirs) => {
+                hand_over_lock(transaction, backup, &entry, theirs)?;
                 summary.already_there += 1;
                 continue;
             }
-            Plan::Review(_) => {
-                let copy = serde_json::json!({"title": note.title, "body": note.body});
+            Plan::Review(theirs) => {
+                hand_over_lock(transaction, backup, &entry, theirs)?;
+                take_lock(backup, &mut entry, theirs);
+                let copy = vault::locked_items::trashed_note(&note.title, &note.body, entry[crate::lock_code::MARK_FIELD].as_str());
                 crate::local_recovery::keep_join_copy(transaction, &note.id, "note", "NOTE", &note.title, &copy, &group_links, now)?;
                 summary.needs_review += 1;
                 continue;
@@ -929,12 +972,15 @@ fn migrate_inventory(
         }
         let id = match plans.get(&old_id).ok_or(ImportError::Mismatch)? {
             Plan::Same(theirs) => {
+                hand_over_lock(transaction, backup, &entry, theirs)?;
                 // This PC's previous passwords for the login stay with the group's copy.
                 crate::local_recovery::move_history(transaction, &old_id, theirs)?;
                 summary.already_there += 1;
                 continue;
             }
-            Plan::Review(_) => {
+            Plan::Review(theirs) => {
+                hand_over_lock(transaction, backup, &entry, theirs)?;
+                take_lock(backup, &mut entry, theirs);
                 // Its previous passwords stay under the old ID; a restore moves them along.
                 let kind = text(&entry, "type")?.to_owned();
                 let title = text(&entry, "title")?.to_owned();
@@ -1008,8 +1054,8 @@ fn migrate_inventory(
         };
         let id = new_id(&mut used_ids);
         transaction.execute(
-            "INSERT INTO local_entry_photos (id, entry_id, mime_type, data) VALUES (?1, ?2, ?3, ?4)",
-            params![id, entry_id, photo.mime_type, &*photo.data],
+            "INSERT INTO local_entry_photos (id, entry_id, mime_type, data, is_cover, added_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            params![id, entry_id, photo.mime_type, &*photo.data, photo.is_cover, photo.added_at],
         )?;
     }
     Ok(summary)
@@ -1283,7 +1329,14 @@ fn merge_inventory(
             }
             continue;
         }
-        let decision = outcome("entry", &id, &mine, theirs);
+        // A lock on one side only is no other version to review: the item stays locked (`hand_over_lock`).
+        let mut compared = mine.clone();
+        if let Some(theirs) = &theirs
+            && crate::lock_code::is_locked(&mine["entry"]) != crate::lock_code::is_locked(&theirs["entry"])
+        {
+            compared["entry"][crate::lock_code::MARK_FIELD] = theirs["entry"][crate::lock_code::MARK_FIELD].clone();
+        }
+        let decision = outcome("entry", &id, &compared, theirs);
         decisions.push((id, entry, note, decision, None));
     }
     // The PINs already in Recently deleted follow too, for a restore after the join. Before this join adds its own.
@@ -1294,31 +1347,37 @@ fn merge_inventory(
         .chain(decisions.iter().filter(|d| matches!(d.3, Outcome::Add | Outcome::Conflict)).map(|d| d.0.clone()))
         .collect();
     let host_photo_ids: HashSet<&str> = backup.photos.iter().map(|photo| photo.metadata.id.as_str()).collect();
+    // One cover each: the group's choice stays, as on Android.
+    let host_covers: HashSet<&str> = backup.photos.iter().filter(|photo| photo.metadata.is_cover).map(|photo| photo.metadata.entry_id.as_str()).collect();
     for (id, mut entry, note, decision, account_match) in decisions {
         let links: Vec<String> = links_of(&id).into_iter().filter(|group| final_groups.contains(group)).collect();
         let title = text(&entry, "title").unwrap_or_default().to_owned();
         let kind = if note { "note" } else { "entry" };
         let item_type = text(&entry, "type").unwrap_or("NOTE").to_owned();
+        take_lock(backup, &mut entry, account_match.as_deref().unwrap_or(&id));
         match (decision, account_match) {
             (Outcome::Same, Some(theirs)) => {
+                hand_over_lock(transaction, backup, &entry, &theirs)?;
                 crate::local_recovery::move_history(transaction, &id, &theirs)?;
                 summary.already_there += 1;
                 continue;
             }
-            (Outcome::Drop, Some(_)) => {
-                let copy = if note { serde_json::json!({"title": title, "body": text(&entry, "notes").unwrap_or_default()}) } else { entry.clone() };
+            (Outcome::Drop, Some(theirs)) => {
+                hand_over_lock(transaction, backup, &entry, &theirs)?;
+                let copy = if note { note_copy(&title, &entry) } else { entry.clone() };
                 crate::local_recovery::keep_join_copy(transaction, &id, kind, &item_type, &title, &copy, &links, now)?;
                 summary.needs_review += 1;
                 continue;
             }
             (Outcome::Same, None) | (Outcome::KeepHost, _) => {
+                // The group's copy stays. A photo this PC added since may be nowhere else, so its photos still follow below.
                 summary.already_there += 1;
-                if decision == Outcome::KeepHost {
-                    continue;
+                if decision == Outcome::Same {
+                    hand_over_lock(transaction, backup, &entry, &id)?;
                 }
             }
             (Outcome::Drop, None) => {
-                let copy = if note { serde_json::json!({"title": title, "body": text(&entry, "notes").unwrap_or_default()}) } else { entry.clone() };
+                let copy = if note { note_copy(&title, &entry) } else { entry.clone() };
                 crate::local_recovery::keep_join_copy(transaction, &id, kind, &item_type, &title, &copy, &links, now)?;
                 summary.deleted_in_group += 1;
                 continue;
@@ -1342,14 +1401,18 @@ fn merge_inventory(
                     transaction.execute("DELETE FROM local_note_details WHERE id = ?1", [&id])?;
                     transaction.execute("DELETE FROM local_notes WHERE id = ?1", [&id])?;
                     transaction.execute("DELETE FROM entry_groups WHERE entry_id = ?1", [&id])?;
+                    let stays = previous_row.is_some();
                     if let Some(theirs) = previous_row {
                         let groups = host_links.get(id.as_str()).cloned().unwrap_or_default();
                         write_merged_entry(transaction, &id, &theirs, &groups)?;
                     }
-                    let copy = if note { serde_json::json!({"title": title, "body": text(&entry, "notes").unwrap_or_default()}) } else { entry.clone() };
+                    let copy = if note { note_copy(&title, &entry) } else { entry.clone() };
                     crate::local_recovery::keep_join_copy(transaction, &id, kind, &item_type, &title, &copy, &links, now)?;
                     summary.needs_review += 1;
-                    continue;
+                    // With the item gone its photos have nowhere to be; otherwise they follow below.
+                    if !stays {
+                        continue;
+                    }
                 }
             }
         }
@@ -1360,8 +1423,8 @@ fn merge_inventory(
                 continue;
             }
             transaction.execute(
-                "INSERT OR IGNORE INTO local_entry_photos (id, entry_id, mime_type, data) VALUES (?1, ?2, ?3, ?4)",
-                params![photo.id, id, photo.mime_type, &*photo.data],
+                "INSERT OR IGNORE INTO local_entry_photos (id, entry_id, mime_type, data, is_cover, added_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                params![photo.id, id, photo.mime_type, &*photo.data, photo.is_cover && !host_covers.contains(id.as_str()), photo.added_at],
             )?;
         }
     }
@@ -2174,6 +2237,97 @@ mod tests {
             assert_eq!(kept("Travel card old PIN"), (String::new(), "card-a".to_owned()), "and so would one deleted before the join");
             assert_eq!(kept("Bank old PIN").1, bank["id"].as_str().unwrap());
             assert_eq!(vault.trashed_items().unwrap().len(), 3);
+            drop(vault);
+            std::fs::remove_dir_all(directory).unwrap();
+        }
+    }
+
+    /// `lock-code-v1`: an item stays locked when either copy is, whichever the join keeps, and this PC's own code goes.
+    #[test]
+    fn a_join_keeps_an_item_locked_when_either_side_locked_it() {
+        const SECRET: &str = "marker-7f3a";
+        // `merging`: the ID-keeping join. `same_ids`: this PC had left a group with the same items.
+        for (merging, same_ids) in [(false, false), (true, false), (true, true)] {
+            let directory = std::env::temp_dir().join(format!("nuvori-join-locks-{}", Uuid::new_v4()));
+            let store = VaultStore::new(&directory);
+            let mut vault = store.create("twelve-character-password").unwrap();
+            let question = |title: &str, answer: &str| json!({"type": "QUESTION", "title": title, "primaryValue": "First pet?", "secondaryValue": answer});
+            let mut ids = HashMap::new();
+            for (title, answer) in [("Locked here", SECRET), ("Locked there", SECRET), ("Other answer", "mine"), ("Other there", SECRET)] {
+                ids.insert(title, vault.save_entry(question(title, answer)).unwrap()["id"].as_str().unwrap().to_owned());
+            }
+            ids.insert("Plan", vault.save_note(None, "Plan", SECRET, None).unwrap().id);
+            ids.insert("Door", vault.save_pin_entry(json!({"type": "PIN", "title": "Door", "secondaryValue": "4821"})).unwrap()["id"].as_str().unwrap().to_owned());
+            ids.insert("Only here", vault.save_entry(question("Only here", SECRET)).unwrap()["id"].as_str().unwrap().to_owned());
+            vault.set_lock_code("4907").unwrap();
+            vault.try_lock_code("1111").unwrap();
+            let locked: Vec<String> = ["Locked here", "Other answer", "Plan", "Door", "Only here"].iter().map(|title| ids[title].clone()).collect();
+            assert_eq!(vault.lock_items(&locked).unwrap(), 5);
+
+            // The group has the same items, open there, but for "Locked there" and "Other there", which has another answer.
+            let mut body = backup(b"\xff\xd8\xff\xe0image".to_vec());
+            let group_id = |title: &str| if same_ids { ids[title].clone() } else { format!("group-{}", title.replace(' ', "-")) };
+            for (title, answer) in [("Locked here", SECRET), ("Locked there", SECRET), ("Other answer", "theirs"), ("Other there", "theirs")] {
+                let mut entry = phone_login(&group_id(title), "", "First pet?", answer);
+                entry["type"] = "QUESTION".into();
+                entry["title"] = title.into();
+                entry["network"] = if title.ends_with("there") { "LOCKED" } else { "" }.into();
+                body.entries.push(entry);
+            }
+            body.entries.push(phone_pin(&group_id("Door"), "Door", "", "4821"));
+            let mut note = vault::note_sync_json(&VaultNote { id: group_id("Plan"), title: "Plan".into(), body: SECRET.into(), created_at: 1, updated_at: 1, ..Default::default() });
+            note["color"] = body.entries[1]["color"].clone();
+            body.entries.push(note);
+            if same_ids {
+                // Copies of this PC's own, which differ in the lock or the answer alone.
+                for entry in body.entries.iter_mut().skip(1) {
+                    let stored: String = vault.connection().query_row(
+                        "SELECT data_json FROM local_entries WHERE id = ?1 UNION ALL SELECT data_json FROM local_note_details WHERE id = ?1",
+                        [entry["id"].as_str().unwrap()], |row| row.get(0)).unwrap();
+                    let mut copy: Value = serde_json::from_str(&stored).unwrap();
+                    copy["network"] = entry["network"].clone();
+                    copy["secondaryValue"] = entry["secondaryValue"].clone();
+                    *entry = copy;
+                }
+            }
+            let identity_store = DeviceIdentityStore::new(directory.join("device-identity-v1.json"));
+            let identity = identity_store.get_or_create().unwrap();
+            let mut metadata = member_metadata(&identity);
+            // The group's versions, so that an item that differs is a conflict to review.
+            let mut previous = GENESIS_HASH.to_owned();
+            for (at, entry) in body.entries.iter().enumerate().skip(1) {
+                let change = host_change(entry["id"].as_str().unwrap(), at as u64, &previous, RecordVersion::from_entries([("phone", at as u64)]));
+                metadata.records.push(SnapshotRecordState { entity_type: "entry".into(), entity_id: change.entity_id.clone(), revision: 1,
+                    record_version_json: serde_json::to_string(&change.record_version).unwrap() });
+                previous = change.hash.clone();
+                metadata.operations.push(change);
+            }
+            let summary = PreparedEnrollment { metadata, backup: body }.commit_joining(vault.connection(), &identity_store, merging).unwrap();
+            let case = format!("merging {merging}, same IDs {same_ids}: {summary:?}");
+            // (No signed membership in this snapshot, so only the marks are written.)
+            let _ = vault.refresh_lock_code();
+            assert_eq!(summary.already_there, 4, "{case}");
+            assert_eq!((summary.conflicts, summary.needs_review), if same_ids { (2, 0) } else { (0, 2) }, "{case}");
+
+            // This PC's code is gone, the tries aren't, and no item is without its lock.
+            assert_eq!(vault.lock_state().unwrap(), crate::lock_code::State::Unknown);
+            assert_eq!(vault.lock_view().unwrap().locked_items, 7, "{case}");
+            let count: i64 = vault.connection().query_row("SELECT wrong_count FROM local_lock_code", [], |row| row.get(0)).unwrap();
+            assert_eq!(count, 1);
+            let listed = serde_json::to_string(&(vault.list_notes().unwrap(), vault.list_entries().unwrap(), vault.trashed_items().unwrap())).unwrap();
+            // The group's own note ("Saved on Android") isn't locked and shows.
+            assert!(!listed.contains(SECRET) && listed.contains("Saved on Android"), "{case}: {listed}");
+            // Nothing is doubled, and the group hears of each lock as an ordinary change.
+            assert_eq!(vault.list_entries().unwrap().len(), 5, "{case}");
+            for title in ["Locked here", "Plan", "Door"] {
+                let signed: bool = vault.connection().query_row(
+                    "SELECT EXISTS(SELECT 1 FROM sync_operations WHERE vault_id = 'android-vault' AND device_id = ?1 AND entity_id = ?2)",
+                    params![identity.device_id, group_id(title)], |row| row.get(0)).unwrap();
+                assert!(signed, "{case}: {title}");
+            }
+            if !same_ids {
+                assert!(vault.trashed_items().unwrap().iter().all(|item| item.locked), "{case}");
+            }
             drop(vault);
             std::fs::remove_dir_all(directory).unwrap();
         }

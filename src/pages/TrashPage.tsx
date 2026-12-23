@@ -21,6 +21,9 @@ import { pagesCleanupText as t } from "../text/pages-cleanup";
 import "./pages-cleanup.css";
 import { p2ScreensText as p2 } from "../text/p2-screens";
 import "./p2-screens.css";
+import { Lock } from "lucide-react";
+import { lockText } from "../text/lock";
+import "./lock/lock.css";
 import { pinsText } from "../text/pins";
 import { NamedPinMark } from "./pins/PinParts";
 import { usePins } from "./pins/PinsProvider";
@@ -127,7 +130,7 @@ export function TrashPage() {
               <li key={item.id} className="trash-row">
                 {item.itemType === "PIN" ? <NamedPinMark title={item.title} /> : <Avatar title={item.title || "?"} />}
                 <span className="trash-text">
-                  <span className="trash-title">{item.title || codeText.untitled}</span>
+                  <span className="trash-title">{item.title || codeText.untitled}{item.locked && <Lock className="lock-mark" aria-label={lockText.locked} />}</span>
                   <span className="trash-meta">
                     {item.reason === "join" ? <><span className="badge">{strings.needsReview}</span> {label(item)} · this PC's version · set aside </>
                       : item.reason === "removal" ? <><span className="badge badge-removed" title={strings.thisPcWasRemovedFromThe}>{strings.removed}</span> {label(item)} · a paired device's version, not applied · kept </>

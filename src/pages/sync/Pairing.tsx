@@ -12,6 +12,7 @@ import { useToast } from "../../app/toast";
 import { useRouter } from "../../app/router";
 import { useVault } from "../../app/vault";
 import { api, type PairingStatus } from "../../lib/api";
+import type { LockAnswer } from "../../lib/lockApi";
 import { forgetPairingPassword, heldPairingPassword, keepPairingPassword, releasePairingPassword } from "../../lib/firstRun";
 import { firstRunText } from "../../text/first-run";
 import { PairingNetworkHint } from "./PairingNetworkHint";
@@ -19,6 +20,8 @@ import { humanError } from "../../lib/errors";
 import { cx } from "../../lib/format";
 import { authenticatorImportText, codeText, strings } from "../../strings";
 import { pagesCleanupText } from "../../text/pages-cleanup";
+import { lockText } from "../../text/lock";
+import { useLockCode } from "../lock/LockProvider";
 import { p2SyncText as p2 } from "../../text/p2-sync";
 import "../pages-cleanup.css";
 
@@ -139,7 +142,26 @@ export function PairingCard() {
   const [prefilled, setPrefilled] = useState(() => masterPassword !== "");
   const [error, setError] = useState("");
   /** Validation next to the field it is about (P4 of the UI checkup), like the item editors. */
-  const [fieldError, setFieldError] = useState<{ link?: string; password?: string }>({});
+  const [fieldError, setFieldError] = useState<{ link?: string; password?: string; own?: string }>({});
+  // With anything locked, this PC's own master password too: after pairing, the phone's opens every locked item.
+  const { view: lock } = useLockCode();
+  const { refresh } = useVault();
+  const [ownPassword, setOwnPassword] = useState("");
+  const ownInput = useRef<HTMLInputElement>(null);
+  const ownMissing = () => {
+    if (!lock?.guardsItems || ownPassword) return false;
+    setFieldError({ own: lockText.pairPasswordEmpty });
+    ownInput.current?.focus();
+    return true;
+  };
+  /** False, with the reason shown, when pairing didn't begin. */
+  const began = (answer: LockAnswer) => {
+    setOwnPassword("");
+    if (answer.status === "done") return true;
+    if (answer.status === "vaultLocked") void refresh();
+    else setFieldError({ own: answer.status === "wrongPassword" ? lockText.wrongPassword(answer.left) : lockText.pairPasswordEmpty });
+    return false;
+  };
   const [busy, setBusy] = useState(false);
   const [scanning, setScanning] = useState(false);
   const [scanNotice, setScanNotice] = useState("");
@@ -235,12 +257,13 @@ export function PairingCard() {
     event.preventDefault();
     if (!setupLink.trim()) { setFieldError({ link: codeText.scanTheQrOrPasteThe }); linkInput.current?.focus(); return; }
     if (masterPassword.length < 12) { setFieldError({ password: codeText.enterYourPhoneVaultSMaster }); passwordInput.current?.focus(); return; }
+    if (ownMissing()) return;
     setScanning(false);
     setBusy(true);
     setError("");
     setFieldError({});
     try {
-      await api.startPairing(setupLink.trim(), masterPassword);
+      if (!began(await api.startPairing(setupLink.trim(), masterPassword, ownPassword || null))) return;
       toast.info(codeText.connectingToYourPhone);
       setSetupLink("");
       setMasterPassword("");
@@ -259,12 +282,13 @@ export function PairingCard() {
       passwordInput.current?.focus();
       return;
     }
+    if (ownMissing()) return;
     setFieldError({});
     setScanning(false);
     setBusy(true);
     setError("");
     try {
-      await api.startReversePairing(masterPassword);
+      if (!began(await api.startReversePairing(masterPassword, ownPassword || null))) return;
       toast.info(codeText.scanTheQrWithYourPhone);
       setMasterPassword("");
       setSetupLink("");
@@ -285,6 +309,10 @@ export function PairingCard() {
       toast.error(failure);
     }
   };
+
+  const ownField = lock?.guardsItems && (
+    <PasswordField ref={ownInput} label={lockText.pairPassword} hint={lockText.pairPasswordHint} value={ownPassword} onValue={(value) => { setOwnPassword(value); setFieldError((current) => ({ ...current, own: undefined })); }} autoComplete="off" capsLockWarning error={fieldError.own} />
+  );
 
   return (
     <section className="card card-padded pairing" aria-labelledby="pairing-title">
@@ -355,6 +383,7 @@ export function PairingCard() {
               {scanNotice && <p className="muted small" role="status">{scanNotice}</p>}
               <PasswordField ref={linkInput} label={strings.setupLink} value={setupLink} onValue={(value) => { setSetupLink(value); setFieldError((current) => ({ ...current, link: undefined })); }} autoComplete="off" hint={strings.startsWithNuvoriPairV3It} error={fieldError.link} />
               <PasswordField ref={passwordInput} label={strings.phoneSMasterPassword} hint={prefilled && masterPassword ? firstRunText.pairingPasswordFilled : p2.phonePasswordHint} value={masterPassword} onValue={(value) => { setMasterPassword(value); setPrefilled(false); setFieldError((current) => ({ ...current, password: undefined })); }} autoComplete="current-password" capsLockWarning error={fieldError.password} />
+              {ownField}
               <div className="form-actions start">
                 <Button variant="primary" type="submit" busy={busy}>{strings.continue}</Button>
               </div>
@@ -363,6 +392,7 @@ export function PairingCard() {
             <form className="form-stack" onSubmit={(event) => void startReverse(event)} noValidate>
               <StepList steps={p2.showSteps(strings.showQr, strings.scanWindowsQr)} info={{ title: p2.showInfoTitle, text: p2.showInfo(strings.scanWindowsQr) }} />
               <PasswordField ref={passwordInput} label={strings.phoneSMasterPassword} hint={prefilled && masterPassword ? firstRunText.pairingPasswordFilled : p2.phonePasswordHint} value={masterPassword} onValue={(value) => { setMasterPassword(value); setPrefilled(false); setFieldError({}); }} autoComplete="current-password" capsLockWarning error={fieldError.password} />
+              {ownField}
               <div className="form-actions start">
                 <Button variant="primary" type="submit" icon={QrCode} busy={busy}>{strings.showQr}</Button>
               </div>

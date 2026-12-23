@@ -23,6 +23,7 @@ import { overviewText, syncFacts, syncNowOutcome, syncOverview, waitingToApplyHe
 import { totpAt } from "../lib/totp";
 import { useTotpCodes } from "./codes/useTotp";
 import { EntryQuickActions } from "./items/actions";
+import { LockedLine } from "./lock/LockMark";
 import { codeText, strings, syncStatusText } from "../strings";
 import { cardExpiryKind, cardLastFour } from "../lib/cardExpiry";
 
@@ -179,7 +180,7 @@ function QuickAccess() {
                 <Avatar title={entry.title || "?"} cardColor={entry.type === "CARD" ? entry.color : undefined} {...iconHints(entry, entries)} />
                 <span className="qa-text">
                   <span className="qa-title"><span className="truncate">{entry.title || codeText.untitled}</span>{entry.favorite && <Star className="fav-star" aria-label={strings.favorite} />}</span>
-                  <span className="qa-subtitle truncate">{entrySubtitle(entry)}</span>
+                  <span className="qa-subtitle truncate">{entry.covered ? <LockedLine /> : entrySubtitle(entry)}</span>
                 </span>
               </button>
               <div className="qa-actions"><EntryQuickActions entry={entry} /></div>

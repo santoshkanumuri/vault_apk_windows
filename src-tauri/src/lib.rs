@@ -48,6 +48,9 @@ pub mod join_match;
 pub mod keepass_import;
 pub mod password_import;
 pub mod local_recovery;
+pub mod lock_code;
+mod lock_commands;
+pub(crate) mod lock_gate;
 pub mod login_match;
 mod browser_logins;
 pub mod master_password;
@@ -2001,6 +2004,7 @@ fn join_android(
     controller: &PairingController,
     link: &str,
     password: &str,
+    checked: bool,
 ) -> Result<bool, String> {
     let invitation = PairingInvitation::parse(link).map_err(|error| error.to_string())?;
     controller.set_stage(
@@ -2023,7 +2027,7 @@ fn join_android(
         controller.note_unreachable(&error);
         error.to_string()
     })?;
-    finish_join(state, controller, &identity_store, &mut session, password)
+    finish_join(state, controller, &identity_store, &mut session, password, checked)
 }
 
 fn join_reverse(
@@ -2031,6 +2035,7 @@ fn join_reverse(
     controller: &PairingController,
     offer: ReverseOffer,
     password: &str,
+    checked: bool,
 ) -> Result<bool, String> {
     let identity_store = {
         let app = state.lock().map_err(|_| "Vault state is unavailable")?;
@@ -2061,7 +2066,7 @@ fn join_reverse(
             Err(error) => return Err(error.to_string()),
         }
     };
-    finish_join(state, controller, &identity_store, &mut session, password)
+    finish_join(state, controller, &identity_store, &mut session, password, checked)
 }
 
 fn finish_join(
@@ -2070,6 +2075,7 @@ fn finish_join(
     identity_store: &DeviceIdentityStore,
     session: &mut JoinSession,
     password: &str,
+    checked: bool,
 ) -> Result<bool, String> {
     controller.set_stage(
         "confirm",
@@ -2089,7 +2095,7 @@ fn finish_join(
     // Before this PC takes the phone's password and answers `ready`: a refusal here leaves this PC as it was, and
     // the phone without a new member.
     session.check_local_items(vault).map_err(|error| error.to_string())?;
-    adopt_pairing_password(&app.store, vault, password)?;
+    adopt_pairing_password(&app.store, vault, password, checked)?;
     let (joined, summary) = session
         .commit(prepared, vault, identity_store)
         .map_err(|error| error.to_string())?;
@@ -2097,6 +2103,11 @@ fn finish_join(
     let _ = vault.forget_own_pending_leave();
     // Joined after any password check of the phone, so no switch waits (`master_password.rs`).
     let _ = vault.refresh_master_password();
+    // The group's lock code counts from now on, and the locks this PC had stay (`locked_items.rs`). Whatever was open closes.
+    vault.lock_gate().close();
+    if let Err(error) = vault.refresh_lock_code() {
+        activity::diagnostic(Category::Pairing, "Could not read the group's lock code", &error);
+    }
     drop(guard);
     controller.note_join(summary);
     Ok(joined)
@@ -2272,13 +2283,18 @@ fn pairing_status(controller: State<'_, Arc<PairingController>>) -> Result<Pairi
 
 /// Android `VaultViewModel.changePassword`'s rule, worded for a PC that joins the group.
 const PAIRED_PASSWORD_CHANGE: &str =
-    "Master password changes are unavailable on a paired PC. Paired devices keep your phone's master password: change it on your phone, and this PC asks for the new one.";
+    "Master password changes are unavailable on a paired PC. Paired devices keep your phone's master password: change it on your phone, and this PC asks for the new one. If you lost that phone, see Devices & sync.";
 
 /// Android `changePasswordAndJoinDevice`, for every join: every paired device keeps the managing
 /// device's master password. The pairing handshake has just proved that `password` is the phone's
 /// (a J-PAKE run on it, `enrollment.rs`), so this PC's vault key is wrapped under it before the
 /// join is saved. A PC that already opens with it changes nothing. Runs on the pairing thread.
-fn adopt_pairing_password(store: &VaultStore, vault: &UnlockedVault, password: &str) -> Result<(), String> {
+/// `checked`: this PC's own master password was right before pairing began ([`lock_commands::before_pairing`]). Without that a
+/// vault with locked items takes no other password: it would open every one of them.
+fn adopt_pairing_password(store: &VaultStore, vault: &UnlockedVault, password: &str, checked: bool) -> Result<(), String> {
+    if !checked && vault.guards_items().map_err(public_vault_error)? {
+        return Err(lock_commands::PAIRING_NEEDS_PASSWORD.to_owned());
+    }
     match store.verify_password(password) {
         Ok(()) => Ok(()),
         Err(VaultError::WrongPasswordOrCorruptKey) => {
@@ -2294,25 +2310,32 @@ fn adopt_pairing_password(store: &VaultStore, vault: &UnlockedVault, password: &
     }
 }
 
+/// `current_password`: this PC's own master password, asked for while the vault holds locked items
+/// (`lock_commands::before_pairing`). The answer is `Done` once pairing runs.
 #[tauri::command]
-fn start_pairing(
+async fn start_pairing(
     setup_link: String,
     master_password: String,
+    current_password: Option<String>,
+    app_handle: AppHandle,
     state: State<'_, ManagedState>,
     controller: State<'_, Arc<PairingController>>,
-) -> Result<(), String> {
+) -> Result<lock_commands::Answer, String> {
+    let (link, password) = (Zeroizing::new(setup_link), Zeroizing::new(master_password));
     ensure_pairing_ready(state.inner(), controller.inner())?;
+    let checked = match lock_commands::before_pairing(app_handle, state.inner().clone(), current_password).await? {
+        Ok(checked) => checked,
+        Err(answer) => return Ok(answer),
+    };
     controller.begin()?;
     activity::log(Level::Progress, Category::Pairing, "Pairing started with a phone setup link");
     let app = state.inner().clone();
     let controller = controller.inner().clone();
     thread::spawn(move || {
-        let link = Zeroizing::new(setup_link);
-        let password = Zeroizing::new(master_password);
-        let result = join_android(app, &controller, &link, &password);
+        let result = join_android(app, &controller, &link, &password, checked);
         controller.finish(result);
     });
-    Ok(())
+    Ok(lock_commands::Answer::Done { count: 0 })
 }
 
 fn ensure_pairing_ready(
@@ -2339,26 +2362,32 @@ fn ensure_pairing_ready(
 }
 
 #[tauri::command]
-fn start_reverse_pairing(
+async fn start_reverse_pairing(
     master_password: String,
+    current_password: Option<String>,
+    app_handle: AppHandle,
     state: State<'_, ManagedState>,
     controller: State<'_, Arc<PairingController>>,
-) -> Result<(), String> {
+) -> Result<lock_commands::Answer, String> {
+    let password = Zeroizing::new(master_password);
     ensure_pairing_ready(state.inner(), controller.inner())?;
-    if master_password.chars().count() < 12 {
+    if password.chars().count() < 12 {
         return Err("Enter the Android vault's master password first".to_owned());
     }
+    let checked = match lock_commands::before_pairing(app_handle, state.inner().clone(), current_password).await? {
+        Ok(checked) => checked,
+        Err(answer) => return Ok(answer),
+    };
     let offer = ReverseOffer::bind().map_err(|error| error.to_string())?;
     controller.begin_reverse(offer.link())?;
     activity::log(Level::Progress, Category::Pairing, "Pairing started from this PC");
     let app = state.inner().clone();
     let controller = controller.inner().clone();
     thread::spawn(move || {
-        let password = Zeroizing::new(master_password);
-        let result = join_reverse(app, &controller, offer, &password);
+        let result = join_reverse(app, &controller, offer, &password, checked);
         controller.finish(result);
     });
-    Ok(())
+    Ok(lock_commands::Answer::Done { count: 0 })
 }
 
 #[tauri::command]
@@ -2482,20 +2511,16 @@ async fn hello_available() -> bool {
 #[tauri::command]
 async fn enable_hello(
     password: String,
+    app_handle: AppHandle,
     state: State<'_, ManagedState>,
 ) -> Result<AppSnapshot, String> {
     let state = state.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
-        let mut password = Zeroizing::new(password);
+        pins::require_master_password(&app_handle, &state, &Zeroizing::new(password), "Windows Hello")?;
         let key = {
             let app = state.lock().map_err(|_| "Vault state is unavailable")?;
-            let vault = app.unlocked.as_ref().ok_or("Unlock the vault first")?;
-            app.store
-                .verify_password(&password)
-                .map_err(public_vault_error)?;
-            Zeroizing::new(*vault.key_for_hello())
+            Zeroizing::new(*app.unlocked.as_ref().ok_or("Unlock the vault first")?.key_for_hello())
         };
-        password.zeroize();
         // The Hello prompts run without the vault lock held.
         let sealed = hello::enroll(&key)?;
         let app = state.lock().map_err(|_| "Vault state is unavailable")?;
@@ -2857,6 +2882,8 @@ fn vault_changed(app: &AppHandle, unlocked: bool) {
     card_code::vault_changed(unlocked);
     // A PIN asks every time: an unlock counts for nothing there, and a lock hides the one on screen.
     pins::vault_changed(app);
+    // An opened locked item closes, and a check still running opens nothing (lock_commands.rs).
+    lock_commands::vault_changed(app);
     if unlocked {
         // This install has now opened the vault: no "Welcome back" on the next start.
         install_marker::record_current();
@@ -2912,17 +2939,10 @@ async fn approve_card_code(
     browser: State<'_, Arc<BrowserIpcServer>>,
 ) -> Result<(), String> {
     let hwnd = window.hwnd().map_err(|_| "Windows Hello needs an app window")?.0 as isize;
-    let state = state.inner().clone();
+    let (state, app) = (state.inner().clone(), app_handle.clone());
     tauri::async_runtime::spawn_blocking(move || {
         match password {
-            Some(password) => {
-                let password = Zeroizing::new(password);
-                let app = state.lock().map_err(|_| "Vault state is unavailable")?;
-                app.store.verify_password(&password).map_err(|error| {
-                    activity::log(Level::Warning, Category::Security, "Card security code approval failed");
-                    public_vault_error(error)
-                })
-            }
+            Some(password) => pins::require_master_password(&app, &state, &Zeroizing::new(password), "Card security code"),
             None => hello::verify_for(windows::Win32::Foundation::HWND(hwnd as *mut _), "Fill this card's security code"),
         }
     })
@@ -3006,19 +3026,13 @@ async fn reset_vault(
     pairing.cancel()?;
     let state = state.inner().clone();
     let browser = browser.inner().clone();
+    let handle = app_handle.clone();
     let snapshot = tauri::async_runtime::spawn_blocking(move || -> Result<AppSnapshot, String> {
-        let mut password = password;
+        pins::require_master_password(&handle, &state, &Zeroizing::new(password), "Vault reset")?;
         let mut app = state.lock().map_err(|_| "Vault state is unavailable")?;
         if app.unlocked.is_none() {
-            password.zeroize();
             return Err("Unlock the vault first".to_owned());
         }
-        let verification = app.store.verify_password(&password);
-        password.zeroize();
-        verification.map_err(|error| {
-            activity::log(Level::Warning, Category::Security, "Vault reset blocked: wrong password");
-            public_vault_error(error)
-        })?;
         app.unlocked = None;
         app.locked = None;
         backup_restore::forget();
@@ -3042,14 +3056,13 @@ async fn reset_vault(
 async fn change_master_password(
     current: String,
     replacement: String,
+    app_handle: AppHandle,
     state: State<'_, ManagedState>,
 ) -> Result<(), String> {
     let state = state.inner().clone();
     tauri::async_runtime::spawn_blocking(move || -> Result<(), String> {
         let current = Zeroizing::new(current);
         let replacement = Zeroizing::new(replacement);
-        // Held for the whole change (about three Argon2id runs), so a lock and unlock can't
-        // read the key file in between.
         let mut app = state.lock().map_err(|_| "Vault state is unavailable")?;
         let vault = app.unlocked.as_mut().ok_or("Unlock the vault first")?;
         if vault.shares_with_other_devices().map_err(public_vault_error)? {
@@ -3057,7 +3070,17 @@ async fn change_master_password(
             return Err(PAIRED_PASSWORD_CHANGE.to_owned());
         }
         master_password_check::require_new(&replacement, Some(&mut *vault))?;
-        let key = Zeroizing::new(*vault.key_for_hello());
+        drop(app);
+        // The one check that counts wrong ones; the change below reads the current password once more.
+        match pins::master_password(&app_handle, &state, &current, "Master password change")? {
+            Ok(()) => {}
+            Err(pins::PasswordRefused::Wrong { left }) => return Err(format!("The current password is wrong. {}", pins::tries_line(left))),
+            Err(pins::PasswordRefused::Locked) => return Err(pins::VAULT_LOCKED.to_owned()),
+        }
+        // Held for the whole change (about three Argon2id runs), so a lock and unlock can't
+        // read the key file in between.
+        let app = state.lock().map_err(|_| "Vault state is unavailable")?;
+        let key = Zeroizing::new(*app.unlocked.as_ref().ok_or("Unlock the vault first")?.key_for_hello());
         app.store.change_password(&key, &current, &replacement).map_err(|error| match error {
             VaultError::WrongPasswordOrCorruptKey => {
                 activity::log(Level::Warning, Category::Security, "Master password change blocked: wrong current password");
@@ -3158,6 +3181,10 @@ fn refresh_master_password(state: &ManagedState) -> bool {
     if let Err(error) = vault.sync_schedule() {
         activity::diagnostic(Category::Sync, "Could not read the background sync interval", &error);
     }
+    // The managing device may have turned the lock code on, off or changed it (`lock_code.rs`).
+    if let Err(error) = vault.refresh_lock_code() {
+        activity::diagnostic(Category::Sync, "Could not read the lock code state", &error);
+    }
     vault.master_password_switch().is_some()
 }
 
@@ -3240,7 +3267,7 @@ fn save_note(
         .unlocked
         .as_mut()
         .ok_or("Unlock the vault first".to_owned())?
-        .save_marked_note(id.as_deref(), &title, &body, rich.as_deref(), group_ids, vault::NoteMarks { favorite, tags })
+        .save_marked_note(id.as_deref(), &title, &body, rich.as_deref(), group_ids, vault::NoteMarks { favorite, tags, ..Default::default() })
         .map_err(public_vault_error)?;
     activity::log(Level::Success, Category::Items, activity::item_saved_message("NOTE", id.is_none()));
     Ok(note)
@@ -3713,18 +3740,15 @@ async fn export_backup(
     state: State<'_, ManagedState>,
 ) -> Result<Option<backup_export::Saved>, String> {
     let owner = window.hwnd().map_err(|_| "The backup needs an app window")?.0 as isize;
-    let state = state.inner().clone();
+    let (app_handle, state) = (window.app_handle().clone(), state.inner().clone());
     tauri::async_runtime::spawn_blocking(move || {
         let password = Zeroizing::new(password);
+        pins::require_master_password(&app_handle, &state, &password, "Encrypted backup")?;
         let (kdf, kit) = {
             let app = state.lock().map_err(|_| "Vault state is unavailable")?;
             let Some(vault) = app.unlocked.as_ref() else {
                 return Err("Unlock the vault first".to_owned());
             };
-            app.store.verify_password(&password).map_err(|error| {
-                activity::log(Level::Warning, Category::Security, "Encrypted backup blocked: wrong password");
-                public_vault_error(error)
-            })?;
             // With a Recovery Kit, the file opens with the kit too (Recovery Kit spec 4.7).
             let kit = recovery_kit_record::current(app.store.directory(), vault.key_for_hello());
             (app.store.backup_kdf().map_err(public_vault_error)?, kit)
@@ -3850,8 +3874,9 @@ async fn restore_replace_vault(
     let browser = browser.inner().clone();
     let pairing = pairing.inner().clone();
     let sync = sync.inner().clone();
+    let handle = app_handle.clone();
     let snapshot = tauri::async_runtime::spawn_blocking(move || -> Result<AppSnapshot, String> {
-        let password = Zeroizing::new(password);
+        pins::require_master_password(&handle, &state, &Zeroizing::new(password), "Restore")?;
         // No sync session runs while the vault is replaced.
         let _gate = sync.gate.lock().map_err(|_| "Sync status unavailable")?;
         let mut app = state.lock().map_err(|_| "Vault state is unavailable")?;
@@ -3861,11 +3886,6 @@ async fn restore_replace_vault(
         if !backup_restore::has_plan() {
             return Err("Open the backup again before replacing the vault.".to_owned());
         }
-        app.store.verify_password(&password).map_err(|error| {
-            activity::log(Level::Warning, Category::Security, "Restore blocked: wrong password");
-            public_vault_error(error)
-        })?;
-        drop(password);
         let vault = app.unlocked.as_mut().ok_or("Unlock the vault first")?;
         if vault.restore_role().map_err(public_vault_error)? == backup_restore::SyncRole::Manager {
             return Err("This PC manages its sync group, so it can't restore a backup.".to_owned());
@@ -4025,8 +4045,9 @@ fn set_cover_photo(photo_id: String, state: State<'_, ManagedState>) -> Result<(
 #[tauri::command]
 fn list_cover_thumbnails(state: State<'_, ManagedState>) -> Result<Vec<cover_thumbs::CoverThumb>, String> {
     let mut app = state.lock().map_err(|_| "Vault state is unavailable")?;
+    // None of a locked item: its photos show in no list.
     let vault = app.unlocked.as_mut().ok_or("Unlock the vault first".to_owned())?;
-    cover_thumbs::list(vault.connection()).map_err(public_vault_error)
+    vault.cover_thumbnails().map_err(public_vault_error)
 }
 
 /// A cover's image, for the webview to make its small picture from. Only covers that may show.
@@ -4034,6 +4055,9 @@ fn list_cover_thumbnails(state: State<'_, ManagedState>) -> Result<Vec<cover_thu
 fn cover_photo_source(photo_id: String, state: State<'_, ManagedState>) -> Result<Option<cover_thumbs::CoverSource>, String> {
     let mut app = state.lock().map_err(|_| "Vault state is unavailable")?;
     let vault = app.unlocked.as_mut().ok_or("Unlock the vault first".to_owned())?;
+    if !vault.may_be_cover(&photo_id).map_err(public_vault_error)? {
+        return Ok(None);
+    }
     cover_thumbs::source(vault.connection(), &photo_id).map_err(public_vault_error)
 }
 
@@ -4042,6 +4066,7 @@ fn cover_photo_source(photo_id: String, state: State<'_, ManagedState>) -> Resul
 fn show_cover_in_lists(photo_id: String, state: State<'_, ManagedState>) -> Result<(), String> {
     let mut app = state.lock().map_err(|_| "Vault state is unavailable")?;
     let vault = app.unlocked.as_mut().ok_or("Unlock the vault first".to_owned())?;
+    vault.require_photo_open(&photo_id).map_err(public_vault_error)?;
     cover_thumbs::show_in_lists(vault.connection(), &photo_id).map_err(public_vault_error)
 }
 
@@ -4050,6 +4075,9 @@ fn show_cover_in_lists(photo_id: String, state: State<'_, ManagedState>) -> Resu
 fn save_cover_thumbnail(photo_id: String, size: i64, thumb: String, state: State<'_, ManagedState>) -> Result<bool, String> {
     let mut app = state.lock().map_err(|_| "Vault state is unavailable")?;
     let vault = app.unlocked.as_mut().ok_or("Unlock the vault first".to_owned())?;
+    if !vault.may_be_cover(&photo_id).map_err(public_vault_error)? {
+        return Ok(false);
+    }
     cover_thumbs::save(vault.connection(), &photo_id, size, &thumb).map_err(public_vault_error)
 }
 
@@ -4182,6 +4210,9 @@ fn delete_passkey(id: String, state: State<'_, ManagedState>) -> Result<(), Stri
     Ok(())
 }
 
+/// The window knows this one (`src/lib/lock.ts`): it asks for the lock code and tries again.
+const ITEM_LOCKED: &str = "This item is locked. Open it with your lock code first.";
+
 fn public_vault_error(error: VaultError) -> String {
     match error {
         VaultError::PasswordTooShort => {
@@ -4210,6 +4241,11 @@ fn public_vault_error(error: VaultError) -> String {
         }
         VaultError::PhotoNotFound => "That photo no longer exists.".to_owned(),
         VaultError::InvalidGroup => "Check the group or folder name.".to_owned(),
+        VaultError::ItemLocked => ITEM_LOCKED.to_owned(),
+        VaultError::InvalidLockCode => "A lock code has 4 or 6 digits.".to_owned(),
+        VaultError::LockCodeOff => "The lock code is off.".to_owned(),
+        VaultError::LockCodeNotChanged => "The lock code couldn't be changed. Try again.".to_owned(),
+        VaultError::LockCodeManaged => "Your managing device sets the lock code.".to_owned(),
         VaultError::GroupNotFound => "That group or folder no longer exists.".to_owned(),
         VaultError::TooManyGroups => "An item can be in at most 100 groups.".to_owned(),
         VaultError::Passkey(_) => "That passkey has invalid key material.".to_owned(),
@@ -4429,6 +4465,7 @@ fn take_quick_search_window(search: State<'_, quick_search::QuickSearch>) -> Opt
 #[tauri::command]
 fn hide_main_window(app: AppHandle) {
     pins::window_hidden(&app);
+    lock_commands::window_hidden(&app);
     if let Some(window) = app.get_webview_window(desktop::MAIN_WINDOW) {
         let _ = window.hide();
     }
@@ -4805,6 +4842,19 @@ pub fn run() {
             pins::copy_pin,
             pins::hide_pin,
             pins::protect_pin_screen,
+            lock_commands::lock_code_view,
+            lock_commands::open_locked_item,
+            lock_commands::read_locked_item,
+            lock_commands::close_locked_item,
+            lock_commands::lock_items,
+            lock_commands::remove_item_locks,
+            lock_commands::confirm_lock_code_change,
+            lock_commands::forget_lock_code_change,
+            lock_commands::set_lock_code,
+            lock_commands::turn_off_lock_code,
+            lock_commands::set_lock_scramble,
+            lock_commands::set_item_favorite,
+            lock_commands::protect_locked_screen,
             drive_backup::drive_backup_status,
             drive_backup::set_drive_backup,
             drive_backup::set_drive_backup_interval,
@@ -4824,13 +4874,19 @@ pub fn run() {
         {
             app.state::<Arc<SyncController>>().request_open_pass();
         }
-        // Minimized (a size of nothing) or closed: a PIN on screen goes with it (pins.rs).
+        // Minimized (a size of nothing) or closed: a PIN on screen and an opened locked item go with it (pins.rs, lock_commands.rs).
         if let tauri::RunEvent::WindowEvent { label, event: window, .. } = &event
             && label == desktop::MAIN_WINDOW
         {
             match window {
-                tauri::WindowEvent::Destroyed => pins::window_closed(app),
-                tauri::WindowEvent::Resized(size) if size.width == 0 && size.height == 0 => pins::window_hidden(app),
+                tauri::WindowEvent::Destroyed => {
+                    pins::window_closed(app);
+                    lock_commands::window_closed(app);
+                }
+                tauri::WindowEvent::Resized(size) if size.width == 0 && size.height == 0 => {
+                    pins::window_hidden(app);
+                    lock_commands::window_hidden(app);
+                }
                 _ => {}
             }
         }

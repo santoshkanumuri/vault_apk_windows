@@ -12,12 +12,11 @@
 //! without touching the code) never loses it.
 
 use serde::Serialize;
-use tauri::State;
+use tauri::{Manager, State};
 use zeroize::Zeroizing;
 
 use crate::{
     ManagedState,
-    activity::{self, Category, Level},
     browser::card_digits,
     clipboard, hello, public_vault_error,
 };
@@ -102,18 +101,10 @@ pub async fn check_for_card_code(
     state: State<'_, ManagedState>,
 ) -> Result<(), String> {
     let hwnd = window.hwnd().map_err(|_| "Windows Hello needs an app window")?.0 as isize;
-    let state = state.inner().clone();
+    let (app_handle, state) = (window.app_handle().clone(), state.inner().clone());
     tauri::async_runtime::spawn_blocking(move || {
         match password {
-            Some(password) => {
-                let password = Zeroizing::new(password);
-                let app = state.lock().map_err(|_| "Vault state is unavailable")?;
-                app.unlocked.as_ref().ok_or("Unlock the vault first")?;
-                app.store.verify_password(&password).map_err(|error| {
-                    activity::log(Level::Warning, Category::Security, "Card security code check failed");
-                    public_vault_error(error)
-                })?;
-            }
+            Some(password) => crate::pins::require_master_password(&app_handle, &state, &Zeroizing::new(password), "Card security code")?,
             None => {
                 if state.lock().map_err(|_| "Vault state is unavailable")?.unlocked.is_none() {
                     return Err("Unlock the vault first".to_owned());

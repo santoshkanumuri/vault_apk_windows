@@ -30,6 +30,10 @@ use crate::{
     sync::{ChangeKind, ChangeRecord, GENESIS_HASH},
 };
 
+/// Items behind the lock code: covered copies, what may be written, the kept record (`lock_code.rs`).
+#[path = "locked_items.rs"]
+pub(crate) mod locked_items;
+
 /// What a forced leave kept of the received changes that had not applied (see
 /// `UnlockedVault::leave_after_removal`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -82,6 +86,8 @@ pub struct UnlockedVault {
     /// The managing phone's master password check that this PC still has to switch to, as last read
     /// by [UnlockedVault::refresh_master_password]. While it is set, sync waits.
     master_password_switch: Option<crate::master_password::PendingSwitch>,
+    /// Which locked item is open now (`lock_gate.rs`). It goes with this vault.
+    lock_gate: std::sync::Arc<crate::lock_gate::LockGate>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
@@ -102,6 +108,15 @@ pub struct LocalNote {
     /// The entry's existing `tags` field: tags as written, separated by commas.
     #[serde(default)]
     pub tags: String,
+    /// It carries the lock (`lock_code.rs`), also while the lock code is off.
+    #[serde(default)]
+    pub locked: bool,
+    /// This is a copy without its content: the note has to be opened first (`locked_items.rs`).
+    #[serde(default)]
+    pub covered: bool,
+    /// How many photos it has; told of a covered copy only, whose photos can't be listed.
+    #[serde(default)]
+    pub photo_count: u32,
 }
 
 /// Where a saved item comes from, for what its save may leave out or keep.
@@ -119,6 +134,8 @@ enum SaveKind {
 pub struct NoteMarks {
     pub favorite: Option<bool>,
     pub tags: Option<String>,
+    /// A copy of a locked note, or one back from Recently deleted, starts locked. No window sets this.
+    pub(crate) locked: bool,
 }
 
 /// Tags are short labels; this keeps one note's from filling a sync payload.
@@ -508,6 +525,7 @@ impl VaultStore {
             blobs: PhotoBlobs::new(self.directory.join(PHOTO_BLOB_DIRECTORY)),
             keyring: crate::epoch_keys::KeyringOwner::new(),
             master_password_switch: None,
+            lock_gate: crate::lock_gate::LockGate::for_vault(),
         })
     }
 
@@ -573,6 +591,7 @@ impl VaultStore {
             blobs: PhotoBlobs::new(self.directory.join(PHOTO_BLOB_DIRECTORY)),
             keyring: crate::epoch_keys::KeyringOwner::new(),
             master_password_switch: None,
+            lock_gate: crate::lock_gate::LockGate::for_vault(),
         };
         vault.replace_retired_identity()?;
         vault.backfill_independent_history()?;
@@ -590,6 +609,10 @@ impl VaultStore {
         // Whether sync waits for the phone's new master password (`master_password.rs`).
         if let Err(error) = vault.refresh_master_password() {
             crate::activity::diagnostic(crate::activity::Category::Sync, "Could not read the master password state", &error);
+        }
+        // The lock code in force (`locked_items.rs`). On a failure the one kept before stays.
+        if let Err(error) = vault.refresh_lock_code() {
+            crate::activity::diagnostic(crate::activity::Category::Sync, "Could not read the lock code state", &error);
         }
         Ok(vault)
     }
@@ -634,13 +657,12 @@ impl UnlockedVault {
         if !self.is_enrolled()? {
             return Err(VaultError::NotSharing);
         }
-        let unresolved: i64 = self.connection.query_row(
-            "SELECT count(*) FROM sync_conflicts WHERE resolved_at_utc = ''",
-            [],
-            |row| row.get(0),
-        )?;
-        if require_resolved && unresolved != 0 {
+        if require_resolved && self.conflicts_hold_leaving()? {
             return Err(VaultError::PendingConflicts);
+        }
+        // The group's lock code stays with this PC: read once more before its record goes with the history.
+        if let Err(error) = self.refresh_lock_code() {
+            crate::activity::diagnostic(crate::activity::Category::Sync, "Could not read the lock code before leaving", &error);
         }
         let transaction = self.connection.transaction()?;
         // What this PC keeps of the group: each item's version, for a later merge join (`merge_join.rs`).
@@ -687,9 +709,23 @@ impl UnlockedVault {
         transaction.commit()?;
         // Shared photo blobs are encrypted with the group's content key, which is gone now.
         let _ = self.blobs.remove_all();
+        // Nothing waits for the group's master password any more.
+        self.master_password_switch = None;
         // Before the independent history is signed, so it is signed by the new identity.
         self.replace_retired_identity()?;
         self.backfill_independent_history()
+    }
+
+    /// Open conflicts keep this PC in the group until the person chose. Once the managing phone is marked as lost,
+    /// only the ones they can review here do: one that waits for another device to settle it (its other side isn't
+    /// here, or is of a type this version can't show) would wait forever.
+    fn conflicts_hold_leaving(&self) -> Result<bool, VaultError> {
+        let open: bool = self.connection.query_row(
+            "SELECT EXISTS(SELECT 1 FROM sync_conflicts WHERE resolved_at_utc = '')",
+            [],
+            |row| row.get(0),
+        )?;
+        Ok(open && (!self.manager_lost()? || self.list_conflicts().is_ok_and(|shown| !shown.is_empty())))
     }
 
     /// Replaces this PC's identity when a leave retired it (`membership_exit::retire_identity`).
@@ -736,7 +772,8 @@ impl UnlockedVault {
             [],
             |row| row.get(0),
         )?;
-        Ok(revision as u64)
+        // A lock code that went on, off or changed here is a change of the lists too.
+        Ok((revision + locked_items::revision(&self.connection)) as u64)
     }
 
     pub fn local_change_count(&self) -> Result<u32, VaultError> {
@@ -768,13 +805,24 @@ impl UnlockedVault {
         Ok(counts.into_iter().filter(|(kind, _)| crate::item_types::is_known(kind)).collect())
     }
 
+    /// The notes as every window gets them: a locked one without its content (`locked_items.rs`).
     pub fn list_notes(&self) -> Result<Vec<LocalNote>, VaultError> {
+        self.stored_notes(None)?.into_iter().map(|note| self.covered_note(note)).collect()
+    }
+
+    fn stored_note(&self, id: &str) -> Result<Option<LocalNote>, VaultError> {
+        Ok(self.stored_notes(Some(id))?.pop())
+    }
+
+    /// Every note whole, or only `id`: for this PC's history, and for a note that is open. Never for a list.
+    fn stored_notes(&self, id: Option<&str>) -> Result<Vec<LocalNote>, VaultError> {
         let mut statement = self.connection.prepare(
             "SELECT n.id, n.title, n.body, n.created_at, n.updated_at, d.data_json
              FROM local_notes n LEFT JOIN local_note_details d ON d.id = n.id
+             WHERE ?1 IS NULL OR n.id = ?1
              ORDER BY n.updated_at DESC, n.id",
         )?;
-        let notes = statement.query_map([], |row| {
+        let notes = statement.query_map([id], |row| {
             Ok(LocalNote {
                 id: row.get(0)?,
                 title: row.get(1)?,
@@ -783,8 +831,7 @@ impl UnlockedVault {
                 updated_at: row.get(4)?,
                 group_ids: Vec::new(),
                 rich: String::new(),
-                favorite: false,
-                tags: String::new(),
+                ..LocalNote::default()
             }
             .with_details(row.get::<_, Option<String>>(5)?.as_deref()))
         })?;
@@ -833,6 +880,9 @@ impl UnlockedVault {
         if title.is_empty() || body.is_empty() || title.len() > crate::item_copy::MAX_KEPT_NAME_BYTES || body.len() > 1_048_576 {
             return Err(VaultError::InvalidNote);
         }
+        if let Some(id) = id {
+            self.require_open(id)?;
+        }
         let stored = match id {
             Some(id) => {
                 let details: Option<String> = self
@@ -845,6 +895,8 @@ impl UnlockedVault {
         };
         let rich = rich.map(str::to_owned).unwrap_or(stored.rich);
         let favorite = marks.favorite.unwrap_or(stored.favorite);
+        // A saved note keeps its lock, whatever was sent.
+        let locked = stored.locked || marks.locked;
         // Only new tags are checked: tags another device wrote are kept as they are, so a note whose
         // tags came from the phone can still be edited here.
         let tags = match marks.tags {
@@ -912,6 +964,8 @@ impl UnlockedVault {
                 rich: rich.clone(),
                 favorite,
                 tags: tags.clone(),
+                locked,
+                ..LocalNote::default()
             }
         } else {
             LocalNote {
@@ -924,6 +978,8 @@ impl UnlockedVault {
                 rich: rich.clone(),
                 favorite,
                 tags: tags.clone(),
+                locked,
+                ..LocalNote::default()
             }
         };
         self.write_note_change(&note, ChangeKind::Upsert, |transaction| {
@@ -939,10 +995,11 @@ impl UnlockedVault {
             }
             Ok(())
         })?;
-        Ok(note)
+        self.covered_note(note)
     }
 
     pub fn delete_note(&mut self, id: &str) -> Result<(), VaultError> {
+        self.require_open(id)?;
         let note = self
             .connection
             .query_row(
@@ -956,9 +1013,7 @@ impl UnlockedVault {
                         created_at: row.get(3)?,
                         updated_at: row.get(4)?,
                         group_ids: Vec::new(),
-                        rich: String::new(),
-                        favorite: false,
-                        tags: String::new(),
+                        ..LocalNote::default()
                     })
                 },
             )
@@ -984,12 +1039,15 @@ impl UnlockedVault {
             transaction.execute("DELETE FROM sync_attachment_manifests WHERE owner_entity_id = ?1", [id])?;
             Ok(())
         })?;
+        self.lock_gate.leave(id);
         Ok(())
     }
 
     /// Saves a copy of item `id` as a new item (`item_copy::entry_copy`): the same details and
     /// folders without the item's secrets. An authenticator is refused (`InvalidEntry`).
+    /// A copy of a locked question is locked too, and is made only while the question is open.
     pub fn duplicate_entry(&mut self, id: &str) -> Result<serde_json::Value, VaultError> {
+        self.require_open(id)?;
         let stored: String = self
             .connection
             .query_row("SELECT data_json FROM local_entries WHERE id = ?1", [id], |row| row.get(0))
@@ -999,12 +1057,15 @@ impl UnlockedVault {
         let group_ids = self.group_ids(id)?;
         let draft = crate::item_copy::entry_copy(&stored, &group_ids, now_millis()?).ok_or(VaultError::InvalidEntry)?;
         // A new item only: entry_copy drops the id, so this can't blank an existing item's secret.
-        self.save_entry_checked(draft, SaveKind::Copy)
+        let copy = self.save_entry_checked(draft, SaveKind::Copy)?;
+        self.covered_entry(copy)
     }
 
     /// Saves a copy of note `id` as a new note: "<title> copy", with the same text, formatting,
     /// folders and tags, not pinned.
+    /// A copy of a locked note is locked too, and is made only while the note is open.
     pub fn duplicate_note(&mut self, id: &str) -> Result<LocalNote, VaultError> {
+        self.require_open(id)?;
         let (title, body): (String, String) = self
             .connection
             .query_row("SELECT title, body FROM local_notes WHERE id = ?1", [id], |row| Ok((row.get(0)?, row.get(1)?)))
@@ -1018,7 +1079,7 @@ impl UnlockedVault {
         let stored = LocalNote::default().with_details(details.as_deref());
         let group_ids = self.group_ids(id)?;
         self.save_marked_note(None, &crate::item_copy::copy_title(&title), &body, Some(&stored.rich), Some(group_ids),
-            NoteMarks { favorite: Some(false), tags: Some(stored.tags) })
+            NoteMarks { favorite: Some(false), tags: Some(stored.tags), locked: stored.locked })
     }
 
     /// The items every screen, search, export, import, auto-type and the browser extension work from. A PIN is
@@ -1027,13 +1088,23 @@ impl UnlockedVault {
     pub fn list_entries(&self) -> Result<Vec<serde_json::Value>, VaultError> {
         let mut entries = self.stored_entries("SELECT data_json FROM local_entries WHERE type != 'PIN' ORDER BY updated_at DESC, id")?;
         entries.retain(|entry| entry["type"] != crate::item_types::PIN);
-        Ok(entries)
+        // A locked question goes without its content (`locked_items.rs`).
+        entries.into_iter().map(|entry| self.covered_entry(entry)).collect()
+    }
+
+    /// Item `id` whole, with its folders: for one that is open. Never for a list.
+    fn stored_entry(&self, id: &str) -> Result<Option<serde_json::Value>, VaultError> {
+        Ok(self.stored_entries_of("SELECT data_json FROM local_entries WHERE id = ?1", [id])?.pop())
     }
 
     /// The stored items `sql` selects (their `data_json`), each with its folders.
     fn stored_entries(&self, sql: &str) -> Result<Vec<serde_json::Value>, VaultError> {
+        self.stored_entries_of(sql, [])
+    }
+
+    fn stored_entries_of(&self, sql: &str, params: impl rusqlite::Params) -> Result<Vec<serde_json::Value>, VaultError> {
         let mut statement = self.connection.prepare(sql)?;
-        let entries = statement.query_map([], |row| row.get::<_, String>(0))?;
+        let entries = statement.query_map(params, |row| row.get::<_, String>(0))?;
         entries
             .map(|entry| {
                 let entry = entry?;
@@ -1055,6 +1126,7 @@ impl UnlockedVault {
 
     pub fn list_entry_photos(&self, entry_id: &str) -> Result<Vec<EntryPhoto>, VaultError> {
         self.require_entry(entry_id)?;
+        self.require_open(entry_id)?;
         let mut statement = self.connection.prepare(&format!(
             "SELECT id, mime_type, data, is_cover, added_at, {} FROM local_entry_photos p
              WHERE entry_id = ?1 ORDER BY is_cover DESC, added_at, id",
@@ -1107,6 +1179,7 @@ impl UnlockedVault {
         photo_id: Option<&str>,
     ) -> Result<String, VaultError> {
         self.require_entry(entry_id)?;
+        self.require_open(entry_id)?;
         let data = decode_photo(mime_type, encoded)?;
         let photo_id = match photo_id {
             Some(id) => {
@@ -1176,6 +1249,7 @@ impl UnlockedVault {
             .optional()?
             .ok_or(VaultError::PhotoNotFound)?;
         self.require_entry(&entry_id)?;
+        self.require_open(&entry_id)?;
         let replace = "UPDATE local_entry_photos SET mime_type = ?2, data = ?3 WHERE id = ?1";
         // A photo the group has never seen is published later with its new image (publish_unsynced_photos).
         if !self.is_enrolled()? || ChangeStore::record(&self.connection, "photo", photo_id)?.is_none() {
@@ -1193,6 +1267,7 @@ impl UnlockedVault {
     }
 
     pub fn delete_entry_photo(&mut self, photo_id: &str) -> Result<(), VaultError> {
+        self.require_photo_open(photo_id)?;
         self.delete_photo(photo_id, false)
     }
 
@@ -1231,6 +1306,7 @@ impl UnlockedVault {
             .query_row("SELECT entry_id FROM local_entry_photos WHERE id = ?1", [photo_id], |row| row.get(0))
             .optional()?;
         let entry_id = entry_id.ok_or(VaultError::PhotoNotFound)?;
+        self.require_open(&entry_id)?;
         let mark = "UPDATE local_entry_photos SET is_cover = (id = ?2) WHERE entry_id = ?1";
         if ChangeStore::record(&self.connection, "photo", photo_id)?.is_none() {
             self.connection.execute(mark, params![entry_id, photo_id])?;
@@ -1564,6 +1640,14 @@ impl UnlockedVault {
         if verified.manager_device_id == identity.device_id {
             return Err(VaultError::ManagingDevice);
         }
+        if require_resolved {
+            if self.conflicts_hold_leaving()? {
+                return Err(VaultError::PendingConflicts);
+            }
+            if keep_items {
+                self.keep_unapplied_before_leaving();
+            }
+        }
         let secret: Vec<u8> = self.connection.query_row(
             "SELECT transport_secret FROM sync_group_state WHERE vault_id = ?1",
             [&verified.vault_id],
@@ -1609,6 +1693,32 @@ impl UnlockedVault {
         Ok(())
     }
 
+    /// This PC is about to join another group from one whose managing phone it marked as lost. The join drops that
+    /// group's changes and conflicts, so what never applied, and the other version of an open conflict, is kept
+    /// first, as when leaving. Does nothing on a PC that is in no group.
+    pub(crate) fn keep_unapplied_before_joining(&mut self) {
+        if self.is_enrolled().unwrap_or(false) && self.manager_lost().unwrap_or(false) {
+            self.keep_unapplied_before_leaving();
+        }
+    }
+
+    /// The person leaves and keeps this PC's items: received changes that never applied become items where they
+    /// can, and otherwise wait in Recently deleted, as after a removal ([`Self::keep_unapplied`]). The device that
+    /// sent them may be lost. It never stops the leave: a photo whose image never came can't be kept by anyone.
+    fn keep_unapplied_before_leaving(&mut self) {
+        let lost = self.manager_lost().unwrap_or(false);
+        let kept = now_millis().and_then(|now| self.keep_unapplied(now));
+        match kept {
+            Ok(kept) => {
+                if let Some(message) = kept.message() {
+                    let message = if lost { message.replace(" The devices that made them still have them.", "") } else { message };
+                    crate::activity::log(crate::activity::Level::Warning, crate::activity::Category::Sync, message);
+                }
+            }
+            Err(error) => crate::activity::diagnostic(crate::activity::Category::Sync, "Could not keep changes that had not finished syncing", &error),
+        }
+    }
+
     /// Empties this vault after leaving so it can join another group with nothing to merge.
     /// The master password, Windows Hello and pending leave notice stay. The device identity is
     /// already a new one (`leave_locally`).
@@ -1636,7 +1746,9 @@ impl UnlockedVault {
             transaction.execute(&format!("DELETE FROM {table}"), [])?;
         }
         crate::passkey_trash::clear(&transaction)?;
+        locked_items::clear(&transaction)?;
         transaction.commit()?;
+        self.lock_gate.close();
         let _ = self.blobs.remove_all();
         Ok(())
     }
@@ -1680,6 +1792,8 @@ impl UnlockedVault {
         // A backup from an older version can hold folders of cards: plain groups here, before the history is written.
         crate::item_types::convert_card_folders(&transaction)?;
         transaction.commit()?;
+        // Other items under the same IDs: whatever was open closes.
+        self.lock_gate.close();
         let _ = self.blobs.remove_all();
         Ok(self
             .backfill_independent_history()
@@ -1692,7 +1806,7 @@ impl UnlockedVault {
     ///
     /// Received changes that have not applied yet would be lost with the group's key, so first
     /// they are applied where possible, and the newest unapplied version of each entry or note goes
-    /// to Recently deleted (`keep_unapplied`). When that can't be saved, this returns the error and
+    /// to Recently deleted, as does the other version of an item in conflict (`keep_unapplied`). When that can't be saved, this returns the error and
     /// the PC stays in the group; the next removal notice tries again.
     pub(crate) fn leave_after_removal(&mut self, by: &str, at: i64) -> Result<RemovalKept, VaultError> {
         let kept = self.keep_unapplied(at)?;
@@ -1788,22 +1902,32 @@ impl UnlockedVault {
                 newest.insert(operation.entity_id.clone(), operation);
             }
         }
-        let mut copies = Vec::new();
-        for operation in newest.values() {
+        let mut copies: Vec<(String, String, &str, String, String, serde_json::Value, Vec<String>)> = Vec::new();
+        // The version of an item in an open conflict that isn't the one shown here: the conflict ends with the group.
+        let unchosen = crate::conflicts::unchosen_versions(&self.connection).unwrap_or_default();
+        for operation in newest.values().copied().chain(&unchosen) {
             let Ok(plaintext) = payload::decrypt(&*key, operation) else { continue };
             let plaintext = Zeroizing::new(plaintext);
-            let Ok(value) = serde_json::from_slice::<serde_json::Value>(&plaintext) else { continue };
+            let Ok(mut value) = serde_json::from_slice::<serde_json::Value>(&plaintext) else { continue };
+            // Locked here or in this version: locked in both.
+            if value["entry"]["type"].as_str().is_some_and(crate::lock_code::is_lockable) {
+                if crate::lock_code::is_locked(&value["entry"]) {
+                    locked_items::lock_row(&self.connection, &operation.entity_id)?;
+                } else if self.is_marked(&operation.entity_id)? {
+                    value["entry"][crate::lock_code::MARK_FIELD] = crate::lock_code::MARK.into();
+                }
+            }
             let entry = &value["entry"];
             let (Some(item_type), Some(title)) = (entry["type"].as_str(), entry["title"].as_str()) else { continue };
             let group_ids: Vec<String> = value["groupIds"].as_array().map(|ids| {
                 ids.iter().filter_map(|id| id.as_str().map(str::to_owned)).collect()
             }).unwrap_or_default();
             let (kind, data) = if item_type == "NOTE" {
-                ("note", serde_json::json!({"title": title, "body": entry["notes"].as_str().unwrap_or_default()}))
+                ("note", locked_items::trashed_note(title, entry["notes"].as_str().unwrap_or_default(), entry[crate::lock_code::MARK_FIELD].as_str()))
             } else {
                 ("entry", entry.clone())
             };
-            if self.holds_same(&operation.entity_id, kind, &data)? {
+            if self.holds_same(&operation.entity_id, kind, &data)? || copies.iter().any(|copy| copy.0 == format!("unapplied-{}", operation.hash)) {
                 continue;
             }
             copies.push((format!("unapplied-{}", operation.hash), operation.entity_id.clone(), kind, item_type.to_owned(),
@@ -1821,10 +1945,10 @@ impl UnlockedVault {
     /// True when this PC holds the item `id` with exactly this content.
     fn holds_same(&self, id: &str, kind: &str, data: &serde_json::Value) -> Result<bool, VaultError> {
         if kind == "note" {
-            let note: Option<(String, String)> = self.connection
-                .query_row("SELECT title, body FROM local_notes WHERE id = ?1", [id], |row| Ok((row.get(0)?, row.get(1)?)))
-                .optional()?;
-            return Ok(note.is_some_and(|(title, body)| data["title"] == title.as_str() && data["body"] == body.as_str()));
+            // Its lock too: a version that was locked meanwhile is kept, and stays locked.
+            return Ok(self.stored_note(id)?.is_some_and(|note| {
+                locked_items::trashed_note(&note.title, &note.body, note.locked.then_some(crate::lock_code::MARK)) == *data
+            }));
         }
         let stored: Option<String> = self.connection
             .query_row("SELECT data_json FROM local_entries WHERE id = ?1", [id], |row| row.get(0))
@@ -1912,9 +2036,29 @@ impl UnlockedVault {
         crate::conflicts::list(&self.connection, &*key)
     }
 
+    /// The item an open conflict is about: `None` for a folder or a passkey, and for one that is no longer open.
+    fn conflict_item(&self, id: &str) -> Result<Option<String>, VaultError> {
+        let conflict: Option<(String, String)> = self
+            .connection
+            .query_row("SELECT entity_type, entity_id FROM sync_conflicts WHERE conflict_id = ?1 AND resolved_at_utc = ''", [id],
+                |row| Ok((row.get(0)?, row.get(1)?)))
+            .optional()?;
+        Ok(match conflict {
+            Some((kind, id)) => crate::conflicts::item_of(&self.connection, &kind, &id)?,
+            None => None,
+        })
+    }
+
     /// Records the chosen side as a signed change by this device (see `conflicts.rs`).
     pub fn resolve_conflict(&mut self, id: &str, keep_remote: bool) -> Result<(), crate::conflicts::ConflictError> {
         use crate::conflicts::ConflictError;
+        // A choice replaces what the item holds, so a locked one has to be open, as for any other change.
+        if let Some(item) = self.conflict_item(id).map_err(|_| ConflictError::Data)? {
+            self.require_open(&item).map_err(|error| match error {
+                VaultError::ItemLocked => ConflictError::Locked,
+                _ => ConflictError::Data,
+            })?;
+        }
         let key = self.sync_content_key().map_err(|_| ConflictError::Data)?.ok_or(ConflictError::NotFound)?;
         let device = self.identity_store.get_or_create().map_err(|_| ConflictError::Data)?;
         let identity = &self.identity_store;
@@ -2368,17 +2512,18 @@ impl UnlockedVault {
     }
 
     /// Item or note `id` as its change carries it, every stored field included, for a change of its groups. `None`
-    /// when it isn't here, is of a type this version keeps aside, or is a PIN.
+    /// when it isn't here, is of a type this version keeps aside, or is a PIN (a PIN is in no group, `pins.rs`).
     fn stored_item(&self, id: &str) -> Result<Option<serde_json::Value>, VaultError> {
+        Ok(self.stored_item_with_pins(id)?.filter(|entry| entry["type"] != crate::item_types::PIN))
+    }
+
+    /// [Self::stored_item], a PIN too: a lock goes on one like on a note (`locked_items.rs`).
+    fn stored_item_with_pins(&self, id: &str) -> Result<Option<serde_json::Value>, VaultError> {
         let entry: Option<(String, String)> = self
             .connection
             .query_row("SELECT type, data_json FROM local_entries WHERE id = ?1", [id], |row| Ok((row.get(0)?, row.get(1)?)))
             .optional()?;
         if let Some((entry_type, json)) = entry {
-            // A PIN is in no group (pins.rs).
-            if entry_type == crate::item_types::PIN {
-                return Ok(None);
-            }
             let json = Zeroizing::new(json);
             return Ok(if crate::item_types::is_known(&entry_type) { Some(serde_json::from_str(&json)?) } else { None });
         }
@@ -2517,9 +2662,7 @@ impl UnlockedVault {
                         created_at: row.get(3)?,
                         updated_at: row.get(4)?,
                         group_ids: Vec::new(),
-                        rich: String::new(),
-                        favorite: false,
-                        tags: String::new(),
+                        ..LocalNote::default()
                     },
                     row.get::<_, Option<String>>(5)?,
                 ))
@@ -3142,7 +3285,15 @@ impl UnlockedVault {
         if draft["type"] == crate::item_types::PIN || saved_type.as_deref() == Some(crate::item_types::PIN) {
             return Err(VaultError::InvalidEntry);
         }
-        self.save_entry_checked(draft, SaveKind::Edit)
+        // A copy without its content never goes back into the vault, and a locked item only while it is open.
+        if draft["covered"] == true {
+            return Err(VaultError::ItemLocked);
+        }
+        if let Some(id) = draft["id"].as_str() {
+            self.require_open(id)?;
+        }
+        let saved = self.save_entry_checked(draft, SaveKind::Edit)?;
+        self.covered_entry(saved)
     }
 
     fn save_entry_checked(
@@ -3178,6 +3329,7 @@ impl UnlockedVault {
         {
             return Err(VaultError::InvalidEntry);
         }
+        let saved_mark = entry[crate::lock_code::MARK_FIELD].clone();
         let saved_key = requested_id.and_then(|_| entry["secondaryValue"].as_str()).map(|key| Zeroizing::new(key.to_owned()));
         for field in [
             "type",
@@ -3207,6 +3359,11 @@ impl UnlockedVault {
             }
         }
         entry["updatedAt"] = now.into();
+        // An item's lock is never a save's to change: only `locked_items.rs` writes it. A copy and an item from Recently
+        // deleted, whose draft this vault made, start with the lock they had.
+        if entry["type"].as_str().is_some_and(crate::lock_code::is_lockable) && save == SaveKind::Edit {
+            entry[crate::lock_code::MARK_FIELD] = if saved_mark.is_string() { saved_mark } else { "".into() };
+        }
         // A new or changed setup key is checked and saved in the one spelling every released phone and
         // watch reads: a phone that can't read a change holds back this PC's later ones. An unchanged key
         // stays as it is, so an older code with an unusual one can still be starred, edited or restored.
@@ -3513,7 +3670,7 @@ impl UnlockedVault {
     }
 
     pub fn trashed_items(&self) -> Result<Vec<crate::local_recovery::TrashedItem>, VaultError> {
-        Ok(crate::local_recovery::trashed_items(&self.connection)?)
+        self.cover_trash(crate::local_recovery::trashed_items(&self.connection)?)
     }
 
     /// Restores a trashed item as a new item (new ID), which syncs like any new item. It goes back
@@ -3534,7 +3691,8 @@ impl UnlockedVault {
         let restored_id = if kind == "note" {
             let title = data["title"].as_str().ok_or(VaultError::InvalidNote)?;
             let body = data["body"].as_str().ok_or(VaultError::InvalidNote)?;
-            self.save_note(None, title, body, Some(group_ids))?.id
+            let marks = NoteMarks { locked: data[crate::lock_code::MARK_FIELD] == crate::lock_code::MARK, ..NoteMarks::default() };
+            self.save_marked_note(None, title, body, None, Some(group_ids), marks)?.id
         } else {
             let mut draft = data.as_object().cloned().ok_or(VaultError::InvalidEntry)?;
             draft.remove("id");
@@ -3573,6 +3731,7 @@ impl UnlockedVault {
             )
             .optional()?
             .ok_or(VaultError::EntryNotFound)?;
+        self.require_open(id)?;
         // Published photos get their own delete changes (tombstones), like Android's per-photo
         // delete, so a late photo upload from another device cannot bring one back.
         let published: Vec<String> = self
@@ -3602,6 +3761,7 @@ impl UnlockedVault {
                 Ok(())
             },
         )?;
+        self.lock_gate.leave(id);
         Ok(())
     }
 
@@ -3628,7 +3788,8 @@ impl UnlockedVault {
                 )?;
             }
         }
-        for note in self.list_notes()? {
+        // Whole, not as the lists have them: this is what the next group gets.
+        for note in self.stored_notes(None)? {
             if ChangeStore::record(&self.connection, "entry", &note.id)?.is_none() {
                 self.write_note_change(&note, ChangeKind::Upsert, |_| Ok(()))?;
             }
@@ -3961,6 +4122,7 @@ impl LocalNote {
         if let Some(tags) = entry.get("tags").and_then(|value| value.as_str()) {
             self.tags = tags.to_owned();
         }
+        self.locked = entry.get(crate::lock_code::MARK_FIELD).and_then(|value| value.as_str()) == Some(crate::lock_code::MARK);
         self
     }
 }
@@ -3977,7 +4139,7 @@ pub(crate) fn note_sync_json(note: &LocalNote) -> serde_json::Value {
     serde_json::json!({
         "id": note.id, "type": "NOTE", "title": note.title,
         "primaryValue": "", "secondaryValue": "", "tertiaryValue": "", "fourthValue": note.rich,
-        "cardKind": "CREDIT", "network": "", "totpAlgorithm": "SHA1", "totpDigits": 6,
+        "cardKind": "CREDIT", "network": if note.locked { crate::lock_code::MARK } else { "" }, "totpAlgorithm": "SHA1", "totpDigits": 6,
         "totpPeriod": 30, "linkedApps": "", "autofillSignatures": "", "autofillOrigins": "",
         "linkedAuthenticatorId": "", "notes": note.body, "color": 0xFF08704A_u64,
         "tags": note.tags, "favorite": note.favorite, "lastOpenedAt": 0, "sortOrder": note.created_at,
@@ -4158,6 +4320,7 @@ fn initialize_notes(connection: &Connection) -> Result<(), VaultError> {
     crate::site_icons::initialize(connection)?;
     crate::sign_ins::initialize(connection)?;
     crate::cover_thumbs::initialize(connection)?;
+    locked_items::initialize(connection)?;
     migrate_local_schema(connection)
 }
 
@@ -4391,8 +4554,12 @@ impl UnlockedVault {
         let Some(local) = self.local_device_id() else { return Ok(Vec::new()) };
         // A membership that doesn't verify keeps adding closed.
         let Ok(verified) = crate::membership::verify(&self.membership_events()?) else { return Ok(vec!["your other devices".to_owned()]) };
+        // A managing phone marked as lost will never be updated, so nothing waits for it. Should it come back on
+        // an older version, it sets the new item aside and asks for an update, as for any type it can't read.
+        let lost = self.manager_lost()?.then_some(verified.manager_device_id.as_str());
         Ok(crate::item_types::devices_without_in_vault(&self.connection, &verified, &local, item_type)
             .iter()
+            .filter(|device| Some(device.as_str()) != lost)
             .map(|device| self.member_name(device).unwrap_or_else(|| "a paired device".to_owned()))
             .collect())
     }
@@ -4480,12 +4647,26 @@ impl UnlockedVault {
         Ok(stored.and_then(|every| u64::try_from(every).ok()))
     }
 
-    /// `manager`'s valid choices held here. A change counts once this PC applied it, which verified
+    /// `manager`'s valid choices held here ([Self::managers_payloads]).
+    fn sync_schedule_candidates(&self, vault_id: &str, manager: &str, key: &[u8]) -> Result<Vec<crate::sync_schedule::Candidate>, VaultError> {
+        use crate::sync_schedule as rules;
+        Ok(self
+            .managers_payloads(rules::ENTITY_TYPE, vault_id, manager, key)?
+            .into_iter()
+            .filter_map(|change| {
+                let value = serde_json::from_slice::<serde_json::Value>(&change.plaintext).ok()?;
+                let schedule = rules::read(vault_id, &change.entity_id, change.upsert, &value)?;
+                Some(rules::Candidate { author: manager.to_owned(), hash: change.hash, schedule })
+            })
+            .collect())
+    }
+
+    /// `manager`'s changes of `entity_type` held here, decrypted, for a setting of the whole vault that is read from the
+    /// history (`sync_schedule.rs`, `lock_code.rs`). A change counts once this PC applied it, which verified
     /// its author's signature and chain, or when it is this PC's own or came in a pairing snapshot
     /// (verified as a whole, and never marked as received). A received change that waits or was set
     /// aside (unreadable, or by a managing phone marked as lost) does not count.
-    fn sync_schedule_candidates(&self, vault_id: &str, manager: &str, key: &[u8]) -> Result<Vec<crate::sync_schedule::Candidate>, VaultError> {
-        use crate::sync_schedule as rules;
+    fn managers_payloads(&self, entity_type: &str, vault_id: &str, manager: &str, key: &[u8]) -> Result<Vec<ManagersChange>, VaultError> {
         let rows: Vec<(String, String, String, String, String, String)> = self
             .connection
             .prepare(
@@ -4495,25 +4676,29 @@ impl UnlockedVault {
                    AND (EXISTS (SELECT 1 FROM sync_applied_operations a WHERE a.mutation_id = o.mutation_id)
                         OR NOT EXISTS (SELECT 1 FROM sync_received_operations r WHERE r.mutation_id = o.mutation_id))",
             )?
-            .query_map(params![vault_id, rules::ENTITY_TYPE, manager], |row| {
+            .query_map(params![vault_id, entity_type, manager], |row| {
                 Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?, row.get(4)?, row.get(5)?))
             })?
             .collect::<Result<_, _>>()?;
-        let mut candidates = Vec::new();
+        let mut changes = Vec::new();
         for (entity_id, kind, mutation_id, ciphertext, nonce, hash) in rows {
             let operation = ChangeRecord::create(
-                vault_id, "", 1, GENESIS_HASH, mutation_id, rules::ENTITY_TYPE, entity_id.clone(),
+                vault_id, "", 1, GENESIS_HASH, mutation_id, entity_type, entity_id.clone(),
                 ChangeKind::Upsert, 0, RecordVersion::default(), "", ciphertext, nonce, "",
             );
             let Ok(plaintext) = payload::decrypt(key, &operation) else { continue };
-            let plaintext = Zeroizing::new(plaintext);
-            let Ok(value) = serde_json::from_slice::<serde_json::Value>(&plaintext) else { continue };
-            if let Some(schedule) = rules::read(vault_id, &entity_id, kind == "upsert", &value) {
-                candidates.push(rules::Candidate { author: manager.to_owned(), hash, schedule });
-            }
+            changes.push(ManagersChange { entity_id, upsert: kind == "upsert", plaintext: Zeroizing::new(plaintext), hash });
         }
-        Ok(candidates)
+        Ok(changes)
     }
+}
+
+/// One change of the managing device, decrypted (`UnlockedVault::managers_payloads`).
+struct ManagersChange {
+    entity_id: String,
+    upsert: bool,
+    plaintext: Zeroizing<Vec<u8>>,
+    hash: String,
 }
 
 fn membership_step(action: crate::membership::MembershipAction) -> crate::master_password::Step {
@@ -4830,6 +5015,16 @@ pub enum VaultError {
     InvalidSyncSchedule,
     #[error("only the managing device changes the background sync interval, once every device can read it")]
     SyncScheduleLocked,
+    #[error("this item is locked: open it with the lock code first")]
+    ItemLocked,
+    #[error("a lock code has 4 or 6 digits")]
+    InvalidLockCode,
+    #[error("the lock code is off")]
+    LockCodeOff,
+    #[error("only the managing device sets the lock code")]
+    LockCodeManaged,
+    #[error("the new lock code record didn't become the one that counts")]
+    LockCodeNotChanged,
 }
 
 /// An "AUTOFILL" item's profile; unknown or missing fields are empty.
@@ -5207,7 +5402,7 @@ mod tests {
         let store = VaultStore::new(&directory);
         let mut vault = store.create("synthetic-test-password").unwrap();
         let note = vault.save_marked_note(None, "Trip", "Passport", Some(""), None,
-            NoteMarks { favorite: Some(true), tags: Some("  Travel, Lisbon ".into()) }).unwrap();
+            NoteMarks { favorite: Some(true), tags: Some("  Travel, Lisbon ".into()), ..Default::default() }).unwrap();
         assert!(note.favorite);
         assert_eq!(note.tags, "Travel, Lisbon");
         let stored = |vault: &mut UnlockedVault| -> serde_json::Value {
@@ -5225,16 +5420,16 @@ mod tests {
         assert_eq!((listed.favorite, listed.tags.as_str()), (true, "Travel, Lisbon"));
         // Unpin and clear the tags.
         vault.save_marked_note(Some(&note.id), "Trip", "Passport, tickets", None, None,
-            NoteMarks { favorite: Some(false), tags: Some(String::new()) }).unwrap();
+            NoteMarks { favorite: Some(false), tags: Some(String::new()), ..Default::default() }).unwrap();
         assert_eq!((stored(&mut vault)["favorite"].as_bool(), stored(&mut vault)["tags"].as_str()), (Some(false), Some("")));
         // A copy keeps the tags but isn't pinned.
         vault.save_marked_note(Some(&note.id), "Trip", "Passport, tickets", None, None,
-            NoteMarks { favorite: Some(true), tags: Some("Travel".into()) }).unwrap();
+            NoteMarks { favorite: Some(true), tags: Some("Travel".into()), ..Default::default() }).unwrap();
         let copy = vault.duplicate_note(&note.id).unwrap();
         assert_eq!((copy.favorite, copy.tags.as_str()), (false, "Travel"));
 
         assert!(matches!(vault.save_marked_note(None, "Bad", "Body", None, None,
-            NoteMarks { favorite: None, tags: Some("x".repeat(MAX_NOTE_TAGS_BYTES + 1)) }), Err(VaultError::InvalidNote)));
+            NoteMarks { favorite: None, tags: Some("x".repeat(MAX_NOTE_TAGS_BYTES + 1)), ..Default::default() }), Err(VaultError::InvalidNote)));
         // Tags another device wrote, whatever their length, never stop an edit that leaves them out.
         let long = "x".repeat(MAX_NOTE_TAGS_BYTES + 1);
         let mut entry = stored(&mut vault);
@@ -6731,7 +6926,7 @@ mod tests {
              WHERE id = ?1", [&card]).unwrap();
         let rich = r#"{"blocks":[{"text":"PIN is in the safe"}]}"#;
         let note = vault.save_marked_note(None, "Branch", "PIN is in the safe", Some(rich), None,
-            NoteMarks { favorite: Some(true), tags: Some("home".to_owned()) }).unwrap().id;
+            NoteMarks { favorite: Some(true), tags: Some("home".to_owned()), ..Default::default() }).unwrap().id;
         vault.connection.execute("UPDATE local_notes SET updated_at = 2000 WHERE id = ?1", [&note]).unwrap();
         vault.connection.execute("UPDATE local_note_details SET data_json = json_set(data_json, '$.updatedAt', 2000, '$.color', 7) WHERE id = ?1",
             [&note]).unwrap();
@@ -7125,7 +7320,7 @@ mod tests {
     }
 
     /// Signed membership with `host` managing and this PC added, as Android writes it.
-    fn enroll_this_pc(vault: &mut UnlockedVault, vault_id: &str, content_key: [u8; 32], this_pc_name: Option<&str>) -> (String, [u8; 32]) {
+    pub(super) fn enroll_this_pc(vault: &mut UnlockedVault, vault_id: &str, content_key: [u8; 32], this_pc_name: Option<&str>) -> (String, [u8; 32]) {
         use ed25519_dalek::{Signer, SigningKey};
         use sha2::{Digest, Sha256};
         let identity = vault.identity_store.get_or_create().unwrap();
@@ -7248,16 +7443,21 @@ mod tests {
 
     /// Stores a `sync_schedule` change by `author` as a received one, applied when `applied`.
     fn store_schedule_change(vault: &mut UnlockedVault, author: &str, sequence: i64, entity_id: &str, payload: serde_json::Value, applied: bool) {
-        let mutation = format!("{author}-schedule-{sequence}");
-        let sealed = crate::payload::encrypt(&[7; 32], crate::sync_schedule::ENTITY_TYPE, "android-vault", &mutation, entity_id,
-            &serde_json::to_vec(&payload).unwrap()).unwrap();
-        let hash = format!("{author}-hash-{sequence}");
+        store_received_change(vault, crate::sync_schedule::ENTITY_TYPE, author, sequence, entity_id, &serde_json::to_vec(&payload).unwrap(), applied);
+    }
+
+    /// Stores a change of `entity_type` by `author` as a received one, applied when `applied`.
+    pub(super) fn store_received_change(vault: &mut UnlockedVault, entity_type: &str, author: &str, sequence: i64, entity_id: &str, plaintext: &[u8], applied: bool) {
+        // `<author>-schedule-<n>` for the interval, as its tests delete them by name.
+        let mutation = format!("{author}-{}-{sequence}", entity_type.trim_start_matches("sync_"));
+        let sealed = crate::payload::encrypt(&[7; 32], entity_type, "android-vault", &mutation, entity_id, plaintext).unwrap();
+        let hash = format!("{author}-hash-{entity_type}-{sequence}");
         vault.connection().execute(
             "INSERT INTO sync_operations (mutation_id, format_version, vault_id, device_id, sequence, previous_hash, entity_type,
                  entity_id, kind, base_revision, record_version_json, occurred_at_utc, payload_ciphertext, payload_nonce,
                  device_signature, hash)
              VALUES (?1, 1, 'android-vault', ?2, ?3, 'previous', ?4, ?5, 'upsert', 0, '{}', '2026-12-16T12:00:00Z', ?6, ?7, 'signed', ?8)",
-            params![mutation, author, sequence, crate::sync_schedule::ENTITY_TYPE, entity_id, sealed.ciphertext, sealed.nonce, hash],
+            params![mutation, author, sequence, entity_type, entity_id, sealed.ciphertext, sealed.nonce, hash],
         ).unwrap();
         vault.connection().execute("INSERT INTO sync_received_operations (mutation_id) VALUES (?1)", [&mutation]).unwrap();
         if applied {
@@ -7347,32 +7547,20 @@ mod tests {
         fs::remove_dir_all(directory).unwrap();
     }
 
-    /// `sync-schedule-v1`: after the phone hands the managing role to this PC, the PC shows the
-    /// interval it inherited, and choosing that same value makes it the PC's own choice, once.
-    #[test]
-    fn a_new_managing_pc_can_confirm_the_interval_it_inherited() {
+    /// The phone "host" offers the managing role, this PC accepts, the phone transfers it.
+    pub(super) fn transfer_to_this_pc(vault: &mut UnlockedVault, pc: &str) {
         use crate::membership::{MembershipAction, MembershipEvent};
         use ed25519_dalek::{Signer, SigningKey};
         use sha2::{Digest, Sha256};
-        let directory = std::env::temp_dir().join(format!("nuvori-sync-schedule-transfer-{}", Uuid::new_v4()));
-        let store = VaultStore::new(&directory);
-        let mut vault = store.create("twelve-character-password").unwrap();
-        let (pc, _) = enroll_this_pc(&mut vault, "android-vault", [7; 32], None);
-        crate::appearance::record_peer_features(vault.connection(), "android-vault", "host", &[crate::sync_schedule::FEATURE.to_owned()]).unwrap();
-        let choice = |every: u64, at: u64| serde_json::json!({"syncSchedule": {"everyWindows": every, "setAtMs": at}});
-        store_schedule_change(&mut vault, "host", 1, "android-vault", choice(4, 100), true);
-        assert_eq!(vault.sync_schedule().unwrap().every_windows, 4);
-
-        // The phone offers the role, this PC accepts, the phone transfers it.
         let host = SigningKey::from_bytes(&[5; 32]);
         let mut events = vault.membership_events().unwrap();
-        for (action, issuer) in [(MembershipAction::OfferTransfer, "host"), (MembershipAction::AcceptTransfer, pc.as_str()),
+        for (action, issuer) in [(MembershipAction::OfferTransfer, "host"), (MembershipAction::AcceptTransfer, pc),
             (MembershipAction::Transfer, "host")] {
             let previous = events.last().unwrap();
             let mut event = MembershipEvent {
                 vault_id: "android-vault".to_owned(), sequence: previous.sequence + 1, format_version: 1,
                 previous_hash: previous.hash.clone(), action, issuer_device_id: issuer.to_owned(),
-                subject_device_id: pc.clone(), subject_public_key: String::new(), key_epoch: 1,
+                subject_device_id: pc.to_owned(), subject_public_key: String::new(), key_epoch: 1,
                 signature: String::new(), hash: String::new(),
             };
             let bytes = event.signing_bytes().unwrap();
@@ -7388,6 +7576,22 @@ mod tests {
             ).unwrap();
             events.push(event);
         }
+    }
+
+    /// `sync-schedule-v1`: after the phone hands the managing role to this PC, the PC shows the
+    /// interval it inherited, and choosing that same value makes it the PC's own choice, once.
+    #[test]
+    fn a_new_managing_pc_can_confirm_the_interval_it_inherited() {
+        let directory = std::env::temp_dir().join(format!("nuvori-sync-schedule-transfer-{}", Uuid::new_v4()));
+        let store = VaultStore::new(&directory);
+        let mut vault = store.create("twelve-character-password").unwrap();
+        let (pc, _) = enroll_this_pc(&mut vault, "android-vault", [7; 32], None);
+        crate::appearance::record_peer_features(vault.connection(), "android-vault", "host", &[crate::sync_schedule::FEATURE.to_owned()]).unwrap();
+        let choice = |every: u64, at: u64| serde_json::json!({"syncSchedule": {"everyWindows": every, "setAtMs": at}});
+        store_schedule_change(&mut vault, "host", 1, "android-vault", choice(4, 100), true);
+        assert_eq!(vault.sync_schedule().unwrap().every_windows, 4);
+
+        transfer_to_this_pc(&mut vault, &pc);
         let schedule_changes = |vault: &UnlockedVault| -> i64 {
             vault.connection.query_row("SELECT count(*) FROM sync_operations WHERE entity_type = ?1 AND device_id = ?2",
                 params![crate::sync_schedule::ENTITY_TYPE, pc], |row| row.get(0)).unwrap()

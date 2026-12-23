@@ -4,6 +4,7 @@ import type { SignInsState } from "./signIns";
 import type { HelloUnlock } from "./helloWindow";
 import type { BackupReview } from "./backupFile";
 import type { ItemDeviceFacts } from "./itemDevices";
+import type { LockAnswer } from "./lockApi";
 
 export type { SignIn, SignInsState } from "./signIns";
 
@@ -64,14 +65,19 @@ export type VaultEntry = {
   createdAt: number;
   updatedAt: number;
   groupIds: string[];
+  /** A locked question as lists have it: its name, tags and groups, and nothing else (locked_items.rs). Never save this copy. */
+  covered?: boolean;
+  /** How many photos a covered copy's item has. */
+  photoCount?: number;
 };
 
 export type EntryDraft = Omit<VaultEntry, "id" | "createdAt" | "updatedAt"> & { id?: string };
 /** What a save sends. Without groupIds, a saved item keeps the groups it has in the vault. */
 export type EntrySave = Omit<EntryDraft, "groupIds"> & { groupIds?: string[] };
 /** `rich` is the note's formatting (lib/richNote.ts), "" for a plain note. */
+/** `locked`: it carries the lock code's lock. `covered`: and this copy is without its text, as a covered VaultEntry is. */
 /** A note. `favorite` is Pin, and `tags` its tags as written; both are the entry's existing fields. */
-export type LocalNote = { id: string; title: string; body: string; createdAt: number; updatedAt: number; groupIds: string[]; rich?: string; favorite?: boolean; tags?: string };
+export type LocalNote = { id: string; title: string; body: string; createdAt: number; updatedAt: number; groupIds: string[]; rich?: string; favorite?: boolean; tags?: string; locked?: boolean; covered?: boolean; photoCount?: number };
 
 /** What a KeePass file holds (preview), or what an import saved. No secrets. */
 export type KeepassSummary = {
@@ -134,6 +140,8 @@ export type TrashedItem = {
   deletedElsewhere: boolean;
   /** When it is deleted for good; 0 for a join copy, which stays until the person acts. */
   expiresAt: number;
+  /** It carries the lock code's lock, which it keeps when it is restored. */
+  locked?: boolean;
   /** "join": the group had another version when this PC joined, so this PC's version waits here for review. */
   reason?: "" | "join" | "removal";
 };
@@ -283,6 +291,8 @@ export type SyncConflict = {
   id: string;
   entityType: "entry" | "note" | "folder" | "passkey" | "photo";
   entityId: string;
+  /** The item the choice changes: a locked one asks for its code first. */
+  itemId?: string | null;
   title: string;
   localUpdatedAt: number;
   remoteUpdatedAt: number;
@@ -416,6 +426,19 @@ export function currentWindowLabel(): string {
 export function onVaultChanged(handler: () => void): () => void {
   if (usingDevMock) return () => {};
   const pending = listen("vault-changed", handler);
+  return () => { void pending.then((unlisten) => unlisten()).catch(() => {}); };
+}
+
+/** The dev mock's stand-in for the event, sent on `window`. */
+export const MOCK_LOCKED_BY_TRIES = "nuvori-mock-vault-locked-by-tries";
+
+/** Runs `handler` just before the vault locks because of five wrong master passwords in a row (pins.rs). */
+export function onVaultLockedByTries(handler: () => void): () => void {
+  if (usingDevMock) {
+    window.addEventListener(MOCK_LOCKED_BY_TRIES, handler);
+    return () => window.removeEventListener(MOCK_LOCKED_BY_TRIES, handler);
+  }
+  const pending = listen("vault-locked-by-tries", handler);
   return () => { void pending.then((unlisten) => unlisten()).catch(() => {}); };
 }
 
@@ -635,8 +658,9 @@ export const api = {
   setKeepSyncingLocked: (enabled: boolean) => call<void>("set_keep_syncing_locked", { enabled }),
 
   pairingStatus: () => call<PairingStatus>("pairing_status"),
-  startPairing: (setupLink: string, masterPassword: string) => call<void>("start_pairing", { setupLink, masterPassword }),
-  startReversePairing: (masterPassword: string) => call<void>("start_reverse_pairing", { masterPassword }),
+  /** `currentPassword`: this PC's own master password, asked for while anything here is locked (`LockView.guardsItems`). */
+  startPairing: (setupLink: string, masterPassword: string, currentPassword: string | null) => call<LockAnswer>("start_pairing", { setupLink, masterPassword, currentPassword }),
+  startReversePairing: (masterPassword: string, currentPassword: string | null) => call<LockAnswer>("start_reverse_pairing", { masterPassword, currentPassword }),
   approvePairing: () => call<void>("approve_pairing"),
   cancelPairing: () => call<void>("cancel_pairing"),
 

@@ -1,0 +1,95 @@
+/* The lock code: its keypad, a closed item, the lock marks in lists and the bar of Select mode. Built from the tokens in
+   styles.css, which may load after this file, so a rule that overrides one there carries one more class. */
+
+/* ---------- Marks ---------- */
+.locked-line { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); }
+.locked-line svg { flex: none; width: 13px; height: 13px; }
+.lock-mark { flex: none; width: 13px; height: 13px; color: var(--muted); }
+.trash-title .lock-mark { margin-left: 6px; vertical-align: -1px; }
+.pane-row.is-selected .locked-line { color: inherit; }
+.lock-tile { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 14px; background: var(--primary-container); color: var(--on-primary-container); }
+.lock-tile svg { width: 25px; height: 25px; }
+.lock-again { display: inline-flex; justify-self: start; align-items: center; gap: 7px; padding: 6px 11px; border-radius: var(--r-chip); background: var(--primary-container); color: var(--on-primary-container); font-size: 13px; font-weight: 500; }
+.lock-again svg { width: 15px; height: 15px; }
+
+/* ---------- An item's page ---------- */
+/* No box of its own: the page lies as if the gate weren't there. */
+.lock-page { display: contents; }
+.lock-page[hidden] { display: none; }
+.lock-closed { display: grid; justify-items: center; gap: var(--s2); padding: 56px var(--s5) 52px; text-align: center; }
+.lock-closed h2 { margin-top: var(--s2); max-width: 100%; font-size: 19px; font-weight: 600; overflow-wrap: anywhere; }
+.lock-closed p { max-width: 40ch; color: var(--muted); text-wrap: balance; }
+.lock-closed .btn { margin-top: var(--s3); }
+
+/* ---------- The keypad ---------- */
+.dialog.lock-dialog { width: min(calc(100vw - 32px), 372px); }
+/* The heading is drawn under the lock, in the middle. It keeps its place for a screen reader. */
+.lock-dialog .dialog-header { justify-content: flex-end; min-height: 30px; margin-bottom: -40px; position: relative; z-index: 1; }
+.lock-dialog .dialog-header h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.lock-ask { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 6px; padding-top: var(--s2); }
+.lock-ask .lock-title { margin-top: var(--s2); max-width: 100%; font-size: 19px; font-weight: 600; line-height: 1.25; text-align: center; overflow-wrap: anywhere; }
+.lock-line { min-height: 20px; color: var(--muted); text-align: center; text-wrap: balance; }
+.lock-line.is-error { color: var(--error); font-weight: 600; }
+.lock-code { width: 100%; display: grid; justify-items: center; gap: 6px; }
+.lock-slots { display: flex; gap: 9px; padding: 10px 0 6px; }
+.lock-slot { width: 38px; height: 45px; display: grid; place-items: center; border: 1px dashed var(--outline); border-radius: 9px; }
+.lock-slot.is-next { border: 2px solid var(--primary); }
+.lock-slot.is-full { border: 1px solid var(--hairline); background: var(--lock-key); box-shadow: 0 3px 0 var(--lock-edge); }
+.lock-slot.is-full::after { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--text); }
+.lock-slots.is-wrong { animation: lock-shake 340ms; }
+@keyframes lock-shake { 25% { transform: translateX(-9px); } 50% { transform: translateX(8px); } 75% { transform: translateX(-5px); } }
+.lock-slot-note { min-height: 20px; color: var(--muted); font-size: 13px; text-align: center; text-wrap: balance; }
+.lock-dialog { --lock-key: var(--surface); --lock-edge: color-mix(in srgb, var(--outline) 45%, var(--surface)); }
+:root[data-theme="dark"] .lock-dialog { --lock-key: var(--surface-2); --lock-edge: color-mix(in srgb, var(--surface-2) 30%, #000000); }
+.lock-keys { width: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; padding-top: 6px; border-radius: var(--r-control); perspective: 600px; user-select: none; }
+.lock-keys:focus, .lock-keys:focus-visible { outline: none; }
+.lock-key, .lock-side { width: 100%; height: 52px; display: grid; place-items: center; border: 0; border-radius: var(--r-control); color: var(--text); }
+/* One look for every key, pressed or not: nothing that moves tells which digit was used. */
+.lock-key { background: var(--lock-key); box-shadow: 0 2px 0 var(--lock-edge), inset 0 0 0 1px var(--hairline); font-size: 22px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.lock-key span { display: block; animation: lock-deal 240ms var(--ease) backwards; animation-delay: calc(var(--i) * 16ms); }
+@keyframes lock-deal { from { transform: rotateX(-90deg); opacity: 0; } }
+.lock-key:focus-visible, .lock-side:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.lock-corner { display: grid; }
+.lock-side { background: transparent; color: var(--muted); font-size: 12.5px; font-weight: 500; line-height: 1.25; text-align: center; }
+.lock-side:hover { background: var(--hover); color: var(--text); }
+.lock-side svg { width: 20px; height: 20px; }
+.lock-hint { padding-top: 6px; color: var(--muted); font-size: 12.5px; }
+.lock-password { width: 100%; display: grid; gap: var(--s4); padding-top: var(--s2); }
+.lock-password-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--s2); }
+.lock-password-actions .push-start { margin-right: auto; }
+.lock-lengths { width: 100%; margin-top: var(--s2); overflow: hidden; }
+.lock-lengths .settings-row + .settings-row { border-top: 1px solid var(--hairline); }
+.lock-off-line { margin-bottom: var(--s2); }
+
+/* ---------- Select mode ---------- */
+.lock-select, .page.lock-items { display: grid; align-content: start; gap: var(--s3); }
+.lock-select .pick-list, .lock-items .pick-list { overflow: visible; }
+.lock-pin-mark { width: 36px; display: grid; justify-items: center; }
+.lock-bar { position: sticky; z-index: 2; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--s2); padding: 10px 12px 10px 16px; border: 1px solid var(--hairline); border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-float); }
+.lock-bar-count { margin-right: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* Of two that push to the right, the first one does (app/topbar.css). */
+.topbar-tools > .topbar-push ~ .topbar-push { margin-left: 0; }
+@media (max-width: 999px) {
+  .topbar-tools .lock-select-button { padding: 0 8px; }
+  .topbar-tools .lock-select-button > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
+.palette-empty-note { display: block; margin-top: 4px; }
+
+/* ---------- Settings ---------- */
+.lock-page-note { padding: 0 var(--s1); color: var(--muted); font-size: 13px; }
+
+/* ---------- Narrow windows, motion, contrast ---------- */
+@media (max-height: 640px) {
+  .lock-ask > .lock-tile { display: none; }
+  .lock-dialog .dialog-header { margin-bottom: -30px; }
+  .lock-key, .lock-side { height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lock-slots.is-wrong, .lock-key span { animation: none; }
+}
+@media (forced-colors: active) {
+  .lock-key, .lock-slot, .lock-bar, .lock-tile { border: 1px solid CanvasText; }
+  .lock-slot.is-full::after { background: CanvasText; }
+  .lock-slot.is-next { border-color: Highlight; }
+}

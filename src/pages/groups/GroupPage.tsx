@@ -31,6 +31,8 @@ import { NotePreview, NoteProgress, noteRowLabel } from "../notes/NoteRows";
 import { AddItemsDialog } from "./AddItemsDialog";
 import { GroupDialog, useNewGroup } from "./GroupDialog";
 import { GroupMark, ItemAvatar, useGroupMembers } from "./GroupMark";
+import { LockedLine } from "../lock/LockMark";
+import { lockText } from "../../text/lock";
 import "../cards/cards.css";
 import "./groups.css";
 
@@ -246,7 +248,7 @@ function Rows({ section, entries, open, removeButton }: PartProps & { section: K
         const shared = { id: item.id, title: item.title || codeText.untitled, leading: <ItemAvatar item={item} entries={entries} />, highlighted: highlight === item.id, onOpen: () => open(item) };
         return note
           ? <ListRow key={item.id} {...shared} subtitle={<NotePreview note={note} />} twoLines trailing={<NoteProgress note={note} />} openLabel={codeText.open2(noteRowLabel({ note, pinned: item.favorite }))} actions={removeButton(item)} />
-          : <ListRow key={item.id} {...shared} subtitle={entrySubtitle(entry)} favorite={item.favorite} passkey={logins && passkeyIds.has(item.id)} mostUsed={logins && mostUsed.has(item.id)} openLabel={codeText.open2(shared.title)}
+          : <ListRow key={item.id} {...shared} subtitle={entry.covered ? <LockedLine /> : entrySubtitle(entry)} favorite={item.favorite} passkey={logins && passkeyIds.has(item.id)} mostUsed={logins && mostUsed.has(item.id)} openLabel={codeText.open2(entry.covered ? lockText.lockedName(shared.title) : shared.title)}
               actions={<><EntryQuickActions entry={entry} />{removeButton(item)}</>} />;
       })}
     </ul>

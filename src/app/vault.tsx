@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { api, onVaultChanged, type AppSnapshot, type LocalNote, type VaultEntry, type VaultGroup } from "../lib/api";
+import { api, onVaultChanged, onVaultLockedByTries, type AppSnapshot, type LocalNote, type VaultEntry, type VaultGroup } from "../lib/api";
 
 export const fallbackSnapshot: AppSnapshot = {
   vaultState: "notConfigured",
@@ -19,6 +19,8 @@ type VaultValue = {
   ready: boolean;
   snapshot: AppSnapshot;
   unlocked: boolean;
+  /** It locked by itself, after five wrong master passwords in a row. Until it is unlocked. */
+  lockedByTries: boolean;
   entries: VaultEntry[];
   notes: LocalNote[];
   groups: VaultGroup[];
@@ -50,6 +52,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
   const [passkeyIds, setPasskeyIds] = useState<ReadonlySet<string>>(new Set());
   const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState("");
+  const [lockedByTries, setLockedByTries] = useState(false);
   const unlocked = snapshot.vaultState === "unlocked";
   const loadToken = useRef(0);
 
@@ -65,6 +68,10 @@ export function VaultProvider({ children }: { children: ReactNode }) {
   useEffect(() => onVaultChanged(() => {
     api.snapshot().then(setSnapshot).catch(() => { /* The next change or poll catches up. */ });
   }), [setSnapshot]);
+
+  // Whoever mistyped reads why Nuvori locked on the page it shows then.
+  useEffect(() => onVaultLockedByTries(() => setLockedByTries(true)), []);
+  useEffect(() => unlocked ? undefined : () => setLockedByTries(false), [unlocked]);
 
   const loadLists = useCallback(async () => {
     const token = ++loadToken.current;
@@ -133,8 +140,8 @@ export function VaultProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<VaultValue>(() => ({
-    ready, snapshot, unlocked, entries, notes, groups, passkeyIds, loaded, loadError, setSnapshot, refresh, upsertEntry, removeEntry, upsertNote, removeNote, upsertGroup, applyGroupItems
-  }), [ready, snapshot, unlocked, entries, notes, groups, passkeyIds, loaded, loadError, setSnapshot, refresh, upsertEntry, removeEntry, upsertNote, removeNote, upsertGroup, applyGroupItems]);
+    ready, snapshot, unlocked, lockedByTries, entries, notes, groups, passkeyIds, loaded, loadError, setSnapshot, refresh, upsertEntry, removeEntry, upsertNote, removeNote, upsertGroup, applyGroupItems
+  }), [ready, snapshot, unlocked, lockedByTries, entries, notes, groups, passkeyIds, loaded, loadError, setSnapshot, refresh, upsertEntry, removeEntry, upsertNote, removeNote, upsertGroup, applyGroupItems]);
 
   return <VaultContext.Provider value={value}>{children}</VaultContext.Provider>;
 }

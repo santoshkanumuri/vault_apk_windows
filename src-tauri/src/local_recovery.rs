@@ -121,6 +121,8 @@ pub struct TrashedItem {
     pub expires_at: i64,
     /// "" (deleted) or [`REASON_JOIN`].
     pub reason: String,
+    /// It carries the lock and comes back with it (`lock_code.rs`).
+    pub locked: bool,
 }
 
 /// Before an entry is written here: keeps a replaced password, stamped after the login's last clear
@@ -288,11 +290,16 @@ pub fn keep_deleted(connection: &Connection, id: &str, now: i64, elsewhere: bool
             .unwrap_or_default();
         ("entry", item_type, title, data)
     } else {
-        let note: Option<(String, String)> = connection
-            .query_row("SELECT title, body FROM local_notes WHERE id = ?1", [id], |row| Ok((row.get(0)?, row.get(1)?)))
+        let note: Option<(String, String, Option<String>)> = connection
+            .query_row(
+                "SELECT n.title, n.body, CASE WHEN json_valid(d.data_json) THEN CAST(json_extract(d.data_json, '$.network') AS TEXT) END
+                 FROM local_notes n LEFT JOIN local_note_details d ON d.id = n.id WHERE n.id = ?1",
+                [id],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+            )
             .optional()?;
-        let Some((title, body)) = note else { return Ok(()) };
-        let data = serde_json::json!({"title": title, "body": body}).to_string();
+        let Some((title, body, mark)) = note else { return Ok(()) };
+        let data = crate::vault::locked_items::trashed_note(&title, &body, mark.as_deref()).to_string();
         ("note", "NOTE".to_owned(), title, data)
     };
     connection.execute(
@@ -445,6 +452,8 @@ pub fn trashed_items(connection: &Connection) -> rusqlite::Result<Vec<TrashedIte
                 account: row.get(8)?,
                 expires_at: if reason == REASON_JOIN { 0 } else { deleted_at + TRASH_MILLIS },
                 reason,
+                // Read with its data where a window gets the list (`UnlockedVault::cover_trash`).
+                locked: false,
             })
         })?
         .collect::<rusqlite::Result<Vec<TrashedItem>>>()

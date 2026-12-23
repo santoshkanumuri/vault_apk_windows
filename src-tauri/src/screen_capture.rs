@@ -133,9 +133,13 @@ static KIT_ON_SCREEN: AtomicBool = AtomicBool::new(false);
 /// Recovery Kit to a capture, nor the other way round.
 static PIN_ON_SCREEN: AtomicBool = AtomicBool::new(false);
 
+/// Set while the lock code's keypad or a locked item that was opened is on screen (`lock_commands.rs`): the keypad shows which
+/// key is which digit. Its own flag too, so a PIN's dialog that closes over an open note doesn't end it.
+static LOCKED_ITEM_ON_SCREEN: AtomicBool = AtomicBool::new(false);
+
 /// Something on screen hides the windows from capture, whatever the setting says.
 fn forced() -> bool {
-    KIT_ON_SCREEN.load(Ordering::SeqCst) || PIN_ON_SCREEN.load(Ordering::SeqCst)
+    [&KIT_ON_SCREEN, &PIN_ON_SCREEN, &LOCKED_ITEM_ON_SCREEN].iter().any(|flag| flag.load(Ordering::SeqCst))
 }
 
 /// Whether a window opened now should be hidden from capture. Protected until the setting is
@@ -155,6 +159,13 @@ pub fn force_for_recovery_kit(app: &AppHandle, on: bool) {
 /// The same while a PIN may be on screen.
 pub fn force_for_pin(app: &AppHandle, on: bool) {
     if PIN_ON_SCREEN.swap(on, Ordering::SeqCst) != on {
+        apply_to_all(app);
+    }
+}
+
+/// The same while the lock code's keypad or an opened locked item may be on screen.
+pub fn force_for_locked_item(app: &AppHandle, on: bool) {
+    if LOCKED_ITEM_ON_SCREEN.swap(on, Ordering::SeqCst) != on {
         apply_to_all(app);
     }
 }
@@ -269,14 +280,17 @@ mod tests {
     }
 
     #[test]
-    fn a_pin_and_a_recovery_kit_each_keep_the_windows_hidden() {
-        for (kit, pin) in [(false, false), (true, false), (false, true), (true, true)] {
+    fn a_recovery_kit_a_pin_and_a_locked_item_each_keep_the_windows_hidden() {
+        for on in 0..8 {
+            let [kit, pin, locked] = [on & 1 != 0, on & 2 != 0, on & 4 != 0];
             KIT_ON_SCREEN.store(kit, Ordering::SeqCst);
             PIN_ON_SCREEN.store(pin, Ordering::SeqCst);
-            assert_eq!(forced(), kit || pin);
+            LOCKED_ITEM_ON_SCREEN.store(locked, Ordering::SeqCst);
+            assert_eq!(forced(), kit || pin || locked);
         }
-        KIT_ON_SCREEN.store(false, Ordering::SeqCst);
-        PIN_ON_SCREEN.store(false, Ordering::SeqCst);
+        for flag in [&KIT_ON_SCREEN, &PIN_ON_SCREEN, &LOCKED_ITEM_ON_SCREEN] {
+            flag.store(false, Ordering::SeqCst);
+        }
     }
 
     #[test]

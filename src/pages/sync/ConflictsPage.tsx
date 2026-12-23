@@ -9,7 +9,9 @@ import { useConflicts } from "../../app/hooks";
 import { useRouter } from "../../app/router";
 import { useToast } from "../../app/toast";
 import { useVault } from "../../app/vault";
-import { api, type SyncConflict } from "../../lib/api";
+import { api, type AppSnapshot, type SyncConflict } from "../../lib/api";
+import { isItemLocked } from "../../lib/lock";
+import { useLockCode } from "../lock/LockProvider";
 import { formatDateTime, plural, relativeTime, toMillis } from "../../lib/format";
 import { isGroup } from "../../lib/groups";
 import { groupsText } from "../../text/groups";
@@ -29,6 +31,7 @@ export function ConflictsPage() {
   const router = useRouter();
   const toast = useToast();
   const confirm = useConfirm();
+  const { withOpen } = useLockCode();
   const [busy, setBusy] = useState("");
   const [resolved, setResolved] = useState<string[]>([]);
   // Folders and groups travel as one type.
@@ -45,7 +48,16 @@ export function ConflictsPage() {
     if (!ok) return;
     setBusy(conflict.id);
     try {
-      setSnapshot(await api.resolveConflict(conflict.id, keep));
+      let next: AppSnapshot | undefined;
+      try {
+        next = await api.resolveConflict(conflict.id, keep);
+      } catch (failure) {
+        // A choice changes what the item holds, so a locked one asks for its code first.
+        if (!isItemLocked(failure) || !conflict.itemId) throw failure;
+        next = await withOpen({ id: conflict.itemId, title: conflict.title }, true, () => api.resolveConflict(conflict.id, keep));
+        if (!next) return;
+      }
+      setSnapshot(next);
       setResolved((current) => [...current, conflict.id]);
       toast.success(keep === "local" ? codeText.keptThisPcSVersion : codeText.keptTheVersionFrom(device));
       void refresh();

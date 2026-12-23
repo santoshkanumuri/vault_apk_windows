@@ -22,6 +22,10 @@ import { isAndroidAppLogin, matchesLoginSource, type LoginSource } from "../../l
 import { codeText, strings } from "../../strings";
 import { useMostUsedLogins, useShowUseCounts, useUseCounts } from "../../app/mostUsed";
 import { mostUsedText } from "../../text/most-used";
+import { lockText } from "../../text/lock";
+import { isLockedEntry } from "../../lib/lock";
+import { LockedLine } from "../lock/LockMark";
+import { SelectButton, SelectList, useSelecting } from "../lock/SelectList";
 
 export function ItemsListPage({ category }: { category: Exclude<Category, "codes"> }) {
   const info = categories[category];
@@ -54,6 +58,8 @@ export function ItemsListPage({ category }: { category: Exclude<Category, "codes
 
   const fresh = useNewIds(visible.map((entry) => entry.id));
   const add = () => void router.navigate({ page: "edit", category });
+  // Security questions can be locked, several at once.
+  const selecting = useSelecting();
 
   return (
     <div className="page">
@@ -61,6 +67,7 @@ export function ItemsListPage({ category }: { category: Exclude<Category, "codes
         <SortPicker value={sort} onChange={setSort} logins={loginsPage} />
         {folder.picker}
         {logins && <LoginSourcePicker value={source} onChange={setSource} />}
+        <SelectButton selecting={selecting} show={category === "questions" && visible.length > 0} />
         <AddButton label={codeText.add(info.singular)} onClick={add} />
       </TopbarTools>
 
@@ -69,6 +76,8 @@ export function ItemsListPage({ category }: { category: Exclude<Category, "codes
           <div className="card"><EmptyState icon={info.icon} title={codeText.noYet(info.label.toLowerCase())} action={<Button variant="primary" icon={Plus} onClick={add}>{codeText.add(info.singular)}</Button>} /></div>
         ) : visible.length === 0 ? (
           <div className="card"><EmptyState icon={SearchX} title={strings.noMatches} action={<Button onClick={() => { setFolderId(""); setSource("all"); }}>{strings.clearFilters}</Button>} /></div>
+        ) : selecting.on ? (
+          <SelectList selecting={selecting} rows={visible.map((entry) => ({ item: { id: entry.id, type: "QUESTION", title: entry.title, locked: isLockedEntry(entry) }, subtitle: subtitles.get(entry.id) ?? "", leading: <Avatar title={entry.title || info.label} {...coverHint(entry)} /> }))} />
         ) : (
           <>
             {info.type === "CARD" && <div className="list-head">
@@ -90,12 +99,12 @@ export function ItemsListPage({ category }: { category: Exclude<Category, "codes
                 const subtitle = subtitles.get(entry.id);
                 const uses = showCounts ? useCounts.get(entry.id)?.total : undefined;
                 return (
-                  <ListRow key={entry.id} id={entry.id} title={entry.title || codeText.untitled} subtitle={subtitle} favorite={entry.favorite}
+                  <ListRow key={entry.id} id={entry.id} title={entry.title || codeText.untitled} subtitle={entry.covered ? <LockedLine /> : subtitle} favorite={entry.favorite}
                     passkey={entry.type === "PASSWORD" && passkeyIds.has(entry.id)} mostUsed={entry.type === "PASSWORD" && mostUsed.has(entry.id)}
                     leading={<Avatar title={entry.title || info.label} cardColor={entry.type === "CARD" ? entry.color : undefined} {...iconHints(entry, entries)} {...coverHint(entry)} />}
                     highlighted={router.highlight === entry.id}
                     entering={fresh.has(entry.id)}
-                    openLabel={codeText.open2(entry.title)}
+                    openLabel={codeText.open2(entry.covered ? lockText.lockedName(entry.title) : entry.title)}
                     onOpen={() => void router.navigate({ page: "item", id: entry.id })}
                     actions={<EntryQuickActions entry={entry} />}
                     trailing={uses ? <span className="use-count">{mostUsedText.uses(uses)}</span> : undefined} />

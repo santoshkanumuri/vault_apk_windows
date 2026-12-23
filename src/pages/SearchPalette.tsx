@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { Activity, AppWindow, ArrowRight, CircleHelp, Clock3, CornerDownLeft, FileText, Fingerprint, House, Layers, LockKeyhole, LogIn, MonitorSmartphone, Plus, Search, Settings, X, type LucideIcon } from "lucide-react";
+import { Activity, AppWindow, ArrowRight, CircleHelp, Clock3, CornerDownLeft, FileText, Fingerprint, House, Layers, Lock, LockKeyhole, LogIn, MonitorSmartphone, Plus, Search, Settings, X, type LucideIcon } from "lucide-react";
 import { Avatar, Highlighted, Kbd } from "../components/Display";
 import { IconButton } from "../components/Button";
 import { useLock } from "../app/hooks";
@@ -40,6 +40,9 @@ import { linkedItem } from "../lib/pins";
 import { pinPlaces } from "../lib/searchEverything";
 import { pinsText } from "../text/pins";
 import { KeypadIcon, PinMark } from "./pins/PinParts";
+import { LockedLine } from "./lock/LockMark";
+import { useLockCode } from "./lock/LockProvider";
+import { lockText } from "../text/lock";
 import { usePins } from "./pins/PinsProvider";
 import "./SearchPalette.css";
 import "./p2-screens.css";
@@ -91,6 +94,8 @@ export function SearchPalette({ open, onClose, hideAfterCopy = false, fromWindow
   const actionsFor = useEntryActions();
   const toast = useToast();
   const { pins, open: openPin, add: addPin } = usePins();
+  const { view: lockView } = useLockCode();
+  const locks = lockView !== null && lockView.state !== "off";
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   // The page the palette opened on, whether the search is narrowed to it, and the type chip that's on.
@@ -330,6 +335,7 @@ export function SearchPalette({ open, onClose, hideAfterCopy = false, fromWindow
           {tokens.length > 0 && flat.length === 0 && (
             <p className="palette-empty">
               {scope ? <>{searchText.noResultsIn(query, pageWord)} <button type="button" className="link-button" onClick={widen}>{searchText.searchEverythingInstead}</button></> : searchText.noResults(query)}
+              {locks && lockView.lockedItems > 0 && <span className="palette-empty-note">{lockText.searchNote}</span>}
             </p>
           )}
           {!tokens.length && scope && flat.length === 0 && <p className="palette-empty">{searchText.typeToSearchIn(pageWord)}</p>}
@@ -357,7 +363,7 @@ export function SearchPalette({ open, onClose, hideAfterCopy = false, fromWindow
                         {pin ? <span className="palette-pin"><PinMark pin={pin} linked={linkedItem(pin, entries)} entries={entries} size="sm" /></span>
                           : result.kind === "place" && result.place.target.kind === "group" ? <GroupMark items={members.get(result.place.target.id) ?? []} entries={entries} size="sm" />
                           : <span className="palette-icon"><Icon aria-hidden="true" /></span>}
-                        <span className="palette-text"><span className="palette-title"><Highlighted segments={highlight(title, tokens)} /></span><span className="palette-subtitle">{result.kind === "place" ? <Highlighted segments={highlight(hint, tokens)} /> : hint}</span></span>
+                        <span className="palette-text"><span className="palette-title"><span className="truncate"><Highlighted segments={highlight(title, tokens)} /></span>{pin?.locked && locks && <Lock className="lock-mark" aria-label={lockText.locked} />}</span><span className="palette-subtitle">{result.kind === "place" ? <Highlighted segments={highlight(hint, tokens)} /> : hint}</span></span>
                         {selected && <CornerDownLeft className="palette-enter" aria-hidden="true" />}
                       </div>
                     );
@@ -373,7 +379,8 @@ export function SearchPalette({ open, onClose, hideAfterCopy = false, fromWindow
                           {isLogin(doc) && passkeyIds.has(doc.id) && <span className="passkey-mark" title={strings.aPasskeyForThisAccountIs}><Fingerprint aria-label={strings.passkeySaved} /></span>}
                           {isLogin(doc) && mostUsed.has(doc.id) && <MostUsedMark />}
                         </span>
-                        {doc.kind === "entry" && doc.entry.type === "AUTHENTICATOR"
+                        {(doc.kind === "entry" ? doc.entry : doc.note).covered ? <span className="palette-subtitle"><LockedLine /></span>
+                          : doc.kind === "entry" && doc.entry.type === "AUTHENTICATOR"
                           ? <PaletteCode entry={doc.entry} account={doc.subtitle ? <Highlighted segments={highlight(doc.subtitle, tokens)} /> : null} focusable={selected}
                               onCopy={() => { const action = rowActions.find((item) => item.key === "code"); if (action) copyAndClose(action); }} />
                           : <span className="palette-subtitle">{doc.kind === "entry" && !tokens.length ? `${typeLabel(doc.entry.type)} · ` : ""}<Highlighted segments={highlight(doc.subtitle, tokens)} /></span>}

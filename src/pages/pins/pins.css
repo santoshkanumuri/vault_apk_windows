@@ -67,7 +67,7 @@
 .pins-grid > li { min-width: 0; }
 .pin-tile { width: 100%; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; padding: 0; border: 0; border-radius: var(--r-card); background: transparent; color: inherit; text-align: left; }
 .pin-tile-name, .pin-tile-under { display: block; padding: 0 2px; }
-.pin-tile-name { margin-top: 9px; font-weight: 600; }
+.pin-tile-name { display: flex; align-items: center; gap: 6px; margin-top: 9px; font-weight: 600; }
 .pin-tile-under { color: var(--muted); font-size: 13px; }
 .pin-tile:focus-visible { outline: none; }
 .pin-tile:focus-visible .pin-plate .wf-body { outline: 2px solid var(--focus); outline-offset: 3px; }

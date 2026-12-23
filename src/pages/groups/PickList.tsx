@@ -4,7 +4,7 @@ import { cx } from "../../lib/format";
 import { nextRowIndex } from "../../lib/twoPane";
 import "./groups.css";
 
-export type PickRow = { id: string; title: string; subtitle: string; leading: ReactNode };
+export type PickRow = { id: string; title: string; subtitle: ReactNode; leading: ReactNode };
 export type PickSection = { key: string; title?: string; rows: PickRow[] };
 export type PickListApi = { focusFirst: () => boolean; focusRow: (id: string) => boolean };
 

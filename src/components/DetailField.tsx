@@ -31,6 +31,8 @@ type DetailFieldProps = {
   /** Text shown when revealed, if different from the copied value (e.g. grouped card number). */
   display?: string;
   copy?: boolean;
+  /** Shown, but copied as a secret: a locked item's text. */
+  copySecret?: boolean;
   copyValue?: string;
   mono?: boolean;
   multiline?: boolean;
@@ -39,7 +41,7 @@ type DetailFieldProps = {
   onCopied?: () => void;
 };
 
-export function DetailField({ label, value, secret, masked, display, copy = true, copyValue, mono, multiline, extra, onCopied }: DetailFieldProps) {
+export function DetailField({ label, value, secret, masked, display, copy = true, copySecret, copyValue, mono, multiline, extra, onCopied }: DetailFieldProps) {
   const [revealed, setRevealed] = useState(false);
   const empty = !value;
   const shown = empty ? codeText.notSet : secret && !revealed ? (masked ?? "••••••••••") : (display ?? value);
@@ -52,7 +54,7 @@ export function DetailField({ label, value, secret, masked, display, copy = true
       <div className="detail-actions">
         {extra}
         {secret && !empty && <IconButton label={revealed ? codeText.hide(label.toLowerCase()) : codeText.show(label.toLowerCase())} icon={revealed ? EyeOff : Eye} aria-pressed={revealed} onClick={() => setRevealed((current) => !current)} />}
-        {copy && !empty && <CopyButton value={copyValue ?? value} label={label} secret={secret} onCopied={onCopied} />}
+        {copy && !empty && <CopyButton value={copyValue ?? value} label={label} secret={secret || copySecret} onCopied={onCopied} />}
       </div>
     </div>
   );

@@ -29,10 +29,12 @@ type Props = {
   entries: VaultEntry[];
   onClose: () => void;
   onSaved: (pin: PinItem) => void;
+  /** A locked PIN whose code has to be entered again: nothing of the editor shows, and what was typed stays. */
+  concealed?: boolean;
 };
 
 /** Adds or changes a PIN. A saved PIN is never loaded here; what is typed lives in this component only. */
-export function PinEditor({ pin, linkedId, entries, onClose, onSaved }: Props) {
+export function PinEditor({ pin, linkedId, entries, onClose, onSaved, concealed = false }: Props) {
   usePinScreen();
   const confirm = useConfirm();
   const toast = useToast();
@@ -135,7 +137,7 @@ export function PinEditor({ pin, linkedId, entries, onClose, onSaved }: Props) {
   const keepsSaved = pin !== null && typed === "";
   return (
     <>
-      <Dialog open title={pin ? text.edit : text.add} className="pin-dialog" onClose={() => void close()} locked={busy} initialFocus={first.current.title ? "[data-pin-input]" : undefined}
+      <Dialog open={!concealed} title={pin ? text.edit : text.add} className="pin-dialog" onClose={() => void close()} locked={busy} initialFocus={first.current.title ? "[data-pin-input]" : undefined}
         footer={<>
           <Button variant="ghost" onClick={() => void close()} disabled={busy}>{text.cancel}</Button>
           <Button variant="primary" type="submit" form="pin-editor" icon={Check} busy={busy}>{text.save}</Button>
@@ -169,7 +171,7 @@ export function PinEditor({ pin, linkedId, entries, onClose, onSaved }: Props) {
           </div>
         </form>
       </Dialog>
-      {picking && <LinkPicker entries={entries} value={linked?.id ?? ""} onChoose={choose} onClose={() => setPicking(false)} />}
+      {picking && !concealed && <LinkPicker entries={entries} value={linked?.id ?? ""} onChoose={choose} onClose={() => setPicking(false)} />}
     </>
   );
 }

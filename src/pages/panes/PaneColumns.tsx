@@ -21,6 +21,9 @@ import { isAndroidAppLogin, matchesLoginSource, type LoginSource } from "../../l
 import { PaneListbox, type ListApi } from "./PaneListbox";
 import { NotePreview, NoteProgress, noteAvatar, noteRowLabel, TagPicker, useNotebook } from "../notes/NoteRows";
 import { notebookText } from "../../text/notebook";
+import { isLockedEntry } from "../../lib/lock";
+import { SelectButton, SelectList, useSelecting } from "../lock/SelectList";
+import { relativeTime } from "../../lib/format";
 import type { PaneController, PaneRow } from "./rowActions";
 import { useMostUsedLogins, useShowUseCounts, useUseCounts } from "../../app/mostUsed";
 import { mostUsedText } from "../../text/most-used";
@@ -106,11 +109,14 @@ export function EntriesColumn({ category, listKey, controller, apiRef }: ColumnP
 
   // A new item replaces what the pane shows (asking first about unsaved changes there).
   const add = () => void navigate({ page: "edit", category }, { above: listKey });
+  // Security questions can be locked, several at once.
+  const selecting = useSelecting();
 
   const toolbar = <>
     <SortPicker value={sort} onChange={setSort} logins={loginsList} />
     {folder.picker}
     {hasAppLogins && <LoginSourcePicker value={source} onChange={setSource} />}
+    <SelectButton selecting={selecting} show={category === "questions" && rows.length > 0} />
     <AddButton label={codeText.add(info.singular)} onClick={add} />
   </>;
 
@@ -119,6 +125,7 @@ export function EntriesColumn({ category, listKey, controller, apiRef }: ColumnP
       {!loaded ? <div className="card card-padded center"><Spinner label={strings.loading} /></div>
         : ofType.length === 0 ? <div className="card"><EmptyState icon={info.icon} title={codeText.noYet(info.label.toLowerCase())} action={<Button variant="primary" icon={Plus} onClick={add}>{codeText.add(info.singular)}</Button>} /></div>
         : rows.length === 0 ? <div className="card"><EmptyState icon={SearchX} title={strings.noMatches} action={<Button onClick={() => { setFolderId(""); setSource("all"); }}>{strings.clearFilters}</Button>} /></div>
+        : selecting.on ? <SelectList selecting={selecting} rows={rows.flatMap((row) => row.entry ? [{ item: { id: row.id, type: "QUESTION" as const, title: row.entry.title, locked: isLockedEntry(row.entry) }, subtitle: row.subtitle, leading: row.avatar }] : [])} />
         : <PaneListbox rows={rows} label={info.label} listKey={listKey} controller={controller} apiRef={apiRef} />}
       {folder.dialog}
     </PaneColumn>
@@ -141,11 +148,13 @@ export function NotesColumn({ listKey, controller, apiRef }: ColumnProps) {
     avatar: noteAvatar(row.note)
   })), [notebook.rows]);
   const add = () => void navigate({ page: "note-edit" }, { above: listKey });
+  const selecting = useSelecting();
 
   const toolbar = <>
     <SortPicker value={sort} onChange={setSort} withFavorites={false} />
     {folder.picker}
     <TagPicker tags={notebook.tags} value={notebook.tag} onChange={setTag} />
+    <SelectButton selecting={selecting} show={rows.length > 0} />
     <AddButton label={strings.addNote} onClick={add} />
   </>;
 
@@ -154,6 +163,7 @@ export function NotesColumn({ listKey, controller, apiRef }: ColumnProps) {
       {!loaded ? <div className="card card-padded center"><Spinner label={strings.loading} /></div>
         : notes.length === 0 ? <div className="card"><EmptyState icon={FileText} title={strings.noNotesYet} action={<Button variant="primary" icon={Plus} onClick={add}>{strings.addNote}</Button>} /></div>
         : rows.length === 0 ? <div className="card"><EmptyState icon={SearchX} title={notebook.tag && !folder.chosen ? notebookText.noNotesWithTag : strings.noMatches} action={<Button onClick={() => { setFolderId(""); setTag(""); }}>{strings.clearFilters}</Button>} /></div>
+        : selecting.on ? <SelectList selecting={selecting} rows={notebook.rows.map(({ note }) => ({ item: { id: note.id, type: "NOTE", title: note.title, locked: note.locked === true }, subtitle: relativeTime(note.updatedAt), leading: noteAvatar(note) }))} />
         : <PaneListbox rows={rows} label={strings.notes} listKey={listKey} controller={controller} apiRef={apiRef} />}
       {folder.dialog}
     </PaneColumn>

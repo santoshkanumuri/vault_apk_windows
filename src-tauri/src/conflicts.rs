@@ -28,6 +28,8 @@ pub struct SyncConflict {
     /// entry | note | folder | passkey | photo
     pub entity_type: &'static str,
     pub entity_id: String,
+    /// The item the choice changes, which has to be open when it is locked: the entry itself, or the one with the photo.
+    pub item_id: Option<String>,
     /// Shown in the app only. Never log it.
     pub title: String,
     /// Unix milliseconds of the change Windows currently shows.
@@ -52,6 +54,8 @@ pub enum ConflictError {
     PhotoPending,
     #[error("The other version refers to a folder or code that has not arrived yet. Sync again, then choose.")]
     DependencyPending,
+    #[error("This item is locked. Open it with your lock code first.")]
+    Locked,
     #[error("The conflict history is incomplete.")]
     MissingHistory,
     #[error("The conflict could not be resolved.")]
@@ -143,6 +147,19 @@ fn open_conflicts(db: &Connection, id: Option<&str>) -> Result<Vec<OpenConflict>
         })
     })
     .collect()
+}
+
+/// For each item in an open conflict, the other version: the change this PC doesn't show. For a PC that goes to
+/// another group with the conflict still open. One that can't be read any more is left out.
+pub(crate) fn unchosen_versions(db: &Connection) -> Result<Vec<ChangeRecord>, ConflictError> {
+    let mut found = Vec::new();
+    for conflict in open_conflicts(db, None)?.into_iter().filter(|conflict| conflict.entity_type == "entry") {
+        let Ok(sides) = sides(db, &conflict) else { continue };
+        if sides.remote.kind == ChangeKind::Upsert {
+            found.push(sides.remote);
+        }
+    }
+    Ok(found)
 }
 
 /// The version and revision Windows currently holds for a record (live or deleted).
@@ -252,6 +269,7 @@ fn summary(entity_type: &str, local: Option<&Value>, remote: Option<&Value>) -> 
                         ("title", "PIN") => "Name",
                         ("secondaryValue", "PIN") => "PIN",
                         ("tertiaryValue", "PIN") => "Linked item",
+                        (crate::lock_code::MARK_FIELD, kind) if crate::lock_code::is_lockable(kind) => "Lock",
                         _ => label,
                     });
                 }
@@ -284,7 +302,12 @@ fn summary(entity_type: &str, local: Option<&Value>, remote: Option<&Value>) -> 
     }
 }
 
-fn title_of(entity_type: &str, value: &Value) -> String {
+/// A locked item goes by the name it has in the lists (`locked_items::covered_title`): a question saved without a name is
+/// called after its own text.
+fn title_of(entity_type: &str, value: &Value, locked: bool) -> String {
+    if locked && entity_type == "entry" {
+        return crate::vault::locked_items::covered_title(value["entry"]["type"].as_str().unwrap_or_default(), &value["entry"]);
+    }
     match entity_type {
         "entry" => value["entry"]["title"].as_str(),
         "group" => value["group"]["name"].as_str(),
@@ -305,6 +328,15 @@ fn photo_note(db: &Connection, entity_type: &str, entity_id: &str, deleted: bool
     Ok(crate::photo_hold::review_note(usize::try_from(count).unwrap_or_default()))
 }
 
+/// The item that change `id` of `entity_type` belongs to, or `None` for a folder, a passkey or a photo that isn't here.
+pub(crate) fn item_of(db: &Connection, entity_type: &str, id: &str) -> rusqlite::Result<Option<String>> {
+    match entity_type {
+        "entry" | "photo_cover" => Ok(Some(id.to_owned())),
+        "photo" => db.query_row("SELECT entry_id FROM local_entry_photos WHERE id = ?1", [id], |row| row.get(0)).optional(),
+        _ => Ok(None),
+    }
+}
+
 pub fn list(db: &Connection, content_key: &[u8]) -> Result<Vec<SyncConflict>, ConflictError> {
     let mut result = Vec::new();
     for conflict in open_conflicts(db, None)? {
@@ -320,6 +352,7 @@ pub fn list(db: &Connection, content_key: &[u8]) -> Result<Vec<SyncConflict>, Co
         }) {
             continue;
         }
+        let locked = [local.as_ref(), remote.as_ref()].into_iter().flatten().any(|value| crate::lock_code::is_locked(&value["entry"]));
         let entity_type = match conflict.entity_type.as_str() {
             "entry" if shown.is_some_and(|value| value["entry"]["type"] == "NOTE") => "note",
             "entry" => "entry",
@@ -331,7 +364,8 @@ pub fn list(db: &Connection, content_key: &[u8]) -> Result<Vec<SyncConflict>, Co
             id: conflict.id.clone(),
             entity_type,
             entity_id: conflict.entity_id.clone(),
-            title: shown.map_or_else(|| "Deleted item".to_owned(), |value| title_of(&conflict.entity_type, value)),
+            item_id: item_of(db, &conflict.entity_type, &conflict.entity_id)?,
+            title: shown.map_or_else(|| "Deleted item".to_owned(), |value| title_of(&conflict.entity_type, value, locked)),
             local_updated_at: millis(&sides.local.occurred_at_utc),
             remote_updated_at: millis(&sides.remote.occurred_at_utc),
             remote_device: device_label(db, &sides.remote.device_id),
@@ -361,13 +395,30 @@ pub fn resolve<E>(
     let mut counters = sides.local_version.merged(&conflict.remote_version).counters().clone();
     let own = counters.entry(device_id.to_owned()).or_default();
     *own = own.checked_add(1).ok_or(ConflictError::Data)?;
-    let plaintext = Zeroizing::new(payload::decrypt(content_key, selected).map_err(|_| ConflictError::Data)?);
+    let mut plaintext = Zeroizing::new(payload::decrypt(content_key, selected).map_err(|_| ConflictError::Data)?);
+    // An item stays locked when either version is: a choice between two texts must not take a lock off.
+    let locked = conflict.entity_type == "entry"
+        && [&sides.local, &sides.remote].into_iter().filter(|side| side.kind == ChangeKind::Upsert)
+            .any(|side| decrypt(content_key, side).is_ok_and(|payload| crate::lock_code::is_locked(&payload["entry"])));
+    if locked && selected.kind == ChangeKind::Upsert {
+        let mut payload: Value = serde_json::from_slice(&plaintext).map_err(|_| ConflictError::Data)?;
+        if payload["entry"]["type"].as_str().is_some_and(crate::lock_code::is_lockable) && !crate::lock_code::is_locked(&payload["entry"]) {
+            payload["entry"][crate::lock_code::MARK_FIELD] = crate::lock_code::MARK.into();
+            plaintext = Zeroizing::new(serde_json::to_vec(&payload).map_err(|_| ConflictError::Data)?);
+        }
+    }
     // The PIN the other device saved. Taking that side keeps this PC's own (`note_local_entry_write`).
     let lost = (!keep_remote && conflict.entity_type == "entry" && sides.remote.kind == ChangeKind::Upsert)
         .then(|| decrypt(content_key, &sides.remote))
         .transpose()?
         .map(|mut payload| payload["entry"].take())
-        .filter(|entry| entry["type"] == crate::item_types::PIN);
+        .filter(|entry| entry["type"] == crate::item_types::PIN)
+        .map(|mut entry| {
+            if locked {
+                entry[crate::lock_code::MARK_FIELD] = crate::lock_code::MARK.into();
+            }
+            entry
+        });
     write_change(db, &conflict.id, selected, selected.kind.clone(), RecordVersion::new(counters), sides.revision,
         &plaintext, content_key, device_id, blobs, lost, sign)
 }
@@ -701,6 +752,38 @@ mod tests {
         }
     }
 
+    /// `lock-code-v1`: a choice between two versions never takes a lock off, and the review shows no content of a
+    /// question that is named after itself.
+    #[test]
+    fn a_choice_keeps_the_lock_when_either_version_has_it() {
+        let question = |text: &str, answer: &str, mark: &str| {
+            let mut body = entry(text, answer);
+            body["entry"]["type"] = "QUESTION".into();
+            body["entry"]["primaryValue"] = text.into();
+            body["entry"]["network"] = mark.into();
+            body
+        };
+        for (here, there, keep_remote) in [("LOCKED", "", true), ("", "LOCKED", false), ("LOCKED", "", false), ("", "LOCKED", true), ("", "", true)] {
+            let base = change(42, "phone", 1, GENESIS_HASH, RecordVersion::from_entries([("phone", 1)]), 0, question("First pet?", "one", ""), "2026-10-01T10:00:00Z");
+            let windows = change(41, "windows", 1, GENESIS_HASH, RecordVersion::from_entries([("phone", 1), ("windows", 1)]), 1, question("First pet?", "two", here), "2026-10-01T11:00:00Z");
+            let phone = change(42, "phone", 2, &base.hash, RecordVersion::from_entries([("phone", 2)]), 1, question("First pet?", "three", there), "2026-10-01T12:00:00Z");
+            let mut pc = database();
+            for operation in [&base, &windows, &phone] {
+                receive(&mut pc, operation);
+            }
+            let listed = list(&pc, &KEY).unwrap();
+            let locked = !(here.is_empty() && there.is_empty());
+            assert_eq!(listed[0].title, if locked { "Security question" } else { "First pet?" });
+            assert_eq!(listed[0].summary, if locked { "Different: Answer, Lock" } else { "Different: Answer" });
+            let signer = SigningKey::from_bytes(&[41; 32]);
+            resolve(&mut pc, &listed[0].id, keep_remote, &KEY, "windows", None, |bytes| Ok::<_, ()>(signer.sign(bytes).to_bytes())).unwrap();
+            let stored: String = pc.query_row("SELECT data_json FROM local_entries WHERE id = 'entry-a'", [], |row| row.get(0)).unwrap();
+            let stored: Value = serde_json::from_str(&stored).unwrap();
+            assert_eq!(stored["network"], if locked { "LOCKED" } else { "" }, "{here:?} here, {there:?} there, keep the other: {keep_remote}");
+            assert_eq!(stored["secondaryValue"], if keep_remote { "three" } else { "two" });
+        }
+    }
+
     /// M2: Windows renamed the login while the phone changed its password. Both edits stay, on
     /// every device and whatever order the changes arrive in, with no conflict to review.
     #[test]
@@ -965,5 +1048,31 @@ mod tests {
             receive(&mut phone_db, operation);
         }
         assert_eq!((title(&phone_db), open_count(&phone_db)), ("Windows name".to_owned(), 0));
+    }
+
+    /// `lock-code-v1`: the phone locked the item while this PC changed the same field. It is closed here at once, not when
+    /// someone gets to the review.
+    #[test]
+    fn an_open_conflict_with_a_locked_version_locks_the_item_here() {
+        let question = |answer: &str, mark: &str| {
+            let mut body = entry("First pet?", answer);
+            body["entry"]["type"] = "QUESTION".into();
+            body["entry"]["primaryValue"] = "First pet?".into();
+            body["entry"]["network"] = mark.into();
+            body
+        };
+        let base = change(42, "phone", 1, GENESIS_HASH, RecordVersion::from_entries([("phone", 1)]), 0, question("one", ""), "2026-10-01T10:00:00Z");
+        let windows = change(41, "windows", 1, GENESIS_HASH, RecordVersion::from_entries([("phone", 1), ("windows", 1)]), 1, question("two", ""), "2026-10-01T11:00:00Z");
+        for (mark, locked) in [("LOCKED", true), ("", false)] {
+            let phone = change(42, "phone", 2, &base.hash, RecordVersion::from_entries([("phone", 2)]), 1, question("three", mark), "2026-10-01T12:00:00Z");
+            let mut pc = database();
+            for operation in [&base, &windows, &phone] {
+                receive(&mut pc, operation);
+            }
+            assert_eq!(list(&pc, &KEY).unwrap().len(), 1);
+            let stored: String = pc.query_row("SELECT data_json FROM local_entries WHERE id = 'entry-a'", [], |row| row.get(0)).unwrap();
+            let stored: Value = serde_json::from_str(&stored).unwrap();
+            assert_eq!((crate::lock_code::is_locked(&stored), &stored["secondaryValue"]), (locked, &Value::from("two")));
+        }
     }
 }

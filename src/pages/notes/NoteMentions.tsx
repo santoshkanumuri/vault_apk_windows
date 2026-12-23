@@ -18,6 +18,7 @@ import { buildIndex, highlight, scoreDoc, tokenize, type SearchDoc } from "../..
 import { recentlyOpened } from "../../lib/searchEverything";
 import { glyphColor, iconHints, needsBorder } from "../../lib/siteIcons";
 import { noteMentionText as text } from "../../text/note-mentions";
+import { lockText } from "../../text/lock";
 import { codeText, strings } from "../../strings";
 import "./noteMentions.css";
 
@@ -198,7 +199,7 @@ export function MentionedIn({ id }: { id: string }) {
       <h2 className="group-caption" id="mentioned-in-title">{text.mentionedIn}</h2>
       <ul className="card list" aria-labelledby="mentioned-in-title">
         {shown.map((note) => (
-          <ListRow key={note.id} id={note.id} title={note.title || codeText.untitled} subtitle={`${relativeTime(note.updatedAt)} · ${firstLine(note.body)}`}
+          <ListRow key={note.id} id={note.id} title={note.title || codeText.untitled} subtitle={`${relativeTime(note.updatedAt)} · ${note.covered ? lockText.locked : firstLine(note.body)}`}
             leading={<Avatar title={note.title || strings.note} icon={FileText} />} onOpen={() => void router.navigate({ page: "note", id: note.id })} openLabel={codeText.open2(note.title)} />
         ))}
       </ul>

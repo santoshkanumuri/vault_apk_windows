@@ -93,6 +93,8 @@ impl IncomingApply {
             crate::password_history_sync::ENTITY_TYPE => true,
             // An invalid choice (a delete too) is stored and ignored, never set aside.
             crate::sync_schedule::ENTITY_TYPE => true,
+            // The same for an invalid lock code record.
+            crate::lock_code::ENTITY_TYPE => true,
             _ => false,
         };
         if !supported {
@@ -113,11 +115,12 @@ impl IncomingApply {
         let payload =
             serde_json::from_slice::<Value>(&plaintext).map_err(|_| ApplyError::InvalidPayload);
         plaintext.zeroize();
-        // `password-history-v1` and `sync-schedule-v1`: a change that isn't even JSON is stored and ignored like
+        // `password-history-v1`, `sync-schedule-v1` and `lock-code-v1`: a change that isn't even JSON is stored and ignored like
         // any other unreadable one (below), so it never holds back its author's later changes.
         let payload = match payload {
             Err(_) if operation.entity_type == crate::password_history_sync::ENTITY_TYPE
-                || operation.entity_type == crate::sync_schedule::ENTITY_TYPE => Value::Null,
+                || operation.entity_type == crate::sync_schedule::ENTITY_TYPE
+                || operation.entity_type == crate::lock_code::ENTITY_TYPE => Value::Null,
             payload => payload?,
         };
         let payload = with_fallback_title(operation, payload);
@@ -193,8 +196,9 @@ impl IncomingApply {
             return Ok(ApplyOutcome::Applied);
         }
 
-        if operation.entity_type == crate::sync_schedule::ENTITY_TYPE {
-            // `sync-schedule-v1`: nothing to materialize either. The value is read from the stored
+        if operation.entity_type == crate::sync_schedule::ENTITY_TYPE || operation.entity_type == crate::lock_code::ENTITY_TYPE {
+            // `sync-schedule-v1` (and `lock-code-v1` the same way, read by `UnlockedVault::refresh_lock_code`): nothing
+            // to materialize either. The value is read from the stored
             // changes, with the membership (`UnlockedVault::sync_schedule`), which skips an invalid
             // one. So an invalid change is applied too: set aside, it would hold back every later
             // change of its author.
@@ -267,6 +271,10 @@ impl IncomingApply {
                             now_utc()?,
                         ],
                     )?;
+                    // lock-code-v1: locked if either version is, already while the conflict waits for its review.
+                    if operation.entity_type == "entry" && operation.kind == ChangeKind::Upsert && crate::lock_code::is_locked(&payload["entry"]) {
+                        crate::vault::locked_items::lock_row(&transaction, &operation.entity_id)?;
+                    }
                     ApplyOutcome::Conflict
                 }
                 VersionRelation::Before | VersionRelation::Equal => ApplyOutcome::Obsolete,
@@ -1120,10 +1128,10 @@ fn validate_payload(operation: &ChangeRecord, payload: &Value) -> Result<(), App
             operation.kind == ChangeKind::Upsert, payload).is_some();
         return if valid { Ok(()) } else { Err(ApplyError::InvalidPayload) };
     }
-    if operation.entity_type == crate::sync_schedule::ENTITY_TYPE {
+    if operation.entity_type == crate::sync_schedule::ENTITY_TYPE || operation.entity_type == crate::lock_code::ENTITY_TYPE {
         // `sync-schedule-v1`: one choice under the vault ID, always an upsert, checked on read
         // (`sync_schedule::read`), with whether its author was the managing device. An invalid one
-        // is stored and ignored.
+        // is stored and ignored. `lock-code-v1` the same (`lock_code.rs`).
         return Ok(());
     }
     if operation.entity_type == crate::sign_in_sync::ENTITY_TYPE {
@@ -1496,6 +1504,9 @@ fn materialize(
                         "DELETE FROM local_note_details WHERE id = ?1",
                         [&operation.entity_id],
                     )?;
+                }
+                if crate::lock_code::is_locked(entry) {
+                    crate::vault::locked_items::lock_trashed(transaction, &operation.entity_id)?;
                 }
                 transaction.execute(
                     "DELETE FROM entry_groups WHERE entry_id = ?1",
@@ -3243,11 +3254,20 @@ mod tests {
     /// author's later changes still apply; the value is read only from valid ones.
     #[test]
     fn an_invalid_sync_schedule_change_is_applied_and_does_not_hold_back_the_next() {
+        invalid_setting_is_applied(crate::sync_schedule::ENTITY_TYPE);
+    }
+
+    /// `lock-code-v1`: the same rule for the lock code's record.
+    #[test]
+    fn an_invalid_lock_code_change_is_applied_and_does_not_hold_back_the_next() {
+        invalid_setting_is_applied(crate::lock_code::ENTITY_TYPE);
+    }
+
+    fn invalid_setting_is_applied(schedule: &str) {
         let mut connection = connection();
         let signer = SigningKey::from_bytes(&[33; 32]);
-        let schedule = crate::sync_schedule::ENTITY_TYPE;
         let bad = [
-            (ChangeKind::Upsert, "vault-a", json!({"syncSchedule": {"everyWindows": 3, "setAtMs": 1}})),
+            (ChangeKind::Upsert, "vault-a", json!({"syncSchedule": {"everyWindows": 3, "setAtMs": 1}, "lockCode": {"on": 1}})),
             (ChangeKind::Upsert, "another-id", json!({"syncSchedule": {"everyWindows": 2, "setAtMs": 1}})),
             (ChangeKind::Delete, "vault-a", json!({"deleted": true})),
         ];

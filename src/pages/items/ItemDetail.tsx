@@ -42,6 +42,11 @@ import { barcodeLabel, groupedNumber } from "../../lib/otherCards";
 import "./p2-entry.css";
 import { Photos } from "../photos/Photos";
 import { MentionedIn } from "../notes/NoteMentions";
+import { useEntry } from "../lock/LockGate";
+import { LocksAgain } from "../lock/LockMark";
+import { useLockCode } from "../lock/LockProvider";
+import { isLockedEntry } from "../../lib/lock";
+import { lockApi } from "../../lib/lockApi";
 import { groupsButton, ItemFolderField, ItemGroupsField, useItemGroups } from "../groups/ItemGroups";
 
 export function ItemDetailPage({ id }: { id: string }) {
@@ -50,7 +55,8 @@ export function ItemDetailPage({ id }: { id: string }) {
   const toast = useToast();
   const confirm = useConfirm();
   const { linkedTo, add: addPin } = usePins();
-  const entry = entries.find((item) => item.id === id);
+  const { view: lockView, menuItem } = useLockCode();
+  const entry = useEntry(id);
   const { inGroups, folder, openGroups, groupsAction, groupsDialog } = useItemGroups(entry, entry?.type ?? "");
   const [busy, setBusy] = useState(false);
   // The More actions button: an action picked in its menu starts from it, so a dialog closed with Cancel gives focus back to it.
@@ -62,13 +68,17 @@ export function ItemDetailPage({ id }: { id: string }) {
   }
 
   const category = categoryForType(entry.type);
+  const locked = isLockedEntry(entry);
+  /** Its lock counts now, so this page is behind the lock code. */
+  const guarded = locked && lockView?.state !== "off";
 
   const toggleFavorite = async () => {
     setBusy(true);
     try {
-      const saved = await api.saveEntry({ ...entry, favorite: !entry.favorite });
-      upsertEntry(saved);
-      toast.success(saved.favorite ? codeText.addedToFavorites : codeText.removedFromFavorites);
+      // A locked question's star goes on the stored item alone: the lists have it without its answer.
+      if (locked) await lockApi.setFavorite(entry.id, !entry.favorite);
+      else upsertEntry(await api.saveEntry({ ...entry, favorite: !entry.favorite }));
+      toast.success(!entry.favorite ? codeText.addedToFavorites : codeText.removedFromFavorites);
       void refresh();
     } catch (failure) {
       toast.error(failure, codeText.couldnTUpdateFavorites);
@@ -134,6 +144,7 @@ export function ItemDetailPage({ id }: { id: string }) {
     groupsAction,
     ...(entry.type !== "AUTHENTICATOR" ? [{ key: "duplicate", label: strings.duplicate, icon: CopyPlus, onSelect: () => { moreButton.current?.focus(); void duplicate(); } }] : []),
     ...(entry.type === "CARD" || entry.type === "PASSWORD" ? [{ key: "add-pin", label: pinsText.add, icon: KeypadIcon, onSelect: () => { moreButton.current?.focus(); addPin(entry.id); } }] : []),
+    ...(entry.type === "QUESTION" ? [menuItem({ id: entry.id, type: "QUESTION", title: entry.title, locked }, () => moreButton.current?.focus())] : []),
     { key: "delete", label: strings.delete, icon: Trash2, danger: true, onSelect: () => { moreButton.current?.focus(); void remove(); } }
   ];
 
@@ -157,13 +168,14 @@ export function ItemDetailPage({ id }: { id: string }) {
         </div>
       </section>
 
+      {guarded && <LocksAgain />}
       <div className="card fields">
         <EntryFields entry={entry} entries={entries} />
       </div>
 
       {(entry.notes || entry.tags || folder || inGroups) && (
         <div className="card fields">
-          {entry.notes && <DetailField label={strings.notes} value={entry.notes} multiline />}
+          {entry.notes && <DetailField label={strings.notes} value={entry.notes} multiline copySecret={guarded} />}
           {entry.tags && (
             <div className="detail-field">
               <div className="detail-field-text"><span className="detail-label">{strings.tags}</span>
@@ -283,7 +295,7 @@ function EntryFields({ entry, entries }: { entry: VaultEntry; entries: VaultEntr
       <DetailField label={strings.settings} value={`${entry.totpAlgorithm} · ${entry.totpDigits} digits · every ${entry.totpPeriod}s`} copy={false} />
     </>;
     case "QUESTION": return <>
-      <DetailField label={strings.question} value={entry.primaryValue} />
+      <DetailField label={strings.question} value={entry.primaryValue} copySecret={isLockedEntry(entry)} />
       <DetailField label={strings.answer} value={entry.secondaryValue} secret />
     </>;
     case "AUTOFILL": {

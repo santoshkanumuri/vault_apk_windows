@@ -29,6 +29,8 @@ export type PinItem = {
   /** The linked card or login, or "". One that isn't here reads as not linked. */
   linkedId: string;
   updatedAt: number;
+  /** It carries the lock code's lock: the code comes first, then the PIN's own check. */
+  locked?: boolean;
 };
 
 export type PinProblem = "empty" | "character" | "short" | "long";

@@ -16,6 +16,9 @@ import type { PaneKind } from "../../lib/twoPane";
 import { codeText, strings } from "../../strings";
 import { twoPaneText } from "../../text/two-pane";
 import { useEntryActions } from "../items/actions";
+import { isLockedEntry, type LockItem } from "../../lib/lock";
+import { lockApi } from "../../lib/lockApi";
+import { useLockCode } from "../lock/LockProvider";
 
 /** One row of a two-pane list: a vault item or a note. */
 export type PaneRow = {
@@ -63,14 +66,21 @@ function hintFor(entry: VaultEntry, action: string): string | undefined {
   return undefined;
 }
 
+/** The row's item, when a lock can be on it. */
+function lockItemOf(row: PaneRow): LockItem | null {
+  if (row.note) return { id: row.id, type: "NOTE", title: row.note.title, locked: row.note.locked === true };
+  return row.entry?.type === "QUESTION" ? { id: row.id, type: "QUESTION", title: row.entry.title, locked: isLockedEntry(row.entry) } : null;
+}
+
 /**
  * A row's context menu: the item's copy actions (items/actions.tsx, so copies keep their clipboard
- * protections), then Open, Edit, Favorite and Delete.
+ * protections), then Open, Edit, Favorite, Lock and Delete. A locked one is copied from its own page only.
  */
 export function useRowMenu(controller: PaneController) {
   const { entries } = useVault();
   const actionsFor = useEntryActions();
   const copy = useCopy();
+  const { menuItem } = useLockCode();
   const toggleFavorite = useToggleFavorite();
   const remove = useDeleteRow(controller.closeIfShown);
   return useCallback((row: PaneRow): MenuItem[] => {
@@ -86,16 +96,18 @@ export function useRowMenu(controller: PaneController) {
       if (codeAction) items.push({ key: "copy-linked-code", label: strings.copyCode, icon: codeAction.icon, hint: twoPaneText.hintCode, onSelect: () => { markUsed(entry.id); void codeAction.run(); } });
     }
     const note = row.note;
-    if (note) items.push({ key: "copy-note", label: twoPaneText.copyNote, icon: Copy, onSelect: () => void copy(note.body, { label: strings.note }) });
+    if (note && !note.covered) items.push({ key: "copy-note", label: twoPaneText.copyNote, icon: Copy, onSelect: () => void copy(note.body, { label: strings.note }) });
     items.push({ key: "open", label: strings.open, icon: PanelRightOpen, hint: strings.enter, onSelect: () => void controller.select(row.id, true) });
     items.push({ key: "edit", label: strings.edit, icon: Pencil, onSelect: () => void controller.edit(row.id) });
     // The item's editor has its own Favorite box; a change here would be undone by saving it.
     if (entry && !(controller.editing && controller.selectedId === entry.id)) {
       items.push({ key: "favorite", label: entry.favorite ? codeText.removeFromFavorites : codeText.addToFavorites, icon: Star, onSelect: () => void toggleFavorite(entry) });
     }
+    const lockable = lockItemOf(row);
+    if (lockable) items.push(menuItem(lockable));
     items.push({ key: "delete", label: strings.delete, icon: Trash2, danger: true, onSelect: () => void remove(row) });
     return items;
-  }, [actionsFor, entries, copy, controller, toggleFavorite, remove]);
+  }, [actionsFor, entries, copy, controller, toggleFavorite, menuItem, remove]);
 }
 
 /** Favorite or unfavorite an item, as its page's star does. */
@@ -107,9 +119,10 @@ function useToggleFavorite() {
     if (busy.current.has(entry.id)) return;
     busy.current.add(entry.id);
     try {
-      const saved = await api.saveEntry({ ...entry, favorite: !entry.favorite });
-      upsertEntry(saved);
-      toast.success(saved.favorite ? codeText.addedToFavorites : codeText.removedFromFavorites);
+      // A locked question's star goes on the stored item alone: this copy is without its answer.
+      if (entry.covered || isLockedEntry(entry)) await lockApi.setFavorite(entry.id, !entry.favorite);
+      else upsertEntry(await api.saveEntry({ ...entry, favorite: !entry.favorite }));
+      toast.success(entry.favorite ? codeText.removedFromFavorites : codeText.addedToFavorites);
       void refresh();
     } catch (failure) {
       toast.error(failure, codeText.couldnTUpdateFavorites);
@@ -121,13 +134,14 @@ function useToggleFavorite() {
 
 /**
  * Delete with the same confirmation, Recently deleted copy and Undo as the item's or note's own
- * page (items/ItemDetail.tsx, notes/Notes.tsx). The dialog's focus starts on Cancel.
+ * page (items/ItemDetail.tsx, notes/Notes.tsx). The dialog's focus starts on Cancel. A locked item asks for its code first.
  */
 function useDeleteRow(onDeleted: (id: string) => void) {
   const { removeEntry, removeNote, refresh } = useVault();
   const confirm = useConfirm();
   const toast = useToast();
   const { linkedTo } = usePins();
+  const { withOpen } = useLockCode();
   const busy = useRef(new Set<string>());
 
   const deleteEntry = useCallback(async (entry: VaultEntry) => {
@@ -194,10 +208,13 @@ function useDeleteRow(onDeleted: (id: string) => void) {
     if (busy.current.has(row.id)) return;
     busy.current.add(row.id);
     try {
-      if (row.entry) await deleteEntry(row.entry);
-      else if (row.note) await deleteNote(row.note);
+      const { entry, note } = row;
+      await withOpen(row, entry?.covered === true || note?.covered === true, async () => {
+        if (entry) await deleteEntry(entry);
+        else if (note) await deleteNote(note);
+      });
     } finally {
       busy.current.delete(row.id);
     }
-  }, [deleteEntry, deleteNote]);
+  }, [deleteEntry, deleteNote, withOpen]);
 }

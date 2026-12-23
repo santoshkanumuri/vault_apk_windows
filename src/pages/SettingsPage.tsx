@@ -51,11 +51,14 @@ import { ForgotPasswordDialog, useForgotPasswordDialog } from "./ForgotPassword"
 import { forgotPasswordText } from "../text/forgot-password";
 import { MasterPasswordMeter, masterPasswordRefusal, useChangePasswordRequest, useMasterPasswordVerdict } from "./MasterPasswordCheck";
 import { PasswordHealthSettingsRow } from "./PasswordHealth";
+import { LockCodeSettings, LockItemsPage } from "./lock/LockSettings";
 import { SettingsHome } from "./SettingsHome";
 import { WaysBackIn } from "./WaysBackIn";
 import { rememberBackupFile } from "../app/backupFileDate";
 import { browserExtensionText } from "../text/browser-extension";
 import { settingsPagesText as t } from "../text/settings-pages";
+import { lostText } from "../text/lost";
+import { LostManagerRow } from "./sync/LostManager";
 
 /**
  * Settings: a list of pages (SettingsHome.tsx), each opened by its `section` name
@@ -75,6 +78,8 @@ export function SettingsPage({ section }: { section?: string }) {
     case null: return <SettingsHome />;
     case "ways": return <WaysBackIn />;
     case "lock": return <LockSettings request={target.request} />;
+    case "lock-code": return <LockCodeSettings />;
+    case "lock-items": return <LockItemsPage />;
     case "kit": return <Subpage><RecoveryKitRows request={target.request === "recovery-kit"} /></Subpage>;
     case "autofill": return <Subpage><BrowserSection><AutoTypeGroup /></BrowserSection></Subpage>;
     case "passkeys": return <PasskeysSettings />;
@@ -430,8 +435,9 @@ function ChangePasswordRow({ forgot = false, change = false }: { forgot?: boolea
       {/* A paired PC's password changes on the phone: the row says where, (i) says the rest. */}
       {snapshot.enrolled
         ? <SettingsRow icon={KeyRound} title={accountText.changeMasterPassword} id={`settings-${FORGOT_SECTION}`} description={t.changePaired(phone)}
-            info={{ title: accountText.changeMasterPassword, text: t.changePairedInfo(phone) }} />
+            info={{ title: accountText.changeMasterPassword, text: `${t.changePairedInfo(phone)} ${lostText.info(phone)}` }} />
         : <SettingsRow icon={KeyRound} title={accountText.changeMasterPassword} id={`settings-${FORGOT_SECTION}`} trailing="none" onClick={() => setOpen(true)} />}
+      {snapshot.enrolled && <LostManagerRow managerName={membership.data?.managerName} description={lostText.passwordRow} />}
       <Dialog open={open} onClose={close} title={accountText.changeMasterPassword} locked={busy}
         footer={<>
           <Button variant="ghost" onClick={close} disabled={busy}>{strings.cancel}</Button>

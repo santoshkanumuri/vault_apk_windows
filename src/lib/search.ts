@@ -1,6 +1,7 @@
 import type { LocalNote, VaultEntry, VaultGroup } from "./api";
 import { entrySubtitle, profileFrom } from "./entries";
 import { cardLast4, hostFromUrl } from "./format";
+import { lockText } from "../text/lock.ts";
 import { field, scoreFields, type Field } from "./searchEverything.ts";
 
 // Folding, tokenizing and highlighting moved to text.ts, which imports nothing, so the Help page and
@@ -34,7 +35,7 @@ export function buildIndex(entries: VaultEntry[], notes: LocalNote[], groups: Va
   });
   for (const note of notes) {
     const preview = note.body.split(/\r?\n/).find((line) => line.trim()) ?? "";
-    docs.push({ kind: "note", id: note.id, title: note.title, subtitle: preview.slice(0, 120), favorite: note.favorite ?? false, updatedAt: note.updatedAt, note, fields: [field(note.title, 10), field((note.tags ?? "").replace(/,/g, " "), 4), field(note.body, 2), folders(note.groupIds)].filter((f) => f.text) });
+    docs.push({ kind: "note", id: note.id, title: note.title, subtitle: note.covered ? lockText.locked : preview.slice(0, 120), favorite: note.favorite ?? false, updatedAt: note.updatedAt, note, fields: [field(note.title, 10), field((note.tags ?? "").replace(/,/g, " "), 4), field(note.body, 2), folders(note.groupIds)].filter((f) => f.text) });
   }
   return docs;
 }

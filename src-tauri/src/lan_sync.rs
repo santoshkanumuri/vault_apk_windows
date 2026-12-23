@@ -2034,6 +2034,7 @@ fn known_entity_type(entity_type: &str) -> bool {
         || entity_type == crate::sign_in_sync::ENTITY_TYPE
         || entity_type == crate::password_history_sync::ENTITY_TYPE
         || entity_type == crate::sync_schedule::ENTITY_TYPE
+        || entity_type == crate::lock_code::ENTITY_TYPE
 }
 
 /// Waiting changes that need a newer Nuvori on this PC, per author: `(author, count)`.
@@ -3144,6 +3145,10 @@ fn handshake_error(error: PairingError) -> String {
 /// Cloud sync shares this module's storage, verify and apply functions.
 #[path = "cloud_sync.rs"]
 pub(crate) mod cloud;
+
+#[cfg(test)]
+#[path = "lost_manager_tests.rs"]
+mod lost_manager_tests;
 
 #[cfg(test)]
 mod tests {

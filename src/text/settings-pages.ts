@@ -50,14 +50,14 @@ export const settingsPagesText = {
   askAgainTitle: "Ask for the master password",
   askAgainInfo: "In between, Windows Hello unlocks the vault, for up to 1 week.",
   changePaired: (phone: string) => `Change it on ${phone}`,
-  changePairedInfo: (phone: string) => `Paired devices keep the same master password, so it changes on ${phone}, under Settings > Security. This PC asks for the new one at the next sync. To give this PC a password of its own, leave the sync group on the Devices & sync page; it keeps its items. Windows Hello can't set a new one on a paired PC either.`,
+  changePairedInfo: (phone: string) => `Paired devices keep the same master password, so it changes on ${phone}, under Settings > Security. This PC asks for the new one at the next sync. To give this PC a password of its own, leave the sync group on the Devices & sync page; it keeps every item. Windows Hello can't set a new one on a paired PC either.`,
   keepSyncingWarning: "Anyone signed in to your Windows account could sync as this PC.",
   autoLockNever: "Stays unlocked until you lock or quit Nuvori.",
   autoLockInfo: "Counted from your last mouse or keyboard use. Nuvori also locks whenever Windows locks or the PC sleeps, unless you choose Never.",
   clipboardInfo: "Clears a copied password, code or card number after this many seconds, while Nuvori is open.",
   screenshotsAllowed: "Screenshots can capture revealed passwords.",
   screenshotsThisRun: "On until Nuvori closes, because it started with --allow-screencapture.",
-  screenshotsInfo: "Nuvori's windows normally show as blank in screenshots, screen sharing and Windows Recall. Turn this on only while you need it, and off again when you're done.",
+  screenshotsInfo: "Nuvori's windows normally show as blank in screenshots, screen sharing and Windows Recall. Turn this on only while you need it, and off again when you're done. PINs, the lock code's keypad and an open locked item stay out of them either way.",
 
   // Recovery Kit
   kitOn: (kitId: string, made: string) => `On · Kit ${kitId}, made ${made}`,
