@@ -61,7 +61,7 @@ export const lockText = {
   confirmAgain: "That took a while. Enter your master password again.",
 
   /** On the unlock page, after five wrong master passwords anywhere in Nuvori. */
-  lockedByTries: "Nuvori locked because the master password was wrong five times in a row. Enter the right one to go on.",
+  lockedByTries: "Nuvori locked because the master password was wrong five times in a row.",
 
   // Pairing while something is locked
   pairPassword: "This PC's master password",
