@@ -8,6 +8,8 @@ import { relativeTime } from "../../lib/format";
 import { checklistProgress, hasTag, notePreview, pinnedFirst, tagCounts, type TagCount } from "../../lib/notebook";
 import { codeText, strings } from "../../strings";
 import { notebookText } from "../../text/notebook";
+import { lockText } from "../../text/lock";
+import { LockedLine } from "../lock/LockMark";
 import "./notebook.css";
 
 // The Notes list as a notebook (NOTE-4), shared by the Notes page and the two-pane list
@@ -43,6 +45,7 @@ export function noteAvatar(note: LocalNote) {
 /** "2 days ago" and up to two lines of the note's text, for the row's second line. */
 export function NotePreview({ note, now }: { note: LocalNote; now?: number }) {
   const preview = useMemo(() => notePreview(note.body), [note.body]);
+  if (note.covered) return <LockedLine />;
   return <><span className="note-when">{relativeTime(note.updatedAt, now)}</span>{preview}</>;
 }
 
@@ -55,7 +58,7 @@ export function NoteProgress({ note }: { note: LocalNote }) {
 /** What a screen reader reads for a note row besides its own text: Pinned, and the checklist's progress. */
 export function noteRowLabel(row: NotebookRow): string {
   const progress = checklistProgress(row.note.body);
-  return [row.note.title || codeText.untitled, row.pinned ? notebookText.pinned : "", progress ? notebookText.progressSpoken(progress.done, progress.total) : ""]
+  return [row.note.title || codeText.untitled, row.pinned ? notebookText.pinned : "", row.note.covered ? lockText.locked : "", progress ? notebookText.progressSpoken(progress.done, progress.total) : ""]
     .filter(Boolean).join(", ");
 }
 

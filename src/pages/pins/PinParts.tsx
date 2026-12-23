@@ -28,11 +28,12 @@ const ICONS: Record<PinIcon, LucideIcon> = {
 };
 
 /** What can be done with a PIN without seeing it: its dialog's menu, and a tile's. Delete comes last, in red. */
-export function pinMenuItems(linked: VaultEntry | null, run: { edit: () => void; openLinked: () => void; remove: () => void }): MenuItem[] {
+export function pinMenuItems(linked: VaultEntry | null, run: { edit: () => void; openLinked: () => void; remove: () => void }, lock: MenuItem): MenuItem[] {
   const card = linked?.type === "CARD";
   return [
     { key: "edit", label: text.edit, icon: Pencil, onSelect: run.edit },
     ...(linked ? [{ key: "open", label: card ? text.openCard : text.openLogin, icon: card ? CreditCard : KeyRound, onSelect: run.openLinked }] : []),
+    lock,
     { key: "delete", label: text.delete, icon: Trash2, danger: true, onSelect: run.remove },
   ];
 }

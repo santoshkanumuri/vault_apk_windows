@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
-import { Plus, Search } from "lucide-react";
+import { Lock, Plus, Search } from "lucide-react";
 import { Button } from "../../components/Button";
 import type { MenuClose } from "../../components/Menu";
 import { InfoButton } from "../../components/InfoButton";
@@ -15,7 +15,10 @@ import { pinsText as text } from "../../text/pins";
 import { AddButton } from "../items/Toolbar";
 import { RowMenu, type MenuPoint } from "../panes/RowMenu";
 import { HiddenSlots } from "./PinSlots";
-import { PinPlate, pinMenuItems } from "./PinParts";
+import { PinMark, PinPlate, pinMenuItems } from "./PinParts";
+import { SelectButton, SelectList, useSelecting } from "../lock/SelectList";
+import { useLockCode } from "../lock/LockProvider";
+import { lockText } from "../../text/lock";
 import { usePins } from "./PinsProvider";
 import "./pins.css";
 
@@ -30,6 +33,7 @@ export function PinsPage() {
   const { entries } = useVault();
   const { pins, loaded, loadError, waiting, reload, add } = usePins();
   const [query, setQuery] = useState("");
+  const selecting = useSelecting();
   const groups = useMemo(() => groupPins(pins, entries), [pins, entries]);
   const searchable = pins.length > SEARCH_ABOVE;
   const wanted = searchable ? query : "";
@@ -43,6 +47,7 @@ export function PinsPage() {
     <div className="page pins-page">
       <TopbarTools count={pins.length ? (shown === pins.length ? String(pins.length) : text.countOf(shown, pins.length)) : undefined}>
         <InfoButton topic={text.infoTitle} title={text.infoTitle} className="topbar-push">{text.info}</InfoButton>
+        <SelectButton selecting={selecting} show={shown > 0} />
         <AddButton label={text.add} onClick={() => add()} />
       </TopbarTools>
       {!loaded ? <div className="card card-padded center"><Spinner label={strings.loading} /></div>
@@ -62,8 +67,12 @@ export function PinsPage() {
                 <input className="input" type="search" aria-label={text.search} placeholder={text.search} value={query} autoComplete="off" spellCheck={false} onChange={(event) => setQuery(event.target.value)} />
               </div>
             )}
-            {cards.length > 0 && <Tiles title={headings ? text.cards : null} items={cards} entries={entries} />}
-            {others.length > 0 && <Tiles title={headings ? text.others : null} items={others} entries={entries} />}
+            {selecting.on ? <SelectList selecting={selecting} rows={[...cards, ...others].map(({ pin, linked }) => ({ item: { id: pin.id, type: "PIN", title: pin.title.trim() || text.untitled, locked: pin.locked === true },
+              subtitle: linked && linked.title.trim() !== pin.title.trim() ? linked.title.trim() : "", leading: <span className="lock-pin-mark"><PinMark pin={pin} linked={linked} entries={entries} /></span> }))} />
+              : <>
+                {cards.length > 0 && <Tiles title={headings ? text.cards : null} items={cards} entries={entries} />}
+                {others.length > 0 && <Tiles title={headings ? text.others : null} items={others} entries={entries} />}
+              </>}
             {shown === 0 && <p className="pins-none" role="status">{text.noMatches}</p>}
           </>
         )}
@@ -73,6 +82,8 @@ export function PinsPage() {
 
 function Tiles({ title, items, entries }: { title: string | null; items: PinWithLink<VaultEntry>[]; entries: VaultEntry[] }) {
   const { open, edit, remove, openLinked } = usePins();
+  const { view, menuItem } = useLockCode();
+  const locks = view?.state !== "off";
   const [menu, setMenu] = useState<{ id: string; tile: HTMLButtonElement; point: MenuPoint } | null>(null);
   /** When the Menu key or Shift+F10 opened the menu: the browser's own event for that key follows. */
   const keyMenuAt = useRef(-Infinity);
@@ -107,10 +118,10 @@ function Tiles({ title, items, entries }: { title: string | null; items: PinWith
           const under = linked?.title.trim() ?? "";
           return (
             <li key={pin.id}>
-              <button type="button" className="pin-tile" aria-label={text.tileLabel(name)} onClick={() => open(pin.id)}
+              <button type="button" className="pin-tile" aria-label={text.tileLabel(pin.locked && locks ? lockText.lockedName(name) : name)} onClick={() => open(pin.id)}
                 onKeyDown={(event) => onKeyDown(event, pin.id)} onContextMenu={(event) => onContextMenu(event, pin.id)}>
                 <PinPlate pin={pin} linked={linked} entries={entries} />
-                <span className="pin-tile-name truncate" title={name}>{name}</span>
+                <span className="pin-tile-name" title={name}><span className="truncate">{name}</span>{pin.locked && locks && <Lock className="lock-mark" aria-hidden="true" />}</span>
                 {/* An empty line keeps the tiles of a row level. */}
                 <span className="pin-tile-under truncate">{under && under !== name ? under : "\u00a0"}</span>
               </button>
@@ -120,7 +131,8 @@ function Tiles({ title, items, entries }: { title: string | null; items: PinWith
       </ul>
       {menu && chosen && (
         <RowMenu label={text.tileMenu(chosen.pin.title.trim() || text.untitled)} point={menu.point} onClose={closeMenu}
-          items={pinMenuItems(chosen.linked, { edit: () => edit(chosen.pin), openLinked: () => { if (chosen.linked) openLinked(chosen.linked); }, remove: () => void remove(chosen.pin) })} />
+          items={pinMenuItems(chosen.linked, { edit: () => edit(chosen.pin), openLinked: () => { if (chosen.linked) openLinked(chosen.linked); }, remove: () => void remove(chosen.pin) },
+            menuItem({ id: chosen.pin.id, type: "PIN", title: chosen.pin.title.trim() || text.untitled, locked: chosen.pin.locked === true }))} />
       )}
     </section>
   );

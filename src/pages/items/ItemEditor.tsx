@@ -21,6 +21,7 @@ import { FolderField, GroupsField } from "../groups/ItemGroups";
 import { PasswordReuseHint } from "../PasswordHealth";
 import { CardEditorPage } from "../cards/CardEditorPage";
 import { CodeSetupSection, NewCodeDialog, type SetupFill } from "./CodeSetup";
+import { useEntry } from "../lock/LockGate";
 import { itemFormText as f } from "../../text/item-form";
 import { codeText, strings } from "../../strings";
 
@@ -35,11 +36,11 @@ export function useUnsavedGuard(dirty: boolean) {
   }, [dirty, setGuard, confirm]);
 }
 
-/** Saves the form on Ctrl+S (Cmd+S on a Mac keyboard), as its Save button would. */
+/** Saves the form on Ctrl+S (Cmd+S on a Mac keyboard), as its Save button would. Not while it waits behind the lock code (pages/lock/LockGate.tsx). */
 export function useSaveShortcut(form: RefObject<HTMLFormElement | null>) {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") { event.preventDefault(); form.current?.requestSubmit(); }
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") { event.preventDefault(); if (!form.current?.closest("[inert]")) form.current?.requestSubmit(); }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -57,7 +58,7 @@ export function ItemEditorPage({ id, category }: { id?: string; category: Catego
   const { entries, groups, upsertEntry, refresh } = useVault();
   const router = useRouter();
   const toast = useToast();
-  const existing = id ? entries.find((entry) => entry.id === id) : undefined;
+  const existing = useEntry(id);
   const info = categories[existing ? categoryFromType(existing.type) : category];
   const initial = useMemo<EntryDraft>(() => existing ? { ...existing, groupIds: [...(existing.groupIds ?? [])] } : emptyEntry(info.type), [existing?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const [draft, setDraft] = useState<EntryDraft>(initial);
@@ -96,7 +97,8 @@ export function ItemEditorPage({ id, category }: { id?: string; category: Catego
     try {
       const saved = await api.saveEntry({ ...draft, title: nameToSave(draft), groupIds: idsToSave({ start: initial.groupIds, draft: draft.groupIds, latest: existing?.groupIds, groups, type }) });
       upsertEntry(saved);
-      setDraft(saved);
+      // A locked question comes back as the lists have it, without its answer.
+      if (!saved.covered) setDraft(saved);
       toast.success(codeText.saved2(capitalize(info.singular)));
       router.setGuard(null);
       if (existing) await router.back();

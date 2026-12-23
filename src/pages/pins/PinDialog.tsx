@@ -4,7 +4,7 @@ import { Button, IconButton } from "../../components/Button";
 import { CountdownRing } from "../../components/Display";
 import { Dialog } from "../../components/Dialog";
 import { PasswordField } from "../../components/Field";
-import { Menu } from "../../components/Menu";
+import { Menu, type MenuItem } from "../../components/Menu";
 import { useHelloAvailable } from "../../app/hooks";
 import { usePreferences } from "../../app/settings";
 import { useToast } from "../../app/toast";
@@ -34,6 +34,8 @@ type Props = {
   onEdit: () => void;
   onOpenLinked: () => void;
   onDelete: () => void;
+  /** "Lock this PIN" or "Remove lock". */
+  lockAction: MenuItem;
   /** The backend locked the vault after five wrong passwords. */
   onLocked: () => void;
 };
@@ -44,7 +46,7 @@ type Props = {
  * is in this component's state only while it is on screen. The backend decides: nothing here can show or
  * copy a PIN without its check (src-tauri/src/pins.rs).
  */
-export function PinDialog({ pin, linked, entries, copyFirst, onClose, onEdit, onOpenLinked, onDelete, onLocked }: Props) {
+export function PinDialog({ pin, linked, entries, copyFirst, onClose, onEdit, onOpenLinked, onDelete, lockAction, onLocked }: Props) {
   usePinScreen();
   const toast = useToast();
   const { clipboardSeconds } = usePreferences();
@@ -221,7 +223,7 @@ export function PinDialog({ pin, linked, entries, copyFirst, onClose, onEdit, on
   // The dialog's name already says it when the PIN is named after its item.
   const under = linked && linked.title.trim() && pinLabel(pin.title, linked.title) === name && name !== linked.title.trim() ? linked.title.trim() : undefined;
 
-  const items = pinMenuItems(linked, { edit: onEdit, openLinked: onOpenLinked, remove: () => { moreButton.current?.focus(); conceal(); onDelete(); } });
+  const items = pinMenuItems(linked, { edit: onEdit, openLinked: onOpenLinked, remove: () => { moreButton.current?.focus(); conceal(); onDelete(); } }, { ...lockAction, onSelect: () => { moreButton.current?.focus(); lockAction.onSelect(); } });
 
   return (
     <Dialog open title={name} description={under} className="pin-dialog" onClose={onClose} initialFocus="[data-pin-stage]">

@@ -51,6 +51,7 @@ import { ForgotPasswordDialog, useForgotPasswordDialog } from "./ForgotPassword"
 import { forgotPasswordText } from "../text/forgot-password";
 import { MasterPasswordMeter, masterPasswordRefusal, useChangePasswordRequest, useMasterPasswordVerdict } from "./MasterPasswordCheck";
 import { PasswordHealthSettingsRow } from "./PasswordHealth";
+import { LockCodeSettings, LockItemsPage } from "./lock/LockSettings";
 import { SettingsHome } from "./SettingsHome";
 import { WaysBackIn } from "./WaysBackIn";
 import { rememberBackupFile } from "../app/backupFileDate";
@@ -75,6 +76,8 @@ export function SettingsPage({ section }: { section?: string }) {
     case null: return <SettingsHome />;
     case "ways": return <WaysBackIn />;
     case "lock": return <LockSettings request={target.request} />;
+    case "lock-code": return <LockCodeSettings />;
+    case "lock-items": return <LockItemsPage />;
     case "kit": return <Subpage><RecoveryKitRows request={target.request === "recovery-kit"} /></Subpage>;
     case "autofill": return <Subpage><BrowserSection><AutoTypeGroup /></BrowserSection></Subpage>;
     case "passkeys": return <PasskeysSettings />;

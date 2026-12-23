@@ -5,10 +5,11 @@
 // remembered screens), so every old section name stays an alias of the page that now holds its
 // rows. Imports only text, so `node --test` loads it (settingsSections.test.mjs).
 import { settingsPagesText as text } from "../text/settings-pages.ts";
+import { lockText } from "../text/lock.ts";
 import { waysBackInText } from "../text/ways-back-in.ts";
 
 /** The pages, in the list's order. */
-export const SETTINGS_PAGES = ["ways", "lock", "kit", "autofill", "passkeys", "backup", "import", "export", "tools", "appearance", "general", "about"] as const;
+export const SETTINGS_PAGES = ["ways", "lock", "lock-code", "lock-items", "kit", "autofill", "passkeys", "backup", "import", "export", "tools", "appearance", "general", "about"] as const;
 export type SettingsPage = (typeof SETTINGS_PAGES)[number];
 
 /**
@@ -72,6 +73,8 @@ export function opensSettingsPage(section?: string | null): boolean {
 const TITLES: Record<SettingsPage, string> = {
   ways: waysBackInText.title,
   lock: text.lockTitle,
+  "lock-code": lockText.title,
+  "lock-items": lockText.chooseTitle,
   kit: text.kitTitle,
   autofill: text.autofillTitle,
   passkeys: text.passkeysTitle,

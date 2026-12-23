@@ -13,8 +13,11 @@ import { paletteCopyFor, paletteCopyTarget, type PaletteCopy } from "../../lib/p
 import { isMenuKey, nextRowIndex, tabStopIndex } from "../../lib/twoPane";
 import { strings } from "../../strings";
 import { quickSearchKeysText } from "../../text/quick-search-keys";
+import { lockText } from "../../text/lock";
 import { twoPaneText } from "../../text/two-pane";
 import { useEntryActions } from "../items/actions";
+import { LockedLine } from "../lock/LockMark";
+import { useLockCode } from "../lock/LockProvider";
 import { useRowMenu, type PaneController, type PaneRow } from "./rowActions";
 import { MostUsedMark } from "../../components/MostUsedMark";
 import { mostUsedText } from "../../text/most-used";
@@ -44,6 +47,7 @@ export function PaneListbox({ rows, label, listKey, controller, apiRef }: { rows
   const toast = useToast();
   const actionsFor = useEntryActions();
   const menuItemsFor = useRowMenu(controller);
+  const { quietly, want } = useLockCode();
   const listbox = useRef<HTMLUListElement>(null);
   const baseId = useId();
   // Stable while the same rows show (a code list re-renders every second for its live values).
@@ -110,8 +114,18 @@ export function PaneListbox({ rows, label, listKey, controller, apiRef }: { rows
       follow.current = undefined;
       // Only while the focus is still on that row and nothing else is open.
       if (document.activeElement !== rowElement(id) || document.querySelector("dialog[open]")) return;
+      // A locked item shows closed then: its keypad would jump up under someone who only moves through the list.
+      quietly(id);
       void controller.select(id);
     }, FOLLOW_MS);
+  };
+  /** Enter, Space and a click choose the row, also the one the pane shows already: a locked item asks for its code. */
+  const choose = (id: string, focusPane = false) => {
+    cancelFollow();
+    const again = controller.selectedId === id;
+    if (!again) quietly("");
+    void controller.select(id, focusPane);
+    if (again) want(id);
   };
 
   // The same keys and targets as quick search (lib/paletteKeys.ts).
@@ -155,8 +169,8 @@ export function PaneListbox({ rows, label, listKey, controller, apiRef }: { rows
     }
     // Enter and Space on a row; a copy button that has the focus after a click keeps its own.
     if (event.target !== element) return;
-    if (event.key === "Enter") { event.preventDefault(); cancelFollow(); void controller.select(row.id, true); }
-    else if (event.key === " ") { event.preventDefault(); cancelFollow(); void controller.select(row.id); }
+    if (event.key === "Enter") { event.preventDefault(); choose(row.id, true); }
+    else if (event.key === " ") { event.preventDefault(); choose(row.id); }
   };
 
   const onContextMenu = (event: MouseEvent<HTMLUListElement>) => {
@@ -199,11 +213,11 @@ export function PaneListbox({ rows, label, listKey, controller, apiRef }: { rows
             {/* A group's caption (a note list's "Pinned"); each row of the group says so in its own label. */}
             {row.caption && <li className="pane-group-caption" role="presentation" aria-hidden="true">{row.caption}</li>}
             <li role="option" aria-selected={selected} tabIndex={index === stop ? 0 : -1} data-pane-row={row.id}
-              aria-label={row.label ?? [row.title, row.favorite ? strings.favorite : "", row.passkey ? strings.passkeySaved : "", row.mostUsed ? mostUsedText.mostUsed : ""].filter(Boolean).join(", ")}
+              aria-label={row.label ?? [row.title, row.favorite ? strings.favorite : "", row.passkey ? strings.passkeySaved : "", row.mostUsed ? mostUsedText.mostUsed : "", row.entry?.covered ? lockText.locked : ""].filter(Boolean).join(", ")}
               aria-describedby={row.subtitle || row.preview ? subtitleId : undefined}
               className={cx("list-row pane-row", selected && "is-selected", highlight === row.id && "is-highlighted", fresh.has(row.id) && "is-entering", row.urgent && "is-urgent")}
               onFocus={() => remember({ id: row.id, index })}
-              onClick={() => { cancelFollow(); void controller.select(row.id); }}>
+              onClick={() => choose(row.id)}>
               {row.avatar}
               <span className="list-row-text">
                 <span className="list-row-title">
@@ -212,7 +226,8 @@ export function PaneListbox({ rows, label, listKey, controller, apiRef }: { rows
                   {row.passkey && <span className="passkey-mark" title={strings.aPasskeyForThisAccountIs}><Fingerprint aria-hidden="true" /></span>}
                   {row.mostUsed && <MostUsedMark labelled={false} />}
                 </span>
-                {row.preview ? <span className="list-row-subtitle list-row-preview" id={subtitleId}>{row.preview}</span>
+                {row.entry?.covered ? <span className="list-row-subtitle"><LockedLine /></span>
+                  : row.preview ? <span className="list-row-subtitle list-row-preview" id={subtitleId}>{row.preview}</span>
                   : row.subtitle && <span className="list-row-subtitle truncate" id={subtitleId}>{row.subtitle}</span>}
               </span>
               {row.trailing}

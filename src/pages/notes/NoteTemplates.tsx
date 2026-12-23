@@ -40,15 +40,16 @@ export function NoteExpiryLine({ plain }: { plain: string }) {
 }
 
 /**
- * A note page's More actions menu, beside Duplicate: its [groups], Use as template, and Untick all when [onUntick]
+ * A note page's More actions menu, beside Duplicate: its [groups], Use as template (not for a locked note), its [lock], and Untick all when [onUntick]
  * is given (the note has a ticked line). Delete stays last, in red, outside it.
  */
-export function NoteMoreMenu({ groups, onUseAsTemplate, onUntick, disabled }: { groups: MenuItem; onUseAsTemplate: () => void; onUntick?: () => void; disabled?: boolean }) {
+export function NoteMoreMenu({ groups, lock, onUseAsTemplate, onUntick, disabled }: { groups: MenuItem; lock: MenuItem; onUseAsTemplate?: () => void; onUntick?: () => void; disabled?: boolean }) {
   const button = useRef<HTMLButtonElement | null>(null);
   const items: MenuItem[] = [
     groups,
-    { key: "template", label: text.useAsTemplate, hint: text.useAsTemplateHint, icon: LayoutTemplate, onSelect: onUseAsTemplate },
+    ...(onUseAsTemplate ? [{ key: "template", label: text.useAsTemplate, hint: text.useAsTemplateHint, icon: LayoutTemplate, onSelect: onUseAsTemplate }] : []),
     ...(onUntick ? [{ key: "untick", label: text.untickAll, icon: ListChecks, onSelect: () => { button.current?.focus(); onUntick(); } }] : []),
+    { ...lock, onSelect: () => { button.current?.focus(); lock.onSelect(); } },
   ];
   return (
     <Menu label={p2EntryText.moreActions} items={items}

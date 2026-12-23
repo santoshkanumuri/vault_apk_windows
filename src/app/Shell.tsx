@@ -19,6 +19,7 @@ import { usePins } from "../pages/pins/PinsProvider";
 import { pinsText } from "../text/pins";
 import { PasskeysPage } from "../pages/passkeys/PasskeysPage";
 import { SignInsPage } from "../pages/signins/SignInsPage";
+import { LockGate } from "../pages/lock/LockGate";
 import { NoteDetailPage, NoteEditorPage, NotesListPage } from "../pages/notes/Notes";
 import { GroupsPage } from "../pages/groups/GroupsPage";
 import { GroupPage } from "../pages/groups/GroupPage";
@@ -346,11 +347,12 @@ function PageFor({ route }: { route: Route }): ReactNode {
     case "pins": return <PinsPage />;
     case "passkeys": return <PasskeysPage />;
     case "signins": return <SignInsPage />;
-    case "item": return <ItemDetailPage id={route.id} />;
-    case "edit": return route.category === "cards" ? <CardEditorPage id={route.id} /> : <ItemEditorPage id={route.id} category={route.category} />;
+    // A locked item is behind its lock code on every way here (pages/lock/LockGate.tsx).
+    case "item": return <LockGate key={route.id} id={route.id} kind="entry"><ItemDetailPage id={route.id} /></LockGate>;
+    case "edit": return route.category === "cards" ? <CardEditorPage id={route.id} /> : <LockGate key={route.id} id={route.id} kind="entry" editor><ItemEditorPage id={route.id} category={route.category} /></LockGate>;
     case "notes": return <NotesListPage />;
-    case "note": return <NoteDetailPage id={route.id} />;
-    case "note-edit": return <NoteEditorPage id={route.id} from={route.from} />;
+    case "note": return <LockGate key={route.id} id={route.id} kind="note"><NoteDetailPage id={route.id} /></LockGate>;
+    case "note-edit": return <LockGate key={route.id} id={route.id} kind="note" editor><NoteEditorPage id={route.id} from={route.from} /></LockGate>;
     case "groups": return <GroupsPage create={route.create} />;
     case "group": return <GroupPage id={route.id} add={route.add} />;
     case "sync": return <SyncPage />;

@@ -13,12 +13,13 @@ import { cx } from "../../lib/format";
 import { GROUP_KINDS, difference, groupItems, isChanged, pickerSections, suggestionsFor, type GroupItem, type GroupKind } from "../../lib/groups";
 import { buildIndex, scoreDoc, tokenize } from "../../lib/search";
 import { groupsText as text } from "../../text/groups";
+import { lockText } from "../../text/lock";
 import { codeText, strings } from "../../strings";
 import { ItemAvatar } from "./GroupMark";
 import { PickList, type PickListApi, type PickRow, type PickSection } from "./PickList";
 import "./groups.css";
 
-const subtitleOf = (item: GroupItem) => item.entry ? entrySubtitle(item.entry) : (item.note.body.split(/\r?\n/).find((line) => line.trim()) ?? "").slice(0, 140);
+const subtitleOf = (item: GroupItem) => item.entry?.covered || item.note?.covered ? lockText.locked : item.entry ? entrySubtitle(item.entry) : (item.note.body.split(/\r?\n/).find((line) => line.trim()) ?? "").slice(0, 140);
 
 /** Asks before a picker with unsaved ticks closes. Never two questions at once. */
 export function useDiscardQuestion(changed: boolean, onClose: () => void) {

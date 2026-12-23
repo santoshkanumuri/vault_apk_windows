@@ -18,6 +18,8 @@ export type QuickAction = { key: string; label: string; icon: typeof Copy; run: 
 function useListedEntryActions() {
   const copy = useCopy();
   return useCallback((entry: VaultEntry): QuickAction[] => {
+    // A locked item is copied from its own page, once it is open.
+    if (entry.covered) return [];
     switch (entry.type) {
       case "PASSWORD": return [
         ...(entry.primaryValue ? [{ key: "username", label: codeText.copyUsername, icon: UserRound, run: () => copy(entry.primaryValue, { label: strings.username }) }] : []),

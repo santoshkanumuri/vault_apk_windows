@@ -2,6 +2,7 @@ import { CircleHelp, Clock3, CreditCard, KeyRound, UserRound, type LucideIcon } 
 import type { EntryDraft, EntryType, VaultEntry } from "./api";
 import { cardLast4, hostFromUrl, maskCard } from "./format";
 import { codeText, strings } from "../strings.ts";
+import { lockText } from "../text/lock.ts";
 import { lastFour as otherLastFour } from "./otherCards.ts";
 
 export type Category = "logins" | "cards" | "codes" | "questions" | "autofill";
@@ -59,6 +60,7 @@ export function emptyEntry(type: EntryType): EntryDraft {
 
 /** One-line, non-secret description shown under the title in lists and search. */
 export function entrySubtitle(entry: VaultEntry): string {
+  if (entry.covered) return lockText.locked;
   switch (entry.type) {
     case "CARD": return [entry.cardKind === "DEBIT" ? "Debit" : "Credit", entry.network, maskCard(entry.primaryValue)].filter(Boolean).join(" · ");
     case "PASSWORD": return [entry.primaryValue, hostFromUrl(entry.tertiaryValue)].filter(Boolean).join(" · ") || "Password";

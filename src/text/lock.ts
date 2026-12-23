@@ -6,6 +6,8 @@ const MANAGER = "your managing device";
 export const lockText = {
   title: "Lock code",
   locked: "Locked",
+  /** A row for a screen reader. */
+  lockedName: (name: string) => `${name}, locked`,
   lock: "Lock",
   close: "Close",
   cancel: "Cancel",
@@ -64,6 +66,7 @@ export const lockText = {
   open: "Enter code",
   openPassword: "Enter master password",
   againChip: "Locks again when you leave",
+  copiedPart: "Copied",
   editorTitle: "Locked item",
   editorText: "What you typed is still here. Enter your lock code to go on.",
   discardTitle: "Discard changes?",
@@ -95,6 +98,8 @@ export const lockText = {
   nameTitle: "Give it a name first?",
   nameText: "Lists show a locked item's name only. This question has no name of its own, so it would show as \u201cSecurity question\u201d.",
   namesText: (n: number) => `${n} questions have no name of their own. Locked, they show as \u201cSecurity question\u201d. You can name them first, one by one.`,
+  nameTitleMany: "Lock questions without a name?",
+  nameSkipMany: "Lock them",
   nameLabel: "Name",
   namePlaceholder: "Bank, insurance or website",
   nameSkip: "Lock without a name",
@@ -122,6 +127,7 @@ export const lockText = {
   itemsWaiting: (n: number) => `${n} ${count(n, "item", "items")} you locked before will lock again when you turn this on.`,
   itemsWaitingElsewhere: (n: number) => `${n} ${count(n, "item", "items")} you locked before will lock again when the code is turned on.`,
   unknownNote: "This PC doesn't know the lock code. Your locked items open with your master password.",
+  fiveNote: "Five wrong codes on this PC. Your master password opens locked items now, and the code works again after that.",
   settingsNote: "Logins, passkeys, cards and sign-in codes stay out, because autofill and the browser extension use them. Item names stay visible.",
   infoWhat: "A code of 4 or 6 digits in front of the notes, security questions and PINs you choose. It's asked for each time you open one, and it's the same on all your devices.",
   infoForgot: "After five wrong codes, or if you forget it, your master password opens locked items.",

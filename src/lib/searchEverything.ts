@@ -172,6 +172,7 @@ const SETTINGS_PLACES: ReadonlyArray<[keyof typeof settingsPlacesText, PlaceTarg
   ["security", { kind: "settings", page: "settings", section: "lock" }],
   ["hello", { kind: "settings", page: "settings", section: "lock" }],
   ["masterPassword", { kind: "settings", page: "settings", section: "lock" }],
+  ["lockCode", { kind: "settings", page: "settings", section: "lock-code" }],
   ["recoveryKit", { kind: "settings", page: "settings", section: "kit" }],
   ["autoLock", { kind: "settings", page: "settings", section: "lock" }],
   ["clipboard", { kind: "settings", page: "settings", section: "lock" }],
