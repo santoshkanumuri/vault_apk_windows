@@ -26,7 +26,7 @@ test("leaving is offered to a person with only this PC, and nothing warns about 
   const lost = answer("I lost or reset my phone. What now?");
   assert.match(lost, /this PC alone: choose Leave the group instead\. Every item stays, and you change this PC's master password and Google account here/);
   assert.match(lost, /If you find the old phone again/);
-  for (const text of [lostText.onlyThisPcBody, lostText.markedOnlyPc]) assert.match(text, /[Ll]eave the group\. This PC keeps every item, and you change its master password and Google account here/);
+  for (const text of [lostText.onlyThisPcBody, lostText.markedOnlyPc]) assert.match(text, /[Ll]eave the group\. This PC keeps every item and lock, and you change its lock code, master password and Google account here/);
   assert.match(strings.everythingStaysHereAsASeparate, /with no duplicates\.$/);
   const everything = JSON.stringify([helpTopics, strings, codeText]);
   assert.doesNotMatch(everything, /added as new copies|don't leave the group/);

@@ -143,6 +143,7 @@ export const lockText = {
   readOnly: (digits: number, scramble: boolean) => `${digits} digits, keypad ${scramble ? "scrambled" : "in order"}.`,
   readOnlyWhere: (manager: string | null) => `Changed only on ${manager ?? MANAGER}, which manages your devices.`,
   readOnlyTurnOn: (manager: string | null) => `Turn it on from ${manager ?? MANAGER}, which manages your devices.`,
+  lostTextOff: "See how to go on without it",
   lostText: "Your code keeps working. See how to take over.",
 
   // Choose items

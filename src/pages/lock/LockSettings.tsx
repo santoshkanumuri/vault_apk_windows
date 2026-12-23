@@ -20,6 +20,7 @@ import { SearchBox } from "../groups/AddItemsDialog";
 import { PickList, type PickListApi, type PickSection } from "../groups/PickList";
 import { noteAvatar } from "../notes/NoteRows";
 import { PinMark } from "../pins/PinParts";
+import { LostManagerRow } from "../sync/LostManager";
 import { usePins } from "../pins/PinsProvider";
 import { LockBar, pickRow, useSelecting } from "./SelectList";
 import { SetCodeDialog, TurnOffDialog } from "./SetCodeDialog";
@@ -63,6 +64,7 @@ export function LockCodeSettings() {
         <SettingsGroup>
           <SettingsRow icon={on ? Lock : LockKeyholeOpen} title={on ? text.on : view.state === "off" ? text.off : text.notKnown} info={info}
             description={on ? `${text.readOnly(view.digits ?? 4, view.scramble)} ${text.readOnlyWhere(view.managerName)}` : view.state === "off" ? text.readOnlyTurnOn(view.managerName) : text.unknownElsewhere(view.managerName)} />
+          <LostManagerRow managerName={view.managerName ?? undefined} description={on ? text.lostText : text.lostTextOff} />
         </SettingsGroup>
       )}
       {on ? (

@@ -1,20 +1,22 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import { ShieldAlert } from "lucide-react";
 import { Button } from "../../components/Button";
 import { Dialog } from "../../components/Dialog";
 import { SettingsRow } from "../../components/Display";
 import { useRouter, useRouteState } from "../../app/router";
 import { managerLabel } from "../../lib/deviceList";
+import { useLockCode } from "../lock/LockProvider";
 import { lostText as text } from "../../text/lost";
 import "./LostManager.css";
 
 /**
  * "Lost <phone>?": the two ways on without the managing phone. Another phone or tablet takes over and this PC
- * pairs with it, or this PC leaves the group and is in charge of itself. `intro` goes first (what still works).
+ * pairs with it, or this PC leaves the group and is in charge of itself.
  */
-export function LostManagerDialog({ open, onClose, phone, marked, busy, onMarkLost, onLeave, intro }: {
-  open: boolean; onClose: () => void; phone: string; marked: boolean; busy: boolean; onMarkLost: () => void; onLeave: () => void; intro?: ReactNode;
+export function LostManagerDialog({ open, onClose, phone, marked, busy, onMarkLost, onLeave }: {
+  open: boolean; onClose: () => void; phone: string; marked: boolean; busy: boolean; onMarkLost: () => void; onLeave: () => void;
 }) {
+  const { view } = useLockCode();
   return (
     <Dialog open={open} onClose={onClose} title={text.title(phone)} locked={busy} size="md" initialFocus="[data-lost-dismiss]"
       footer={<>
@@ -22,7 +24,7 @@ export function LostManagerDialog({ open, onClose, phone, marked, busy, onMarkLo
         <Button variant="primary" onClick={onLeave} disabled={busy}>{text.leave}</Button>
       </>}>
       <div className="lost-manager">
-        <p>{intro ?? (marked ? text.leadMarked : text.lead)}</p>
+        <p>{marked ? text.leadMarked : text.lead}{view && view.state === "on" && view.lockedItems > 0 && ` ${text.lockCode}`}</p>
         <section>
           <h3>{text.another}</h3>
           <ol>{text.anotherSteps(phone).map(([where, what]) => <li key={where}><span><b>{where}</b> {what}</span></li>)}</ol>

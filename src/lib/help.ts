@@ -107,6 +107,13 @@ export const helpTopics: HelpTopic[] = [
   },
   {
     section: "Locking and unlocking",
+    question: "Can I lock single notes, questions or PINs with a code?",
+    answer:
+      "Yes, with a lock code of 4 or 6 digits, in Settings under Lock code. Then choose Lock in an item's menu, or Select in a list to lock several. Lists and search show a locked item's name only, and opening it asks for the code each time, on a keypad whose digits change places. It locks again when you leave it or the window is minimized. After five wrong codes, or if you forget it, your master password opens it. The code is the same on all your devices, and the managing device sets it. Logins, passkeys, cards and sign-in codes can't be locked, because autofill and the browser extension use them.",
+    go: { label: "Open Lock code", route: { page: "settings", section: "lock-code" } },
+  },
+  {
+    section: "Locking and unlocking",
     question: "When does Nuvori lock itself?",
     answer:
       "After the time you choose for auto-lock, from 1 minute to 8 hours, measured from your last mouse or keyboard activity, and also whenever Windows locks or the PC goes to sleep. Choose When Windows locks to lock only then. Choose Never to leave it unlocked, also when Windows locks or sleeps, until you lock it yourself, quit Nuvori or restart the PC. Closing the window doesn't lock it: Nuvori keeps running in the tray, and opens again on the page you left.",

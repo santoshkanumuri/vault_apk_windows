@@ -12,6 +12,8 @@ export const lostText = {
   // The dialog
   lead: "This PC keeps working, and all its items stay here.",
   leadMarked: "This PC no longer takes changes from it. All its items stay here.",
+  /** Under the lead, while the lock code is on. */
+  lockCode: "Your lock code still opens your locked items. So does your master password.",
   another: "You have another phone or tablet",
   anotherSteps: (phone: string) => [
     ["On it:", "make it the managing device in Devices & sync."],
@@ -19,13 +21,13 @@ export const lostText = {
   ] as const,
   markAsLost: "Mark as lost",
   onlyThisPc: "This PC is all you have",
-  onlyThisPcBody: "Leave the group. This PC keeps every item, and you change its master password and Google account here. You can pair a new phone at any time.",
+  onlyThisPcBody: "Leave the group. This PC keeps every item and lock, and you change its lock code, master password and Google account here. You can pair a new phone at any time.",
   notNow: "Not now",
   leave: "Leave the group",
 
   // Marked as lost: the banner on Devices & sync
   markedAnother: "On the phone or tablet that now manages your devices, tap Create QR. Then pair this PC with it below. This PC keeps its items, with no duplicates.",
-  markedOnlyPc: "No phone or tablet any more? Leave the group. This PC keeps every item, and you change its master password and Google account here.",
+  markedOnlyPc: "No phone or tablet any more? Leave the group. This PC keeps every item and lock, and you change its lock code, master password and Google account here.",
 
   /** While conflicts are open: the join drops them (vault.rs `keep_unapplied_before_joining`). */
   markedConflicts: "Review your sync conflicts before you pair. For an item you leave open, this PC's version stays and the other one goes to Recently deleted.",

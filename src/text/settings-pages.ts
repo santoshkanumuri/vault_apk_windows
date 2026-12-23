@@ -57,7 +57,7 @@ export const settingsPagesText = {
   clipboardInfo: "Clears a copied password, code or card number after this many seconds, while Nuvori is open.",
   screenshotsAllowed: "Screenshots can capture revealed passwords.",
   screenshotsThisRun: "On until Nuvori closes, because it started with --allow-screencapture.",
-  screenshotsInfo: "Nuvori's windows normally show as blank in screenshots, screen sharing and Windows Recall. Turn this on only while you need it, and off again when you're done.",
+  screenshotsInfo: "Nuvori's windows normally show as blank in screenshots, screen sharing and Windows Recall. Turn this on only while you need it, and off again when you're done. PINs, the lock code's keypad and an open locked item stay out of them either way.",
 
   // Recovery Kit
   kitOn: (kitId: string, made: string) => `On · Kit ${kitId}, made ${made}`,
