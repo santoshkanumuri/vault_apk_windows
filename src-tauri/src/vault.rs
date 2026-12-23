@@ -7262,7 +7262,7 @@ mod tests {
     }
 
     /// Signed membership with `host` managing and this PC added, as Android writes it.
-    fn enroll_this_pc(vault: &mut UnlockedVault, vault_id: &str, content_key: [u8; 32], this_pc_name: Option<&str>) -> (String, [u8; 32]) {
+    pub(super) fn enroll_this_pc(vault: &mut UnlockedVault, vault_id: &str, content_key: [u8; 32], this_pc_name: Option<&str>) -> (String, [u8; 32]) {
         use ed25519_dalek::{Signer, SigningKey};
         use sha2::{Digest, Sha256};
         let identity = vault.identity_store.get_or_create().unwrap();
@@ -7385,16 +7385,21 @@ mod tests {
 
     /// Stores a `sync_schedule` change by `author` as a received one, applied when `applied`.
     fn store_schedule_change(vault: &mut UnlockedVault, author: &str, sequence: i64, entity_id: &str, payload: serde_json::Value, applied: bool) {
-        let mutation = format!("{author}-schedule-{sequence}");
-        let sealed = crate::payload::encrypt(&[7; 32], crate::sync_schedule::ENTITY_TYPE, "android-vault", &mutation, entity_id,
-            &serde_json::to_vec(&payload).unwrap()).unwrap();
-        let hash = format!("{author}-hash-{sequence}");
+        store_received_change(vault, crate::sync_schedule::ENTITY_TYPE, author, sequence, entity_id, &serde_json::to_vec(&payload).unwrap(), applied);
+    }
+
+    /// Stores a change of `entity_type` by `author` as a received one, applied when `applied`.
+    pub(super) fn store_received_change(vault: &mut UnlockedVault, entity_type: &str, author: &str, sequence: i64, entity_id: &str, plaintext: &[u8], applied: bool) {
+        // `<author>-schedule-<n>` for the interval, as its tests delete them by name.
+        let mutation = format!("{author}-{}-{sequence}", entity_type.trim_start_matches("sync_"));
+        let sealed = crate::payload::encrypt(&[7; 32], entity_type, "android-vault", &mutation, entity_id, plaintext).unwrap();
+        let hash = format!("{author}-hash-{entity_type}-{sequence}");
         vault.connection().execute(
             "INSERT INTO sync_operations (mutation_id, format_version, vault_id, device_id, sequence, previous_hash, entity_type,
                  entity_id, kind, base_revision, record_version_json, occurred_at_utc, payload_ciphertext, payload_nonce,
                  device_signature, hash)
              VALUES (?1, 1, 'android-vault', ?2, ?3, 'previous', ?4, ?5, 'upsert', 0, '{}', '2026-12-16T12:00:00Z', ?6, ?7, 'signed', ?8)",
-            params![mutation, author, sequence, crate::sync_schedule::ENTITY_TYPE, entity_id, sealed.ciphertext, sealed.nonce, hash],
+            params![mutation, author, sequence, entity_type, entity_id, sealed.ciphertext, sealed.nonce, hash],
         ).unwrap();
         vault.connection().execute("INSERT INTO sync_received_operations (mutation_id) VALUES (?1)", [&mutation]).unwrap();
         if applied {
@@ -7484,32 +7489,20 @@ mod tests {
         fs::remove_dir_all(directory).unwrap();
     }
 
-    /// `sync-schedule-v1`: after the phone hands the managing role to this PC, the PC shows the
-    /// interval it inherited, and choosing that same value makes it the PC's own choice, once.
-    #[test]
-    fn a_new_managing_pc_can_confirm_the_interval_it_inherited() {
+    /// The phone "host" offers the managing role, this PC accepts, the phone transfers it.
+    pub(super) fn transfer_to_this_pc(vault: &mut UnlockedVault, pc: &str) {
         use crate::membership::{MembershipAction, MembershipEvent};
         use ed25519_dalek::{Signer, SigningKey};
         use sha2::{Digest, Sha256};
-        let directory = std::env::temp_dir().join(format!("nuvori-sync-schedule-transfer-{}", Uuid::new_v4()));
-        let store = VaultStore::new(&directory);
-        let mut vault = store.create("twelve-character-password").unwrap();
-        let (pc, _) = enroll_this_pc(&mut vault, "android-vault", [7; 32], None);
-        crate::appearance::record_peer_features(vault.connection(), "android-vault", "host", &[crate::sync_schedule::FEATURE.to_owned()]).unwrap();
-        let choice = |every: u64, at: u64| serde_json::json!({"syncSchedule": {"everyWindows": every, "setAtMs": at}});
-        store_schedule_change(&mut vault, "host", 1, "android-vault", choice(4, 100), true);
-        assert_eq!(vault.sync_schedule().unwrap().every_windows, 4);
-
-        // The phone offers the role, this PC accepts, the phone transfers it.
         let host = SigningKey::from_bytes(&[5; 32]);
         let mut events = vault.membership_events().unwrap();
-        for (action, issuer) in [(MembershipAction::OfferTransfer, "host"), (MembershipAction::AcceptTransfer, pc.as_str()),
+        for (action, issuer) in [(MembershipAction::OfferTransfer, "host"), (MembershipAction::AcceptTransfer, pc),
             (MembershipAction::Transfer, "host")] {
             let previous = events.last().unwrap();
             let mut event = MembershipEvent {
                 vault_id: "android-vault".to_owned(), sequence: previous.sequence + 1, format_version: 1,
                 previous_hash: previous.hash.clone(), action, issuer_device_id: issuer.to_owned(),
-                subject_device_id: pc.clone(), subject_public_key: String::new(), key_epoch: 1,
+                subject_device_id: pc.to_owned(), subject_public_key: String::new(), key_epoch: 1,
                 signature: String::new(), hash: String::new(),
             };
             let bytes = event.signing_bytes().unwrap();
@@ -7525,6 +7518,22 @@ mod tests {
             ).unwrap();
             events.push(event);
         }
+    }
+
+    /// `sync-schedule-v1`: after the phone hands the managing role to this PC, the PC shows the
+    /// interval it inherited, and choosing that same value makes it the PC's own choice, once.
+    #[test]
+    fn a_new_managing_pc_can_confirm_the_interval_it_inherited() {
+        let directory = std::env::temp_dir().join(format!("nuvori-sync-schedule-transfer-{}", Uuid::new_v4()));
+        let store = VaultStore::new(&directory);
+        let mut vault = store.create("twelve-character-password").unwrap();
+        let (pc, _) = enroll_this_pc(&mut vault, "android-vault", [7; 32], None);
+        crate::appearance::record_peer_features(vault.connection(), "android-vault", "host", &[crate::sync_schedule::FEATURE.to_owned()]).unwrap();
+        let choice = |every: u64, at: u64| serde_json::json!({"syncSchedule": {"everyWindows": every, "setAtMs": at}});
+        store_schedule_change(&mut vault, "host", 1, "android-vault", choice(4, 100), true);
+        assert_eq!(vault.sync_schedule().unwrap().every_windows, 4);
+
+        transfer_to_this_pc(&mut vault, &pc);
         let schedule_changes = |vault: &UnlockedVault| -> i64 {
             vault.connection.query_row("SELECT count(*) FROM sync_operations WHERE entity_type = ?1 AND device_id = ?2",
                 params![crate::sync_schedule::ENTITY_TYPE, pc], |row| row.get(0)).unwrap()

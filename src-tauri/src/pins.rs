@@ -617,12 +617,12 @@ mod tests {
     #[test]
     fn an_edit_without_a_pin_keeps_the_saved_one_and_a_new_one_keeps_the_old() {
         let mut test = TestVault::new();
-        let pin = test.pin("Gym", "", "381");
+        let pin = test.pin("Gym", "", "38#1");
         let renamed = save(test.vault(), draft(Some(&pin.id), "Gym locker", "", None)).unwrap();
         assert_eq!((renamed.id.as_str(), renamed.title.as_str()), (pin.id.as_str(), "Gym locker"));
-        assert_eq!(test.value(&pin.id), "381");
+        assert_eq!(test.value(&pin.id), "38#1");
         assert!(test.vault().trashed_items().unwrap().is_empty(), "a new name replaces no PIN");
-        save(test.vault(), draft(Some(&pin.id), "Gym locker", "", Some("3-8-1"))).unwrap();
+        save(test.vault(), draft(Some(&pin.id), "Gym locker", "", Some("3-8-#1"))).unwrap();
         assert!(test.vault().trashed_items().unwrap().is_empty(), "nor does the same PIN typed again");
 
         save(test.vault(), draft(Some(&pin.id), "Gym locker", "", Some("5520"))).unwrap();
@@ -630,12 +630,12 @@ mod tests {
         let trash = test.vault().trashed_items().unwrap();
         assert_eq!(trash.len(), 1);
         assert_eq!((trash[0].title.as_str(), trash[0].item_type.as_str(), trash[0].kind.as_str()), ("Gym locker (old)", "PIN", "entry"));
-        assert!(!serde_json::to_string(&trash).unwrap().contains("381"), "Recently deleted never shows it");
+        assert!(!serde_json::to_string(&trash).unwrap().contains("38#1"), "Recently deleted never shows it");
         let restored = test.vault().restore_trashed(&trash[0].id).unwrap();
         assert_eq!(restored["type"], "PIN");
         let restored = id_of(&restored);
         assert_ne!(restored, pin.id);
-        assert_eq!((test.value(&restored).as_str(), test.value(&pin.id).as_str()), ("381", "5520"));
+        assert_eq!((test.value(&restored).as_str(), test.value(&pin.id).as_str()), ("38#1", "5520"));
     }
 
     /// The longest name with " (old)" after it couldn't be saved here or on the phone.

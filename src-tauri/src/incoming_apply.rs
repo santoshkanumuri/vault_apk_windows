@@ -3247,11 +3247,20 @@ mod tests {
     /// author's later changes still apply; the value is read only from valid ones.
     #[test]
     fn an_invalid_sync_schedule_change_is_applied_and_does_not_hold_back_the_next() {
+        invalid_setting_is_applied(crate::sync_schedule::ENTITY_TYPE);
+    }
+
+    /// `lock-code-v1`: the same rule for the lock code's record.
+    #[test]
+    fn an_invalid_lock_code_change_is_applied_and_does_not_hold_back_the_next() {
+        invalid_setting_is_applied(crate::lock_code::ENTITY_TYPE);
+    }
+
+    fn invalid_setting_is_applied(schedule: &str) {
         let mut connection = connection();
         let signer = SigningKey::from_bytes(&[33; 32]);
-        let schedule = crate::sync_schedule::ENTITY_TYPE;
         let bad = [
-            (ChangeKind::Upsert, "vault-a", json!({"syncSchedule": {"everyWindows": 3, "setAtMs": 1}})),
+            (ChangeKind::Upsert, "vault-a", json!({"syncSchedule": {"everyWindows": 3, "setAtMs": 1}, "lockCode": {"on": 1}})),
             (ChangeKind::Upsert, "another-id", json!({"syncSchedule": {"everyWindows": 2, "setAtMs": 1}})),
             (ChangeKind::Delete, "vault-a", json!({"deleted": true})),
         ];

@@ -135,18 +135,16 @@ pub async fn open_locked_item(
         // From before the check: whatever closes while it runs wins.
         let gate = with_vault(&state, |vault| Ok(vault.lock_gate()))?;
         let ticket = gate.ticket();
-        if (code.is_some() || password.is_some()) && let Err(answer) = check(&app, &state, code, password)? {
-            return Ok(answer);
-        }
+        let passed = match (&code, &password) {
+            (None, None) => None,
+            _ => match check(&app, &state, code, password)? {
+                Ok(()) => Some(ticket),
+                Err(answer) => return Ok(answer),
+            },
+        };
         // Out of screen captures before it can be drawn, whatever the page asked.
         screen_capture::force_for_locked_item(&app, true);
-        let opened = with_vault(&state, |vault| {
-            // A check opens this one item. An item that needs none leaves no grant behind.
-            if vault.needs_opening(&id)? && !gate.open(ticket, &id) {
-                return Ok(None);
-            }
-            vault.open_item(&id).map(Some)
-        });
+        let opened = with_vault(&state, |vault| vault.open_item(&id, passed));
         if !matches!(opened, Ok(Some(_))) {
             screen_capture::force_for_locked_item(&app, ON_SCREEN.load(Ordering::SeqCst));
         }
@@ -204,20 +202,14 @@ pub async fn remove_item_locks(
     blocking(move || {
         let gate = with_vault(&state, |vault| Ok(vault.lock_gate()))?;
         let ticket = gate.ticket();
-        let checked = code.is_some() || password.is_some();
-        if checked && let Err(answer) = check(&app, &state, code, password)? {
-            return Ok(answer);
-        }
-        let count = with_vault(&state, |vault| {
-            if checked {
-                if !gate.is_current(ticket) {
-                    return Ok(None);
-                }
-            } else if !vault.may_remove_locks(&ids)? {
-                return Err(VaultError::ItemLocked);
-            }
-            vault.remove_locks(&ids).map(Some)
-        })?;
+        let passed = match (&code, &password) {
+            (None, None) => None,
+            _ => match check(&app, &state, code, password)? {
+                Ok(()) => Some(ticket),
+                Err(answer) => return Ok(answer),
+            },
+        };
+        let count = with_vault(&state, |vault| vault.remove_locks(&ids, passed))?;
         let Some(count) = count else { return Ok(Answer::Closed) };
         if count > 0 {
             activity::log(Level::Info, Category::Items, format!("Locks removed: {count}"));

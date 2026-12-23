@@ -22,6 +22,7 @@ use zeroize::Zeroizing;
 use crate::{
     change_store::ChangeStore,
     lock_code::{self as rules, Needs, Record, State},
+    lock_gate::Ticket,
     sync::ChangeKind,
 };
 
@@ -255,7 +256,13 @@ impl UnlockedVault {
     /// after an unlock, after changes arrived, and before a leave. Nothing here ever opens an item: without a record,
     /// or on an error, the one kept before stays.
     pub(crate) fn refresh_lock_code(&mut self) -> Result<(), VaultError> {
-        self.lock_waiting_items()?;
+        // Whether or not those marks could be written, the record is read.
+        let marked = self.lock_waiting_items();
+        self.read_managers_lock_code()?;
+        marked
+    }
+
+    fn read_managers_lock_code(&mut self) -> Result<(), VaultError> {
         let Some(group) = self.lock_group()? else { return Ok(()) };
         let candidates = self.lock_candidates(&group)?;
         let current = rules::current(&candidates, Some(&group.manager)).map(|found| found.record.clone());
@@ -418,7 +425,7 @@ impl UnlockedVault {
         Ok(rules::opens(&kind, &mark, self.lock_state()?, self.wrong_codes()?))
     }
 
-    pub(crate) fn needs_opening(&self, id: &str) -> Result<bool, VaultError> {
+    fn needs_opening(&self, id: &str) -> Result<bool, VaultError> {
         Ok(self.lock_needs(id)? != Needs::Nothing)
     }
 
@@ -464,12 +471,22 @@ impl UnlockedVault {
         self.lock_gate.clone()
     }
 
-    /// The item a check just opened, for its page. A PIN has nothing to show here: its own check comes next (`pins.rs`).
-    pub(crate) fn open_item(&self, id: &str) -> Result<Option<OpenItem>, VaultError> {
+    /// Opens item `id` for its page. `passed`: the ticket from before a check of the code or the master password that
+    /// passed, and nothing else ever; without one, only an item that needs no check, or is open already, is handed out.
+    /// `None` when something closed while the check ran. The inner `None` is a PIN: it has nothing to show here, its own
+    /// check comes next (`pins.rs`).
+    #[allow(clippy::type_complexity)]
+    pub(crate) fn open_item(&self, id: &str, passed: Option<Ticket>) -> Result<Option<Option<OpenItem>>, VaultError> {
+        if self.needs_opening(id)?
+            && let Some(ticket) = passed
+            && !self.lock_gate.open(ticket, id)
+        {
+            return Ok(None);
+        }
         self.require_open(id)?;
         match self.mark_of(id)? {
-            Some((kind, _)) if kind == crate::item_types::PIN => Ok(None),
-            _ => self.read_locked_item(id).map(Some),
+            Some((kind, _)) if kind == crate::item_types::PIN => Ok(Some(None)),
+            _ => self.read_locked_item(id).map(|item| Some(Some(item))),
         }
     }
 
@@ -502,23 +519,20 @@ impl UnlockedVault {
         Ok(locked)
     }
 
-    /// Takes the lock off items. The caller checked the code or the master password for exactly these, unless the lock
-    /// code is off. An item that is open now needs no second check.
-    pub(crate) fn remove_locks(&mut self, ids: &[String]) -> Result<usize, VaultError> {
-        self.write_marks(ids, false)
-    }
-
-    /// True when taking the lock off `ids` needs no check: the lock code is off, none of them is locked, or the
-    /// only one is open.
-    pub(crate) fn may_remove_locks(&self, ids: &[String]) -> Result<bool, VaultError> {
-        for id in ids {
-            match self.require_open(id) {
-                Ok(()) => {}
-                Err(VaultError::ItemLocked) => return Ok(false),
-                Err(error) => return Err(error),
+    /// Takes the lock off exactly these items, all or none. `passed` as in [Self::open_item]: one check for the lot.
+    /// Without one, each has to need no check (the lock code is off) or be the one that is open. Returns how many changed,
+    /// `None` when something closed while the check ran.
+    pub(crate) fn remove_locks(&mut self, ids: &[String], passed: Option<Ticket>) -> Result<Option<usize>, VaultError> {
+        match passed {
+            Some(ticket) if !self.lock_gate.is_current(ticket) => return Ok(None),
+            Some(_) => {}
+            None => {
+                for id in ids {
+                    self.require_open(id)?;
+                }
             }
         }
-        Ok(true)
+        self.write_marks(ids, false).map(Some)
     }
 
     /// The one place that writes the mark: each item once more exactly as it is stored, as an ordinary signed change,
@@ -637,3 +651,7 @@ fn marked_sql(column: &str) -> String {
 fn lockable_sql() -> String {
     rules::LOCKABLE.map(|kind| format!("'{kind}'")).join(", ")
 }
+
+#[cfg(test)]
+#[path = "locked_items_tests.rs"]
+mod tests;

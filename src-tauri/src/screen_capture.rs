@@ -280,14 +280,17 @@ mod tests {
     }
 
     #[test]
-    fn a_pin_and_a_recovery_kit_each_keep_the_windows_hidden() {
-        for (kit, pin) in [(false, false), (true, false), (false, true), (true, true)] {
+    fn a_recovery_kit_a_pin_and_a_locked_item_each_keep_the_windows_hidden() {
+        for on in 0..8 {
+            let [kit, pin, locked] = [on & 1 != 0, on & 2 != 0, on & 4 != 0];
             KIT_ON_SCREEN.store(kit, Ordering::SeqCst);
             PIN_ON_SCREEN.store(pin, Ordering::SeqCst);
-            assert_eq!(forced(), kit || pin);
+            LOCKED_ITEM_ON_SCREEN.store(locked, Ordering::SeqCst);
+            assert_eq!(forced(), kit || pin || locked);
         }
-        KIT_ON_SCREEN.store(false, Ordering::SeqCst);
-        PIN_ON_SCREEN.store(false, Ordering::SeqCst);
+        for flag in [&KIT_ON_SCREEN, &PIN_ON_SCREEN, &LOCKED_ITEM_ON_SCREEN] {
+            flag.store(false, Ordering::SeqCst);
+        }
     }
 
     #[test]

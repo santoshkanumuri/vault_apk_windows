@@ -727,6 +727,38 @@ mod tests {
         }
     }
 
+    /// `lock-code-v1`: a choice between two versions never takes a lock off, and the review shows no content of a
+    /// question that is named after itself.
+    #[test]
+    fn a_choice_keeps_the_lock_when_either_version_has_it() {
+        let question = |text: &str, answer: &str, mark: &str| {
+            let mut body = entry(text, answer);
+            body["entry"]["type"] = "QUESTION".into();
+            body["entry"]["primaryValue"] = text.into();
+            body["entry"]["network"] = mark.into();
+            body
+        };
+        for (here, there, keep_remote) in [("LOCKED", "", true), ("", "LOCKED", false), ("LOCKED", "", false), ("", "LOCKED", true), ("", "", true)] {
+            let base = change(42, "phone", 1, GENESIS_HASH, RecordVersion::from_entries([("phone", 1)]), 0, question("First pet?", "one", ""), "2026-10-01T10:00:00Z");
+            let windows = change(41, "windows", 1, GENESIS_HASH, RecordVersion::from_entries([("phone", 1), ("windows", 1)]), 1, question("First pet?", "two", here), "2026-10-01T11:00:00Z");
+            let phone = change(42, "phone", 2, &base.hash, RecordVersion::from_entries([("phone", 2)]), 1, question("First pet?", "three", there), "2026-10-01T12:00:00Z");
+            let mut pc = database();
+            for operation in [&base, &windows, &phone] {
+                receive(&mut pc, operation);
+            }
+            let listed = list(&pc, &KEY).unwrap();
+            let locked = !(here.is_empty() && there.is_empty());
+            assert_eq!(listed[0].title, if locked { "Security question" } else { "First pet?" });
+            assert_eq!(listed[0].summary, if locked { "Different: Answer, Lock" } else { "Different: Answer" });
+            let signer = SigningKey::from_bytes(&[41; 32]);
+            resolve(&mut pc, &listed[0].id, keep_remote, &KEY, "windows", None, |bytes| Ok::<_, ()>(signer.sign(bytes).to_bytes())).unwrap();
+            let stored: String = pc.query_row("SELECT data_json FROM local_entries WHERE id = 'entry-a'", [], |row| row.get(0)).unwrap();
+            let stored: Value = serde_json::from_str(&stored).unwrap();
+            assert_eq!(stored["network"], if locked { "LOCKED" } else { "" }, "{here:?} here, {there:?} there, keep the other: {keep_remote}");
+            assert_eq!(stored["secondaryValue"], if keep_remote { "three" } else { "two" });
+        }
+    }
+
     /// M2: Windows renamed the login while the phone changed its password. Both edits stay, on
     /// every device and whatever order the changes arrive in, with no conflict to review.
     #[test]
