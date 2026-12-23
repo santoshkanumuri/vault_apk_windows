@@ -522,3 +522,158 @@ fn a_pc_that_left_brings_everything_to_a_new_empty_phone() {
     drop(host);
     std::fs::remove_dir_all(host_directory).ok();
 }
+
+fn code_record(code: &str, at: u64) -> Value {
+    crate::lock_code::Record::On(crate::lock_code::Code::create(code, true, at, [7; 16]).unwrap()).payload()
+}
+
+/// Whether every item here is locked, and so shows nothing of `secret` in any list.
+fn all_locked(vault: &mut UnlockedVault, secret: &str) -> bool {
+    let (notes, entries, pins) = (vault.list_notes().unwrap(), vault.list_entries().unwrap(), crate::pins::list(vault.connection()).unwrap());
+    let shown = serde_json::to_string(&(&notes, &entries, vault.trashed_items().unwrap())).unwrap();
+    notes.iter().all(|note| note.covered) && entries.iter().all(|entry| entry["covered"] == true) && pins.iter().all(|pin| pin.locked)
+        && vault.trashed_items().unwrap().iter().all(|item| item.locked) && !shown.contains(secret)
+}
+
+/// `lock-code-v1`, the whole way: a PC with locked items leaves a lost phone's group (or only marks it as lost), changes its
+/// code, and joins the new group, which has the same items and a code of its own.
+#[test]
+fn locks_hold_from_a_lost_group_to_the_next_and_the_new_groups_code_counts() {
+    use crate::{lock_code::State, membership::{MembershipAction, MembershipEvent}, vault::locked_items::Tried};
+    const SECRET: &str = "marker-7f3a";
+    for leaves in [true, false] {
+        let synthetic = synthetic_vault(0);
+        let mut app = synthetic.state.lock().unwrap();
+        let vault = app.unlocked.as_mut().unwrap();
+        crate::appearance::record_peer_features(vault.connection(), "vault-a", "phone", &[crate::item_types::PINS_FEATURE.to_owned()]).unwrap();
+        let mut question = |title: &str| id(&vault.save_entry(json!({"type": "QUESTION", "title": title, "primaryValue": "First pet?", "secondaryValue": SECRET})).unwrap());
+        let (same, both, theirs) = (question("Same"), question("Both"), question("Locked there"));
+        let pin = id(&vault.save_pin_entry(json!({"type": "PIN", "title": "Door", "secondaryValue": "4071"})).unwrap());
+        let note = vault.save_note(None, "Wi-Fi", SECRET, None).unwrap().id;
+        // The new managing device has the same items, from before they were locked here.
+        app.unlocked = None;
+        let host_directory = copy_vault(&synthetic.directory, "host");
+        let host_store = VaultStore::new(&host_directory);
+        let mut host = host_store.unlock(PASSWORD).unwrap();
+        host.leave_group(true).unwrap();
+        let store = VaultStore::new(&synthetic.directory);
+        app.unlocked = Some(store.unlock(PASSWORD).unwrap());
+        drop(app);
+
+        // The old phone's code came over before the phone was lost, but not that it reads locks.
+        let record = phone_op(1, GENESIS_HASH, crate::lock_code::ENTITY_TYPE, "vault-a", RecordVersion::from_entries([("phone", 1)]), 0, code_record("4907", 50));
+        stage(&synthetic, &[record.clone()]);
+        let mut app = synthetic.state.lock().unwrap();
+        let vault = app.unlocked.as_mut().unwrap();
+        crate::incoming_apply::IncomingApply::apply_with_blobs(vault.connection(), &record, &[4; 32], None).unwrap();
+        vault.refresh_lock_code().unwrap();
+        let mine = [same.clone(), both.clone(), pin, note];
+        assert!(matches!(vault.lock_items(&mine), Err(VaultError::ItemTypeWaiting(_))), "the phone would show them open");
+        vault.mark_manager_lost().unwrap();
+        assert!(vault.lock_view().unwrap().waiting.is_none(), "a lost phone is never updated: nothing waits for it");
+        assert_eq!(vault.lock_items(&mine).unwrap(), 4);
+        let changed = if leaves {
+            vault.leave_group(true).unwrap();
+            assert_eq!(vault.try_lock_code("4907").unwrap(), Tried::Right, "the code stays with this PC");
+            vault.set_lock_code("6071").unwrap();
+            "6071"
+        } else {
+            assert!(matches!(vault.set_lock_code("6071"), Err(VaultError::LockCodeManaged)), "still the phone's to set");
+            "4907"
+        };
+        assert_eq!(vault.lock_view().unwrap().locked_items, 4);
+        let ticket = vault.lock_gate().ticket();
+        vault.open_item(&both, Some(ticket)).unwrap().unwrap();
+        vault.save_entry(json!({"id": both, "secondaryValue": format!("{SECRET} changed here")})).unwrap();
+        vault.lock_gate().leave(&both);
+
+        host.save_entry(json!({"id": both, "secondaryValue": "changed there"})).unwrap();
+        host.set_lock_code("5838").unwrap();
+        host.lock_items(&[theirs.clone()]).unwrap();
+        let pc = store.identity_store().get_or_create().unwrap();
+        let (mut metadata, backup) = group_of(&mut host, &pc, false);
+        // The new group's own membership and lock code, signed by its managing device.
+        let (host_id, vault_id, signer) = (host_store.identity_store().get_or_create().unwrap(), metadata.vault_id.clone(), host_store.identity_store());
+        for (action, subject) in [(MembershipAction::Genesis, &host_id), (MembershipAction::Add, &pc)] {
+            use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+            use sha2::{Digest, Sha256};
+            let previous = metadata.membership_events.last();
+            let mut event = MembershipEvent {
+                vault_id: vault_id.clone(), sequence: previous.map_or(1, |event| event.sequence + 1), format_version: 1,
+                previous_hash: previous.map_or(GENESIS_HASH.to_owned(), |event| event.hash.clone()), action, issuer_device_id: host_id.device_id.clone(),
+                subject_device_id: subject.device_id.clone(), subject_public_key: URL_SAFE_NO_PAD.encode(subject.public_key), key_epoch: 1,
+                signature: String::new(), hash: String::new(),
+            };
+            let bytes = event.signing_bytes().unwrap();
+            event.signature = URL_SAFE_NO_PAD.encode(signer.sign(&bytes).unwrap());
+            event.hash = hex::encode(Sha256::new().chain_update(&bytes).chain_update(event.signature.as_bytes()).finalize());
+            metadata.membership_events.push(event);
+        }
+        let (sequence, head) = metadata.heads.iter().find(|head| head.device_id == host_id.device_id).map(|head| (head.sequence, head.hash.clone())).unwrap();
+        let sealed = crate::payload::encrypt(&metadata.content_key[..], crate::lock_code::ENTITY_TYPE, &vault_id, "the-code", &vault_id,
+            &serde_json::to_vec(&code_record("5838", 60)).unwrap()).unwrap();
+        let code = crate::sync::ChangeRecord::create_signed_with(&vault_id, &host_id.device_id, sequence + 1, &head, "the-code".to_owned(),
+            crate::lock_code::ENTITY_TYPE, &vault_id, crate::sync::ChangeKind::Upsert, 0, RecordVersion::from_entries([(host_id.device_id.as_str(), 1)]),
+            "2026-12-16T12:00:00Z", sealed.ciphertext, sealed.nonce, |bytes| signer.sign(bytes)).unwrap();
+        metadata.heads.retain(|head| head.device_id != host_id.device_id);
+        metadata.heads.push(SnapshotHead { vault_id: vault_id.clone(), device_id: host_id.device_id.clone(), sequence: code.sequence, hash: code.hash.clone() });
+        metadata.operations.push(code);
+
+        vault.keep_unapplied_before_joining();
+        let summary = commit_for_test(metadata, backup, vault.connection(), &store.identity_store()).unwrap();
+        crate::appearance::record_peer_features(vault.connection(), &vault_id, &host_id.device_id,
+            &[crate::item_types::PINS_FEATURE.to_owned(), crate::lock_code::FEATURE.to_owned()]).unwrap();
+        vault.refresh_lock_code().unwrap();
+
+        let case = format!("leaves {leaves}: {summary:?}");
+        assert!(all_locked(vault, SECRET), "{case}");
+        assert_eq!((vault.list_entries().unwrap().len(), vault.list_notes().unwrap().len(), crate::pins::list(vault.connection()).unwrap().len()), (3, 1, 1),
+            "no duplicates, {case}");
+        assert_eq!((summary.conflicts, summary.added, vault.trashed_items().unwrap().len()), (1, 0, 0), "{case}");
+        assert_eq!(vault.lock_state().unwrap(), State::On);
+        assert!(matches!(vault.try_lock_code(changed).unwrap(), Tried::Wrong { .. }), "this PC's code is gone, {case}");
+        assert_eq!(vault.try_lock_code("5838").unwrap(), Tried::Right, "the group's counts, {case}");
+        let view = vault.lock_view().unwrap();
+        assert!(view.shared && !view.manages && view.waiting.is_none() && view.locked_items == 5, "{view:?}");
+
+        // The item both changed: it takes the code to choose, and stays locked whichever side is chosen.
+        let conflict = vault.list_conflicts().unwrap().remove(0);
+        assert!(matches!(vault.resolve_conflict(&conflict.id, true), Err(crate::conflicts::ConflictError::Locked)), "{case}");
+        let ticket = vault.lock_gate().ticket();
+        vault.open_item(&both, Some(ticket)).unwrap().unwrap();
+        vault.resolve_conflict(&conflict.id, true).unwrap();
+        assert_eq!(vault.read_locked_item(&both).unwrap().entry.unwrap()["secondaryValue"], "changed there");
+        vault.lock_gate().close();
+        assert!(all_locked(vault, SECRET), "{case}");
+        drop(host);
+        std::fs::remove_dir_all(host_directory).ok();
+    }
+}
+
+/// What a leave puts in Recently deleted is locked when the item is, whichever version the lock is on.
+#[test]
+fn a_leave_keeps_the_lock_on_what_it_puts_in_recently_deleted() {
+    const SECRET: &str = "marker-7f3a";
+    for locked_here in [true, false] {
+        let synthetic = synthetic_vault(0);
+        let mut app = synthetic.state.lock().unwrap();
+        let vault = app.unlocked.as_mut().unwrap();
+        let question = id(&vault.save_entry(json!({"type": "QUESTION", "title": "Bank", "primaryValue": "First pet?", "secondaryValue": SECRET})).unwrap());
+        drop(app);
+        let mut other = login_entry(&question, "Bank");
+        other["type"] = "QUESTION".into();
+        other["secondaryValue"] = format!("{SECRET} there").into();
+        other["network"] = if locked_here { "" } else { crate::lock_code::MARK }.into();
+        let theirs = phone_op(1, GENESIS_HASH, "entry", &question, RecordVersion::from_entries([("phone", 1)]), 0, json!({"entry": other, "groupIds": []}));
+        stage(&synthetic, &[theirs]);
+        let mut app = synthetic.state.lock().unwrap();
+        let vault = app.unlocked.as_mut().unwrap();
+        if locked_here {
+            crate::vault::locked_items::lock_row(vault.connection(), &question).unwrap();
+        }
+        vault.leave_after_removal("Pixel 8", 1_000).unwrap();
+        let trash = vault.trashed_items().unwrap();
+        assert!(trash.len() == 1 && trash[0].locked, "locked here {locked_here}");
+        assert!(all_locked(vault, SECRET), "locked here {locked_here}");
+    }
+}

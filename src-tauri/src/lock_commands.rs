@@ -219,7 +219,8 @@ pub async fn remove_item_locks(
     .await
 }
 
-/// The master password, before a new code is typed: it allows one change ([`set_lock_code`]) within five minutes.
+/// The master password, before a new code is typed: it allows one change ([`set_lock_code`]) within two minutes, and only
+/// until the page is left ([`forget_lock_code_change`]).
 #[tauri::command]
 pub async fn confirm_lock_code_change(password: String, window: tauri::WebviewWindow, state: State<'_, ManagedState>) -> Result<Answer, String> {
     let password = Zeroizing::new(password);
@@ -231,6 +232,37 @@ pub async fn confirm_lock_code_change(password: String, window: tauri::WebviewWi
             return Ok(answer);
         }
         Ok(if gate.allow_setup(ticket, pins::pin_grant::now()) { Answer::Done { count: 0 } } else { Answer::Closed })
+    })
+    .await
+}
+
+/// The page left without a new code: whoever sits here next is asked for the master password again.
+#[tauri::command]
+pub fn forget_lock_code_change(state: State<'_, ManagedState>) -> Result<(), String> {
+    let app = state.lock().map_err(|_| "Vault state is unavailable")?;
+    if let Some(vault) = app.unlocked.as_ref() {
+        vault.lock_gate().forget_setup();
+    }
+    Ok(())
+}
+
+pub(crate) const PAIRING_NEEDS_PASSWORD: &str = "This PC has locked items. Enter this PC's master password too.";
+
+/// Pairing replaces this PC's master password with the phone's, and the group's lock code replaces the one here: with a phone
+/// of their own, anyone at the unlocked PC could open every locked item. So while there are any, this PC's own master
+/// password comes first. The inner `Err` is the answer for the window: pairing doesn't start. True: it was right.
+pub(crate) async fn before_pairing(app: AppHandle, state: ManagedState, current: Option<String>) -> Result<Result<bool, Answer>, String> {
+    let current = current.map(Zeroizing::new);
+    blocking(move || {
+        if !with_vault(&state, |vault| vault.guards_items())? {
+            return Ok(Ok(false));
+        }
+        let current = current.filter(|current| !current.is_empty()).ok_or(PAIRING_NEEDS_PASSWORD)?;
+        Ok(match pins::master_password(&app, &state, &current, "Pairing")? {
+            Ok(()) => Ok(true),
+            Err(PasswordRefused::Wrong { left }) => Err(Answer::WrongPassword { left }),
+            Err(PasswordRefused::Locked) => Err(Answer::VaultLocked),
+        })
     })
     .await
 }

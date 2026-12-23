@@ -9,7 +9,7 @@
 use std::path::PathBuf;
 
 use serde::Serialize;
-use tauri::State;
+use tauri::{Manager, State};
 use windows::{
     Win32::{
         Foundation::HWND,
@@ -110,18 +110,17 @@ pub async fn export_codes_text(
 
 async fn export(kind: Kind, password: String, today: String, window: tauri::WebviewWindow, state: crate::ManagedState) -> Result<Option<Saved>, String> {
     let owner = window.hwnd().map_err(|_| "The export needs an app window")?.0 as isize;
+    let app_handle = window.app_handle().clone();
     tauri::async_runtime::spawn_blocking(move || {
-        let password = Zeroizing::new(password);
+        crate::pins::require_master_password(&app_handle, &state, &Zeroizing::new(password), "Export")?;
         {
             let app = state.lock().map_err(|_| "Vault state is unavailable")?;
             let vault = app.unlocked.as_ref().ok_or("Unlock the vault first")?;
-            app.store.verify_password(&password).map_err(crate::public_vault_error)?;
             let entries = vault.list_entries().map_err(crate::public_vault_error)?;
             if !entries.iter().any(|entry| entry["type"] == kind.item_type()) {
                 return Err(kind.nothing_to_export().to_owned());
             }
         }
-        drop(password);
         let Some(path) = choose_location(owner, kind, &today)? else {
             return Ok(None);
         };

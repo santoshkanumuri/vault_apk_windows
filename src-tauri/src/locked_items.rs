@@ -64,6 +64,41 @@ pub(crate) fn lock_after_join(connection: &Connection, id: &str) -> rusqlite::Re
     Ok(())
 }
 
+/// Item `id` counts as locked on this PC from now on, without a change of its own: another version of it is locked, and a
+/// conflict between the two waits for the person. Whatever settles it carries the lock (`conflicts::resolve`).
+pub(crate) fn lock_row(connection: &Connection, id: &str) -> rusqlite::Result<()> {
+    let field = format!("$.{}", rules::MARK_FIELD);
+    connection.execute(
+        &format!("UPDATE local_entries SET data_json = json_set(data_json, ?2, ?3) WHERE id = ?1 AND type IN ({}) AND json_valid(data_json)", lockable_sql()),
+        params![id, field, rules::MARK],
+    )?;
+    // A note from before details were kept gets them now.
+    let note = connection.query_row("SELECT title, body, created_at, updated_at FROM local_notes WHERE id = ?1", [id], |row| {
+        Ok(LocalNote { id: id.to_owned(), title: row.get(0)?, body: row.get(1)?, created_at: row.get(2)?, updated_at: row.get(3)?, ..LocalNote::default() })
+    }).optional()?;
+    if let Some(note) = note {
+        let mut details = super::note_sync_json(&note);
+        details[rules::MARK_FIELD] = rules::MARK.into();
+        connection.execute(
+            "INSERT INTO local_note_details (id, data_json) VALUES (?1, ?2) ON CONFLICT(id) DO UPDATE SET data_json =
+                CASE WHEN json_valid(data_json) THEN json_set(data_json, ?3, ?4) ELSE excluded.data_json END",
+            params![id, Zeroizing::new(details.to_string()).as_str(), field, rules::MARK],
+        )?;
+    }
+    Ok(())
+}
+
+/// The copies of item `id` in Recently deleted, such as a PIN that was replaced before the lock went on, are locked with it.
+pub(crate) fn lock_trashed(connection: &Connection, id: &str) -> rusqlite::Result<()> {
+    crate::local_recovery::initialize(connection)?;
+    connection.execute(
+        &format!("UPDATE local_trash SET data_json = json_set(data_json, '$.{}', ?2) WHERE item_id = ?1 AND item_type IN ({}) AND json_valid(data_json)",
+            rules::MARK_FIELD, lockable_sql()),
+        params![id, rules::MARK],
+    )?;
+    Ok(())
+}
+
 /// Counts every change of the kept record, for `UnlockedVault::change_revision`: the windows read their lists again.
 pub(crate) fn revision(connection: &Connection) -> i64 {
     connection.query_row("SELECT revision FROM local_lock_code WHERE id = 1", [], |row| row.get(0)).unwrap_or(0)
@@ -169,6 +204,8 @@ pub struct View {
     pub locked_items: u32,
     /// Only the master password opens items now.
     pub password_only: bool,
+    /// Pairing asks for this PC's own master password first ([`UnlockedVault::guards_items`]).
+    pub guards_items: bool,
 }
 
 /// How the group stands, as far as the lock code cares.
@@ -223,7 +260,10 @@ impl UnlockedVault {
             .filter(|member| member.active && member.device_id != local)
             .map(|member| member.device_id.as_str())
             .collect();
+        // A managing phone marked as lost will never be updated, so nothing waits for it (`devices_without_item_type`).
+        let lost = self.manager_lost()?.then_some(verified.manager_device_id.as_str());
         let without = others.iter()
+            .filter(|device| Some(**device) != lost)
             .filter(|device| !crate::appearance::peer_features(&self.connection, &verified.vault_id, device)
                 .is_some_and(|features| features.iter().any(|feature| feature == rules::FEATURE)))
             .map(|device| self.display_name_of(device).unwrap_or_else(|| "a paired device".to_owned()))
@@ -256,6 +296,10 @@ impl UnlockedVault {
     /// after an unlock, after changes arrived, and before a leave. Nothing here ever opens an item: without a record,
     /// or on an error, the one kept before stays.
     pub(crate) fn refresh_lock_code(&mut self) -> Result<(), VaultError> {
+        // An item that is gone, or was unlocked, on another device: should it come back locked, it asks again.
+        if let Some(id) = self.lock_gate.open_id() {
+            self.needs_opening(&id)?;
+        }
         // Whether or not those marks could be written, the record is read.
         let marked = self.lock_waiting_items();
         self.read_managers_lock_code()?;
@@ -264,19 +308,24 @@ impl UnlockedVault {
 
     fn read_managers_lock_code(&mut self) -> Result<(), VaultError> {
         let Some(group) = self.lock_group()? else { return Ok(()) };
-        let candidates = self.lock_candidates(&group)?;
-        let current = rules::current(&candidates, Some(&group.manager)).map(|found| found.record.clone());
+        let current = self.group_lock_record(&group)?;
         let kept = self.lock_record()?;
-        // Its own choice made while no other device was here may be newer than the one it wrote for the group.
-        let own_is_newer = |current: &Record| group.manager == group.local && kept.as_ref().is_some_and(|kept| kept.set_at_ms() > current.set_at_ms());
-        if let Some(current) = &current && kept.as_ref() != Some(current) && !own_is_newer(current) {
-            self.keep_lock_record(current)?;
+        // The managing device may have chosen again while no other device was here, or another one managed in between.
+        if let Some(record) = rules::effective(current.as_ref(), kept.as_ref(), group.manager == group.local) && kept.as_ref() != Some(record) {
+            self.keep_lock_record(record)?;
         }
         if let Some(kept) = &kept
             && rules::inherits(group.manager == group.local, group.transfer_pending, group.others, group.without.is_empty(),
-                current.is_some(), true)
+                current.as_ref(), Some(kept))
         {
-            self.write_change(rules::ENTITY_TYPE, &group.vault_id, ChangeKind::Upsert, kept.payload(), |_| Ok(()))?;
+            // A former managing device whose clock was far ahead, or that means harm, may have left a time that no later change
+            // can pass: from here on it counts as set now.
+            let now = u64::try_from(crate::activity::now_millis()).map_err(|_| VaultError::Clock)?;
+            let record = if rules::plausible(kept, now) { kept.clone() } else { kept.set_at(rules::next_set_at(now, current.as_ref())) };
+            self.write_change(rules::ENTITY_TYPE, &group.vault_id, ChangeKind::Upsert, record.payload(), |_| Ok(()))?;
+            if record != *kept {
+                self.keep_lock_record(&record)?;
+            }
         }
         Ok(())
     }
@@ -320,8 +369,21 @@ impl UnlockedVault {
             manager_name,
             waiting,
             locked_items: u32::try_from(locked).unwrap_or(u32::MAX),
+            guards_items: self.guards_items()?,
             password_only: record.as_ref().is_none_or(Record::is_on) && (record.is_none() || self.wrong_codes()? >= rules::WRONG_TRIES),
         })
+    }
+
+    /// Whether the master password here protects more than the vault: a lock code is on, or something carries a lock, in
+    /// Recently deleted too.
+    pub(crate) fn guards_items(&self) -> Result<bool, VaultError> {
+        if self.lock_record()?.is_some_and(|record| record.is_on()) {
+            return Ok(true);
+        }
+        Ok(self.connection.query_row(
+            &format!("SELECT EXISTS(SELECT 1 FROM local_note_details WHERE {0}) OR EXISTS(SELECT 1 FROM local_entries WHERE type IN ({1}) AND {0})
+                OR EXISTS(SELECT 1 FROM local_trash WHERE item_type IN ({1}) AND {0})", marked_sql("data_json"), lockable_sql()),
+            [], |row| row.get(0))?)
     }
 
     // ---------- Setting the code ----------
@@ -338,11 +400,24 @@ impl UnlockedVault {
         }
         let previous = self.lock_record()?;
         let now = u64::try_from(crate::activity::now_millis()).map_err(|_| VaultError::Clock)?;
-        let record = make(rules::next_set_at(now, previous.as_ref()), previous.as_ref())?;
-        if let Some(group) = &group && group.others > 0 {
+        let own = group.as_ref().map(|group| self.group_lock_record(group)).transpose()?.flatten();
+        // Later than what counts now. A kept record of another device with an impossible time is no measure (`plausible`).
+        let known = own.iter().chain(previous.iter().filter(|kept| rules::plausible(kept, now))).max_by_key(|record| record.set_at_ms());
+        let record = make(rules::next_set_at(now, known), previous.as_ref())?;
+        if let Some(group) = &group && (group.others > 0 || own.as_ref().is_some_and(|own| own.set_at_ms() >= record.set_at_ms())) {
             self.write_change(rules::ENTITY_TYPE, &group.vault_id, ChangeKind::Upsert, record.payload(), |_| Ok(()))?;
+            // Never say "changed" while an older record still counts.
+            if self.group_lock_record(group)?.as_ref() != Some(&record) {
+                return Err(VaultError::LockCodeNotChanged);
+            }
         }
         self.keep_lock_record(&record)
+    }
+
+    /// The record of `group` that counts, if it has one ([`rules::current`]).
+    fn group_lock_record(&self, group: &Group) -> Result<Option<Record>, VaultError> {
+        let candidates = self.lock_candidates(group)?;
+        Ok(rules::current(&candidates, Some(&group.manager)).map(|found| found.record.clone()))
     }
 
     /// Turns the lock code on, or changes it. The keypad is scrambled unless that was turned off before.
@@ -416,6 +491,11 @@ impl UnlockedVault {
         Ok(note.map(|mark| ("NOTE".to_owned(), mark.unwrap_or_default())))
     }
 
+    /// Whether item `id` carries the lock, also while the code is off.
+    pub(crate) fn is_marked(&self, id: &str) -> Result<bool, VaultError> {
+        Ok(self.mark_of(id)?.is_some_and(|(kind, mark)| rules::is_marked(&kind, &mark)))
+    }
+
     /// What opening item `id` takes now. One that isn't here needs nothing: there is nothing to open.
     pub(crate) fn lock_needs(&self, id: &str) -> Result<Needs, VaultError> {
         let Some((kind, mark)) = self.mark_of(id)? else { return Ok(Needs::Nothing) };
@@ -426,13 +506,22 @@ impl UnlockedVault {
     }
 
     fn needs_opening(&self, id: &str) -> Result<bool, VaultError> {
-        Ok(self.lock_needs(id)? != Needs::Nothing)
+        let needs = self.lock_needs(id)? != Needs::Nothing;
+        if !needs {
+            // Gone, unlocked, or the code is off: what was opened ends here, so an item that is locked later asks again.
+            self.lock_gate.leave(id);
+        }
+        Ok(needs)
+    }
+
+    fn is_open(&self, id: &str) -> bool {
+        self.lock_gate.is_open(id, revision(&self.connection))
     }
 
     /// Refuses with `ItemLocked` unless item `id` needs no check or is open now. In front of everything that reads or
     /// changes the content of one item.
     pub(crate) fn require_open(&self, id: &str) -> Result<(), VaultError> {
-        if !self.needs_opening(id)? || self.lock_gate.is_open(id) { Ok(()) } else { Err(VaultError::ItemLocked) }
+        if !self.needs_opening(id)? || self.is_open(id) { Ok(()) } else { Err(VaultError::ItemLocked) }
     }
 
     /// The same for the item a photo belongs to. A photo that isn't here is for the caller to miss.
@@ -479,7 +568,7 @@ impl UnlockedVault {
     pub(crate) fn open_item(&self, id: &str, passed: Option<Ticket>) -> Result<Option<Option<OpenItem>>, VaultError> {
         if self.needs_opening(id)?
             && let Some(ticket) = passed
-            && !self.lock_gate.open(ticket, id)
+            && !self.lock_gate.open(ticket, id, revision(&self.connection))
         {
             return Ok(None);
         }
@@ -532,7 +621,11 @@ impl UnlockedVault {
                 }
             }
         }
-        self.write_marks(ids, false).map(Some)
+        let changed = self.write_marks(ids, false)?;
+        for id in ids {
+            self.lock_gate.leave(id);
+        }
+        Ok(Some(changed))
     }
 
     /// The one place that writes the mark: each item once more exactly as it is stored, as an ordinary signed change,
@@ -544,6 +637,9 @@ impl UnlockedVault {
         for id in ids.iter().collect::<BTreeSet<_>>() {
             let Some(mut entry) = self.stored_item_with_pins(id)? else { continue };
             let kind = entry["type"].as_str().unwrap_or_default().to_owned();
+            if locked && rules::is_lockable(&kind) {
+                lock_trashed(&transaction, id)?;
+            }
             if !rules::is_lockable(&kind) || rules::is_locked(&entry) == locked {
                 continue;
             }

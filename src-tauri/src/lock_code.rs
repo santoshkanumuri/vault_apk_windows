@@ -41,7 +41,7 @@ const PARALLELISM: u32 = 1;
 const ITERATIONS: u32 = 3;
 const MAX_ITERATIONS: u32 = 64;
 /// Times stay below 2^53, so that every platform reads them exactly.
-const MAX_SET_AT_MS: u64 = (1 << 53) - 1;
+pub(crate) const MAX_SET_AT_MS: u64 = (1 << 53) - 1;
 
 /// The lock code as its record holds it.
 #[derive(Clone, PartialEq, Eq)]
@@ -92,6 +92,14 @@ impl Code {
 impl Record {
     pub fn is_on(&self) -> bool {
         matches!(self, Self::On(_))
+    }
+
+    /// The same choice with another time.
+    pub fn set_at(&self, at_ms: u64) -> Self {
+        match self {
+            Self::On(code) => Self::On(code.with_scramble(code.scramble, at_ms)),
+            Self::Off { .. } => Self::Off { set_at_ms: at_ms },
+        }
     }
 
     pub fn set_at_ms(&self) -> u64 {
@@ -189,6 +197,11 @@ pub fn next_set_at(now_ms: u64, previous: Option<&Record>) -> u64 {
     now_ms.max(previous.map_or(0, |record| record.set_at_ms().saturating_add(1))).min(MAX_SET_AT_MS)
 }
 
+/// False for a record from more than a day ahead of this device's clock.
+pub fn plausible(record: &Record, now_ms: u64) -> bool {
+    record.set_at_ms() <= now_ms.saturating_add(24 * 60 * 60 * 1000)
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum State {
@@ -239,10 +252,26 @@ pub fn opens(item_type: &str, mark: &str, state: State, wrong: u32) -> Needs {
 }
 
 /// Whether the managing device writes the record it kept as its own, by itself: after it took the role over it has
-/// none yet, and a device paired later would know no code. Only with another active device, once all announced
-/// [FEATURE], and not while a handover is still open.
-pub fn inherits(manages: bool, transfer_pending: bool, others: usize, all_announced: bool, own: bool, kept: bool) -> bool {
-    manages && !transfer_pending && others > 0 && all_announced && !own && kept
+/// none yet, and a device paired later would know no code; one of its own ([own]) that is older than the kept record is from
+/// before it was alone, or before another device managed in between. Only with another active device, once all announced
+/// [FEATURE], and not while a handover is still open. The same rule as Android's `LockCodeRules.inherits`.
+pub fn inherits(manages: bool, transfer_pending: bool, others: usize, all_announced: bool, own: Option<&Record>, kept: Option<&Record>) -> bool {
+    manages && !transfer_pending && others > 0 && all_announced && waits(own, kept)
+}
+
+/// Whether the kept record is newer than the one in the group.
+fn waits(current: Option<&Record>, kept: Option<&Record>) -> bool {
+    kept.is_some_and(|kept| current.is_none_or(|current| kept.set_at_ms() > current.set_at_ms()))
+}
+
+/// The record this device goes by: the group's `current` one, else the one it `kept`. On the managing device a kept record
+/// that is newer wins, and waits to be signed ([inherits]). On the others only an "off" gives way to a newer kept code: the
+/// role came back to a device that had turned the code off long ago, and until it hears of the later one its old "off"
+/// opens nothing here. The same rule as Android's `LockCodeRules.effective`.
+pub fn effective<'a>(current: Option<&'a Record>, kept: Option<&'a Record>, manages: bool) -> Option<&'a Record> {
+    let Some(record) = current else { return kept };
+    let stays_locked = !record.is_on() && kept.is_some_and(Record::is_on);
+    if waits(current, kept) && (manages || stays_locked) { kept } else { current }
 }
 
 /// The mark of an item made from two copies: locked when either is.
@@ -269,13 +298,25 @@ pub fn cover_name(item_type: &str) -> &'static str {
 }
 
 /// Whether `title` is a name of its own, or only the first words of what the item holds (`content`): a question
-/// saved without a name is named after its question, up to 120 characters of it (`itemForm.ts`).
+/// saved without a name is named after its question, up to 120 characters of it (`itemForm.ts`), and a copy of it adds
+/// " copy" (`item_copy.rs`). List marks, quote marks and the dots of a cut text make no name of it either.
 pub fn own_name(title: &str, content: &str) -> bool {
-    const TAKEN: usize = 120;
-    let fold = |text: &str| text.split_whitespace().collect::<Vec<_>>().join(" ").trim_end_matches(['.', '…', '?', ' ']).to_lowercase();
+    /// From this many characters on, or when it ends with dots, a title that the content starts with was cut from it.
+    const CUT: usize = 60;
+    fn fold(text: &str) -> String {
+        const MARKS: [char; 14] = ['"', '\'', '“', '”', '„', '‘', '’', '«', '»', '#', '*', '-', '•', '>'];
+        text.split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase()
+            .trim_start_matches(MARKS.as_slice()).trim_start()
+            .trim_end_matches(|end| MARKS.contains(&end) || ['.', '…', '?', ' '].contains(&end)).to_owned()
+    }
+    let mut title = title.trim();
+    while let Some((at, _)) = title.char_indices().rev().nth(4).filter(|(at, _)| title[*at..].eq_ignore_ascii_case(" copy")) {
+        title = title[..at].trim_end();
+    }
+    let dots = title.ends_with('…') || title.ends_with("...");
     let (title, content) = (fold(title), fold(content));
-    let first_line_only = title.encode_utf16().count() + 8 >= TAKEN && content.starts_with(&title);
-    title.is_empty() || !(content == title || first_line_only)
+    let cut = (dots || title.encode_utf16().count() >= CUT) && content.starts_with(&title);
+    title.is_empty() || !(content == title || cut)
 }
 
 #[cfg(test)]
@@ -398,9 +439,22 @@ mod tests {
             let flag = |key: &str| case[key].as_bool().unwrap();
             assert_eq!(
                 inherits(flag("manages"), flag("transferPending"), case["others"].as_u64().unwrap() as usize, flag("allAnnounced"),
-                    record(&case["own"]).is_some(), record(&case["kept"]).is_some()),
+                    record(&case["own"]).as_ref(), record(&case["kept"]).as_ref()),
                 flag("write"), "{}", case["name"]);
         }
+    }
+
+    #[test]
+    fn an_old_off_opens_nothing_after_the_role_came_back() {
+        let on = |at| Record::On(Code::create("4907", true, at, [9; 16]).unwrap());
+        let off = |at| Record::Off { set_at_ms: at };
+        assert_eq!(effective(Some(&off(5)), Some(&on(9)), false), Some(&on(9)), "a later code holds until the device signs it again");
+        assert_eq!(effective(Some(&off(9)), Some(&on(5)), false), Some(&off(9)), "turned off by the managing device");
+        assert_eq!(effective(Some(&on(5)), Some(&on(9)), false), Some(&on(5)), "between two codes the group's counts");
+        assert_eq!(effective(Some(&on(5)), Some(&off(9)), false), Some(&on(5)), "nothing kept here opens anything");
+        assert_eq!(effective(Some(&on(5)), Some(&off(9)), true), Some(&off(9)), "its own later choice");
+        assert_eq!((effective(None, Some(&on(9)), false), effective(None, None, true)), (Some(&on(9)), None));
+        assert!(inherits(true, false, 1, true, Some(&off(5)), Some(&on(9))) && !inherits(true, false, 1, true, Some(&on(9)), Some(&on(9))));
     }
 
     #[test]
@@ -428,6 +482,15 @@ mod tests {
         assert!(!own_name(&question.chars().take(120).collect::<String>(), question));
         assert!(!own_name(" first  pet ", "First pet?"));
         assert!(own_name("Old mail account", "Favorite teacher?"));
+        // A copy, a cut text and a list or quote mark add no name.
+        for title in ["First pet? copy", "first pet copy copy", "\"First pet?\"", "First p…", "First pe..."] {
+            assert!(!own_name(title, "First pet?"), "{title}");
+        }
+        assert!(!own_name(&format!("{} copy", question.chars().take(120).collect::<String>()), question));
+        assert!(!own_name("Wifi is swordfish", "# Wifi is swordfish") && !own_name("Wifi is swordfish", "- Wifi is swordfish"));
+        for title in ["Copy", " copy", "Bank copy", "First", "é copy"] {
+            assert!(own_name(title, "First pet?"), "{title}");
+        }
         assert_eq!(cover_name("QUESTION"), "Security question");
     }
 

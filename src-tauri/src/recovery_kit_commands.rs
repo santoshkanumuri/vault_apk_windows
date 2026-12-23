@@ -433,14 +433,11 @@ struct Checked {
 
 /// Spec 6.1 step 1: the vault is unlocked (a kit unlock alone never is) and `password` is its
 /// master password. A wrong one changes nothing.
-fn check_password(state: &ManagedState, password: &str) -> Result<Checked, String> {
+fn check_password(app: &AppHandle, state: &ManagedState, password: &str) -> Result<Checked, String> {
+    crate::pins::require_master_password(app, state, password, "Recovery Kit change")?;
     let mut guard = lock(state)?;
     let app = &mut *guard;
     let vault = app.unlocked.as_mut().ok_or(UNLOCK_FIRST)?;
-    app.store.verify_password(password).map_err(|error| {
-        activity::log(Level::Warning, Category::Security, "Recovery Kit change blocked: wrong password");
-        public_vault_error(error)
-    })?;
     Ok(Checked {
         vault_key: Zeroizing::new(*vault.key_for_hello()),
         kdf: app.store.backup_kdf().map_err(public_vault_error)?,
@@ -540,11 +537,11 @@ fn secret_text<S: serde::Serializer>(text: &Zeroizing<String>, serializer: S) ->
 /// the master password, makes R, and the Drive key for it when backup is on. Nothing is saved until
 /// the key is typed back ([`confirm_recovery_kit`]).
 #[tauri::command]
-pub(crate) async fn prepare_recovery_kit(password: String, state: State<'_, ManagedState>) -> Result<NewKit, String> {
+pub(crate) async fn prepare_recovery_kit(password: String, app: AppHandle, state: State<'_, ManagedState>) -> Result<NewKit, String> {
     let state = state.inner().clone();
     let password = Zeroizing::new(password);
     blocking(move || {
-        let checked = check_password(&state, &password)?;
+        let checked = check_password(&app, &state, &password)?;
         let mut key = Zeroizing::new([0u8; KEY_BYTES]);
         getrandom::fill(&mut *key).map_err(|_| KIT_FAILED.to_owned())?;
         let kit = recovery_kit::derive(&key);
@@ -653,11 +650,11 @@ fn check_kit(state: &ManagedState, text: &str) -> Result<CheckedKit, String> {
 /// "Remove" (spec 6.5), after its confirmation: the kit opens nothing here any more, and the Drive
 /// backups that open with it go once a new one is up.
 #[tauri::command]
-pub(crate) async fn remove_recovery_kit(password: String, state: State<'_, ManagedState>) -> Result<KitStatus, String> {
+pub(crate) async fn remove_recovery_kit(password: String, app: AppHandle, state: State<'_, ManagedState>) -> Result<KitStatus, String> {
     let state = state.inner().clone();
     let password = Zeroizing::new(password);
     blocking(move || {
-        let checked = check_password(&state, &password)?;
+        let checked = check_password(&app, &state, &password)?;
         let drive_key = new_drive_key(&checked, &password, None)?;
         commit(&state, &checked, Change::Remove, drive_key.as_ref())?;
         activity::log(Level::Success, Category::Security, "Recovery Kit removed");
@@ -669,18 +666,18 @@ pub(crate) async fn remove_recovery_kit(password: String, state: State<'_, Manag
 /// "Add a kit you have" (spec 6.6): a kit made earlier on this PC, or the one a backup was just
 /// restored with, becomes this PC's kit, replacing any other.
 #[tauri::command]
-pub(crate) async fn add_recovery_kit(key: String, password: String, state: State<'_, ManagedState>) -> Result<KitStatus, String> {
+pub(crate) async fn add_recovery_kit(key: String, password: String, app: AppHandle, state: State<'_, ManagedState>) -> Result<KitStatus, String> {
     let state = state.inner().clone();
     let (text, password) = (Zeroizing::new(key), Zeroizing::new(password));
     blocking(move || {
         let key = recovery_kit::parse(&text).map_err(parse_message)?;
-        add_kit(&state, &key, &password)
+        add_kit(&app, &state, &key, &password)
     })
     .await
 }
 
-fn add_kit(state: &ManagedState, key: &[u8; KEY_BYTES], password: &str) -> Result<KitStatus, String> {
-    let checked = check_password(state, password)?;
+fn add_kit(app: &AppHandle, state: &ManagedState, key: &[u8; KEY_BYTES], password: &str) -> Result<KitStatus, String> {
+    let checked = check_password(app, state, password)?;
     let kit = recovery_kit::derive(key);
     if checked.kit.id() == Some(kit.id) {
         return Err(ALREADY_THIS_KIT.to_owned());
@@ -736,7 +733,7 @@ pub(crate) async fn restore_open_backup_with_kit(key: String, state: State<'_, M
 /// "Use this Recovery Kit on this PC too?" after a kit restore: Add a kit you have (6.6) with the
 /// kit the backup opened with. Needs the master password.
 #[tauri::command]
-pub(crate) async fn add_restored_recovery_kit(password: String, state: State<'_, ManagedState>) -> Result<KitStatus, String> {
+pub(crate) async fn add_restored_recovery_kit(password: String, app: AppHandle, state: State<'_, ManagedState>) -> Result<KitStatus, String> {
     let state = state.inner().clone();
     let password = Zeroizing::new(password);
     blocking(move || {
@@ -751,7 +748,7 @@ pub(crate) async fn add_restored_recovery_kit(password: String, state: State<'_,
             }
         };
         // Kept after a failure (a wrong password), so the person can try again.
-        let status = add_kit(&state, &key, &password)?;
+        let status = add_kit(&app, &state, &key, &password)?;
         forget_restored();
         Ok(status)
     })

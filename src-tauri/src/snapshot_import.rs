@@ -752,6 +752,15 @@ fn hand_over_lock(transaction: &Transaction<'_>, backup: &PortableBackup, mine: 
     Ok(())
 }
 
+/// The other direction: the group's item `theirs` is locked, so this PC's version `mine` is too, wherever it goes: a
+/// conflict to review, or Recently deleted.
+fn take_lock(backup: &PortableBackup, mine: &mut Value, theirs: &str) {
+    let locked_there = backup.entries.iter().any(|entry| entry["id"] == theirs && crate::lock_code::is_locked(entry));
+    if locked_there && mine["type"].as_str().is_some_and(crate::lock_code::is_lockable) {
+        mine[crate::lock_code::MARK_FIELD] = crate::lock_code::MARK.into();
+    }
+}
+
 /// This PC's note as Recently deleted keeps it, with its lock.
 fn note_copy(title: &str, entry: &Value) -> Value {
     vault::locked_items::trashed_note(title, entry["notes"].as_str().unwrap_or_default(), entry[crate::lock_code::MARK_FIELD].as_str())
@@ -907,6 +916,7 @@ fn migrate_inventory(
             }
             Plan::Review(theirs) => {
                 hand_over_lock(transaction, backup, &entry, theirs)?;
+                take_lock(backup, &mut entry, theirs);
                 let copy = vault::locked_items::trashed_note(&note.title, &note.body, entry[crate::lock_code::MARK_FIELD].as_str());
                 crate::local_recovery::keep_join_copy(transaction, &note.id, "note", "NOTE", &note.title, &copy, &group_links, now)?;
                 summary.needs_review += 1;
@@ -970,6 +980,7 @@ fn migrate_inventory(
             }
             Plan::Review(theirs) => {
                 hand_over_lock(transaction, backup, &entry, theirs)?;
+                take_lock(backup, &mut entry, theirs);
                 // Its previous passwords stay under the old ID; a restore moves them along.
                 let kind = text(&entry, "type")?.to_owned();
                 let title = text(&entry, "title")?.to_owned();
@@ -1343,6 +1354,7 @@ fn merge_inventory(
         let title = text(&entry, "title").unwrap_or_default().to_owned();
         let kind = if note { "note" } else { "entry" };
         let item_type = text(&entry, "type").unwrap_or("NOTE").to_owned();
+        take_lock(backup, &mut entry, account_match.as_deref().unwrap_or(&id));
         match (decision, account_match) {
             (Outcome::Same, Some(theirs)) => {
                 hand_over_lock(transaction, backup, &entry, &theirs)?;
@@ -2241,7 +2253,7 @@ mod tests {
             let mut vault = store.create("twelve-character-password").unwrap();
             let question = |title: &str, answer: &str| json!({"type": "QUESTION", "title": title, "primaryValue": "First pet?", "secondaryValue": answer});
             let mut ids = HashMap::new();
-            for (title, answer) in [("Locked here", SECRET), ("Locked there", SECRET), ("Other answer", "mine")] {
+            for (title, answer) in [("Locked here", SECRET), ("Locked there", SECRET), ("Other answer", "mine"), ("Other there", SECRET)] {
                 ids.insert(title, vault.save_entry(question(title, answer)).unwrap()["id"].as_str().unwrap().to_owned());
             }
             ids.insert("Plan", vault.save_note(None, "Plan", SECRET, None).unwrap().id);
@@ -2252,14 +2264,14 @@ mod tests {
             let locked: Vec<String> = ["Locked here", "Other answer", "Plan", "Door", "Only here"].iter().map(|title| ids[title].clone()).collect();
             assert_eq!(vault.lock_items(&locked).unwrap(), 5);
 
-            // The group has the same items, open there, but for "Locked there".
+            // The group has the same items, open there, but for "Locked there" and "Other there", which has another answer.
             let mut body = backup(b"\xff\xd8\xff\xe0image".to_vec());
             let group_id = |title: &str| if same_ids { ids[title].clone() } else { format!("group-{}", title.replace(' ', "-")) };
-            for (title, answer) in [("Locked here", SECRET), ("Locked there", SECRET), ("Other answer", "theirs")] {
+            for (title, answer) in [("Locked here", SECRET), ("Locked there", SECRET), ("Other answer", "theirs"), ("Other there", "theirs")] {
                 let mut entry = phone_login(&group_id(title), "", "First pet?", answer);
                 entry["type"] = "QUESTION".into();
                 entry["title"] = title.into();
-                entry["network"] = if title == "Locked there" { "LOCKED" } else { "" }.into();
+                entry["network"] = if title.ends_with("there") { "LOCKED" } else { "" }.into();
                 body.entries.push(entry);
             }
             body.entries.push(phone_pin(&group_id("Door"), "Door", "", "4821"));
@@ -2295,18 +2307,18 @@ mod tests {
             // (No signed membership in this snapshot, so only the marks are written.)
             let _ = vault.refresh_lock_code();
             assert_eq!(summary.already_there, 4, "{case}");
-            assert_eq!((summary.conflicts, summary.needs_review), if same_ids { (1, 0) } else { (0, 1) }, "{case}");
+            assert_eq!((summary.conflicts, summary.needs_review), if same_ids { (2, 0) } else { (0, 2) }, "{case}");
 
             // This PC's code is gone, the tries aren't, and no item is without its lock.
             assert_eq!(vault.lock_state().unwrap(), crate::lock_code::State::Unknown);
-            assert_eq!(vault.lock_view().unwrap().locked_items, 6, "{case}");
+            assert_eq!(vault.lock_view().unwrap().locked_items, 7, "{case}");
             let count: i64 = vault.connection().query_row("SELECT wrong_count FROM local_lock_code", [], |row| row.get(0)).unwrap();
             assert_eq!(count, 1);
             let listed = serde_json::to_string(&(vault.list_notes().unwrap(), vault.list_entries().unwrap(), vault.trashed_items().unwrap())).unwrap();
             // The group's own note ("Saved on Android") isn't locked and shows.
             assert!(!listed.contains(SECRET) && listed.contains("Saved on Android"), "{case}: {listed}");
             // Nothing is doubled, and the group hears of each lock as an ordinary change.
-            assert_eq!(vault.list_entries().unwrap().len(), 4, "{case}");
+            assert_eq!(vault.list_entries().unwrap().len(), 5, "{case}");
             for title in ["Locked here", "Plan", "Door"] {
                 let signed: bool = vault.connection().query_row(
                     "SELECT EXISTS(SELECT 1 FROM sync_operations WHERE vault_id = 'android-vault' AND device_id = ?1 AND entity_id = ?2)",

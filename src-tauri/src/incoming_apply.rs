@@ -271,6 +271,10 @@ impl IncomingApply {
                             now_utc()?,
                         ],
                     )?;
+                    // lock-code-v1: locked if either version is, already while the conflict waits for its review.
+                    if operation.entity_type == "entry" && operation.kind == ChangeKind::Upsert && crate::lock_code::is_locked(&payload["entry"]) {
+                        crate::vault::locked_items::lock_row(&transaction, &operation.entity_id)?;
+                    }
                     ApplyOutcome::Conflict
                 }
                 VersionRelation::Before | VersionRelation::Equal => ApplyOutcome::Obsolete,
@@ -1500,6 +1504,9 @@ fn materialize(
                         "DELETE FROM local_note_details WHERE id = ?1",
                         [&operation.entity_id],
                     )?;
+                }
+                if crate::lock_code::is_locked(entry) {
+                    crate::vault::locked_items::lock_trashed(transaction, &operation.entity_id)?;
                 }
                 transaction.execute(
                     "DELETE FROM entry_groups WHERE entry_id = ?1",

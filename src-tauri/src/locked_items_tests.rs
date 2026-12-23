@@ -253,7 +253,7 @@ fn nothing_reads_or_changes_a_locked_item_without_the_code() {
             gate.close();
             assert!(vault.open_item(id, Some(old)).unwrap().is_none(), "a check that something closed meanwhile");
             assert!(vault.remove_locks(&[id.to_owned()], Some(old)).unwrap().is_none());
-            assert!(gate.open(gate.ticket(), &other));
+            assert!(gate.open(gate.ticket(), &other, revision(&vault.connection)));
             refused(vault.delete_entry(id).map_err(|error| if matches!(error, VaultError::EntryNotFound) && id == note { VaultError::ItemLocked } else { error }), "deleting");
         }
         refused(vault.save_note(Some(note), "House", "replaced", None), "a note's text");
@@ -413,7 +413,7 @@ fn an_open_item_closes_with_everything_that_should_close_it() {
     assert!(!readable(&mut test, &ids[0]), "the code changed");
     test.open(&ids[1]);
     test.vault().delete_entry(&ids[1]).unwrap();
-    assert!(!test.vault().lock_gate().is_open(&ids[1]), "deleted");
+    assert!(!test.vault().is_open(&ids[1]), "deleted");
     test.open(&ids[0]);
     test.vault().lock_items(&ids[..1]).unwrap();
     assert!(!readable(&mut test, &ids[0]), "locked again");
@@ -657,6 +657,93 @@ fn a_new_managing_pc_signs_the_code_it_kept_and_the_old_phones_no_longer_counts(
     assert_eq!(vault.try_lock_code("6071").unwrap(), Tried::Right);
 }
 
+/// Turned off by a device that managed long ago, on again by the one after it, and then the role comes back: until the first
+/// one signs the later code again, its old "off" opens nothing here.
+#[test]
+fn an_old_off_of_a_role_that_came_back_opens_nothing() {
+    let mut test = Test::new();
+    test.locked();
+    let vault = test.vault();
+    enroll_this_pc(vault, "android-vault", [7; 32], None);
+    let off = |at: u64| serde_json::to_vec(&Record::Off { set_at_ms: at }.payload()).unwrap();
+    store_received_change(vault, rules::ENTITY_TYPE, "host", 1, "android-vault", &off(50), true);
+    vault.refresh_lock_code().unwrap();
+    assert_eq!(vault.lock_state().unwrap(), State::On);
+    assert_eq!(vault.try_lock_code("4907").unwrap(), Tried::Right);
+    // A new one, from now, does turn it off.
+    store_received_change(vault, rules::ENTITY_TYPE, "host", 2, "android-vault", &off(1 << 50), true);
+    vault.refresh_lock_code().unwrap();
+    assert_eq!(vault.lock_state().unwrap(), State::Off);
+}
+
+/// Chosen here while no other device was in the group: the group hears of it once one is.
+#[test]
+fn a_code_changed_while_alone_is_signed_again_for_the_next_device() {
+    let mut test = Test::new();
+    let (pc, _) = enroll_this_pc(test.vault(), "android-vault", [7; 32], None);
+    let vault = test.vault();
+    announce(vault, "host");
+    transfer_to_this_pc(vault, &pc);
+    vault.set_lock_code("4907").unwrap();
+    let signed = |vault: &UnlockedVault| -> i64 {
+        vault.connection.query_row("SELECT count(*) FROM sync_operations WHERE entity_type = 'lock_code'", [], |row| row.get(0)).unwrap()
+    };
+    assert_eq!(signed(vault), 1);
+    let at = vault.lock_record().unwrap().unwrap().set_at_ms();
+    vault.keep_lock_record(&Record::parse_bytes(&payload_of("6071", at + 5)).unwrap()).unwrap();
+    vault.refresh_lock_code().unwrap();
+    vault.refresh_lock_code().unwrap();
+    assert_eq!(signed(vault), 2, "once");
+    assert_eq!(vault.try_lock_code("6071").unwrap(), Tried::Right);
+}
+
+/// A former managing device can write a time that nothing comes after. A change made here counts all the same.
+#[test]
+fn a_record_from_the_end_of_time_does_not_bring_an_old_code_back() {
+    for round in 0..4 {
+        let mut test = Test::new();
+        let (pc, _) = enroll_this_pc(test.vault(), "android-vault", [7; 32], None);
+        let vault = test.vault();
+        announce(vault, "host");
+        store_received_change(vault, rules::ENTITY_TYPE, "host", 1, "android-vault", &payload_of("1111", rules::MAX_SET_AT_MS), true);
+        vault.refresh_lock_code().unwrap();
+        transfer_to_this_pc(vault, &pc);
+        vault.refresh_lock_code().unwrap();
+        for code in ["4907", "6071"] {
+            vault.set_lock_code(code).unwrap();
+            vault.refresh_lock_code().unwrap();
+            assert_eq!(vault.try_lock_code(code).unwrap(), Tried::Right, "round {round}");
+        }
+        vault.turn_off_lock_code().unwrap();
+        vault.refresh_lock_code().unwrap();
+        assert_eq!(vault.lock_state().unwrap(), State::Off, "round {round}");
+    }
+}
+
+/// Pairing gives this PC the phone's master password, which opens every locked item: this PC's own is asked first then.
+#[test]
+fn a_vault_with_anything_locked_asks_before_it_takes_another_master_password() {
+    let mut test = Test::new();
+    let note = test.note("House");
+    assert!(!test.vault().guards_items().unwrap(), "as easy as ever without a lock code");
+    test.vault().set_lock_code("4907").unwrap();
+    assert!(test.vault().guards_items().unwrap(), "a code is on");
+    test.vault().turn_off_lock_code().unwrap();
+    assert!(!test.vault().guards_items().unwrap());
+    test.vault().set_lock_code("4907").unwrap();
+    test.vault().lock_items(&[note.clone()]).unwrap();
+    test.vault().turn_off_lock_code().unwrap();
+    assert!(test.vault().guards_items().unwrap(), "off, but the note is marked");
+    test.vault().delete_note(&note).unwrap();
+    assert!(test.vault().guards_items().unwrap() && test.vault().lock_view().unwrap().guards_items, "in Recently deleted too");
+    test.vault().empty_trash().unwrap();
+    assert!(!test.vault().guards_items().unwrap());
+    // Nothing known of a code, and something marked.
+    let ids = test.locked();
+    forget_record(&test.vault().connection).unwrap();
+    assert!(!ids.is_empty() && test.vault().guards_items().unwrap());
+}
+
 // ---------- What survives ----------
 
 #[test]
@@ -764,4 +851,80 @@ fn a_locked_item_comes_back_locked_from_recently_deleted_and_copies_are_locked()
     let item = test.vault().trashed_items().unwrap().remove(0);
     let restored = test.vault().restore_trashed(&item.id).unwrap();
     assert!(!test.mark(restored["id"].as_str().unwrap()));
+}
+
+/// What was open doesn't stay open for an item that went away and came back, was locked again elsewhere, or after a join.
+#[test]
+fn an_item_that_changed_elsewhere_asks_again() {
+    let mut test = Test::new();
+    let ids = test.locked();
+    // Deleted on another device, and brought back there.
+    test.open(&ids[1]);
+    let row: String = test.vault().connection.query_row("SELECT data_json FROM local_entries WHERE id = ?1", [&ids[1]], |row| row.get(0)).unwrap();
+    test.vault().connection.execute("DELETE FROM local_entries WHERE id = ?1", [&ids[1]]).unwrap();
+    test.vault().refresh_lock_code().unwrap();
+    test.vault().connection.execute("INSERT INTO local_entries VALUES (?1, 'QUESTION', ?2, 1)", params![ids[1], row]).unwrap();
+    refused(test.vault().read_locked_item(&ids[1]), "an item that came back");
+    // Its lock taken off here while it is open, and put on again elsewhere.
+    test.open(&ids[0]);
+    test.vault().remove_locks(&ids[..1], None).unwrap();
+    lock_row(&test.vault().connection, &ids[0]).unwrap();
+    refused(test.vault().read_locked_item(&ids[0]), "an item that was locked again");
+    // A join: another lock code counts from here on.
+    test.open(&ids[1]);
+    forget_record(&test.vault().connection).unwrap();
+    refused(test.vault().read_locked_item(&ids[1]), "an item opened under the code of before");
+}
+
+/// A PIN that was changed before the lock went on: the one it replaced, in Recently deleted, is locked with it.
+#[test]
+fn a_lock_covers_the_copies_in_recently_deleted_too() {
+    let mut test = Test::new();
+    let pin = test.pin("Door");
+    test.vault().save_pin_entry(json!({"id": pin, "secondaryValue": "55#1"})).unwrap();
+    test.vault().set_lock_code("4907").unwrap();
+    test.vault().lock_items(&[pin]).unwrap();
+    let trash = test.vault().trashed_items().unwrap();
+    assert!(trash.len() == 1 && trash[0].locked);
+    let restored = test.vault().restore_trashed(&trash[0].id).unwrap();
+    assert!(test.mark(restored["id"].as_str().unwrap()));
+}
+
+/// A copy of a question that is named after itself is locked with it, and its name says no more than the original's.
+#[test]
+fn the_copy_of_an_item_without_a_name_shows_nothing_of_it() {
+    let mut test = Test::new();
+    let text = format!("{SECRET} was the name of your first pet");
+    let question = id_of(&test.vault().save_entry(json!({"type": "QUESTION", "title": text, "primaryValue": format!("{text}?"), "secondaryValue": "Rex"})).unwrap());
+    let note = test.vault().save_note(None, &format!("{SECRET} first line"), &format!("{SECRET} first line\nmore"), None).unwrap().id;
+    test.vault().set_lock_code("4907").unwrap();
+    test.vault().lock_items(&[question.clone(), note.clone()]).unwrap();
+    test.open(&question);
+    test.vault().duplicate_entry(&question).unwrap();
+    test.open(&note);
+    test.vault().duplicate_note(&note).unwrap();
+    let vault = test.vault();
+    let shown = serde_json::to_string(&(vault.list_notes().unwrap(), vault.list_entries().unwrap())).unwrap();
+    assert!(!shown.contains(SECRET) && vault.list_notes().unwrap().len() == 2, "{shown}");
+}
+
+/// A note from a version that kept no details gets its lock too, and nothing else of it changes.
+#[test]
+fn the_other_version_of_a_conflict_locks_the_one_shown_here() {
+    let mut test = Test::new();
+    let ids = [test.note("House"), test.question("Bank"), test.pin("Door")];
+    let login = id_of(&test.vault().save_entry(json!({"type": "PASSWORD", "title": "Shop", "secondaryValue": "x", "tertiaryValue": "https://shop.example"})).unwrap());
+    let old = test.note("Old");
+    test.vault().connection.execute("DELETE FROM local_note_details WHERE id = ?1", [&old]).unwrap();
+    test.vault().set_lock_code("4907").unwrap();
+    for id in ids.iter().chain([&login, &old]) {
+        lock_row(&test.vault().connection, id).unwrap();
+    }
+    assert!(ids.iter().chain([&old]).all(|id| test.mark(id)) && !test.mark(&login));
+    test.open(&ids[0]);
+    let note = test.vault().read_locked_item(&ids[0]).unwrap().note.unwrap();
+    assert!(note.body.contains(SECRET) && note.rich.contains(SECRET) && note.tags == "home");
+    test.open(&old);
+    assert!(test.vault().read_locked_item(&old).unwrap().note.unwrap().body.contains(SECRET));
+    test.vault().save_note(Some(&old), "Old", "edited", None).unwrap();
 }

@@ -1792,6 +1792,8 @@ impl UnlockedVault {
         // A backup from an older version can hold folders of cards: plain groups here, before the history is written.
         crate::item_types::convert_card_folders(&transaction)?;
         transaction.commit()?;
+        // Other items under the same IDs: whatever was open closes.
+        self.lock_gate.close();
         let _ = self.blobs.remove_all();
         Ok(self
             .backfill_independent_history()
@@ -1906,7 +1908,15 @@ impl UnlockedVault {
         for operation in newest.values().copied().chain(&unchosen) {
             let Ok(plaintext) = payload::decrypt(&*key, operation) else { continue };
             let plaintext = Zeroizing::new(plaintext);
-            let Ok(value) = serde_json::from_slice::<serde_json::Value>(&plaintext) else { continue };
+            let Ok(mut value) = serde_json::from_slice::<serde_json::Value>(&plaintext) else { continue };
+            // Locked here or in this version: locked in both.
+            if value["entry"]["type"].as_str().is_some_and(crate::lock_code::is_lockable) {
+                if crate::lock_code::is_locked(&value["entry"]) {
+                    locked_items::lock_row(&self.connection, &operation.entity_id)?;
+                } else if self.is_marked(&operation.entity_id)? {
+                    value["entry"][crate::lock_code::MARK_FIELD] = crate::lock_code::MARK.into();
+                }
+            }
             let entry = &value["entry"];
             let (Some(item_type), Some(title)) = (entry["type"].as_str(), entry["title"].as_str()) else { continue };
             let group_ids: Vec<String> = value["groupIds"].as_array().map(|ids| {
@@ -5016,6 +5026,8 @@ pub enum VaultError {
     LockCodeOff,
     #[error("only the managing device sets the lock code")]
     LockCodeManaged,
+    #[error("the new lock code record didn't become the one that counts")]
+    LockCodeNotChanged,
 }
 
 /// An "AUTOFILL" item's profile; unknown or missing fields are empty.

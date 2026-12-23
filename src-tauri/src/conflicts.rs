@@ -1037,4 +1037,30 @@ mod tests {
         }
         assert_eq!((title(&phone_db), open_count(&phone_db)), ("Windows name".to_owned(), 0));
     }
+
+    /// `lock-code-v1`: the phone locked the item while this PC changed the same field. It is closed here at once, not when
+    /// someone gets to the review.
+    #[test]
+    fn an_open_conflict_with_a_locked_version_locks_the_item_here() {
+        let question = |answer: &str, mark: &str| {
+            let mut body = entry("First pet?", answer);
+            body["entry"]["type"] = "QUESTION".into();
+            body["entry"]["primaryValue"] = "First pet?".into();
+            body["entry"]["network"] = mark.into();
+            body
+        };
+        let base = change(42, "phone", 1, GENESIS_HASH, RecordVersion::from_entries([("phone", 1)]), 0, question("one", ""), "2026-10-01T10:00:00Z");
+        let windows = change(41, "windows", 1, GENESIS_HASH, RecordVersion::from_entries([("phone", 1), ("windows", 1)]), 1, question("two", ""), "2026-10-01T11:00:00Z");
+        for (mark, locked) in [("LOCKED", true), ("", false)] {
+            let phone = change(42, "phone", 2, &base.hash, RecordVersion::from_entries([("phone", 2)]), 1, question("three", mark), "2026-10-01T12:00:00Z");
+            let mut pc = database();
+            for operation in [&base, &windows, &phone] {
+                receive(&mut pc, operation);
+            }
+            assert_eq!(list(&pc, &KEY).unwrap().len(), 1);
+            let stored: String = pc.query_row("SELECT data_json FROM local_entries WHERE id = 'entry-a'", [], |row| row.get(0)).unwrap();
+            let stored: Value = serde_json::from_str(&stored).unwrap();
+            assert_eq!((crate::lock_code::is_locked(&stored), &stored["secondaryValue"]), (locked, &Value::from("two")));
+        }
+    }
 }

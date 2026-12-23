@@ -575,6 +575,7 @@ pub fn drive_backup_status(state: State<'_, ManagedState>) -> Result<Status, Str
 pub async fn set_drive_backup(
     password: String,
     interval_ms: i64,
+    app_handle: tauri::AppHandle,
     state: State<'_, ManagedState>,
 ) -> Result<Status, String> {
     if !plan::valid_interval(interval_ms) {
@@ -583,15 +584,12 @@ pub async fn set_drive_backup(
     let state = state.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
         let password = Zeroizing::new(password);
+        crate::pins::require_master_password(&app_handle, &state, &password, "Google Drive backup")?;
         let (kdf, salt, kit) = {
             let app = state.lock().map_err(|_| "Vault state unavailable")?;
             let Some(vault) = app.unlocked.as_ref() else {
                 return Err("Unlock the vault first".to_owned());
             };
-            app.store.verify_password(&password).map_err(|error| {
-                activity::log(Level::Warning, Category::Security, "Google Drive backup blocked: wrong password");
-                public_vault_error(error)
-            })?;
             // Checked with the open vault key now, never a copy from earlier (spec 3.5).
             let kit = recovery_kit_record::current(app.store.directory(), vault.key_for_hello());
             (app.store.backup_kdf().map_err(public_vault_error)?, app.store.password_salt().map_err(public_vault_error)?, kit)

@@ -239,6 +239,8 @@ fn lock_vault(app: &AppHandle) {
     }
 }
 
+pub(crate) const VAULT_LOCKED: &str = "That was the fifth wrong master password in a row, so Nuvori locked.";
+
 /// Why a master password opened nothing.
 pub(crate) enum PasswordRefused {
     /// The vault locks after `left` more.
@@ -247,8 +249,9 @@ pub(crate) enum PasswordRefused {
     Locked,
 }
 
-/// The one check of a master password inside the open vault, for a PIN and for the lock code (`lock_commands.rs`): wrong ones
-/// count together, and the fifth in a row locks the vault. `what` starts the line in the activity log.
+/// The one check of a master password inside the open vault, for a PIN, for the lock code (`lock_commands.rs`) and for
+/// everything else that asks for it ([`require_master_password`]): wrong ones count together, and the fifth in a row locks
+/// the vault, so no page lets anyone try without end. `what` starts the line in the activity log.
 pub(crate) fn master_password(app: &AppHandle, state: &ManagedState, password: &str, what: &str) -> Result<Result<(), PasswordRefused>, String> {
     let wrong = {
         let vault = state.lock().map_err(|_| "Vault state is unavailable")?;
@@ -280,6 +283,14 @@ pub(crate) fn master_password(app: &AppHandle, state: &ManagedState, password: &
             PasswordRefused::Locked
         }
     }))
+}
+
+/// [`master_password`] for a page that shows one line when it was wrong. Call it without the vault lock.
+pub(crate) fn require_master_password(app: &AppHandle, state: &ManagedState, password: &str, what: &str) -> Result<(), String> {
+    master_password(app, state, password, what)?.map_err(|refused| match refused {
+        PasswordRefused::Wrong { .. } => public_vault_error(VaultError::WrongPasswordOrCorruptKey),
+        PasswordRefused::Locked => VAULT_LOCKED.to_owned(),
+    })
 }
 
 /// Windows Hello (no `password`) or the master password. The ticket is from before the check began, so a lock
