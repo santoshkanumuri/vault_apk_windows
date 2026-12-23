@@ -1353,6 +1353,7 @@ fn merge_inventory(
                     transaction.execute("DELETE FROM local_note_details WHERE id = ?1", [&id])?;
                     transaction.execute("DELETE FROM local_notes WHERE id = ?1", [&id])?;
                     transaction.execute("DELETE FROM entry_groups WHERE entry_id = ?1", [&id])?;
+                    let stays = previous_row.is_some();
                     if let Some(theirs) = previous_row {
                         let groups = host_links.get(id.as_str()).cloned().unwrap_or_default();
                         write_merged_entry(transaction, &id, &theirs, &groups)?;
@@ -1360,7 +1361,10 @@ fn merge_inventory(
                     let copy = if note { serde_json::json!({"title": title, "body": text(&entry, "notes").unwrap_or_default()}) } else { entry.clone() };
                     crate::local_recovery::keep_join_copy(transaction, &id, kind, &item_type, &title, &copy, &links, now)?;
                     summary.needs_review += 1;
-                    continue;
+                    // With the item gone its photos have nowhere to be; otherwise they follow below.
+                    if !stays {
+                        continue;
+                    }
                 }
             }
         }

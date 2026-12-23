@@ -145,6 +145,19 @@ fn open_conflicts(db: &Connection, id: Option<&str>) -> Result<Vec<OpenConflict>
     .collect()
 }
 
+/// For each item in an open conflict, the other version: the change this PC doesn't show. For a PC that goes to
+/// another group with the conflict still open. One that can't be read any more is left out.
+pub(crate) fn unchosen_versions(db: &Connection) -> Result<Vec<ChangeRecord>, ConflictError> {
+    let mut found = Vec::new();
+    for conflict in open_conflicts(db, None)?.into_iter().filter(|conflict| conflict.entity_type == "entry") {
+        let Ok(sides) = sides(db, &conflict) else { continue };
+        if sides.remote.kind == ChangeKind::Upsert {
+            found.push(sides.remote);
+        }
+    }
+    Ok(found)
+}
+
 /// The version and revision Windows currently holds for a record (live or deleted).
 fn current_state(db: &Connection, entity_type: &str, entity_id: &str) -> Result<(RecordVersion, Option<u64>), ConflictError> {
     let record: Option<(String, i64)> = db

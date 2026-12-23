@@ -18,7 +18,7 @@ export const forgotPasswordText = {
   helloLockedOut: "Windows Hello is locked after too many tries. Try again once Windows lets you use your PIN, face or fingerprint.",
   helloSavedUnlock: "Windows Hello can't open this vault's saved unlock any more, so it can't stand in for your master password.",
   unlocked: "Vault unlocked. Set a new master password.",
-  pairedAfterUnlock: (phone: string) => `This PC is paired, so its master password changes only on ${phone}. Windows Hello keeps unlocking this PC. If you lost it, see Devices & sync.`,
+  pairedAfterUnlock: (phone: string) => `This PC is paired, so its master password changes only on ${phone}. Windows Hello keeps unlocking this PC. If you lost that phone, see Devices & sync.`,
 
   // Settings > Change master password
   dontRemember: "Don't remember it?",

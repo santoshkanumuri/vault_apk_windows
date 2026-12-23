@@ -107,7 +107,7 @@ export function SyncPage({ lost }: { lost?: number }) {
 
       {snapshot.enrolled && sync.data && <PhoneConnection status={sync.data} reload={sync.reload} devices={membershipShown ? membership.data!.devices : []} managerLost={membership.data?.managerLost === true} />}
       {snapshot.enrolled && <CloudCard />}
-      {snapshot.enrolled && membershipShown && <ManagingGroup membership={membership.data!} reload={membership.reload} lostAsked={lost} />}
+      {snapshot.enrolled && membershipShown && <ManagingGroup membership={membership.data!} reload={membership.reload} lostAsked={lost} conflicts={conflictCount} />}
       {snapshot.enrolled && membership.data?.managerLost && <PairingCard />}
 
       <section className="settings-group" aria-labelledby="sync-activity-title">

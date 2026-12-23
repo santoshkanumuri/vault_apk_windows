@@ -207,6 +207,66 @@ fn a_conflict_nobody_can_review_here_holds_this_pc_only_while_the_phone_is_there
     assert_eq!(password_of(vault, &mail), ["one"]);
 }
 
+/// Pairing with a new managing phone right after Mark as lost, without leaving first: the join drops the old group's
+/// changes and conflicts, so what never applied and the version not shown here are kept in Recently deleted.
+#[test]
+fn joining_from_a_lost_group_keeps_what_waits_and_the_other_side_of_a_conflict() {
+    let synthetic = synthetic_vault(0);
+    let mut app = synthetic.state.lock().unwrap();
+    let vault = app.unlocked.as_mut().unwrap();
+    let mail = id(&vault.save_entry(login("mail", "mine")).unwrap());
+    drop(app);
+    let version = || RecordVersion::from_entries([("phone", 1)]);
+    let theirs = phone_op(1, GENESIS_HASH, "entry", &mail, version(), 0, json!({"entry": login_entry(&mail, "mail on the phone"), "groupIds": []}));
+    let waits = phone_op(2, &theirs.hash, "entry", "entry-w", version(), 0,
+        json!({"entry": login_entry("entry-w", "Waits for its folder"), "groupIds": ["missing-folder"]}));
+    stage(&synthetic, &[theirs, waits]);
+    let mut app = synthetic.state.lock().unwrap();
+    let vault = app.unlocked.as_mut().unwrap();
+    let kept = |vault: &UnlockedVault| {
+        let mut titles: Vec<String> = vault.trashed_items().unwrap().into_iter().map(|item| item.title).collect();
+        titles.sort();
+        titles
+    };
+
+    vault.keep_unapplied_before_joining();
+    assert!(vault.list_conflicts().unwrap().is_empty() && kept(vault).is_empty(), "only after Mark as lost");
+    vault.mark_manager_lost().unwrap();
+    vault.keep_unapplied_before_joining();
+    assert_eq!(vault.list_conflicts().unwrap().len(), 1);
+    assert_eq!(kept(vault), ["Waits for its folder", "mail on the phone"]);
+    vault.keep_unapplied_before_joining();
+    assert_eq!(kept(vault).len(), 2, "a second try to pair adds no copies");
+
+    let host_directory = synthetic.directory.with_file_name(format!("{}-new", synthetic.directory.file_name().unwrap().to_string_lossy()));
+    let host_store = VaultStore::new(&host_directory);
+    let mut host = host_store.create(PASSWORD).unwrap();
+    host_store.identity_store().get_or_create().unwrap();
+    let store = VaultStore::new(&synthetic.directory);
+    let (metadata, backup) = group_of(&mut host, &store.identity_store().get_or_create().unwrap(), false);
+    commit_for_test(metadata, backup, vault.connection(), &store.identity_store()).unwrap();
+    assert_eq!(password_of(vault, &mail), ["mine"]);
+    assert_eq!(kept(vault), ["Waits for its folder", "mail on the phone"], "both are still there after the join");
+    drop(host);
+    std::fs::remove_dir_all(host_directory).ok();
+}
+
+/// This PC learns that it was removed while a conflict is open: the version it doesn't show isn't lost with the group.
+#[test]
+fn a_removal_keeps_the_other_side_of_an_open_conflict() {
+    let synthetic = synthetic_vault(0);
+    let mut app = synthetic.state.lock().unwrap();
+    let mail = id(&app.unlocked.as_mut().unwrap().save_entry(login("mail", "mine")).unwrap());
+    drop(app);
+    stage(&synthetic, &[phone_op(1, GENESIS_HASH, "entry", &mail, RecordVersion::from_entries([("phone", 1)]), 0,
+        json!({"entry": login_entry(&mail, "mail on the phone"), "groupIds": []}))]);
+    let mut app = synthetic.state.lock().unwrap();
+    let vault = app.unlocked.as_mut().unwrap();
+    assert_eq!(vault.leave_after_removal("Pixel 8", 1_000).unwrap().kept_entries, 1);
+    assert_eq!(password_of(vault, &mail), ["mine"]);
+    assert_eq!(vault.trashed_items().unwrap()[0].title, "mail on the phone");
+}
+
 /// A lost phone on an older version is never updated, so it doesn't keep new kinds of items off this PC.
 #[test]
 fn an_older_lost_phone_does_not_hold_back_new_item_types() {
@@ -409,6 +469,35 @@ fn a_pc_that_marked_its_phone_as_lost_joins_the_new_group_without_duplicates_or_
 #[test]
 fn a_pc_that_left_joins_a_new_phone_with_the_same_items_without_duplicates_or_losses() {
     leave_edit_and_join(false, true);
+}
+
+/// An item that differs from the group's, where the group's copy has no signed version: this PC's copy goes to
+/// Recently deleted, which holds no photos, so its photos stay with the group's copy.
+#[test]
+fn photos_stay_with_the_groups_copy_when_a_conflict_cannot_be_reviewed() {
+    let synthetic = synthetic_vault(0);
+    let mut app = synthetic.state.lock().unwrap();
+    let mail = id(&app.unlocked.as_mut().unwrap().save_entry(login("mail", "start")).unwrap());
+    app.unlocked = None;
+    let host_directory = copy_vault(&synthetic.directory, "host");
+    let mut host = VaultStore::new(&host_directory).unlock(PASSWORD).unwrap();
+    host.leave_group(true).unwrap();
+    host.save_entry(json!({"id": mail, "secondaryValue": "host"})).unwrap();
+    let store = VaultStore::new(&synthetic.directory);
+    app.unlocked = Some(store.unlock(PASSWORD).unwrap());
+    let vault = app.unlocked.as_mut().unwrap();
+    vault.leave_group(true).unwrap();
+    vault.save_entry(json!({"id": mail, "secondaryValue": "pc"})).unwrap();
+    vault.add_entry_photo(&mail, "image/png", &png("only here")).unwrap();
+    let (mut metadata, backup) = group_of(&mut host, &store.identity_store().get_or_create().unwrap(), true);
+    metadata.operations.retain(|operation| operation.entity_id != mail);
+    metadata.records.retain(|record| record.entity_id != mail);
+    let summary = commit_for_test(metadata, backup, vault.connection(), &store.identity_store()).unwrap();
+    assert_eq!((summary.needs_review, password_of(vault, &mail)), (1, vec!["host".to_owned()]));
+    assert_eq!(vault.trashed_items().unwrap().len(), 1);
+    assert_eq!(vault.list_entry_photos(&mail).unwrap().len(), 1, "the photo is nowhere else");
+    drop(host);
+    std::fs::remove_dir_all(host_directory).ok();
 }
 
 /// The usual case of a person with one PC: the new phone starts empty, and gets everything.

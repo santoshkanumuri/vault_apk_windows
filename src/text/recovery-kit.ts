@@ -121,7 +121,7 @@ export const recoveryKitText = {
   cancel: "Cancel",
   unlocked: "New master password set. Vault unlocked.",
   // A paired PC opens as with the password (owner decision on #58); the switch prompt does the rest.
-  openedPaired: "Vault opened with your Recovery Kit. When your phone sets a new master password, this PC asks for it. If you lost it, see Devices & sync.",
+  openedPaired: "Vault opened with your Recovery Kit. When your phone sets a new master password, this PC asks for it. If you lost that phone, see Devices & sync.",
 
   // Restore (spec 5.3)
   useKitInstead: "Use Recovery Kit instead",

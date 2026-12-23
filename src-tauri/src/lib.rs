@@ -2272,7 +2272,7 @@ fn pairing_status(controller: State<'_, Arc<PairingController>>) -> Result<Pairi
 
 /// Android `VaultViewModel.changePassword`'s rule, worded for a PC that joins the group.
 const PAIRED_PASSWORD_CHANGE: &str =
-    "Master password changes are unavailable on a paired PC. Paired devices keep your phone's master password: change it on your phone, and this PC asks for the new one. If you lost it, see Devices & sync.";
+    "Master password changes are unavailable on a paired PC. Paired devices keep your phone's master password: change it on your phone, and this PC asks for the new one. If you lost that phone, see Devices & sync.";
 
 /// Android `changePasswordAndJoinDevice`, for every join: every paired device keeps the managing
 /// device's master password. The pairing handshake has just proved that `password` is the phone's

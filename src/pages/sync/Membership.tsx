@@ -361,7 +361,7 @@ export function DevicesGroup({ membership, reload, overview }: { membership: Mem
  * gone: its two ways on (LostManager.tsx), then the banner with "It's back" and "Leave the group" once it is
  * marked. `lostAsked` opens the dialog. Nothing when none of these applies.
  */
-export function ManagingGroup({ membership, reload, lostAsked }: { membership: MembershipStatus; reload?: () => Promise<void>; lostAsked?: number }) {
+export function ManagingGroup({ membership, reload, lostAsked, conflicts = 0 }: { membership: MembershipStatus; reload?: () => Promise<void>; lostAsked?: number; conflicts?: number }) {
   const lost = useMarkLost(membership, reload);
   const leave = useLeaveGroup(membership.managerName);
   const ways = useLostDialog(lostAsked);
@@ -382,6 +382,7 @@ export function ManagingGroup({ membership, reload, lostAsked }: { membership: M
               <Button size="sm" variant="ghost" busy={lost.busy} disabled={leave.busy} onClick={() => void lost.run(false)}>{strings.itSBack}</Button>
             </div>}>
             <span className="lost-line">{strings.thisPcNoLongerTakesChanges} {lostText.markedAnother}</span>
+            {conflicts > 0 && <span className="lost-line">{lostText.markedConflicts}</span>}
             <span className="lost-line">{lostText.markedOnlyPc}</span>
           </StatusBanner>
         </div>

@@ -27,6 +27,9 @@ export const lostText = {
   markedAnother: "On the phone or tablet that now manages your devices, tap Create QR. Then pair this PC with it below. This PC keeps its items, with no duplicates.",
   markedOnlyPc: "No phone or tablet any more? Leave the group. This PC keeps every item, and you change its master password and Google account here.",
 
+  /** While conflicts are open: the join drops them (vault.rs `keep_unapplied_before_joining`). */
+  markedConflicts: "Review your sync conflicts before you pair. In any you leave open, this PC's version stays and the other one goes to Recently deleted.",
+
   // The leave dialog
   leaveTold: (phone: string) => `${phone} is lost, so nothing waits for it. Afterwards you can change this PC's master password and Google account.`,
   leaveLead: "This PC stops syncing. Any other device keeps its copy.",

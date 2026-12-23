@@ -1626,6 +1626,15 @@ impl UnlockedVault {
         Ok(())
     }
 
+    /// This PC is about to join another group from one whose managing phone it marked as lost. The join drops that
+    /// group's changes and conflicts, so what never applied, and the other version of an open conflict, is kept
+    /// first, as when leaving. Does nothing on a PC that is in no group.
+    pub(crate) fn keep_unapplied_before_joining(&mut self) {
+        if self.is_enrolled().unwrap_or(false) && self.manager_lost().unwrap_or(false) {
+            self.keep_unapplied_before_leaving();
+        }
+    }
+
     /// The person leaves and keeps this PC's items: received changes that never applied become items where they
     /// can, and otherwise wait in Recently deleted, as after a removal ([`Self::keep_unapplied`]). The device that
     /// sent them may be lost. It never stops the leave: a photo whose image never came can't be kept by anyone.
@@ -1726,7 +1735,7 @@ impl UnlockedVault {
     ///
     /// Received changes that have not applied yet would be lost with the group's key, so first
     /// they are applied where possible, and the newest unapplied version of each entry or note goes
-    /// to Recently deleted (`keep_unapplied`). When that can't be saved, this returns the error and
+    /// to Recently deleted, as does the other version of an item in conflict (`keep_unapplied`). When that can't be saved, this returns the error and
     /// the PC stays in the group; the next removal notice tries again.
     pub(crate) fn leave_after_removal(&mut self, by: &str, at: i64) -> Result<RemovalKept, VaultError> {
         let kept = self.keep_unapplied(at)?;
@@ -1822,8 +1831,10 @@ impl UnlockedVault {
                 newest.insert(operation.entity_id.clone(), operation);
             }
         }
-        let mut copies = Vec::new();
-        for operation in newest.values() {
+        let mut copies: Vec<(String, String, &str, String, String, serde_json::Value, Vec<String>)> = Vec::new();
+        // The version of an item in an open conflict that isn't the one shown here: the conflict ends with the group.
+        let unchosen = crate::conflicts::unchosen_versions(&self.connection).unwrap_or_default();
+        for operation in newest.values().copied().chain(&unchosen) {
             let Ok(plaintext) = payload::decrypt(&*key, operation) else { continue };
             let plaintext = Zeroizing::new(plaintext);
             let Ok(value) = serde_json::from_slice::<serde_json::Value>(&plaintext) else { continue };
@@ -1837,7 +1848,7 @@ impl UnlockedVault {
             } else {
                 ("entry", entry.clone())
             };
-            if self.holds_same(&operation.entity_id, kind, &data)? {
+            if self.holds_same(&operation.entity_id, kind, &data)? || copies.iter().any(|copy| copy.0 == format!("unapplied-{}", operation.hash)) {
                 continue;
             }
             copies.push((format!("unapplied-{}", operation.hash), operation.entity_id.clone(), kind, item_type.to_owned(),
