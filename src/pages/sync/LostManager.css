@@ -7,3 +7,11 @@
 .lost-manager li { display: grid; grid-template-columns: 24px 1fr; gap: 10px; color: var(--muted); counter-increment: lost-step; }
 .lost-manager li::before { content: counter(lost-step); display: grid; place-items: center; width: 24px; height: 24px; border-radius: 8px; background: var(--primary-container, var(--surface-2)); color: var(--on-primary-container, var(--text)); font-size: 13px; font-weight: 600; }
 .lost-manager b { color: var(--text); font-weight: 600; }
+
+/* The banner once the phone is marked as lost: one paragraph for each way on. */
+.lost-line { display: block; }
+.lost-line + .lost-line { margin-top: 6px; }
+/* The leave dialog can show two notes. */
+.leave-choices ~ .banner + .banner { margin-top: 8px; }
+/* The link inside a sentence. */
+.lost-inline .link-button { min-height: 0; padding: 0; font-size: inherit; }

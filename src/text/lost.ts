@@ -29,6 +29,8 @@ export const lostText = {
 
   // The leave dialog
   leaveTold: (phone: string) => `${phone} is lost, so nothing waits for it. Afterwards you can change this PC's master password and Google account.`,
+  leaveLead: "This PC stops syncing. Any other device keeps its copy.",
+  emptyWarning: "Passwords, cards, codes, notes, passkeys, and photos are deleted from this PC. With your phone lost, this may be the only copy. This can't be undone.",
   photosNeverCame: (count: number) => count === 1
     ? "1 photo never reached this PC. Leaving gives it up here, unless the device that has it pairs with this PC again."
     : `${count} photos never reached this PC. Leaving gives them up here, unless the device that has them pairs with this PC again.`,
@@ -42,4 +44,5 @@ export const lostText = {
   scheduleLost: (phone: string) => `Set by ${phone}, which is marked as lost. The device that manages next sets it.`,
   waysMarked: (phone: string) => `${phone} is marked as lost. See how to set one without it`,
   unknownNewPassword: (phone: string) => `Lost ${phone} and don't know its new password?`,
+  seeWhat: "See what to do",
 } as const;

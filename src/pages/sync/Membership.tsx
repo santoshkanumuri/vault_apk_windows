@@ -70,7 +70,7 @@ export function useLeaveGroup(managerName?: string) {
     if (choice === "empty") {
       const sure = await confirm({
         title: codeText.removeEveryItemFromThisPc,
-        message: codeText.passwordsCardsCodesNotesPasskeysAnd,
+        message: lost ? lostText.emptyWarning : codeText.passwordsCardsCodesNotesPasskeysAnd,
         confirmLabel: codeText.leaveAndEmptyThisPc,
         danger: true
       });
@@ -106,7 +106,7 @@ export function useLeaveGroup(managerName?: string) {
 
   const dialog = (
     <Dialog open={open} title={strings.leaveTheSyncGroup} onClose={() => setOpen(false)} size="md"
-      description={strings.thisPcStopsSyncingYourPhone}
+      description={lost ? lostText.leaveLead : strings.thisPcStopsSyncingYourPhone}
       footer={<>
         <Button variant="ghost" onClick={() => setOpen(false)} data-confirm-default="">{strings.cancel}</Button>
         <Button variant="danger" onClick={() => void leave()}>{choice === "keep" ? strings.leaveGroup : codeText.leaveAndEmptyThisPc}</Button>
@@ -381,8 +381,8 @@ export function ManagingGroup({ membership, reload, lostAsked }: { membership: M
               <Button size="sm" busy={leave.busy} disabled={lost.busy} onClick={leaveGroup}>{lostText.leave}</Button>
               <Button size="sm" variant="ghost" busy={lost.busy} disabled={leave.busy} onClick={() => void lost.run(false)}>{strings.itSBack}</Button>
             </div>}>
-            <span>{strings.thisPcNoLongerTakesChanges} {lostText.markedAnother}</span>
-            <span>{lostText.markedOnlyPc}</span>
+            <span className="lost-line">{strings.thisPcNoLongerTakesChanges} {lostText.markedAnother}</span>
+            <span className="lost-line">{lostText.markedOnlyPc}</span>
           </StatusBanner>
         </div>
       )}
