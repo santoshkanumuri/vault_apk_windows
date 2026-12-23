@@ -32,6 +32,7 @@ export const itemFormText = {
     nameOrSite: "Add a name or a website.",
     password: "Add a password.",
     setupKey: "Enter a valid setup key (letters A–Z and digits 2–7).",
+    setupKeyIncomplete: "This setup key looks incomplete. Check it and try again.",
     digits: "Use 6 to 8 digits.",
     period: "Use 1 to 300 seconds.",
     question: "Add the question.",

@@ -541,23 +541,28 @@ fn json_int(value: &serde_json::Value) -> Option<i32> {
     }
 }
 
-/// Android `Totp.normalizeSecret`: Base32 with whitespace, case and padding ignored, 16 to 1024
-/// characters, in its one canonical spelling.
+/// The spelling a new or changed setup key is saved in, by the rule Android `SetupKey.kt` and
+/// `src/lib/setupKey.ts` share (vectors: `fixtures/setup-key-v1.json`): Base32 with spaces, dashes,
+/// case and padding ignored, 16 to 1024 letters, of a length a whole key can have. Bits after the
+/// last whole byte become zero: the codes stay the same, and released phones and watches read only
+/// that spelling. `None` when it isn't a usable key.
 pub fn normalize_secret(value: &str) -> Option<String> {
-    let mut text: String = value.chars().filter(|c| !c.is_whitespace()).collect::<String>().to_uppercase();
+    let mut text: String = value.chars().filter(|c| !is_key_separator(*c)).map(|c| c.to_ascii_uppercase()).collect();
     let trimmed = text.trim_end_matches('=').len();
     text.truncate(trimmed);
     if !(16..=1024).contains(&text.len()) || !text.bytes().all(|byte| byte.is_ascii_uppercase() || (b'2'..=b'7').contains(&byte)) {
         text.zeroize();
         return None;
     }
-    let decoded = Zeroizing::new(decode_base32(&text)?);
-    let canonical = Zeroizing::new(encode_base32(&decoded));
-    if *canonical != text {
-        text.zeroize();
-        return None;
-    }
-    Some(text)
+    let decoded = decode_base32(&text).map(Zeroizing::new);
+    text.zeroize();
+    Some(encode_base32(&decoded?))
+}
+
+/// The spaces and dashes sites group a key with.
+fn is_key_separator(c: char) -> bool {
+    matches!(c, '-' | ' ' | '\t'..='\r' | '\u{a0}' | '\u{1680}' | '\u{2000}'..='\u{200a}' | '\u{2010}'..='\u{2015}'
+        | '\u{2028}' | '\u{2029}' | '\u{202f}' | '\u{205f}' | '\u{3000}')
 }
 
 /// Android `Totp.validate`.
@@ -877,6 +882,10 @@ fn normalized(value: &str) -> String {
 }
 
 pub(crate) fn compare_secret(value: &str) -> String {
+    if let Some(key) = normalize_secret(value) {
+        return key;
+    }
+    // A code saved before new keys were checked.
     let mut text: String = value.chars().filter(|c| !c.is_whitespace()).collect::<String>().to_uppercase();
     let trimmed = text.trim_end_matches('=').len();
     text.truncate(trimmed);
@@ -1047,7 +1056,7 @@ mod tests {
             format!("otpauth://totp/me%2?secret={KEY}"),
             format!("otpauth://totp/?secret={KEY}"),
             "otpauth://totp/me?secret=SHORT".to_owned(),
-            "otpauth://totp/me?secret=JBSWY3DPEHPK3PXPAB".to_owned(),
+            "otpauth://totp/me?secret=JBSWY3DPEHPK3PXPA".to_owned(),
             "otpauth://totp/me?issuer=Example".to_owned(),
         ] {
             assert!(parse_otpauth(&refused).is_none(), "{refused}");
@@ -1055,13 +1064,20 @@ mod tests {
     }
 
     #[test]
-    fn setup_keys_must_be_canonical_base32() {
-        assert_eq!(normalize_secret("jbsw y3dp ehpk 3pxp====").as_deref(), Some(KEY));
-        assert!(normalize_secret("JBSWY3DPEHPK3PX").is_none(), "15 characters");
-        assert!(normalize_secret("JBSWY3DPEHPK3PXPAB").is_none(), "trailing bits set");
-        assert_eq!(normalize_secret("JBSWY3DPEHPK3PXPAA").as_deref(), Some("JBSWY3DPEHPK3PXPAA"));
-        assert!(normalize_secret("JBSWY3DPEHPK3PX1").is_none(), "not Base32");
-        assert!(normalize_secret("JBSWY3DPEHPK3PXPA").is_none(), "a length padding can't make");
+    fn a_new_setup_key_follows_the_rule_shared_with_android() {
+        let vectors: serde_json::Value = serde_json::from_str(include_str!("../fixtures/setup-key-v1.json")).unwrap();
+        for item in vectors["new"].as_array().unwrap() {
+            let saved = normalize_secret(item["input"].as_str().unwrap());
+            assert_eq!(saved.as_deref(), item["saved"].as_str(), "{}", item["name"]);
+            assert_eq!(saved.is_none(), item["problem"].is_string(), "{}", item["name"]);
+            if let Some(saved) = saved {
+                assert_eq!(normalize_secret(&saved).as_deref(), Some(saved.as_str()), "saving again changes nothing: {}", item["name"]);
+            }
+        }
+        let link = parse_otpauth("otpauth://totp/me?secret=JBSWY3DPEHPK3PXPPB").unwrap();
+        assert_eq!(link.secret.as_str(), "JBSWY3DPEHPK3PXPPA", "a site's key with bits left over is taken");
+        assert_eq!(compare_secret("jbswy3dpehpk3pxppb"), compare_secret("JBSW Y3DP EHPK 3PXP PA"), "the same key in another spelling");
+        assert_eq!(compare_secret("jbsw y3dp"), "JBSWY3DP", "an older short key still compares");
         assert_eq!(encode_base32(b"Hello!\xde\xad\xbe\xef"), "JBSWY3DPEHPK3PXP");
         assert_eq!(decode_base32(KEY).unwrap(), b"Hello!\xde\xad\xbe\xef");
     }

@@ -76,7 +76,7 @@ export function ItemEditorPage({ id, category }: { id?: string; category: Catego
   }
 
   // Problems show once Save has been pressed, and each clears as soon as it's fixed.
-  const problems: ItemProblems = tried ? checkItem(draft) : {};
+  const problems: ItemProblems = tried ? checkItem(draft, existing?.secondaryValue) : {};
   const say = (key: keyof ItemProblems) => { const problem = problems[key]; return problem ? f.problems[problem] : undefined; };
   const set: Set = (key, value) => setDraft((current) => ({ ...current, [key]: value }));
   const folders = foldersFor(groups, info.type);
@@ -86,7 +86,7 @@ export function ItemEditorPage({ id, category }: { id?: string; category: Catego
     event.preventDefault();
     if (newCode) return;
     setTried(true);
-    if (Object.values(checkItem(draft)).some(Boolean)) {
+    if (Object.values(checkItem(draft, existing?.secondaryValue)).some(Boolean)) {
       window.setTimeout(() => form.current?.querySelector<HTMLElement>("[aria-invalid=true]")?.focus(), 0);
       return;
     }
