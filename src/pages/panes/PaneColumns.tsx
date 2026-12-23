@@ -6,8 +6,7 @@ import { Spinner } from "../../components/Spinner";
 import { useNow } from "../../app/hooks";
 import { useRouter } from "../../app/router";
 import { useVault } from "../../app/vault";
-import { type VaultGroup } from "../../lib/api";
-import { categories, foldersFor, sortItems, type SortMode } from "../../lib/entries";
+import { categories, sortItems, type SortMode } from "../../lib/entries";
 import { groupCode } from "../../lib/format";
 import { buildIndex } from "../../lib/search";
 import { iconHints } from "../../lib/siteIcons";
@@ -16,8 +15,8 @@ import { codeText, strings } from "../../strings";
 import { TopbarTools } from "../../app/topbar";
 import { searchText } from "../../text/search";
 import { useTotpCodes } from "../codes/useTotp";
-import { FolderDialog } from "../FolderDialog";
-import { AddButton, FolderPicker, LoginSourcePicker, SortPicker } from "../items/Toolbar";
+import { useFolderFilter } from "../items/FolderFilter";
+import { AddButton, LoginSourcePicker, SortPicker } from "../items/Toolbar";
 import { isAndroidAppLogin, matchesLoginSource, type LoginSource } from "../../lib/appLogins";
 import { PaneListbox, type ListApi } from "./PaneListbox";
 import { NotePreview, NoteProgress, noteAvatar, noteRowLabel, TagPicker, useNotebook } from "../notes/NoteRows";
@@ -73,7 +72,7 @@ function PaneColumn({ listKey, title, count, toolbar, editing, children }: { lis
 /** Logins, security questions or autofill profiles: the same rows, filters and sorting as the list page. */
 export function EntriesColumn({ category, listKey, controller, apiRef }: ColumnProps & { category: "logins" | "questions" | "autofill" }) {
   const info = categories[category];
-  const { entries, groups, passkeyIds, loaded } = useVault();
+  const { entries, passkeyIds, loaded } = useVault();
   const loginsList = category === "logins";
   const mostUsed = useMostUsedLogins(loginsList);
   const useCounts = useUseCounts(loginsList);
@@ -83,16 +82,15 @@ export function EntriesColumn({ category, listKey, controller, apiRef }: ColumnP
   const [sort, setSort] = useListState<SortMode>(listKey, "sort", loginsList ? "suggested" : "recent");
   const [source, setSource] = useListState<LoginSource>(listKey, "source", "all");
   const marks = useMemo(() => ({ mostUsed, passkey: passkeyIds, scores: new Map([...useCounts].map(([id, count]) => [id, count.score])) }), [mostUsed, passkeyIds, useCounts]);
-  const [folderDialog, setFolderDialog] = useState<{ folder: VaultGroup | null } | null>(null);
 
-  const folders = foldersFor(groups, info.type);
   const ofType = useMemo(() => entries.filter((entry) => entry.type === info.type), [entries, info.type]);
+  const folder = useFolderFilter(info.type, ofType, folderId, setFolderId);
   // Logins: websites, Android apps ("android://…") or both, offered only when there are app logins.
   const hasAppLogins = useMemo(() => ofType.some(isAndroidAppLogin), [ofType]);
   const bySource = hasAppLogins ? source : "all";
   const docs = useMemo(() => buildIndex(ofType, []), [ofType]);
   const rows = useMemo<PaneRow[]>(() => {
-    const matched = docs.filter((doc) => doc.kind === "entry" && (!folderId || doc.entry.groupIds?.includes(folderId))
+    const matched = docs.filter((doc) => doc.kind === "entry" && (!folder.chosen || doc.entry.groupIds?.includes(folder.chosen))
       && matchesLoginSource(doc.entry, bySource));
     const subtitles = new Map(matched.map((doc) => [doc.id, doc.subtitle]));
     return sortItems(matched.map((doc) => doc.kind === "entry" ? doc.entry : null).filter((entry) => entry !== null), sort, marks).map((entry) => {
@@ -104,16 +102,14 @@ export function EntriesColumn({ category, listKey, controller, apiRef }: ColumnP
         trailing: uses ? <span className="use-count">{mostUsedText.uses(uses)}</span> : undefined,
       };
     });
-  }, [docs, folderId, sort, passkeyIds, mostUsed, entries, info.label, bySource, marks, showCounts, useCounts]);
+  }, [docs, folder.chosen, sort, passkeyIds, mostUsed, entries, info.label, bySource, marks, showCounts, useCounts]);
 
   // A new item replaces what the pane shows (asking first about unsaved changes there).
   const add = () => void navigate({ page: "edit", category }, { above: listKey });
 
   const toolbar = <>
     <SortPicker value={sort} onChange={setSort} logins={loginsList} />
-    <FolderPicker folders={folders} value={folderId} onChange={setFolderId} allLabel={codeText.allFolders}
-      onNew={() => setFolderDialog({ folder: null })}
-      onEdit={() => setFolderDialog({ folder: folders.find((folder) => folder.id === folderId) ?? null })} />
+    {folder.picker}
     {hasAppLogins && <LoginSourcePicker value={source} onChange={setSource} />}
     <AddButton label={codeText.add(info.singular)} onClick={add} />
   </>;
@@ -124,24 +120,21 @@ export function EntriesColumn({ category, listKey, controller, apiRef }: ColumnP
         : ofType.length === 0 ? <div className="card"><EmptyState icon={info.icon} title={codeText.noYet(info.label.toLowerCase())} action={<Button variant="primary" icon={Plus} onClick={add}>{codeText.add(info.singular)}</Button>} /></div>
         : rows.length === 0 ? <div className="card"><EmptyState icon={SearchX} title={strings.noMatches} action={<Button onClick={() => { setFolderId(""); setSource("all"); }}>{strings.clearFilters}</Button>} /></div>
         : <PaneListbox rows={rows} label={info.label} listKey={listKey} controller={controller} apiRef={apiRef} />}
-      <FolderDialog open={folderDialog !== null} folder={folderDialog?.folder} onClose={() => setFolderDialog(null)} scope={info.type} scopeLabel={info.label}
-        onSaved={(folder) => { if (!folderDialog?.folder) setFolderId(folder.id); }}
-        onDeleted={(id) => { if (folderId === id) setFolderId(""); }} />
+      {folder.dialog}
     </PaneColumn>
   );
 }
 
 /** Notes: the same rows, filters and sorting as the notes page. */
 export function NotesColumn({ listKey, controller, apiRef }: ColumnProps) {
-  const { notes, groups, loaded } = useVault();
+  const { notes, loaded } = useVault();
   const { navigate } = useRouter();
   const [folderId, setFolderId] = useListState(listKey, "folder", "");
   const [sort, setSort] = useListState<SortMode>(listKey, "sort", "recent");
   const [tag, setTag] = useListState(listKey, "tag", "");
-  const [folderDialog, setFolderDialog] = useState<{ folder: VaultGroup | null } | null>(null);
-  const folders = foldersFor(groups, "NOTE");
+  const folder = useFolderFilter("NOTE", notes, folderId, setFolderId);
   // The same notebook rows as the Notes page (notes/NoteRows.tsx): pinned first, previews, progress.
-  const notebook = useNotebook(notes, folderId, tag, sort);
+  const notebook = useNotebook(notes, folder.chosen, tag, sort);
   const rows = useMemo<PaneRow[]>(() => notebook.rows.map((row) => ({
     id: row.note.id, title: row.note.title || codeText.untitled, subtitle: "", note: row.note, caption: row.caption,
     preview: <NotePreview note={row.note} />, trailing: <NoteProgress note={row.note} />, label: noteRowLabel(row),
@@ -151,7 +144,7 @@ export function NotesColumn({ listKey, controller, apiRef }: ColumnProps) {
 
   const toolbar = <>
     <SortPicker value={sort} onChange={setSort} withFavorites={false} />
-    <FolderPicker folders={folders} value={folderId} onChange={setFolderId} allLabel={codeText.allFolders} onNew={() => setFolderDialog({ folder: null })} onEdit={() => setFolderDialog({ folder: folders.find((folder) => folder.id === folderId) ?? null })} />
+    {folder.picker}
     <TagPicker tags={notebook.tags} value={notebook.tag} onChange={setTag} />
     <AddButton label={strings.addNote} onClick={add} />
   </>;
@@ -160,10 +153,9 @@ export function NotesColumn({ listKey, controller, apiRef }: ColumnProps) {
     <PaneColumn listKey={listKey} title={strings.notes} count={loaded && notes.length ? searchText.count(rows.length, notes.length) : undefined} toolbar={toolbar} editing={controller.editing}>
       {!loaded ? <div className="card card-padded center"><Spinner label={strings.loading} /></div>
         : notes.length === 0 ? <div className="card"><EmptyState icon={FileText} title={strings.noNotesYet} action={<Button variant="primary" icon={Plus} onClick={add}>{strings.addNote}</Button>} /></div>
-        : rows.length === 0 ? <div className="card"><EmptyState icon={SearchX} title={notebook.tag && !folderId ? notebookText.noNotesWithTag : strings.noMatches} action={<Button onClick={() => { setFolderId(""); setTag(""); }}>{strings.clearFilters}</Button>} /></div>
+        : rows.length === 0 ? <div className="card"><EmptyState icon={SearchX} title={notebook.tag && !folder.chosen ? notebookText.noNotesWithTag : strings.noMatches} action={<Button onClick={() => { setFolderId(""); setTag(""); }}>{strings.clearFilters}</Button>} /></div>
         : <PaneListbox rows={rows} label={strings.notes} listKey={listKey} controller={controller} apiRef={apiRef} />}
-      <FolderDialog open={folderDialog !== null} folder={folderDialog?.folder} onClose={() => setFolderDialog(null)} scope="NOTE" scopeLabel={strings.notes}
-        onSaved={(folder) => { if (!folderDialog?.folder) setFolderId(folder.id); }} onDeleted={(id) => { if (folderId === id) setFolderId(""); }} />
+      {folder.dialog}
     </PaneColumn>
   );
 }

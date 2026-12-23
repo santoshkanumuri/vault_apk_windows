@@ -2,20 +2,22 @@ import { useEffect, useMemo, useRef, useState, type FormEvent, type RefObject } 
 import { SlidersHorizontal, Wand2 } from "lucide-react";
 import { IconButton } from "../../components/Button";
 import { generateWithSavedSettings, PasswordGeneratorDialog } from "../../components/PasswordGenerator";
-import { Checkbox, PasswordField, SelectField, TextArea, TextField, Toggle } from "../../components/Field";
+import { PasswordField, SelectField, TextArea, TextField, Toggle } from "../../components/Field";
 import { FormActions, FormSection, MoreDetails } from "../../components/FormParts";
 import { StatusBanner } from "../../components/Status";
 import { useConfirm } from "../../app/confirm";
 import { useRouter } from "../../app/router";
 import { useToast } from "../../app/toast";
 import { useVault } from "../../app/vault";
-import { api, type EntryDraft, type VaultEntry, type VaultGroup } from "../../lib/api";
-import { categories, emptyEntry, foldersFor, profileFields, profileFrom, type Category, type Profile } from "../../lib/entries";
+import { api, type EntryDraft, type VaultEntry } from "../../lib/api";
+import { categories, emptyEntry, profileFields, profileFrom, type Category, type Profile } from "../../lib/entries";
+import { foldersFor, idsToSave } from "../../lib/groups";
 import { addressKeys, checkItem, contactKeys, hasMoreDetails, nameToSave, siteName, unusualCodeSettings, type ItemProblems } from "../../lib/itemForm";
 import { codeLabel, codesToLink } from "../../lib/linkedCode";
 import { LinkedWebsitesField } from "../../components/LinkedWebsites";
 import { cx } from "../../lib/format";
 import { passwordStrength } from "../../lib/strength";
+import { FolderField, GroupsField } from "../groups/ItemGroups";
 import { PasswordReuseHint } from "../PasswordHealth";
 import { CardEditorPage } from "../cards/CardEditorPage";
 import { CodeSetupSection, NewCodeDialog, type SetupFill } from "./CodeSetup";
@@ -48,7 +50,7 @@ type Set = <K extends keyof EntryDraft>(key: K, value: EntryDraft[K]) => void;
 
 /**
  * Add and edit for logins, codes, security questions and autofill profiles. The same shape as the card form:
- * the fields that matter first, in titled sections; notes, tags, folders and favorite folded under More details;
+ * the fields that matter first, in titled sections; notes, tags, folder, groups and favorite folded under More details;
  * Save kept in reach at the bottom. It saves the same fields it always has.
  */
 export function ItemEditorPage({ id, category }: { id?: string; category: Category }) {
@@ -79,8 +81,8 @@ export function ItemEditorPage({ id, category }: { id?: string; category: Catego
   const problems: ItemProblems = tried ? checkItem(draft, existing?.secondaryValue) : {};
   const say = (key: keyof ItemProblems) => { const problem = problems[key]; return problem ? f.problems[problem] : undefined; };
   const set: Set = (key, value) => setDraft((current) => ({ ...current, [key]: value }));
-  const folders = foldersFor(groups, info.type);
   const type = info.type;
+  const setGroupIds = (ids: string[]) => set("groupIds", ids);
 
   const save = async (event: FormEvent) => {
     event.preventDefault();
@@ -92,7 +94,7 @@ export function ItemEditorPage({ id, category }: { id?: string; category: Catego
     }
     setBusy(true);
     try {
-      const saved = await api.saveEntry({ ...draft, title: nameToSave(draft) });
+      const saved = await api.saveEntry({ ...draft, title: nameToSave(draft), groupIds: idsToSave({ start: initial.groupIds, draft: draft.groupIds, latest: existing?.groupIds, groups, type }) });
       upsertEntry(saved);
       setDraft(saved);
       toast.success(codeText.saved2(capitalize(info.singular)));
@@ -107,7 +109,7 @@ export function ItemEditorPage({ id, category }: { id?: string; category: Catego
     }
   };
 
-  const moreParts = [type === "PASSWORD" && f.linkedWebsites, f.notes, f.tags, folders.length > 0 && f.folders, f.favorite].filter((part): part is string => Boolean(part));
+  const moreParts = [type === "PASSWORD" && f.linkedWebsites, f.notes, f.tags, foldersFor(groups, type).length > 0 && f.folder, f.groups, f.favorite].filter((part): part is string => Boolean(part));
   const anyProblem = Object.values(problems).some(Boolean);
 
   return (
@@ -123,7 +125,8 @@ export function ItemEditorPage({ id, category }: { id?: string; category: Catego
           {type === "PASSWORD" && <LinkedWebsitesField value={draft.autofillOrigins} website={draft.tertiaryValue} onChange={(v) => set("autofillOrigins", v)} />}
           <TextArea label={strings.notes} value={draft.notes} onValue={(v) => set("notes", v)} rows={3} />
           <TextField label={strings.tags} value={draft.tags} onValue={(v) => set("tags", v)} placeholder={strings.workTravel} hint={strings.separateWithCommas} />
-          <FolderChecks folders={folders} chosen={draft.groupIds} onChange={(ids) => set("groupIds", ids)} />
+          <FolderField type={type} start={initial.groupIds} value={draft.groupIds} onChange={setGroupIds} />
+          <GroupsField itemTitle={draft.title} start={initial.groupIds} value={draft.groupIds} onChange={setGroupIds} />
           <div className="p2-switch-row"><span>{strings.favorite}</span><Toggle label={strings.favorite} checked={draft.favorite} onChange={(checked) => set("favorite", checked)} /></div>
         </MoreDetails>
 
@@ -131,20 +134,6 @@ export function ItemEditorPage({ id, category }: { id?: string; category: Catego
       </form>
       <NewCodeDialog code={newCode} onClose={() => { const id = newCode?.id; setNewCode(null); if (id) void router.navigate({ page: "item", id }, { replace: true }); }} />
     </div>
-  );
-}
-
-/** The folders an item can go in, as checkboxes. Nothing when there are none. */
-export function FolderChecks({ folders, chosen, onChange }: { folders: VaultGroup[]; chosen: string[]; onChange: (ids: string[]) => void }) {
-  if (folders.length === 0) return null;
-  return (
-    <fieldset className="fieldset">
-      <legend>{strings.folders}</legend>
-      <div className="check-grid">
-        {folders.map((folder) => <Checkbox key={folder.id} label={folder.name} checked={chosen.includes(folder.id)}
-          onChange={(checked) => onChange(checked ? [...chosen, folder.id] : chosen.filter((value) => value !== folder.id))} />)}
-      </div>
-    </fieldset>
   );
 }
 

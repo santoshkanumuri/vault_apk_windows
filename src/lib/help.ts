@@ -218,7 +218,7 @@ export const helpTopics: HelpTopic[] = [
     section: "Your items",
     question: "I deleted an item by mistake. Can I get it back?",
     answer:
-      "Yes, for 30 days. Open Recently deleted and restore it. It comes back as a new item, in the folders that still exist, with its previous passwords, and your other devices get it at the next sync. Its photos are not kept, so add those again.",
+      "Yes, for 30 days. Open Recently deleted and restore it. It comes back as a new item, in the folders and groups that still exist, with its previous passwords, and your other devices get it at the next sync. Its photos are not kept, so add those again.",
     go: { label: "Open Recently deleted", route: { page: "trash" } },
   },
   {

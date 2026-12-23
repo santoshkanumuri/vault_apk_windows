@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Trash2 } from "lucide-react";
 import { Button } from "../components/Button";
 import { Dialog } from "../components/Dialog";
-import { SelectField, TextArea, TextField } from "../components/Field";
+import { TextArea, TextField } from "../components/Field";
 import { useConfirm } from "../app/confirm";
 import { useToast } from "../app/toast";
 import { useVault } from "../app/vault";
@@ -12,21 +12,20 @@ import { codeText, strings } from "../strings";
 type Props = {
   open: boolean;
   onClose: () => void;
-  /** Entry type or "NOTE" for the category the folder is created from. */
+  /** The list a new folder belongs to: an entry type or "NOTE". */
   scope: string;
-  scopeLabel: string;
   folder?: VaultGroup | null;
   onDeleted?: (id: string) => void;
   onSaved?: (folder: VaultGroup) => void;
 };
 
-export function FolderDialog({ open, onClose, scope, scopeLabel, folder, onDeleted, onSaved }: Props) {
+/** A folder of one list. Groups have a dialog of their own (groups/GroupDialog.tsx). */
+export function FolderDialog({ open, onClose, scope, folder, onDeleted, onSaved }: Props) {
   const { refresh } = useVault();
   const toast = useToast();
   const confirm = useConfirm();
   const [name, setName] = useState("");
   const [notes, setNotes] = useState("");
-  const [folderType, setFolderType] = useState(scope);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -34,16 +33,15 @@ export function FolderDialog({ open, onClose, scope, scopeLabel, folder, onDelet
     if (!open) return;
     setName(folder?.name ?? "");
     setNotes(folder?.notes ?? "");
-    setFolderType(folder ? folder.folderType : scope);
     setError("");
-  }, [open, folder, scope]);
+  }, [open, folder]);
 
   const save = async (event: FormEvent) => {
     event.preventDefault();
     if (!name.trim()) { setError(codeText.giveTheFolderAName); return; }
     setBusy(true);
     try {
-      const saved = await api.saveGroup({ id: folder?.id, name: name.trim(), notes, folderType });
+      const saved = await api.saveGroup({ id: folder?.id, name: name.trim(), notes, folderType: folder?.folderType ?? scope });
       toast.success(folder ? codeText.folderUpdated : codeText.folderCreated);
       await refresh();
       onSaved?.(saved);
@@ -82,7 +80,6 @@ export function FolderDialog({ open, onClose, scope, scopeLabel, folder, onDelet
       </>}>
       <form id="folder-form" className="form-stack" onSubmit={(event) => void save(event)}>
         <TextField label={strings.name} value={name} onValue={(value) => { setName(value); setError(""); }} error={error} maxLength={120} required data-autofocus />
-        <SelectField label={strings.availableIn} value={folderType} onValue={setFolderType} options={[{ value: scope, label: scopeLabel }, { value: "", label: codeText.allCategories }, ...(folder && folder.folderType !== scope && folder.folderType !== "" ? [{ value: folder.folderType, label: codeText.itsOriginalCategory }] : [])]} />
         <TextArea label={strings.notes} value={notes} onValue={setNotes} rows={3} hint={strings.optional} />
       </form>
     </Dialog>

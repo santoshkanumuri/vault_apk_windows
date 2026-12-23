@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type FormEvent } from "react";
-import { CopyPlus, FileText, Folder, Pencil, Pin, PinOff, Plus, SearchX, Trash2, X } from "lucide-react";
+import { CopyPlus, FileText, Pencil, Pin, PinOff, Plus, SearchX, Trash2, X } from "lucide-react";
 import { Button, IconButton } from "../../components/Button";
 import { Avatar, EmptyState } from "../../components/Display";
 import { CopyButton } from "../../components/DetailField";
@@ -12,15 +12,17 @@ import { useConfirm } from "../../app/confirm";
 import { useRouteState, useRouter } from "../../app/router";
 import { useToast } from "../../app/toast";
 import { useVault } from "../../app/vault";
-import { api, type LocalNote, type VaultGroup } from "../../lib/api";
-import { foldersFor, type SortMode } from "../../lib/entries";
+import { api, type LocalNote } from "../../lib/api";
+import { type SortMode } from "../../lib/entries";
 import { formatDateTime, relativeTime } from "../../lib/format";
 import { deleteMessage, restoreDeleted } from "../../lib/trash";
-import { FolderDialog } from "../FolderDialog";
-import { FolderChecks, useSaveShortcut, useUnsavedGuard } from "../items/ItemEditor";
+import { foldersFor, idsToSave } from "../../lib/groups";
+import { FolderField, GroupsField, ItemFolderField, ItemGroupsField, useItemGroups } from "../groups/ItemGroups";
+import { useFolderFilter } from "../items/FolderFilter";
+import { useSaveShortcut, useUnsavedGuard } from "../items/ItemEditor";
 import { FormActions, FormSection, MoreDetails } from "../../components/FormParts";
 import { itemFormText } from "../../text/item-form";
-import { AddButton, FolderPicker, SortPicker } from "../items/Toolbar";
+import { AddButton, SortPicker } from "../items/Toolbar";
 import { NotePreview, NoteProgress, noteAvatar, noteRowLabel, TagPicker, useNotebook, type NotebookRow } from "./NoteRows";
 import { notebookText } from "../../text/notebook";
 import { TopbarTools } from "../../app/topbar";
@@ -51,14 +53,13 @@ function FormattingNotice({ source, editing }: { source: Loaded["source"]; editi
 }
 
 export function NotesListPage() {
-  const { notes, groups, loaded } = useVault();
+  const { notes, loaded } = useVault();
   const router = useRouter();
   const [folderId, setFolderId] = useRouteState("folder", "");
   const [sort, setSort] = useRouteState<SortMode>("sort", "recent");
   const [tag, setTag] = useRouteState("tag", "");
-  const [folderDialog, setFolderDialog] = useState<{ folder: VaultGroup | null } | null>(null);
-  const folders = foldersFor(groups, "NOTE");
-  const notebook = useNotebook(notes, folderId, tag, sort);
+  const folder = useFolderFilter("NOTE", notes, folderId, setFolderId);
+  const notebook = useNotebook(notes, folder.chosen, tag, sort);
   const visible = notebook.rows;
   const fresh = useNewIds(visible.map((row) => row.note.id));
   const add = () => void router.navigate({ page: "note-edit" });
@@ -73,13 +74,13 @@ export function NotesListPage() {
     <div className="page">
       <TopbarTools count={loaded && notes.length ? searchText.count(visible.length, notes.length) : undefined}>
         <SortPicker value={sort} onChange={setSort} withFavorites={false} />
-        <FolderPicker folders={folders} value={folderId} onChange={setFolderId} allLabel={codeText.allFolders} onNew={() => setFolderDialog({ folder: null })} onEdit={() => setFolderDialog({ folder: folders.find((folder) => folder.id === folderId) ?? null })} />
+        {folder.picker}
         <TagPicker tags={notebook.tags} value={notebook.tag} onChange={setTag} />
         <AddButton label={strings.addNote} onClick={add} />
       </TopbarTools>
       {!loaded ? <div className="card card-padded center"><Spinner label={strings.loading} /></div>
         : notes.length === 0 ? <div className="card"><EmptyState icon={FileText} title={strings.noNotesYet} action={<Button variant="primary" icon={Plus} onClick={add}>{strings.addNote}</Button>} /></div>
-        : visible.length === 0 ? <div className="card"><EmptyState icon={SearchX} title={notebook.tag && !folderId ? notebookText.noNotesWithTag : strings.noMatches} action={<Button onClick={() => { setFolderId(""); setTag(""); }}>{strings.clearFilters}</Button>} /></div>
+        : visible.length === 0 ? <div className="card"><EmptyState icon={SearchX} title={notebook.tag && !folder.chosen ? notebookText.noNotesWithTag : strings.noMatches} action={<Button onClick={() => { setFolderId(""); setTag(""); }}>{strings.clearFilters}</Button>} /></div>
         : groupsOfRows.map((rows) => (
           <div className="notebook-group" key={rows[0].note.id}>
             {rows[0].caption && <h2 className="group-caption">{rows[0].caption}</h2>}
@@ -92,26 +93,25 @@ export function NotesListPage() {
             </ul>
           </div>
         ))}
-      <FolderDialog open={folderDialog !== null} folder={folderDialog?.folder} onClose={() => setFolderDialog(null)} scope="NOTE" scopeLabel={strings.notes}
-        onSaved={(folder) => { if (!folderDialog?.folder) setFolderId(folder.id); }} onDeleted={(id) => { if (folderId === id) setFolderId(""); }} />
+      {folder.dialog}
     </div>
   );
 }
 
 export function NoteDetailPage({ id }: { id: string }) {
-  const { notes, groups, loaded, removeNote, upsertNote, refresh } = useVault();
+  const { notes, loaded, removeNote, upsertNote, refresh } = useVault();
   const router = useRouter();
   const toast = useToast();
   const confirm = useConfirm();
   const [busy, setBusy] = useState(false);
   const note = notes.find((item) => item.id === id);
+  const { inGroups, folder, openGroups, groupsAction, groupsDialog } = useItemGroups(note, "NOTE");
   const shown = useMemo(() => (note ? loadNote(note) : null), [note]);
   // The note's photos: drawn where they're placed in the text, the rest in the Photos section.
   const photoStore = useEntryPhotos(id);
   const [viewingPhoto, setViewingPhoto] = useState<string | null>(null);
   const placed = useMemo(() => new Set(shown?.source === "rich" ? placedPhotoIds(shown.document) : []), [shown]);
   if (!note || !shown) return <div className="page page-narrow">{loaded ? <div className="card"><EmptyState icon={X} title={strings.thisNoteIsnTHereAnymore} action={<Button onClick={() => void router.back()}>{strings.goBack}</Button>} /></div> : <Spinner label={strings.loading} />}</div>;
-  const folderNames = groups.filter((group) => note.groupIds?.includes(group.id)).map((group) => group.name);
 
   // Notes say "Pin" where other items say "favorite"; it's the entry's own `favorite`.
   const togglePin = async () => {
@@ -223,7 +223,7 @@ export function NoteDetailPage({ id }: { id: string }) {
           <Button icon={Pencil} onClick={() => void router.navigate({ page: "note-edit", id: note.id })}>{strings.edit}</Button>
           <IconButton label={note.favorite ? notebookText.unpin : notebookText.pin} icon={note.favorite ? PinOff : Pin} onClick={() => void togglePin()} disabled={busy} />
           <IconButton label={strings.duplicate} icon={CopyPlus} onClick={() => void duplicate()} disabled={busy} />
-          <NoteMoreMenu disabled={busy} onUseAsTemplate={() => void router.navigate({ page: "note-edit", from: note.id })} onUntick={canUntick ? () => void untick() : undefined} />
+          <NoteMoreMenu disabled={busy} groups={groupsAction} onUseAsTemplate={() => void router.navigate({ page: "note-edit", from: note.id })} onUntick={canUntick ? () => void untick() : undefined} />
           <IconButton label={strings.delete} icon={Trash2} className="btn-danger-text" onClick={() => void remove()} disabled={busy} />
         </div>
       </section>
@@ -232,10 +232,16 @@ export function NoteDetailPage({ id }: { id: string }) {
         photoUrl={(photoId) => photoStore.photos?.find((photo) => photo.id === photoId)?.dataUrl} onOpenPhoto={setViewingPhoto} /></article>
       <Photos entryId={note.id} store={photoStore} placed={placed} onDeleted={(photoId) => void photoDeleted(photoId)} viewing={viewingPhoto} onViewing={setViewingPhoto} />
       <MentionedIn id={note.id} />
-      {folderNames.length > 0 && <div className="tag-list">{folderNames.map((name) => <span className="tag" key={name}><Folder aria-hidden="true" />{name}</span>)}</div>}
+      {(inGroups || folder) && (
+        <div className="card fields">
+          <ItemFolderField name={folder} />
+          <ItemGroupsField groupIds={note.groupIds} onChange={openGroups} />
+        </div>
+      )}
       <TagChips tags={note.tags} />
       <p className="detail-meta">{codeText.updatedCreated(formatDateTime(note.updatedAt), formatDateTime(note.createdAt))}</p>
       <OnYourDevices id={note.id} updatedAt={note.updatedAt} />
+      {groupsDialog}
     </div>
   );
 }
@@ -288,7 +294,8 @@ export function NoteEditorPage({ id, from }: { id?: string; from?: string }) {
     setNoteDoc(template.document);
     setEditorStart((current) => ({ key: current.key + 1, document: template.document }));
   };
-  const folders = foldersFor(groups, "NOTE");
+  const setGroupIds = (groupIds: string[]) => setDraft((current) => ({ ...current, groupIds }));
+  const hasFolders = foldersFor(groups, "NOTE").length > 0;
   // Problems show once Save has been pressed, and each clears as soon as it's fixed.
   const titleProblem = tried && !draft.title.trim() ? itemFormText.addTitle : undefined;
   const bodyProblem = tried && !plainText(noteDoc).trim() ? itemFormText.writeSomething : undefined;
@@ -314,13 +321,14 @@ export function NoteEditorPage({ id, from }: { id?: string; from?: string }) {
       return;
     }
     setBusy(true); setError("");
+    const groupIds = idsToSave({ start: initial.groupIds, draft: draft.groupIds, latest: existing?.groupIds, groups, type: "NOTE" });
     try {
-      let saved = await api.saveNote({ id: existing?.id, title: draft.title.trim(), body, groupIds: draft.groupIds, rich, tags: draft.tags.trim() });
+      let saved = await api.saveNote({ id: existing?.id, title: draft.title.trim(), body, groupIds, rich, tags: draft.tags.trim() });
       // The note exists now: add the photos placed in it, under the ids its text already holds.
       const { added, failed } = await addPlacedPhotos(saved.id, noteDoc, staged);
       if (failed.length) {
         const [fixedBody, fixedRich] = storageFields(withoutPhotos(toSave, failed));
-        saved = await api.saveNote({ id: saved.id, title: saved.title, body: fixedBody, groupIds: draft.groupIds, rich: fixedRich });
+        saved = await api.saveNote({ id: saved.id, title: saved.title, body: fixedBody, groupIds, rich: fixedRich });
       }
       upsertNote(saved);
       if (failed.length) toast.warning(notePhotoText.photosNotAdded(failed.length));
@@ -349,9 +357,10 @@ export function NoteEditorPage({ id, from }: { id?: string; from?: string }) {
           <p className="field-hint">{notePhotoText.editorHint}</p>
           {bodyProblem && <StatusBanner kind="error">{bodyProblem}</StatusBanner>}
         </FormSection>
-        <MoreDetails open={moreOpen} onOpen={setMoreOpen} hint={itemFormText.moreHint([itemFormText.tags, ...(folders.length > 0 ? [itemFormText.folders] : [])])}>
+        <MoreDetails open={moreOpen} onOpen={setMoreOpen} hint={itemFormText.moreHint([itemFormText.tags, ...(hasFolders ? [itemFormText.folder] : []), itemFormText.groups])}>
           <TextField label={strings.tags} value={draft.tags} onValue={(tags) => setDraft((current) => ({ ...current, tags }))} placeholder={strings.workTravel} hint={strings.separateWithCommas} maxLength={2000} />
-          {folders.length > 0 && <FolderChecks folders={folders} chosen={draft.groupIds} onChange={(groupIds) => setDraft((current) => ({ ...current, groupIds }))} />}
+          <FolderField type="NOTE" start={initial.groupIds} value={draft.groupIds} onChange={setGroupIds} />
+          <GroupsField itemTitle={draft.title} start={initial.groupIds} value={draft.groupIds} onChange={setGroupIds} />
         </MoreDetails>
         <FormActions saveLabel={strings.saveNote} busy={busy} onCancel={() => void router.back()} />
       </form>

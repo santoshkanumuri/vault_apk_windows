@@ -508,7 +508,7 @@ fn insert_snapshot(
                 text(group, "id")?,
                 text(group, "name")?,
                 text(group, "notes")?,
-                text(group, "folderType")?
+                crate::item_types::stored_folder(text(group, "folderType")?)
             ],
         )?;
     }
@@ -760,7 +760,7 @@ fn migrate_inventory(
     for group in &inventory.groups {
         let existing = backup.groups.iter().find(|theirs| {
             theirs["name"].as_str().map(str::trim) == Some(group.name.trim())
-                && theirs["folderType"].as_str() == Some(group.folder_type.as_str())
+                && theirs["folderType"].as_str().map(crate::item_types::stored_folder) == Some(crate::item_types::stored_folder(&group.folder_type))
                 && theirs["notes"].as_str().map(str::trim) == Some(group.notes.trim())
         });
         let id = match existing.and_then(|theirs| theirs["id"].as_str()) {
@@ -1098,7 +1098,10 @@ fn merge_inventory(
     let joiner_unchanged = |kind: &str, id: &str| -> bool {
         via_membership || !via_lineage || old.lineage.as_ref()
             .and_then(|(_, rows)| rows.iter().find(|row| row.0 == kind && row.1 == id))
-            .is_some_and(|row| !row.3.is_empty() && current_digests.get(&(kind.to_owned(), id.to_owned())) == Some(&row.3))
+            .is_some_and(|row| !row.3.is_empty() && (current_digests.get(&(kind.to_owned(), id.to_owned())) == Some(&row.3)
+                // A folder of cards when this PC left, a plain group since an update: not an edit.
+                || kind == "group" && inventory.groups.iter().find(|group| group.id == id)
+                    .is_some_and(|group| merge_join::group_digest_matches(&row.3, &group_payload(group)))))
     };
     let records: HashMap<(&str, &str), &SnapshotRecordState> =
         metadata.records.iter().map(|record| ((record.entity_type.as_str(), record.entity_id.as_str()), record)).collect();
@@ -1179,7 +1182,7 @@ fn merge_inventory(
         let by_id = theirs.is_some() || known("group", &group.id);
         let named = (!by_id).then(|| backup.groups.iter().find(|theirs| {
             theirs["name"].as_str().map(str::trim) == Some(group.name.trim())
-                && theirs["folderType"].as_str() == Some(group.folder_type.as_str())
+                && theirs["folderType"].as_str().map(crate::item_types::stored_folder) == Some(crate::item_types::stored_folder(&group.folder_type))
                 && theirs["notes"].as_str().map(str::trim) == Some(group.notes.trim())
         }).and_then(|theirs| theirs["id"].as_str())).flatten();
         if let Some(id) = named {
@@ -1204,7 +1207,8 @@ fn merge_inventory(
                     if let Some(theirs) = host_groups.get(group.id.as_str()) {
                         transaction.execute(
                             "INSERT OR REPLACE INTO local_groups (id, name, notes, folder_type) VALUES (?1, ?2, ?3, ?4)",
-                            params![group.id, text(theirs, "name")?, text(theirs, "notes")?, text(theirs, "folderType")?],
+                            params![group.id, text(theirs, "name")?, text(theirs, "notes")?,
+                                crate::item_types::stored_folder(text(theirs, "folderType")?)],
                         )?;
                     } else {
                         transaction.execute("DELETE FROM local_groups WHERE id = ?1", [&group.id])?;
@@ -2184,6 +2188,58 @@ mod tests {
         assert_eq!(backups.len(), 1);
         let header = std::fs::read(backups[0].path()).unwrap();
         assert!(header.len() > 4096 && !header.starts_with(b"SQLite format 3"), "the backup is encrypted like the vault");
+        drop(vault);
+        std::fs::remove_dir_all(directory).unwrap();
+    }
+
+    /// A folder of cards the group still holds as "CARD" (an older PC hosts it) is this PC's plain group, and a login
+    /// in it stays. A folder that only the group has comes in as a plain group too.
+    #[test]
+    fn a_merge_join_never_asks_about_a_folder_of_cards() {
+        let directory = std::env::temp_dir().join(format!("nuvori-merge-cards-{}", Uuid::new_v4()));
+        let store = VaultStore::new(&directory);
+        let mut vault = store.create("twelve-character-password").unwrap();
+        let bank = vault.save_group(None, "Bank", "", "CARD").unwrap();
+        let named = vault.save_group(None, "Travel", "", "").unwrap();
+        // Renamed in the group after this PC left; the lineage row was kept when it was a folder of cards.
+        let renamed = vault.save_group(None, "Old name", "", "").unwrap();
+        let login = vault.save_entry(json!({"type": "PASSWORD", "title": "Bank login", "primaryValue": "ann",
+            "secondaryValue": "one", "groupIds": [bank.id, named.id]})).unwrap();
+        let identity_store = DeviceIdentityStore::new(directory.join("device-identity-v1.json"));
+        let identity = identity_store.get_or_create().unwrap();
+        let version = RecordVersion::from_entries([(identity.device_id.as_str(), 1)]);
+        let version_json = serde_json::to_string(&version).unwrap();
+        let kept = crate::merge_join::content_digest("group",
+            &json!({"group": {"id": renamed.id, "name": "Old name", "notes": "", "folderType": "CARD"}}));
+        crate::merge_join::save_lineage(vault.connection(), "older-group",
+            &[("group".into(), renamed.id.clone(), version_json.clone(), false)],
+            &[(("group".to_owned(), renamed.id.clone()), kept)].into_iter().collect()).unwrap();
+        let folder = |id: &str, name: &str| json!({"id": id, "name": name, "notes": "", "folderType": "CARD"});
+        let mut body = backup(b"\xff\xd8\xff\xe0image".to_vec());
+        body.groups.extend([folder(&bank.id, "Bank"), folder("their-travel", "Travel"), folder(&renamed.id, "New name")]);
+        let mut metadata = member_metadata(&identity);
+        metadata.lineage = Some(crate::merge_join::Lineage {
+            from_vault_id: "older-group".into(),
+            records: vec![crate::merge_join::LineageRecord { entity_type: "group".into(), entity_id: renamed.id.clone(),
+                record_version_json: version_json }],
+            tombstones: vec![],
+        });
+        let summary = PreparedEnrollment { metadata, backup: body }
+            .commit_joining(vault.connection(), &identity_store, true)
+            .unwrap();
+        assert_eq!((summary.conflicts, summary.needs_review), (0, 0));
+        let groups = vault.list_groups().unwrap();
+        let of = |id: &str| groups.iter().find(|group| group.id == id).unwrap();
+        for id in [bank.id.as_str(), "their-travel", renamed.id.as_str()] {
+            assert_eq!(of(id).folder_type, "", "{id}");
+        }
+        assert_eq!(of(&renamed.id).name, "New name", "the group saw this PC's copy and renamed it");
+        assert!(groups.iter().all(|group| group.id != named.id), "the PC's Travel is the group's Travel");
+        let after = vault.list_entries().unwrap();
+        let after = after.iter().find(|entry| entry["id"] == login["id"]).unwrap();
+        let mut expected = [bank.id.clone(), "their-travel".to_owned()];
+        expected.sort();
+        assert_eq!(after["groupIds"], json!(expected));
         drop(vault);
         std::fs::remove_dir_all(directory).unwrap();
     }

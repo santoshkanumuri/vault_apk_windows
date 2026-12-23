@@ -11,10 +11,12 @@ import { searchText } from "../text/search.ts";
 import { settingsPlacesText } from "../text/settings-search.ts";
 
 /** A group of results. "goto" is the palette's own commands (open a list, add an item, lock). */
-export type ResultType = "passwords" | "cards" | "codes" | "questions" | "autofill" | "notes" | "passkeys" | "signins" | "settings" | "help" | "goto";
+export type ResultType = "passwords" | "cards" | "codes" | "questions" | "autofill" | "notes" | "groups" | "passkeys" | "signins" | "settings" | "help" | "goto";
 
 /** The groups in the order they show when nothing else decides it. */
-export const RESULT_TYPES: readonly ResultType[] = ["passwords", "cards", "codes", "questions", "autofill", "notes", "passkeys", "signins", "settings", "help", "goto"];
+export const RESULT_TYPES: readonly ResultType[] = ["passwords", "cards", "codes", "questions", "autofill", "notes", "groups", "passkeys", "signins", "settings", "help", "goto"];
+
+const ITEM_TYPES: readonly ResultType[] = ["passwords", "cards", "codes", "questions", "autofill", "notes"];
 
 // Other cards are found with the cards, in the wallet.
 const ENTRY_TYPES: Readonly<Record<string, ResultType>> = { PASSWORD: "passwords", CARD: "cards", AUTHENTICATOR: "codes", QUESTION: "questions", AUTOFILL: "autofill", PASS: "cards" };
@@ -49,6 +51,7 @@ export function pageScope(route: RouteLike, typeOf: (id: string) => string | und
       return of(type ? entryResultType(type) : CATEGORY_TYPES[route.category ?? ""]);
     }
     case "notes": case "note": case "note-edit": return of("notes");
+    case "groups": return of("groups");
     case "signins": return of("signins");
     case "settings": return of("settings");
     case "help": return of("help");
@@ -100,10 +103,23 @@ export function scoreFields(fields: readonly Field[], tokens: readonly string[],
 export type PlaceTarget =
   | { kind: "passkey"; id: string }
   | { kind: "signin"; site: string }
+  | { kind: "group"; id: string }
   | { kind: "settings"; page: "settings" | "trash" | "updates"; section?: string }
   | { kind: "help"; question: string };
 
 export type Place = { type: ResultType; key: string; title: string; subtitle: string; fields: Field[]; target: PlaceTarget };
+
+/** The parts of a group read here, with its count line ("1 card · 2 passwords"). */
+export type GroupPlace = { id: string; name: string; notes: string; summary: string };
+
+/** Groups by name and notes. Their items are found by the group's name as well (lib/search.ts). */
+export function groupPlaces(groups: readonly GroupPlace[]): Place[] {
+  return groups.map((group) => ({
+    type: "groups", key: `group:${group.id}`, title: group.name, subtitle: group.summary,
+    fields: [field(group.name, 10), field(group.notes, 2)].filter((f) => f.text),
+    target: { kind: "group", id: group.id },
+  }));
+}
 
 /** The parts of a passkey (api.ts PasskeySummary) read here: never its key. */
 export type PasskeyLike = { id: string; rpId: string; username: string; displayName: string };
@@ -223,7 +239,8 @@ export type ArrangeOptions = {
 
 /**
  * Groups results by type. The page's own groups come first, then the others by their best result,
- * and the palette's commands ("Go to") last unless nothing else matched. Under "All", while
+ * and the palette's commands ("Go to") last unless nothing else matched. Groups come after
+ * every kind of item. Under "All", while
  * searching everything, each group shows its first `perGroup`; its chip says how many it has.
  */
 export function arrange<H extends Hit>(hits: readonly H[], options: ArrangeOptions = {}): Arranged<H> {
@@ -239,7 +256,9 @@ export function arrange<H extends Hit>(hits: readonly H[], options: ArrangeOptio
     const firstAt = first.indexOf(type);
     if (firstAt >= 0) return firstAt - first.length;
     if (type === "goto") return byType.size > 1 ? Number.MAX_SAFE_INTEGER : -1;
-    return ranked.findIndex((hit) => hit.type === type);
+    const at = (wanted: ResultType) => ranked.findIndex((hit) => hit.type === wanted);
+    // Groups follow the last kind of item: a group named like its items never pushes them down.
+    return type === "groups" ? Math.max(...ITEM_TYPES.map(at)) + 0.5 : at(type);
   };
   const order = [...byType.keys()].sort((a, b) => rankOf(a) - rankOf(b) || RESULT_TYPES.indexOf(a) - RESULT_TYPES.indexOf(b));
   const all = order.map((type) => ({ type, total: byType.get(type)!.length, items: byType.get(type)! }));

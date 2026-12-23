@@ -1,5 +1,5 @@
 import { CircleHelp, Clock3, CreditCard, KeyRound, UserRound, type LucideIcon } from "lucide-react";
-import type { EntryDraft, EntryType, VaultEntry, VaultGroup } from "./api";
+import type { EntryDraft, EntryType, VaultEntry } from "./api";
 import { cardLast4, hostFromUrl, maskCard } from "./format";
 import { codeText, strings } from "../strings.ts";
 import { lastFour as otherLastFour } from "./otherCards.ts";
@@ -72,10 +72,6 @@ export function entrySubtitle(entry: VaultEntry): string {
 
 export function typeLabel(type: EntryType): string {
   return ({ PASSWORD: "Password", CARD: "Card", AUTHENTICATOR: "Code", QUESTION: "Question", AUTOFILL: "Autofill", PASS: "Other card" } as const)[type];
-}
-
-export function foldersFor(groups: VaultGroup[], type: EntryType | "NOTE"): VaultGroup[] {
-  return groups.filter((group) => !group.folderType || group.folderType === type);
 }
 
 export { sortItems, type SortMode, type UseMarks } from "./listOrder.ts";

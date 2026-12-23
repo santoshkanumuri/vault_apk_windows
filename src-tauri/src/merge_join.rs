@@ -101,9 +101,12 @@ pub fn same_content(entity_type: &str, left: &Value, right: &Value) -> bool {
         ids.sort();
         ids
     };
+    // A folder of cards is a plain group on this PC ([`crate::item_types::stored_folder`]). The group's copy may
+    // still say "CARD" (an older PC hosts it), and that is no difference to ask about.
+    let folder = |value: &Value| crate::item_types::stored_folder(&normalize(value["group"].get("folderType"))).to_owned();
     match entity_type {
         "entry" => same("entry", &ENTRY_FIELDS) && groups(left) == groups(right),
-        "group" => same("group", &GROUP_FIELDS),
+        "group" => same("group", &["name", "notes"]) && folder(left) == folder(right),
         "passkey" => same("passkey", &PASSKEY_FIELDS),
         _ => false,
     }
@@ -125,6 +128,20 @@ pub fn content_digest(entity_type: &str, payload: &Value) -> String {
         values.push(ids.join(","));
     }
     hex::encode(Sha256::digest(values.join("\u{0}").as_bytes()))
+}
+
+/// True when `kept` is the digest of this folder as it is, or as an older version of this PC kept it when the
+/// folder was one of cards and is a plain group now ([`crate::item_types::convert_card_folders`]).
+pub fn group_digest_matches(kept: &str, payload: &Value) -> bool {
+    if kept == content_digest("group", payload) {
+        return true;
+    }
+    if !normalize(payload["group"].get("folderType")).is_empty() {
+        return false;
+    }
+    let mut of_cards = payload.clone();
+    of_cards["group"]["folderType"] = "CARD".into();
+    kept == content_digest("group", &of_cards)
 }
 
 /// `joiner_old`: this PC's version in the old group; `lineage`: the group's (record or delete).
@@ -407,6 +424,20 @@ mod tests {
             record_version_json TEXT NOT NULL, deleted INTEGER NOT NULL, PRIMARY KEY (entity_type, entity_id));
             INSERT INTO sync_lineage VALUES ('old', 'entry', 'e1', '{}', 0);").unwrap();
         assert_eq!(saved_lineage(&old).unwrap().unwrap().1[0].3, "");
+    }
+
+    /// A folder of cards is a plain group on this PC; the group's copy and an older lineage row may still say "CARD".
+    #[test]
+    fn a_folder_of_cards_is_the_plain_group_it_became() {
+        let group = |name: &str, folder: &str| serde_json::json!({"group": {"id": "g", "name": name, "notes": "", "folderType": folder}});
+        assert!(same_content("group", &group("Bank", ""), &group("Bank", "CARD")));
+        assert!(!same_content("group", &group("Bank", ""), &group("Banks", "CARD")));
+        assert!(!same_content("group", &group("Bank", ""), &group("Bank", "PASSWORD")));
+        let kept = content_digest("group", &group("Bank", "CARD"));
+        assert!(group_digest_matches(&kept, &group("Bank", "")) && group_digest_matches(&kept, &group("Bank", "CARD")));
+        assert!(!group_digest_matches(&kept, &group("Banks", "")), "renamed after leaving");
+        assert!(!group_digest_matches(&content_digest("group", &group("Bank", "PASSWORD")), &group("Bank", "")));
+        assert!(!group_digest_matches("", &group("Bank", "")), "a missing digest counts as edited");
     }
 
     #[test]

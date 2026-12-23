@@ -1039,7 +1039,7 @@ pub(crate) fn resolve_links(
         let folder_type: Option<String> = transaction
             .query_row("SELECT folder_type FROM local_groups WHERE id = ?1", [group_id], |row| row.get(0))
             .optional()?;
-        match folder_type {
+        match folder_type.as_deref().map(crate::item_types::stored_folder) {
             None if tombstoned(transaction, "group", group_id)? => {}
             None => return Err(ApplyError::MissingGroupDependency),
             Some(folder_type) if folder_type.is_empty() => groups.push(group_id),
@@ -1410,14 +1410,15 @@ fn materialize(
                 crate::passkey_trash::forget_kept(transaction, &operation.entity_id)?;
             } else if operation.entity_type == "group" {
                 let group = &payload["group"];
+                // A folder of cards is a plain group on this PC, as on the phone after its next unlock.
+                let folder_type = crate::item_types::stored_folder(group["folderType"].as_str().unwrap_or_default());
                 transaction.execute(
                     "INSERT INTO local_groups (id, name, notes, folder_type) VALUES (?1, ?2, ?3, ?4)
                      ON CONFLICT(id) DO UPDATE SET name = excluded.name, notes = excluded.notes,
                          folder_type = excluded.folder_type",
-                    params![operation.entity_id, group["name"].as_str(), group["notes"].as_str(), group["folderType"].as_str()],
+                    params![operation.entity_id, group["name"].as_str(), group["notes"].as_str(), folder_type],
                 )?;
                 // A folder holds one item type. Items of another type leave it, as on Android.
-                let folder_type = group["folderType"].as_str().unwrap_or_default();
                 if !folder_type.is_empty() {
                     transaction.execute(
                         "DELETE FROM entry_groups WHERE group_id = ?1 AND entry_id IN (
@@ -2468,7 +2469,7 @@ mod tests {
         connection
             .execute_batch(
                 "INSERT INTO local_groups (id, name, notes, folder_type) VALUES
-                     ('plain', 'Work', '', ''), ('cards', 'Cards', '', 'CARD'),
+                     ('plain', 'Work', '', ''), ('notes', 'Notes', '', 'NOTE'),
                      ('logins-b', 'B', '', 'PASSWORD'), ('logins-a', 'A', '', 'PASSWORD');",
             )
             .unwrap();
@@ -2482,7 +2483,7 @@ mod tests {
             "mutation-links",
             RecordVersion::from_entries([("device-b", 1)]),
             ChangeKind::Upsert,
-            json!({"entry": linked_entry, "groupIds": ["group-gone", "plain", "cards", "logins-b", "logins-a"]}),
+            json!({"entry": linked_entry, "groupIds": ["group-gone", "plain", "notes", "logins-b", "logins-a"]}),
             0,
         );
         insert_persisted(&connection, &change);
@@ -2629,6 +2630,53 @@ mod tests {
         let _ = std::fs::remove_dir_all(directory);
     }
 
+    fn members(connection: &Connection, group_id: &str) -> Vec<String> {
+        connection
+            .prepare("SELECT entry_id FROM entry_groups WHERE group_id = ?1 ORDER BY entry_id")
+            .unwrap()
+            .query_map([group_id], |row| row.get(0))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap()
+    }
+
+    /// An older device still writes a folder of cards as "CARD". The phone keeps it as a plain group and lets
+    /// other items in, so this PC does too: a login the phone put there must not lose its place here.
+    #[test]
+    fn a_folder_of_cards_is_a_plain_group_that_keeps_every_item() {
+        let mut connection = connection();
+        let signer = SigningKey::from_bytes(&[30; 32]);
+        connection
+            .execute_batch(
+                "INSERT INTO local_entries (id, type, data_json, updated_at) VALUES
+                     ('login', 'PASSWORD', '{}', 1), ('card', 'CARD', '{}', 1);
+                 INSERT INTO local_groups (id, name, notes, folder_type) VALUES ('group-a', 'Bank', '', '');
+                 INSERT INTO entry_groups (entry_id, group_id) VALUES ('login', 'group-a'), ('card', 'group-a');",
+            )
+            .unwrap();
+        let folder = |connection: &Connection| -> (String, String) {
+            connection.query_row("SELECT name, folder_type FROM local_groups WHERE id = 'group-a'", [],
+                |row| Ok((row.get(0)?, row.get(1)?))).unwrap()
+        };
+        let renamed = typed_operation(&signer, 1, GENESIS_HASH, "m-cards", "group", "group-a", ChangeKind::Upsert,
+            json!({"group": {"id": "group-a", "name": "My bank", "notes": "", "folderType": "CARD"}}));
+        insert_persisted(&connection, &renamed);
+        assert_eq!(IncomingApply::apply(&mut connection, &renamed, &CONTENT_KEY).unwrap(), ApplyOutcome::Applied);
+        assert_eq!(folder(&connection), ("My bank".to_owned(), String::new()));
+        assert_eq!(members(&connection, "group-a"), ["card", "login"]);
+
+        // A login the phone put in it, also when an older build left the folder's type in this vault.
+        connection.execute("UPDATE local_groups SET folder_type = 'CARD' WHERE id = 'group-a'", []).unwrap();
+        connection.execute("INSERT INTO local_groups (id, name, notes, folder_type) VALUES ('logins', 'L', '', 'PASSWORD')", []).unwrap();
+        let login = operation(&signer, "device-b", 2, &renamed.hash, "m-login", RecordVersion::from_entries([("device-b", 2)]),
+            ChangeKind::Upsert, json!({"entry": entry("entry-a", "Bank login"), "groupIds": ["group-a", "logins"]}), 0);
+        insert_persisted(&connection, &login);
+        assert_eq!(IncomingApply::apply(&mut connection, &login, &CONTENT_KEY).unwrap(), ApplyOutcome::Applied);
+        assert_eq!(members(&connection, "group-a"), ["card", "entry-a", "login"]);
+        assert_eq!(members(&connection, "logins"), ["entry-a"], "beside its own folder");
+    }
+
+    /// Still true of every typed folder. This used a folder of cards before; those are plain groups now.
     #[test]
     fn a_folder_that_changes_type_releases_items_of_another_type() {
         let mut connection = connection();
@@ -2641,17 +2689,10 @@ mod tests {
             )
             .unwrap();
         let change = typed_operation(&signer, 1, GENESIS_HASH, "m-group", "group", "group-a", ChangeKind::Upsert,
-            json!({"group": {"id": "group-a", "name": "Cards", "notes": "", "folderType": "CARD"}}));
+            json!({"group": {"id": "group-a", "name": "Logins", "notes": "", "folderType": "PASSWORD"}}));
         insert_persisted(&connection, &change);
         assert_eq!(IncomingApply::apply(&mut connection, &change, &CONTENT_KEY).unwrap(), ApplyOutcome::Applied);
-        let members: Vec<String> = connection
-            .prepare("SELECT entry_id FROM entry_groups WHERE group_id = 'group-a'")
-            .unwrap()
-            .query_map([], |row| row.get(0))
-            .unwrap()
-            .collect::<Result<_, _>>()
-            .unwrap();
-        assert_eq!(members, ["card"]);
+        assert_eq!(members(&connection, "group-a"), ["login"]);
     }
 
     #[allow(clippy::too_many_arguments)]
