@@ -5,7 +5,7 @@ import type { ActivityEvent, Appearance, AppSnapshot, BrowserStatus, BuildStatus
 import { MOCK_APPEARANCE_EVENT, MOCK_LOCKED_BY_TRIES } from "../lib/api";
 import { appSiteGuess } from "../lib/appLogins";
 import { coverLocked, isLockCommand, mockLock, mockLockHere, refuseLocked, seedLocks, mockBeforePairing } from "./mockLock";
-import { mockMovePins, mockPinFlags, mockPins, mockRestorePin, seedPins } from "./mockPins";
+import { mockMovePins, mockPinCount, mockPinFlags, mockPins, mockRestorePin, seedPins } from "./mockPins";
 
 const now = Date.now();
 const minutes = (n: number) => now - n * 60_000;
@@ -190,7 +190,7 @@ function snapshot(): AppSnapshot {
   return {
     vaultState: state.vault, helloEnabled: state.hello, helloUnlock: mockHelloUnlock(),
     masterPasswordIntervalMs: state.vault === "unlocked" ? mockHelloWindow.intervalMs : null,
-    counts: { cards: count("CARD"), logins: count("PASSWORD"), codes: count("AUTHENTICATOR"), questions: count("QUESTION"), autofill: count("AUTOFILL"), notes: state.notes.length },
+    counts: { cards: count("CARD") + count("PASS"), logins: count("PASSWORD"), codes: count("AUTHENTICATOR"), questions: count("QUESTION"), autofill: count("AUTOFILL"), notes: state.notes.length, pins: mockPinCount() },
     pairedDevices: state.enrolled ? 2 : 0, enrolled: state.enrolled, pendingChanges: 3, revision: state.revision, chainState: "recorded",
     // Like install_marker.rs: only for a locked vault, and only until this install opens it.
     welcomeBack: state.vault === "locked" && mockInstall.welcomeBack, lastUsedAt: state.vault === "locked" ? mockInstall.lastUsedAt : 0,

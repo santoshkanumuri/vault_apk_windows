@@ -33,6 +33,7 @@ pub mod epoch_keys;
 pub mod duplicates;
 pub mod hello;
 pub mod hello_window;
+mod home_counts;
 mod forgot_password;
 pub mod identity;
 pub mod item_devices;
@@ -111,6 +112,7 @@ mod website_links;
 mod app_websites;
 pub mod wire;
 
+use home_counts::Counts;
 use std::{
     net::{Shutdown, TcpStream},
     path::PathBuf,
@@ -2115,17 +2117,6 @@ fn finish_join(
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct Counts {
-    cards: u32,
-    logins: u32,
-    codes: u32,
-    notes: u32,
-    questions: u32,
-    autofill: u32,
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
 struct AppSnapshot {
     vault_state: &'static str,
     hello_enabled: bool,
@@ -2180,18 +2171,10 @@ impl AppState {
             hello_enabled: self.store.hello_enabled(),
             hello_unlock: self.store.hello_lock_screen(),
             master_password_interval_ms: self.unlocked.as_ref().map(|vault| self.store.master_password_interval(vault)),
-            counts: Counts {
-                cards: *entry_counts.get("CARD").unwrap_or(&0),
-                logins: *entry_counts.get("PASSWORD").unwrap_or(&0),
-                codes: *entry_counts.get("AUTHENTICATOR").unwrap_or(&0),
-                notes: self
-                    .unlocked
-                    .as_ref()
-                    .map_or(Ok(0), UnlockedVault::note_count)
-                    .map_err(public_vault_error)?,
-                questions: *entry_counts.get("QUESTION").unwrap_or(&0),
-                autofill: *entry_counts.get("AUTOFILL").unwrap_or(&0),
-            },
+            counts: Counts::new(
+                &entry_counts,
+                self.unlocked.as_ref().map_or(Ok(0), UnlockedVault::note_count).map_err(public_vault_error)?,
+            ),
             paired_devices: self
                 .unlocked
                 .as_ref()

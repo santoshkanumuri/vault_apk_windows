@@ -10,12 +10,13 @@ import { RemovedNoticeBanner } from "./sync/Membership";
 import { BackupHealthBanner } from "./BackupHealth";
 import { useSyncOverview } from "../app/useSyncOverview";
 import { dismissHint, readDismissed, readRecent } from "../app/recent";
-import { useRouter } from "../app/router";
+import { useRouter, type Route } from "../app/router";
 import { isKeptForRecords } from "../app/cardPrefs";
 import { useToast } from "../app/toast";
 import { useVault } from "../app/vault";
 import { api, type VaultEntry } from "../lib/api";
-import { categories, categoryOrder, entrySubtitle, type Category } from "../lib/entries";
+import { categories, entrySubtitle, type Category } from "../lib/entries";
+import { homeTiles, itemsInVault, type HomeCounts, type HomeTile } from "../lib/homeTiles";
 import { iconHints } from "../lib/siteIcons";
 import { cx, greeting, groupCode, plural, relativeTime } from "../lib/format";
 import { browserIndicator, isSyncing, syncIndicator } from "../lib/syncState";
@@ -24,6 +25,8 @@ import { totpAt } from "../lib/totp";
 import { useTotpCodes } from "./codes/useTotp";
 import { EntryQuickActions } from "./items/actions";
 import { LockedLine } from "./lock/LockMark";
+import { KeypadIcon } from "./pins/PinParts";
+import { pinsText } from "../text/pins";
 import { codeText, strings, syncStatusText } from "../strings";
 import { cardExpiryKind, cardLastFour } from "../lib/cardExpiry";
 
@@ -40,7 +43,7 @@ export function useAddItems(): MenuItem[] {
 }
 
 export function HomePage() {
-  const { snapshot, entries, notes } = useVault();
+  const { snapshot } = useVault();
   const lock = useLock();
   const addItems = useAddItems();
 
@@ -49,7 +52,7 @@ export function HomePage() {
       <section className="home-hero" aria-label={strings.welcome}>
         <div className="home-hello">
           <h2 className="home-greeting">{greeting()}</h2>
-          <p className="muted">{plural(entries.length + notes.length, "item")} in your vault</p>
+          <p className="muted">{plural(itemsInVault(snapshot.counts), "item")} in your vault</p>
         </div>
         <div className="home-hero-actions">
           <Menu label={strings.addNew} items={addItems} trigger={(props) => <Button {...props} variant="primary" icon={Plus}>{strings.add}</Button>} />
@@ -234,23 +237,27 @@ function LiveCodes() {
   );
 }
 
-function Categories({ counts }: { counts: Record<Category | "notes", number> }) {
+function Categories({ counts }: { counts: HomeCounts }) {
   const router = useRouter();
-  const tiles: Array<{ key: Category | "notes"; label: string; icon: LucideIcon }> = [
-    ...categoryOrder.map((key) => ({ key, label: categories[key].label, icon: categories[key].icon })),
-    { key: "notes" as const, label: strings.notes, icon: FileText }
-  ];
+  const tile = (key: HomeTile): { label: string; icon: LucideIcon; route: Route } => {
+    if (key === "notes") return { label: strings.notes, icon: FileText, route: { page: "notes" } };
+    if (key === "pins") return { label: pinsText.title, icon: KeypadIcon, route: { page: "pins" } };
+    return { label: categories[key].label, icon: categories[key].icon, route: key === "codes" ? { page: "codes" } : { page: "list", category: key } };
+  };
   return (
     <section className="section" aria-labelledby="categories-title">
       <div className="section-header"><h2 id="categories-title">{strings.categories}</h2></div>
       <div className="tiles">
-        {tiles.map(({ key, label, icon: Icon }) => (
-          <button key={key} type="button" className="tile" onClick={() => void router.root(key === "codes" ? { page: "codes" } : key === "notes" ? { page: "notes" } : { page: "list", category: key })}>
-            <span className={`tile-icon cat-${key}`}><Icon aria-hidden="true" /></span>
-            <span className="tile-count">{counts[key]}</span>
-            <span className="tile-label">{label}</span>
-          </button>
-        ))}
+        {homeTiles.map((key) => {
+          const { label, icon: Icon, route } = tile(key);
+          return (
+            <button key={key} type="button" className="tile" onClick={() => void router.root(route)}>
+              <span className={`tile-icon cat-${key}`}><Icon aria-hidden="true" /></span>
+              <span className="tile-count">{counts[key]}</span>
+              <span className="tile-label">{label}</span>
+            </button>
+          );
+        })}
       </div>
     </section>
   );
