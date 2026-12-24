@@ -1,248 +1,148 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Import passwords from Chrome, Edge, Brave or Firefox · Nuvori</title>
-  <meta name="description" content="Export your passwords from Chrome, Edge, Brave or Firefox, import the file in Nuvori for Windows or Android, and every browser fills from the same vault.">
-  <link rel="canonical" href="https://nuvori.santoshkanumuri.com/import-passwords/">
-  <meta name="theme-color" content="#101b15" media="(prefers-color-scheme: dark)">
-  <meta name="theme-color" content="#f3f5f1" media="(prefers-color-scheme: light)">
-  <meta property="og:type" content="article">
-  <meta property="og:site_name" content="Nuvori">
-  <meta property="og:locale" content="en_US">
-  <meta property="og:title" content="Import your passwords into Nuvori">
-  <meta property="og:description" content="Export once from Chrome, Edge, Brave or Firefox, import in Nuvori for Windows or Android, and fill in every browser after that.">
-  <meta property="og:url" content="https://nuvori.santoshkanumuri.com/import-passwords/">
-  <meta property="og:image" content="https://nuvori.santoshkanumuri.com/assets/og-image.jpg">
-  <meta property="og:image:width" content="1200">
-  <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="The Nuvori padlock logo and the words: Nuvori, your offline password vault for Windows.">
-  <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Import your passwords into Nuvori">
-  <meta name="twitter:description" content="Export once from Chrome, Edge, Brave or Firefox, import in Nuvori for Windows or Android, and fill in every browser after that.">
-  <meta name="twitter:image" content="https://nuvori.santoshkanumuri.com/assets/og-image.jpg">
-  <meta name="twitter:image:alt" content="The Nuvori padlock logo and the words: Nuvori, your offline password vault for Windows.">
-  <link rel="icon" href="../favicon.ico" sizes="48x48">
-  <link rel="icon" type="image/png" sizes="32x32" href="../assets/favicon-32.png">
-  <link rel="icon" type="image/png" sizes="48x48" href="../assets/favicon-48.png">
-  <link rel="icon" type="image/png" sizes="192x192" href="../assets/logo-192.png">
-  <link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
-  <link rel="manifest" href="../site.webmanifest">
-  <link rel="preload" href="../assets/fonts/atkinson-hyperlegible-next.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../site.css?v=20261203">
-  <script>
-    document.documentElement.classList.add("js");
-    try { var t = localStorage.getItem("nuvori.site.theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {}
-  </script>
-  <script type="application/ld+json">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Import passwords from Chrome, Edge, Brave or Firefox: Nuvori</title>
+<meta name="description" content="Save your passwords to a file from Chrome, Edge, Brave or Firefox. Then open it in Nuvori on your PC or Android phone. See what comes along.">
+<link rel="canonical" href="https://nuvori.santoshkanumuri.com/import-passwords/">
+<meta name="theme-color" content="#0f2e1c" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#bdf4bc" media="(prefers-color-scheme: light)">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Nuvori">
+<meta property="og:locale" content="en_US">
+<meta property="og:title" content="Import passwords from Chrome, Edge, Brave or Firefox: Nuvori">
+<meta property="og:description" content="Save your passwords to a file from Chrome, Edge, Brave or Firefox. Then open it in Nuvori on your PC or Android phone. See what comes along.">
+<meta property="og:url" content="https://nuvori.santoshkanumuri.com/import-passwords/">
+<meta property="og:image" content="https://nuvori.santoshkanumuri.com/assets/og-image.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Nuvori: private things shouldn&#39;t be all over the place.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Import passwords from Chrome, Edge, Brave or Firefox: Nuvori">
+<meta name="twitter:description" content="Save your passwords to a file from Chrome, Edge, Brave or Firefox. Then open it in Nuvori on your PC or Android phone. See what comes along.">
+<meta name="twitter:image" content="https://nuvori.santoshkanumuri.com/assets/og-image.jpg">
+<link rel="icon" href="../favicon.ico" sizes="48x48">
+<link rel="icon" type="image/png" sizes="32x32" href="../assets/favicon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="../assets/logo-192.png">
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+<link rel="manifest" href="../site.webmanifest">
+<link rel="preload" href="../assets/fonts/gabarito.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../assets/fonts/atkinson-hyperlegible-next.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../site.css?v=20261224">
+<script>
+document.documentElement.classList.add("js");
+try { var t = localStorage.getItem("nuvori.site.theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {}
+setTimeout(function () { var h = document.documentElement; if (!h.classList.contains("js-ready")) h.classList.remove("js"); }, 4000);
+</script>
+<script type="application/ld+json">
 {
  "@context": "https://schema.org",
- "@graph": [
+ "@type": "BreadcrumbList",
+ "itemListElement": [
   {
-   "@type": "WebPage",
-   "@id": "https://nuvori.santoshkanumuri.com/import-passwords/#webpage",
-   "url": "https://nuvori.santoshkanumuri.com/import-passwords/",
-   "name": "Import passwords from Chrome, Edge, Brave or Firefox · Nuvori",
-   "description": "Export your passwords from Chrome, Edge, Brave or Firefox, import the file in Nuvori for Windows or Android, and every browser fills from the same vault.",
-   "inLanguage": "en",
-   "isPartOf": {
-    "@id": "https://nuvori.santoshkanumuri.com/#website"
-   },
-   "breadcrumb": {
-    "@id": "https://nuvori.santoshkanumuri.com/import-passwords/#breadcrumb"
-   },
-   "about": [
-    {
-     "@id": "https://nuvori.santoshkanumuri.com/#android"
-    },
-    {
-     "@id": "https://nuvori.santoshkanumuri.com/#windows"
-    }
-   ]
+   "@type": "ListItem",
+   "position": 1,
+   "name": "Home",
+   "item": "https://nuvori.santoshkanumuri.com/"
   },
   {
-   "@type": "BreadcrumbList",
-   "@id": "https://nuvori.santoshkanumuri.com/import-passwords/#breadcrumb",
-   "itemListElement": [
-    {
-     "@type": "ListItem",
-     "position": 1,
-     "name": "Nuvori",
-     "item": "https://nuvori.santoshkanumuri.com/"
-    },
-    {
-     "@type": "ListItem",
-     "position": 2,
-     "name": "Import passwords",
-     "item": "https://nuvori.santoshkanumuri.com/import-passwords/"
-    }
-   ]
+   "@type": "ListItem",
+   "position": 2,
+   "name": "Bring your passwords",
+   "item": "https://nuvori.santoshkanumuri.com/import-passwords/"
   }
  ]
 }
-  </script>
+</script>
 </head>
 <body>
-  <a class="skip" href="#main">Skip to content</a>
-  <header class="top">
-    <div class="wrap top__inner">
-      <a class="brand" href="../"><img src="../assets/logo-96.webp" alt="" width="30" height="30">Nuvori</a>
-      <nav class="top__nav" aria-label="Site">
-        <a href="../features/">Features</a>
-        <a href="../browsers/">Browsers</a>
-        <a href="../import-passwords/" aria-current="page">Import</a>
-        <a href="../android/">Android</a>
-        <a href="../faq/">FAQ</a>
-      </nav>
-      <button class="theme" id="theme" type="button" aria-label="Use dark theme"><svg class="i i--sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2m-7.07-17.07 1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg><svg class="i i--moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></button>
-      <a class="btn btn--sm" href="../#download">Get Nuvori</a>
-    </div>
-  </header>
+<a class="skip" href="#main">Skip to content</a>
+<header class="head head-mint"><div class="wrap head-in">
+  <a class="brand" href="../"><img src="../assets/logo-96.webp" alt="" width="32" height="32">Nuvori</a>
+  <nav class="nav" aria-label="Site"><a href="../features/">Features</a><a href="../how-it-works/">How it works</a><a href="../faq/">FAQ</a></nav>
+  <button class="theme" type="button" data-theme-toggle aria-label="Use dark theme"><svg class="i i--sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2m-7.070-17.070 1.410 1.410m11.320 11.320 1.410 1.410M2 12h2m16 0h2M6.340 17.660l-1.410 1.410M19.070 4.930l-1.410 1.410"/></svg><svg class="i i--moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></button>
+  <a class="btn btn-small" href="../get/">Get Nuvori</a>
+  <details class="menu" data-menu><summary>Menu</summary><nav class="menu-panel" aria-label="Site menu"><a href="../features/">Features</a><a href="../how-it-works/">How it works</a><a href="../faq/">FAQ</a><button class="theme" type="button" data-theme-toggle aria-label="Use dark theme"><svg class="i i--sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2m-7.070-17.070 1.410 1.410m11.320 11.320 1.410 1.410M2 12h2m16 0h2M6.340 17.660l-1.410 1.410M19.070 4.930l-1.410 1.410"/></svg><svg class="i i--moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg><span>Light or dark</span></button></nav></details>
+</div></header>
+<main id="main">
+<div class="guide-top guide-top-cut"><div class="wrap split">
+<div class="guide-words"><h1>Bring your passwords</h1><p class="lead">Save them to a file from your browser. Open the file in Nuvori. Check the list, then import. You do this only once.</p><p class="guide-need">Do it on your PC or your phone. If the two are connected, one is enough.</p></div>
+<div class="guide-phone"><div class="app phone" role="img" aria-label="Nuvori&rsquo;s Review import screen. Two logins are new, one is already saved, and one has a different password, with the buttons Keep saved and Use imported."><div class="phone-screen"><div class="bar"><span class="bar-title"><b>Review import</b></span><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></div><div class="phone-body"><p class="app-h" style="margin-top:.4em"><b>Logins</b></p><div class="rows"><div class="row k-pass"><span class="tile"><b>N</b></span><span class="row-txt"><b>Northwind Mail</b><small>maya.rivera</small></span><span class="row-end"><span class="chip">New</span></span></div><div class="row k-card"><span class="tile"><b>H</b></span><span class="row-txt"><b>Harbour Bank</b><small>maya.r</small></span><span class="row-end"><span class="chip">New</span></span></div><div class="row k-you"><span class="tile"><b>P</b></span><span class="row-txt"><b>Parcels</b><small>maya.rivera</small></span><span class="row-end"><span style="font-size:1.25em">Already saved</span></span></div><div class="row k-code" style="display:block;padding-block:1.2em"><div style="display:flex;align-items:center;gap:1.1em"><span class="tile"><b>S</b></span><span class="row-txt"><b>Studio Drive</b><small>Password differs</small></span></div><div style="margin-top:1em"><span class="app-btn" style="font-size:1.15em;white-space:nowrap">Keep saved</span> <span class="app-btn app-btn-line" style="font-size:1.15em;white-space:nowrap">Use imported</span></div></div></div><p style="margin-top:1.4em;text-align:center"><span class="app-btn" style="display:block;font-size:1.5em">Import</span></p></div></div></div></div>
+</div></div>
+<div class="wrap">
+<section class="guide-part" id="export" aria-labelledby="h-export"><h2 id="h-export">Save them to a file</h2><div class="guide-text">
+<p>In the browser you use now, type the address below, then choose the export.</p>
+<table class="table"><thead><tr><th scope="col">Browser</th><th scope="col">Type this address</th><th scope="col">Then choose</th></tr></thead><tbody>
+<tr><th scope="row">Chrome</th><td data-label="Type"><code>chrome://password-manager/settings</code></td><td data-label="Choose"><strong>Export passwords</strong></td></tr>
+<tr><th scope="row">Brave</th><td data-label="Type"><code>brave://password-manager/settings</code></td><td data-label="Choose"><strong>Export passwords</strong></td></tr>
+<tr><th scope="row">Edge</th><td data-label="Type"><code>edge://wallet/passwords</code></td><td data-label="Choose">Export, in the menu</td></tr>
+<tr><th scope="row">Firefox</th><td data-label="Type"><code>about:logins</code></td><td data-label="Choose"><strong>Export passwords</strong>, in the menu</td></tr>
+</tbody></table>
+<p>Other browsers, password managers and Chrome on Android have an export in their settings too. It may have another name.</p>
+<p class="note"><strong>Anyone who opens this file can read every password in it.</strong> Don&rsquo;t email it or send it in a chat. Delete it as soon as you&rsquo;re done.</p>
+</div></section>
+<section class="guide-part" id="import" aria-labelledby="h-import"><h2 id="h-import">Open it in Nuvori</h2><div class="guide-text">
+<h3 id="import-windows">On your PC</h3><ol class="steps">
+<li>Open <strong>Settings &gt; Import</strong> and choose <strong>Import passwords</strong>.</li>
+<li>Press <strong>Choose file</strong>, pick the file, then press <strong>Open file</strong>.</li>
+<li>Look over the list. If a saved login has another password, choose <strong>Keep saved</strong> or <strong>Use imported</strong>.</li>
+<li>Press <strong>Continue</strong>.</li>
+</ol><h3 id="import-android">On your phone</h3><p id="copy">Is the file on your PC? Copy it to the phone with a USB cable.</p><ol class="steps">
+<li>Open <strong>Settings &gt; Import</strong> and tap <strong>Passwords from a browser or manager</strong>.</li>
+<li>Pick the file.</li>
+<li>Look over the list, then tap <strong>Import</strong>.</li>
+</ol><h3 id="after">Then, on both</h3><ul class="list">
+<li>Delete the file.</li>
+<li>Try Nuvori on a site or two. Then delete the passwords in the old browser, so it stops suggesting them.</li>
+</ul><p class="fine">Nuvori may ask you to <strong>Match password columns</strong>. Tell it which column holds the website, the username and the password.</p>
+</div></section>
+<section class="guide-part" id="comes-along" aria-labelledby="h-comes-along"><h2 id="h-comes-along">What comes along</h2><div class="guide-text">
+<div class="guide-pair"><div><h3>Comes with the file</h3><ul class="list">
+<li>Logins, with the notes written on them</li>
+<li>6-digit sign-in codes, linked to their login</li>
+<li>Favorites, and folders (they become tags)</li>
+<li>Extra websites of a login</li>
+<li>Cards, from a Bitwarden JSON file</li>
+</ul></div><div><h3>Stays behind</h3><ul class="list">
+<li>Separate notes</li>
+<li>Saved names and addresses</li>
+<li>Passkeys</li>
+</ul></div></div><p>Nuvori shows you both lists before it saves anything.</p>
+</div></section>
+<section class="guide-part" id="notes" aria-labelledby="h-notes"><h2 id="h-notes">Your notes, by hand</h2><div class="guide-text">
+<p>Nuvori can&rsquo;t read notes from another app. Copy the text into a new note. Check it before you delete the old one.</p>
+</div></section>
+<section class="guide-part" id="formats" aria-labelledby="h-formats"><h2 id="h-formats">Which files work</h2><div class="guide-text">
+<ul class="list">
+<li><strong>CSV files</strong> from Chrome, Edge, Brave, Firefox, Safari, Bitwarden, 1Password, LastPass and KeePass. For any other CSV, you match the columns yourself.</li>
+<li><strong>Bitwarden JSON files</strong>, exported without encryption.</li>
+<li>Up to 5,000 logins in one file.</li>
+</ul><h3 id="codes">Codes from an authenticator app</h3><p>You bring these in separately. <a href="../faq/#bring-my-codes">Move them from Google Authenticator</a> with its QR codes. A OneAuth JSON file or a text file of setup links works too.</p><h3 id="passkeys">Passkeys from another manager</h3><p>On your phone, open <strong>Settings &gt; Import</strong> and tap <strong>Passkeys from another manager</strong>. Android shows the apps that can send theirs.</p>
+</div></section>
+<section class="guide-part" id="windows" aria-labelledby="h-windows"><h2 id="h-windows">From KeePass, on your PC</h2><div class="guide-text">
+<p>Nuvori for Windows opens a KeePass file (.kdbx) as it is, with no export.</p><ol class="steps">
+<li>Open <strong>Settings &gt; Import</strong> and choose <strong>Import from KeePass</strong>.</li>
+<li>Choose the file and type its password. Add its key file if it has one.</li>
+<li>Press <strong>Open file</strong>, see what&rsquo;s in it, then press <strong>Import</strong>.</li>
+</ol><p>Logins and codes come in. Entries without a password become notes. Attachments and passkeys stay behind.</p>
+</div></section>
+<section class="guide-part" id="next" aria-labelledby="h-next"><h2 id="h-next">What next?</h2><div class="guide-text">
+<ul class="list guide-next">
+<li><a href="../browsers/">Set up your browser</a></li>
+<li><a href="../android/">Set up your phone</a></li>
+<li><a href="../faq/#make-backup">Make a backup</a></li>
+<li><a href="../get/">Get Nuvori</a></li>
+</ul>
+</div></section>
+</div>
+</main>
+<footer class="foot"><div class="wrap foot-in">
+  <div><a class="brand" href="../"><img src="../assets/logo-96.webp" alt="" width="44" height="44">Nuvori</a><p class="foot-say">Yours, by design.</p></div>
+  <nav class="foot-nav" aria-label="Footer"><div><p class="foot-title">Nuvori</p><ul><li><a href="../features/">Features</a></li><li><a href="../how-it-works/">How it works</a></li><li><a href="../get/">Get Nuvori</a></li></ul></div><div><p class="foot-title">Help</p><ul><li><a href="../faq/">FAQ</a></li><li><a href="../import-passwords/">Bring your passwords</a></li><li><a href="../browsers/">Set up your browser</a></li><li><a href="../android/">Set up your phone</a></li></ul></div><div><p class="foot-title">The small print</p><ul><li><a href="../privacy/">Privacy</a></li><li><a href="../terms/">Terms</a></li><li><a href="https://github.com/santoshkanumuri/vault_apk">The code</a></li></ul></div></nav>
+  <p class="foot-fine">© <span data-year>2026</span> Nuvori. Store and browser names belong to their owners.</p>
+</div></footer>
+<script src="../site.js?v=20261224" defer></script>
 
-  <main id="main">
-    <article class="legal guide">
-      <header class="legal__head">
-        <ol class="crumbs" aria-label="Breadcrumb">
-          <li><a href="../">Nuvori</a></li>
-          <li aria-current="page">Import passwords</li>
-        </ol>
-        <h1>Import your passwords from Chrome, Edge, Brave or Firefox</h1>
-        <p class="guide__lead">Move your passwords into Nuvori once. After that, every browser you add fills from the same vault, and no browser needs an import again.</p>
-        <ul class="guide__facts" aria-label="At a glance">
-          <li>CSV and Bitwarden JSON</li>
-          <li>Up to 5,000 logins per file</li>
-          <li>You review before saving</li>
-        </ul>
-      </header>
-
-      <div class="legal__summary">
-        <h2>How it works</h2>
-        <ul>
-          <li><strong>Import on your PC or your phone.</strong> Nuvori for Windows and Nuvori for Android read the same files. If your devices sync, the logins reach the others too, and every browser with the extension fills them from Nuvori for Windows.</li>
-          <li><strong>Only Windows?</strong> You don't need a phone. Import the file in Nuvori for Windows, under <strong>Settings &gt; Your data &gt; Import passwords</strong>.</li>
-          <li><strong>An export file holds every password in plain text.</strong> Delete it as soon as the import is done.</li>
-        </ul>
-      </div>
-
-      <section id="export" aria-labelledby="h-export">
-        <h2 id="h-export">1. Export the passwords from your browser</h2>
-        <p>Open the browser's password settings and choose to export your passwords as a file:</p>
-        <table class="legal__table">
-          <thead><tr><th>Browser</th><th>Where to start</th></tr></thead>
-          <tbody>
-            <tr><td>Chrome</td><td><code>chrome://password-manager/settings</code>, then <strong>Export passwords</strong>.</td></tr>
-            <tr><td>Brave</td><td><code>brave://password-manager/settings</code>, then <strong>Export passwords</strong>.</td></tr>
-            <tr><td>Edge</td><td><code>edge://wallet/passwords</code>, then the export option in its menu.</td></tr>
-            <tr><td>Firefox</td><td><code>about:logins</code>, then <strong>Export passwords</strong> in the menu.</td></tr>
-          </tbody>
-        </table>
-        <p>Other browsers built on Chromium or Firefox have the same export in their password settings. The button names belong to each browser and can change.</p>
-        <p class="legal__note">Chrome on Android can export too, from its Password Manager settings. Then the file is already on your phone.</p>
-      </section>
-
-      <section id="import" aria-labelledby="h-import">
-        <h2 id="h-import">2. Import it in Nuvori</h2>
-        <p>Import the file once, on your PC or on your phone. If your devices sync, the others get the logins too.</p>
-        <h3 id="import-windows">On your PC, in Nuvori for Windows</h3>
-        <ol class="steps">
-          <li>Open Nuvori and unlock it.</li>
-          <li>Open <strong>Settings &gt; Your data &gt; Import passwords</strong>.</li>
-          <li>Under <strong>Password export</strong>, select <strong>Choose file</strong> and pick the file. Then select <strong>Open file</strong>.</li>
-          <li>If Nuvori asks you to <strong>Match password columns</strong>, choose the <strong>Website</strong>, <strong>Username</strong> and <strong>Password</strong> columns, then select <strong>Review import</strong>.</li>
-          <li>Review the logins. Where a saved login has another password, choose <strong>Keep saved</strong> or <strong>Use imported</strong>. Then select <strong>Continue</strong>.</li>
-          <li>Delete the export file. Then delete the passwords in the browser, so its own suggestions stop.</li>
-        </ol>
-
-        <h3 id="import-android">On your phone, in Nuvori for Android</h3>
-        <p id="copy">If you exported on a PC, copy the file to your phone, for example over a USB cable. Don't send it by email or chat: it holds every password in plain text.</p>
-        <ol class="steps">
-          <li>Open Nuvori and unlock it.</li>
-          <li>Open <strong>Settings &gt; Backup and import</strong>. On Home, <strong>Scan or import &gt; Import passwords</strong> goes to the same place.</li>
-          <li>Under <strong>Import passwords</strong>, tap <strong>Choose password export</strong> and pick the file.</li>
-          <li>If Nuvori can't tell the columns apart, choose the website, username and password columns.</li>
-          <li>Review the accounts, then save them.</li>
-          <li>Delete the export file. Then delete the passwords in the browser, so its own suggestions stop.</li>
-        </ol>
-        <figure class="guide__shot guide__shot--phone">
-          <img src="../assets/faq/android-backup-export.webp" alt="The Backup and import screen on Android: Turn on Google Drive backup, Export encrypted backup, Restore encrypted backup, and Find backups in Google Drive." width="540" height="1200" loading="lazy" decoding="async">
-          <figcaption>Settings &gt; Backup and import on Android.</figcaption>
-        </figure>
-      </section>
-
-      <section id="formats" aria-labelledby="h-formats">
-        <h2 id="h-formats">Which files work</h2>
-        <ul>
-          <li><strong>CSV exports</strong> from Chrome, Edge, Brave and other browsers built on Chromium, Firefox, Safari, 1Password, LastPass, Dashlane, Bitwarden and KeePass. Another CSV works if you pick its columns.</li>
-          <li><strong>Bitwarden JSON</strong> exports that are not encrypted.</li>
-          <li>Up to 5,000 logins and 4 million characters per file, in UTF-8.</li>
-        </ul>
-        <p>An import keeps the file's 2FA codes, folders and favorites, and the cards in a Bitwarden JSON export. Before anything is saved, the review shows what else the file holds and what can't be imported. <a href="../faq/#import-codes-folders-cards">Does an import keep my 2FA codes, folders and cards?</a></p>
-        <p>A password export has no passkeys. To bring passkeys, open <strong>Settings &gt; Passkeys</strong> on Android and tap <strong>Import passkeys from another manager</strong>. Android shows the managers that support secure credential transfer.</p>
-        <p>Codes from an authenticator app come in separately, from <strong>Settings &gt; Import authenticator codes</strong> on Android, or <strong>Settings &gt; Your data &gt; Import authenticator codes</strong> on Windows: Google Authenticator's export QR codes, a Zoho OneAuth export, or a text file of <code>otpauth://totp</code> links.</p>
-      </section>
-
-      <section id="windows" aria-labelledby="h-windows">
-        <h2 id="h-windows">From KeePass on Windows</h2>
-        <p>In Nuvori for Windows, open <strong>Settings &gt; Your data &gt; Import from KeePass</strong>. Choose the .kdbx file and enter its password, and its key file if it has one. Nuvori shows what the database holds before it imports logins, codes and notes.</p>
-      </section>
-
-      <section id="next" aria-labelledby="h-next">
-        <h2 id="h-next">Related</h2>
-          <ul class="guide__next">
-            <li><a href="../browsers/">Use Nuvori in every browser<small>Zen, Helium, Arc, Comet, Brave and more</small></a></li>
-            <li><a href="../faq/#import-again">Do I need to import again when I change browsers?<small>FAQ</small></a></li>
-            <li><a href="../faq/#make-backup">How do I make a backup?<small>FAQ</small></a></li>
-            <li><a href="../android/">Autofill and passkeys on Android<small>Guide</small></a></li>
-          </ul>
-          <div class="guide__cta">
-            <a class="btn btn--lg" href="../#download">Get Nuvori</a>
-            <a class="btn btn--quiet btn--lg" href="../faq/">All questions and answers</a>
-          </div>
-      </section>
-    </article>
-  </main>
-
-  <footer class="foot">
-    <div class="wrap foot__inner">
-      <div class="foot__brand">
-        <a class="brand" href="../"><img src="../assets/logo-96.webp" alt="" width="30" height="30" loading="lazy" decoding="async">Nuvori</a>
-        <p>Yours, by design.</p>
-      </div>
-      <nav class="foot__nav" aria-label="Footer">
-        <div>
-          <p class="foot__head">Guides</p>
-          <ul>
-            <li><a href="../features/">Features</a></li>
-            <li><a href="../browsers/">Browsers</a></li>
-            <li><a href="../import-passwords/" aria-current="page">Import passwords</a></li>
-            <li><a href="../android/">Android</a></li>
-          </ul>
-        </div>
-        <div>
-          <p class="foot__head">Help</p>
-          <ul>
-            <li><a href="../faq/">FAQ</a></li>
-            <li><a href="https://github.com/santoshkanumuri/vault_apk_windows/issues" target="_blank" rel="noopener">Report an issue</a></li>
-            <li><a href="https://docs.google.com/forms/d/e/1FAIpQLSeRYpiuXKW2HwlzFx-wK_J8wFL1630JriA-IfdmaA2KCeuSaw/viewform" target="_blank" rel="noopener">Join watch testing</a></li>
-          </ul>
-        </div>
-        <div>
-          <p class="foot__head">Nuvori</p>
-          <ul>
-            <li><a href="../#download">Download</a></li>
-            <li><a href="../privacy/">Privacy policy</a></li>
-            <li><a href="../terms/">Terms of service</a></li>
-            <li><a href="https://github.com/santoshkanumuri/vault_apk_windows">Windows app on GitHub</a></li>
-            <li><a href="https://github.com/santoshkanumuri/vault_apk">Android app on GitHub</a></li>
-          </ul>
-        </div>
-      </nav>
-      <p class="foot__fine">© <span data-year>2026</span> Nuvori. Microsoft Store, Google Play, Wear OS and the browser names on this site are trademarks of their owners.</p>
-    </div>
-  </footer>
-
-  <div class="snack" id="snack" role="status" aria-live="polite"></div>
-  <script src="../site.js?v=20261123" defer></script>
 </body>
 </html>

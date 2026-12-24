@@ -1,6 +1,6 @@
 # Nuvori
 
-> Nuvori is a free, private password manager for Windows and Android. It keeps passwords, cards, authenticator codes, passkeys and notes in an encrypted vault on the user's own devices, outside any browser. A browser extension fills the same vault in any browser built on Chromium or Firefox on Windows. The tagline is "Switch browsers, not passwords."
+> Nuvori is a free password manager for Android and Windows that also keeps PINs, sign-in codes, payment and library cards, passkeys, answers to security questions and locked notes. Everything stays in an encrypted vault on the user's own devices, and moves to a new phone or PC without a Nuvori account. A browser extension fills from the vault on Windows.
 
 Key facts:
 
@@ -20,15 +20,13 @@ Key facts:
 
 ## Pages
 
-- [Home](https://nuvori.santoshkanumuri.com/): what Nuvori is, features, devices, downloads
-- [Browsers](https://nuvori.santoshkanumuri.com/browsers/): using Nuvori in Zen, Helium, Arc, Comet, Brave, Firefox and others, with setup steps
+- [Home](https://nuvori.santoshkanumuri.com/): what Nuvori is for, a normal day with it, its limits, downloads
+- [Features](https://nuvori.santoshkanumuri.com/features/): everything Nuvori does, from the first day to the extras, with how to use each part
+- [How it works](https://nuvori.santoshkanumuri.com/how-it-works/): where things are kept, who can see them, sync and ways back in, in plain words, with technical details
+- [Get Nuvori](https://nuvori.santoshkanumuri.com/get/): all downloads with links and QR codes
+- [Browsers](https://nuvori.santoshkanumuri.com/browsers/): the browser extension and which browsers it works in, with setup steps
 - [Import passwords](https://nuvori.santoshkanumuri.com/import-passwords/): moving passwords from Chrome, Edge, Brave or Firefox into Nuvori
-- [Android](https://nuvori.santoshkanumuri.com/android/): Android autofill, passkeys and Wear OS
-- [Features](https://nuvori.santoshkanumuri.com/features/): how each app works, screen by screen, with interactive examples on sample data
-- [Features: Android and Wear OS](https://nuvori.santoshkanumuri.com/features/android/): every screen of Nuvori for Android and the Wear OS app, from setup to autofill and settings
-- [Features: Windows](https://nuvori.santoshkanumuri.com/features/windows/): every screen of Nuvori for Windows, from setup to Windows Hello, passkeys and settings
-- [Features: browser extension](https://nuvori.santoshkanumuri.com/features/extension/): what Nuvori Password Fill shows in the browser, from connecting to filling and saving logins
-- [Features: setup and sync](https://nuvori.santoshkanumuri.com/features/setup-and-sync/): setting up a vault, adding devices and keeping the phone and the PC in sync
+- [Android](https://nuvori.santoshkanumuri.com/android/): filling in apps, passkeys and the watch app
 - [FAQ](https://nuvori.santoshkanumuri.com/faq/): questions and answers on trust, switching browsers, sync, backups, lost devices, autofill, passkeys and privacy
 - [Privacy policy](https://nuvori.santoshkanumuri.com/privacy/): what each app and the extension handle
 - [Terms of service](https://nuvori.santoshkanumuri.com/terms/)
