@@ -1,261 +1,134 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Password manager for Zen, Helium, Arc, Comet and Brave · Nuvori</title>
-  <meta name="description" content="One password manager for Zen, Helium, Arc, Comet, Brave, Firefox and other Chromium- or Firefox-based browsers on Windows. Switch browsers, not passwords.">
-  <link rel="canonical" href="https://nuvori.santoshkanumuri.com/browsers/">
-  <meta name="theme-color" content="#101b15" media="(prefers-color-scheme: dark)">
-  <meta name="theme-color" content="#f3f5f1" media="(prefers-color-scheme: light)">
-  <meta property="og:type" content="article">
-  <meta property="og:site_name" content="Nuvori">
-  <meta property="og:locale" content="en_US">
-  <meta property="og:title" content="Nuvori in Zen, Helium, Arc, Comet and more">
-  <meta property="og:description" content="One vault outside the browser. Add the free extension to any browser built on Chromium or Firefox on Windows, and the same logins fill.">
-  <meta property="og:url" content="https://nuvori.santoshkanumuri.com/browsers/">
-  <meta property="og:image" content="https://nuvori.santoshkanumuri.com/assets/og-image.jpg">
-  <meta property="og:image:width" content="1200">
-  <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="The Nuvori padlock logo and the words: Nuvori, your offline password vault for Windows.">
-  <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Nuvori in Zen, Helium, Arc, Comet and more">
-  <meta name="twitter:description" content="One vault outside the browser. Add the free extension to any browser built on Chromium or Firefox on Windows, and the same logins fill.">
-  <meta name="twitter:image" content="https://nuvori.santoshkanumuri.com/assets/og-image.jpg">
-  <meta name="twitter:image:alt" content="The Nuvori padlock logo and the words: Nuvori, your offline password vault for Windows.">
-  <link rel="icon" href="../favicon.ico" sizes="48x48">
-  <link rel="icon" type="image/png" sizes="32x32" href="../assets/favicon-32.png">
-  <link rel="icon" type="image/png" sizes="48x48" href="../assets/favicon-48.png">
-  <link rel="icon" type="image/png" sizes="192x192" href="../assets/logo-192.png">
-  <link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
-  <link rel="manifest" href="../site.webmanifest">
-  <link rel="preload" href="../assets/fonts/atkinson-hyperlegible-next.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../site.css?v=20261203">
-  <script>
-    document.documentElement.classList.add("js");
-    try { var t = localStorage.getItem("nuvori.site.theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {}
-  </script>
-  <script type="application/ld+json">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Password manager for Zen, Helium, Arc, Comet and Brave: Nuvori</title>
+<meta name="description" content="Fill your logins in Zen, Helium, Arc, Comet, Brave, Firefox and other browsers on Windows. Try a new browser without moving a password.">
+<link rel="canonical" href="https://nuvori.santoshkanumuri.com/browsers/">
+<meta name="theme-color" content="#0f2e1c" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#bdf4bc" media="(prefers-color-scheme: light)">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Nuvori">
+<meta property="og:locale" content="en_US">
+<meta property="og:title" content="Password manager for Zen, Helium, Arc, Comet and Brave: Nuvori">
+<meta property="og:description" content="Fill your logins in Zen, Helium, Arc, Comet, Brave, Firefox and other browsers on Windows. Try a new browser without moving a password.">
+<meta property="og:url" content="https://nuvori.santoshkanumuri.com/browsers/">
+<meta property="og:image" content="https://nuvori.santoshkanumuri.com/assets/og-image.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Nuvori: private things shouldn&#39;t be all over the place.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Password manager for Zen, Helium, Arc, Comet and Brave: Nuvori">
+<meta name="twitter:description" content="Fill your logins in Zen, Helium, Arc, Comet, Brave, Firefox and other browsers on Windows. Try a new browser without moving a password.">
+<meta name="twitter:image" content="https://nuvori.santoshkanumuri.com/assets/og-image.jpg">
+<link rel="icon" href="../favicon.ico" sizes="48x48">
+<link rel="icon" type="image/png" sizes="32x32" href="../assets/favicon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="../assets/logo-192.png">
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+<link rel="manifest" href="../site.webmanifest">
+<link rel="preload" href="../assets/fonts/gabarito.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../assets/fonts/atkinson-hyperlegible-next.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../site.css?v=20261224">
+<script>
+document.documentElement.classList.add("js");
+try { var t = localStorage.getItem("nuvori.site.theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {}
+setTimeout(function () { var h = document.documentElement; if (!h.classList.contains("js-ready")) h.classList.remove("js"); }, 4000);
+</script>
+<script type="application/ld+json">
 {
  "@context": "https://schema.org",
- "@graph": [
+ "@type": "BreadcrumbList",
+ "itemListElement": [
   {
-   "@type": "WebPage",
-   "@id": "https://nuvori.santoshkanumuri.com/browsers/#webpage",
-   "url": "https://nuvori.santoshkanumuri.com/browsers/",
-   "name": "Password manager for Zen, Helium, Arc, Comet and Brave · Nuvori",
-   "description": "One password manager for Zen, Helium, Arc, Comet, Brave, Firefox and other Chromium- or Firefox-based browsers on Windows. Switch browsers, not passwords.",
-   "inLanguage": "en",
-   "isPartOf": {
-    "@id": "https://nuvori.santoshkanumuri.com/#website"
-   },
-   "breadcrumb": {
-    "@id": "https://nuvori.santoshkanumuri.com/browsers/#breadcrumb"
-   },
-   "about": [
-    {
-     "@id": "https://nuvori.santoshkanumuri.com/#extension"
-    },
-    {
-     "@id": "https://nuvori.santoshkanumuri.com/#windows"
-    }
-   ]
+   "@type": "ListItem",
+   "position": 1,
+   "name": "Home",
+   "item": "https://nuvori.santoshkanumuri.com/"
   },
   {
-   "@type": "BreadcrumbList",
-   "@id": "https://nuvori.santoshkanumuri.com/browsers/#breadcrumb",
-   "itemListElement": [
-    {
-     "@type": "ListItem",
-     "position": 1,
-     "name": "Nuvori",
-     "item": "https://nuvori.santoshkanumuri.com/"
-    },
-    {
-     "@type": "ListItem",
-     "position": 2,
-     "name": "Browsers",
-     "item": "https://nuvori.santoshkanumuri.com/browsers/"
-    }
-   ]
+   "@type": "ListItem",
+   "position": 2,
+   "name": "Set up your browser",
+   "item": "https://nuvori.santoshkanumuri.com/browsers/"
   }
  ]
 }
-  </script>
+</script>
 </head>
 <body>
-  <a class="skip" href="#main">Skip to content</a>
-  <header class="top">
-    <div class="wrap top__inner">
-      <a class="brand" href="../"><img src="../assets/logo-96.webp" alt="" width="30" height="30">Nuvori</a>
-      <nav class="top__nav" aria-label="Site">
-        <a href="../features/">Features</a>
-        <a href="../browsers/" aria-current="page">Browsers</a>
-        <a href="../import-passwords/">Import</a>
-        <a href="../android/">Android</a>
-        <a href="../faq/">FAQ</a>
-      </nav>
-      <button class="theme" id="theme" type="button" aria-label="Use dark theme"><svg class="i i--sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2m-7.07-17.07 1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg><svg class="i i--moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></button>
-      <a class="btn btn--sm" href="../#download">Get Nuvori</a>
-    </div>
-  </header>
+<a class="skip" href="#main">Skip to content</a>
+<header class="head head-mint"><div class="wrap head-in">
+  <a class="brand" href="../"><img src="../assets/logo-96.webp" alt="" width="32" height="32">Nuvori</a>
+  <nav class="nav" aria-label="Site"><a href="../features/">Features</a><a href="../how-it-works/">How it works</a><a href="../faq/">FAQ</a></nav>
+  <button class="theme" type="button" data-theme-toggle aria-label="Use dark theme"><svg class="i i--sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2m-7.070-17.070 1.410 1.410m11.320 11.320 1.410 1.410M2 12h2m16 0h2M6.340 17.660l-1.410 1.410M19.070 4.930l-1.410 1.410"/></svg><svg class="i i--moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></button>
+  <a class="btn btn-small" href="../get/">Get Nuvori</a>
+  <details class="menu" data-menu><summary>Menu</summary><nav class="menu-panel" aria-label="Site menu"><a href="../features/">Features</a><a href="../how-it-works/">How it works</a><a href="../faq/">FAQ</a><button class="theme" type="button" data-theme-toggle aria-label="Use dark theme"><svg class="i i--sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2m-7.070-17.070 1.410 1.410m11.320 11.320 1.410 1.410M2 12h2m16 0h2M6.340 17.660l-1.410 1.410M19.070 4.930l-1.410 1.410"/></svg><svg class="i i--moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg><span>Light or dark</span></button></nav></details>
+</div></header>
+<main id="main">
+<div class="guide-top"><div class="wrap split">
+<div class="guide-words"><h1>Set up your browser</h1><p class="lead">Your logins stay in Nuvori on your PC. The browser only gets the one you pick. So when you try Zen, Helium, Arc or Comet, there&rsquo;s nothing to move.</p><p class="guide-need">Free. You need Nuvori for Windows on the same PC, with Windows 10 or newer.</p></div>
+<div role="img" aria-label="A sign-in page. Nuvori&rsquo;s list is open under the email field, with two saved logins to pick from."><div class="app web"><div class="web-tabs"><span class="web-tab"><span>Northwind Mail</span></span></div><div class="web-url"><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg><p><span>mail.northwind.example</span></p><svg class="web-ext" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg></div><div class="web-page"><b>Sign in to Northwind Mail</b><p class="web-label"><span>Email</span></p><div class="web-input is-on"><span>&nbsp;</span></div><p class="web-label"><span>Password</span></p><div class="web-input"><span>&nbsp;</span></div><p style="margin-top:2em"><span class="app-btn" style="background:#3b4a8c;color:#fff">Sign in</span></p><div class="ext"><div class="ext-head"><svg class="ext-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg><b>Nuvori</b><small>mail.northwind.example</small></div><div class="row k-pass is-on"><span class="tile"><b>N</b></span><span class="row-txt"><b>Northwind Mail</b><small>maya@northwind.example</small></span><svg class="mark" viewBox="0 0 24 24" aria-hidden="true" stroke="none" color="currentColor"><path fill="currentColor" d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"/></svg></div><div class="row k-pass"><span class="tile"><b>N</b></span><span class="row-txt"><b>Northwind Mail (work)</b><small>maya.r@northwind.example</small></span></div><div class="ext-foot"><span>Don&rsquo;t suggest on this site</span></div></div></div></div></div>
+</div></div>
+<div class="wrap">
+<section class="guide-part" id="setup" aria-labelledby="h-setup"><h2 id="h-setup">Add Nuvori to a browser</h2><div class="guide-text">
+<ol class="steps">
+<li><a href="../get/">Install Nuvori for Windows</a>, make your vault and leave it unlocked.</li>
+<li>In Nuvori, open <strong>Settings &gt; Autofill &amp; browser</strong>. Find your browser under <strong>Browsers</strong> and press <strong>Add Nuvori to Chrome</strong>, or whichever browser it names.</li>
+<li>The store page opens in that browser. Add <strong>Nuvori Password Fill</strong>, then restart the browser once.</li>
+<li>Open a sign-in page, click the empty field and pick your login. You press the site&rsquo;s own sign-in button.</li>
+</ol><p>Install another browser later, and Nuvori asks if you want it there too.</p>
+</div></section>
+<section class="guide-part" id="supported" aria-labelledby="h-supported"><h2 id="h-supported">Browsers Nuvori knows</h2><div class="guide-text">
+<p>Nuvori connects to these by itself.</p>
+<table class="table"><thead><tr><th scope="col">Kind</th><th scope="col">Browsers</th><th scope="col">Get the extension</th></tr></thead><tbody>
+<tr><th scope="row">Built on Chromium, version 127 or newer</th><td data-label="Browsers">Chrome, Edge, Brave, Helium, Comet, Arc, Vivaldi, Opera, Thorium, Chromium and Yandex Browser</td><td data-label="Get it from"><a href="https://chromewebstore.google.com/detail/lpohaakdindhljdhpofnfmggbfllgdil" target="_blank" rel="noopener">Chrome Web Store</a></td></tr>
+<tr><th scope="row">Built on Firefox, version 140 or newer</th><td data-label="Browsers">Firefox, Zen, LibreWolf, Waterfox, Floorp, Mullvad Browser and Tor Browser</td><td data-label="Get it from"><a href="https://addons.mozilla.org/en-US/firefox/addon/nuvori-password-fill/" target="_blank" rel="noopener">Firefox Add-ons</a></td></tr>
+</tbody></table>
+<ul class="list">
+<li><strong>Edge</strong> asks you to allow extensions from other stores first.</li>
+<li><strong>Firefox, Zen and the others in their row</strong> show logins and codes under the field. For cards and addresses, click the Nuvori button in the toolbar.</li>
+</ul>
+</div></section>
+<section class="guide-part" id="other-browsers" aria-labelledby="h-other"><h2 id="h-other">Yours isn&rsquo;t on the list?</h2><div class="guide-text">
+<p>It can still work if it&rsquo;s built on Chromium or Firefox.</p><ol class="steps">
+<li>Add the extension from the matching store above.</li>
+<li>In <strong>Settings &gt; Autofill &amp; browser</strong>, find the browser and open <strong>Built on&hellip;</strong></li>
+<li>Choose <strong>Built on: Chromium</strong> or <strong>Built on: Firefox</strong>, and turn on its switch.</li>
+<li>Restart the browser.</li>
+</ol><p class="fine">Most browsers work this way, but not all.</p>
+</div></section>
+<section class="guide-part" id="browser-prompts" aria-labelledby="h-prompts"><h2 id="h-prompts">Stop the browser asking too</h2><div class="guide-text">
+<p>Click the Nuvori button in the toolbar and open <strong>Settings</strong>. Turn on <strong>Use Nuvori instead of the browser&rsquo;s password manager</strong>. Now only Nuvori offers to save.</p><p>Browsers built on Chromium have a second switch, for addresses and cards. Changed your mind? Turn the switches off, or remove the extension.</p><p>Passwords the browser already has keep showing up until you delete them there.</p>
+</div></section>
+<section class="guide-part" id="import" aria-labelledby="h-import"><h2 id="h-import">Move your passwords, once</h2><div class="guide-text">
+<p>After that, every browser with the extension fills from Nuvori. <a href="../import-passwords/">See the steps for each browser</a>.</p>
+</div></section>
+<section class="guide-part" id="why" aria-labelledby="h-why"><h2 id="h-why">Why not let the browser keep them?</h2><div class="guide-text">
+<p>Then you have to move them each time you try another browser. Cards and passkeys may stay behind. With Nuvori, a new browser needs only the extension. The extension never sees your master password.</p>
+</div></section>
+<section class="guide-part" id="limits" aria-labelledby="h-limits"><h2 id="h-limits">What it can&rsquo;t do</h2><div class="guide-text">
+<ul class="list">
+<li>Fill in Safari, or on a Mac, Linux, an iPhone or an iPad.</li>
+<li>Fill on pages that don&rsquo;t start with https.</li>
+<li>Use passkeys. On Windows 11, those work through Windows itself, with Nuvori from the Microsoft Store.</li>
+</ul><p>On a phone you don&rsquo;t need an extension. <a href="../android/">Set up your phone</a>.</p>
+</div></section>
+<section class="guide-part" id="next" aria-labelledby="h-next"><h2 id="h-next">Need more?</h2><div class="guide-text">
+<ul class="list guide-next">
+<li><a href="../faq/#extension-not-filling">Why won&rsquo;t it fill in my browser?</a></li>
+<li><a href="../privacy/#extension">What the extension reads and keeps</a></li>
+<li><a href="../get/">Get Nuvori</a></li>
+</ul>
+</div></section>
+</div>
+</main>
+<footer class="foot"><div class="wrap foot-in">
+  <div><a class="brand" href="../"><img src="../assets/logo-96.webp" alt="" width="44" height="44">Nuvori</a><p class="foot-say">Yours, by design.</p></div>
+  <nav class="foot-nav" aria-label="Footer"><div><p class="foot-title">Nuvori</p><ul><li><a href="../features/">Features</a></li><li><a href="../how-it-works/">How it works</a></li><li><a href="../get/">Get Nuvori</a></li></ul></div><div><p class="foot-title">Help</p><ul><li><a href="../faq/">FAQ</a></li><li><a href="../import-passwords/">Bring your passwords</a></li><li><a href="../browsers/">Set up your browser</a></li><li><a href="../android/">Set up your phone</a></li></ul></div><div><p class="foot-title">The small print</p><ul><li><a href="../privacy/">Privacy</a></li><li><a href="../terms/">Terms</a></li><li><a href="https://github.com/santoshkanumuri/vault_apk">The code</a></li></ul></div></nav>
+  <p class="foot-fine">© <span data-year>2026</span> Nuvori. Store and browser names belong to their owners.</p>
+</div></footer>
+<script src="../site.js?v=20261224" defer></script>
 
-  <main id="main">
-    <article class="legal guide">
-      <header class="legal__head">
-        <ol class="crumbs" aria-label="Breadcrumb">
-          <li><a href="../">Nuvori</a></li>
-          <li aria-current="page">Browsers</li>
-        </ol>
-        <h1>A password manager for Zen, Helium, Arc, Comet and more</h1>
-        <p class="guide__lead">Nuvori keeps your logins, cards and codes outside the browser, in Nuvori for Windows. Add the free Nuvori Password Fill extension to each browser you use, and the same vault fills in all of them. Change browsers whenever you like. There is nothing to export or import again.</p>
-        <ul class="guide__facts" aria-label="At a glance">
-          <li>Free</li>
-          <li>Windows 10 and 11</li>
-          <li>Chromium 127+ and Firefox 140+</li>
-          <li>No account</li>
-        </ul>
-      </header>
-
-      <section id="why" aria-labelledby="h-why">
-        <h2 id="h-why">Why keep passwords outside the browser?</h2>
-        <p>A browser's own password manager keeps your passwords in that browser, or in that browser maker's account. To try another browser, you export a file, import it, and delete the file again. Cards and passkeys may not come along.</p>
-        <p>Password managers such as Bitwarden, 1Password and KeePassXC also keep your vault outside the browser. Nuvori does too, with no account and no server. Your vault lives in Nuvori for Windows on your PC, and in Nuvori for Android on your phone. The extension has no vault of its own. It asks Nuvori only for the login you pick. A new browser needs only the extension, and your master password never reaches any browser.</p>
-      </section>
-
-      <section id="setup" aria-labelledby="h-setup">
-        <h2 id="h-setup">Set up Nuvori in any browser</h2>
-        <ol class="steps">
-          <li>Install <strong>Nuvori for Windows</strong>, create your vault and unlock it.</li>
-          <li>Add <strong>Nuvori Password Fill</strong> to the browser: from the Chrome Web Store for a browser built on Chromium, or from Firefox Add-ons for a browser built on Firefox.</li>
-          <li>Nuvori finds the browser and connects it. Restart the browser once.</li>
-          <li>Open a sign-in page on an HTTPS site. Pick your login in the Nuvori list under the field, or click the Nuvori button in the toolbar.</li>
-        </ol>
-        <p>To check or change a browser's connection, open <strong>Settings &gt; Browser extension</strong> in Nuvori for Windows. Each browser on the PC has its own switch.</p>
-        <figure class="guide__shot">
-          <img src="../assets/faq/windows-browser-extension.webp" alt="Settings &gt; Browser extension in Nuvori for Windows: the connection status, and a list of browsers found on the PC, each with an on or off switch. An unknown browser has a Built on choice." width="1200" height="750" loading="lazy" decoding="async">
-          <figcaption>Settings &gt; Browser extension in Nuvori for Windows. Sample data.</figcaption>
-        </figure>
-      </section>
-
-      <section id="supported" aria-labelledby="h-supported">
-        <h2 id="h-supported">Browsers Nuvori recognizes by name</h2>
-        <p>Nuvori for Windows recognizes these browsers and connects them by itself.</p>
-        <div class="guide__cards">
-          <div class="guide__card">
-            <h3>Built on Chromium</h3>
-            <p>Version 127 or newer. Get the extension from the <a href="https://chromewebstore.google.com/detail/lpohaakdindhljdhpofnfmggbfllgdil" target="_blank" rel="noopener">Chrome Web Store</a>.</p>
-            <ul class="names" aria-label="Browsers built on Chromium">
-              <li>Helium</li><li>Comet</li><li>Arc</li><li>Brave</li><li>Vivaldi</li><li>Opera</li><li>Thorium</li><li>Chromium</li><li>Chrome</li><li>Edge</li>
-            </ul>
-          </div>
-          <div class="guide__card">
-            <h3>Built on Firefox</h3>
-            <p>Version 140 or newer. Get the add-on from <a href="https://addons.mozilla.org/en-US/firefox/addon/nuvori-password-fill/" target="_blank" rel="noopener">Firefox Add-ons</a>.</p>
-            <ul class="names" aria-label="Browsers built on Firefox">
-              <li>Zen</li><li>Firefox</li><li>LibreWolf</li><li>Waterfox</li><li>Floorp</li><li>Mullvad Browser</li><li>Tor Browser</li>
-            </ul>
-          </div>
-        </div>
-        <h3>Good to know</h3>
-        <ul>
-          <li><strong>Zen and other browsers built on Firefox:</strong> the list on the page offers the site's logins and codes. Cards and addresses fill from the Nuvori button in the toolbar.</li>
-          <li><strong>Helium</strong> has no built-in password manager, by design. Nuvori fills that gap.</li>
-          <li><strong>Edge:</strong> allow extensions from other stores first, then add the extension from the Chrome Web Store.</li>
-          <li><strong>Comet and Arc</strong> are built on Chromium. They use the extension from the Chrome Web Store, like Chrome.</li>
-        </ul>
-      </section>
-
-      <section id="other-browsers" aria-labelledby="h-other">
-        <h2 id="h-other">A browser that isn't on the list</h2>
-        <p>A newer browser built on Chromium or Firefox can still work:</p>
-        <ol class="steps">
-          <li>Install the extension from the matching store.</li>
-          <li>In Nuvori for Windows, open <strong>Settings &gt; Browser extension</strong>.</li>
-          <li>Next to the browser, choose <strong>Built on: Chromium</strong> or <strong>Built on: Firefox</strong>. Then turn on its switch.</li>
-          <li>Restart the browser.</li>
-        </ol>
-        <p class="legal__note">This works for most browsers built on Chromium or Firefox. A browser that reads its own, different connection key can't be connected this way.</p>
-      </section>
-
-      <section id="browser-prompts" aria-labelledby="h-prompts">
-        <h2 id="h-prompts">Only one &ldquo;Save password?&rdquo;</h2>
-        <p>Two password managers asking at once is noisy. In the extension's <strong>Settings</strong>, turn on <strong>Use Nuvori instead of the browser's password manager</strong>. It turns off the browser's own &ldquo;Save password?&rdquo; prompts. In a browser built on Chromium, a second switch also turns off the browser's address and card autofill.</p>
-        <p>Passwords already saved in the browser still show in its own suggestions. Delete them in the browser after you move them to Nuvori. Turning the switch off, or removing the extension, gives these settings back to the browser.</p>
-      </section>
-
-      <section id="import" aria-labelledby="h-import">
-        <h2 id="h-import">Bring your passwords along once</h2>
-        <p>Export your passwords from the browser you use now. Import the file in Nuvori for Windows, under <strong>Settings &gt; Your data &gt; Import passwords</strong>, or in Nuvori for Android. Every browser with the extension can then fill them, and sync takes them to your other devices. <a href="../import-passwords/">How to import passwords from Chrome, Edge, Brave or Firefox</a>.</p>
-      </section>
-
-      <section id="limits" aria-labelledby="h-limits">
-        <h2 id="h-limits">What doesn't work</h2>
-        <ul>
-          <li>The extension needs Nuvori for Windows on the same PC.</li>
-          <li>Safari doesn't work, and there is no Nuvori for Mac, iPhone, iPad or Linux.</li>
-          <li>Nuvori fills only on HTTPS pages.</li>
-          <li>The extension doesn't handle passkeys. On Windows 11, the Microsoft Store version of Nuvori offers your passkeys in the Windows passkey prompt instead.</li>
-        </ul>
-        <p>On Android, Nuvori fills through Android's autofill service, not an extension. <a href="../android/">Autofill and passkeys on Android</a>.</p>
-      </section>
-
-      <section id="next" aria-labelledby="h-next">
-        <h2 id="h-next">Related</h2>
-          <ul class="guide__next">
-            <li><a href="../faq/#switching-browsers">I'm switching browsers. What happens to my passwords?<small>FAQ</small></a></li>
-            <li><a href="../faq/#extension-not-filling">The extension doesn't fill<small>Troubleshooting</small></a></li>
-            <li><a href="../import-passwords/">Import your passwords<small>From Chrome, Edge, Brave or Firefox</small></a></li>
-            <li><a href="../privacy/#extension">What the extension reads and stores<small>Privacy policy</small></a></li>
-          </ul>
-          <div class="guide__cta">
-            <a class="btn btn--lg" href="../#download">Get Nuvori</a>
-            <a class="btn btn--quiet btn--lg" href="../faq/">All questions and answers</a>
-          </div>
-      </section>
-    </article>
-  </main>
-
-  <footer class="foot">
-    <div class="wrap foot__inner">
-      <div class="foot__brand">
-        <a class="brand" href="../"><img src="../assets/logo-96.webp" alt="" width="30" height="30" loading="lazy" decoding="async">Nuvori</a>
-        <p>Yours, by design.</p>
-      </div>
-      <nav class="foot__nav" aria-label="Footer">
-        <div>
-          <p class="foot__head">Guides</p>
-          <ul>
-            <li><a href="../features/">Features</a></li>
-            <li><a href="../browsers/" aria-current="page">Browsers</a></li>
-            <li><a href="../import-passwords/">Import passwords</a></li>
-            <li><a href="../android/">Android</a></li>
-          </ul>
-        </div>
-        <div>
-          <p class="foot__head">Help</p>
-          <ul>
-            <li><a href="../faq/">FAQ</a></li>
-            <li><a href="https://github.com/santoshkanumuri/vault_apk_windows/issues" target="_blank" rel="noopener">Report an issue</a></li>
-            <li><a href="https://docs.google.com/forms/d/e/1FAIpQLSeRYpiuXKW2HwlzFx-wK_J8wFL1630JriA-IfdmaA2KCeuSaw/viewform" target="_blank" rel="noopener">Join watch testing</a></li>
-          </ul>
-        </div>
-        <div>
-          <p class="foot__head">Nuvori</p>
-          <ul>
-            <li><a href="../#download">Download</a></li>
-            <li><a href="../privacy/">Privacy policy</a></li>
-            <li><a href="../terms/">Terms of service</a></li>
-            <li><a href="https://github.com/santoshkanumuri/vault_apk_windows">Windows app on GitHub</a></li>
-            <li><a href="https://github.com/santoshkanumuri/vault_apk">Android app on GitHub</a></li>
-          </ul>
-        </div>
-      </nav>
-      <p class="foot__fine">© <span data-year>2026</span> Nuvori. Microsoft Store, Google Play, Wear OS and the browser names on this site are trademarks of their owners.</p>
-    </div>
-  </footer>
-
-  <div class="snack" id="snack" role="status" aria-live="polite"></div>
-  <script src="../site.js?v=20261123" defer></script>
 </body>
 </html>

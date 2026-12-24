@@ -1,457 +1,218 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Nuvori password manager: switch browsers, not passwords</title>
-  <meta name="description" content="A free, private password manager for Windows and Android. Logins, cards and codes fill in Zen, Helium, Arc, Comet, Brave, Firefox and more. No account, no server.">
-  <link rel="canonical" href="https://nuvori.santoshkanumuri.com/">
-  <meta name="theme-color" content="#101b15" media="(prefers-color-scheme: dark)">
-  <meta name="theme-color" content="#f3f5f1" media="(prefers-color-scheme: light)">
-  <meta property="og:type" content="website">
-  <meta property="og:site_name" content="Nuvori">
-  <meta property="og:locale" content="en_US">
-  <meta property="og:title" content="Nuvori: switch browsers, not passwords">
-  <meta property="og:description" content="One encrypted vault on your own PC and phone. The same logins, cards and codes fill in Zen, Helium, Comet, Arc, Brave, Vivaldi, Firefox and more. No account. No server.">
-  <meta property="og:url" content="https://nuvori.santoshkanumuri.com/">
-  <meta property="og:image" content="https://nuvori.santoshkanumuri.com/assets/og-image.jpg">
-  <meta property="og:image:width" content="1200">
-  <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="The Nuvori padlock logo and the words: Nuvori, your offline password vault for Windows.">
-  <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Nuvori: switch browsers, not passwords">
-  <meta name="twitter:description" content="One encrypted vault on your own PC and phone. The same logins, cards and codes fill in Zen, Helium, Comet, Arc, Brave, Vivaldi, Firefox and more.">
-  <meta name="twitter:image" content="https://nuvori.santoshkanumuri.com/assets/og-image.jpg">
-  <meta name="twitter:image:alt" content="The Nuvori padlock logo and the words: Nuvori, your offline password vault for Windows.">
-  <link rel="icon" href="favicon.ico" sizes="48x48">
-  <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
-  <link rel="icon" type="image/png" sizes="48x48" href="assets/favicon-48.png">
-  <link rel="icon" type="image/png" sizes="192x192" href="assets/logo-192.png">
-  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
-  <link rel="manifest" href="site.webmanifest">
-  <link rel="preload" href="assets/fonts/atkinson-hyperlegible-next.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="site.css?v=20261203">
-  <script type="application/ld+json">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nuvori, a free password manager for Android and Windows</title>
+<meta name="description" content="One locked place for your passwords, PINs, sign-in codes, cards and notes. Kept on your own phone and PC. Free, with no account.">
+<link rel="canonical" href="https://nuvori.santoshkanumuri.com/">
+<meta name="theme-color" content="#0f2e1c" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#bdf4bc" media="(prefers-color-scheme: light)">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Nuvori">
+<meta property="og:locale" content="en_US">
+<meta property="og:title" content="Nuvori, a free password manager for Android and Windows">
+<meta property="og:description" content="One locked place for your passwords, PINs, sign-in codes, cards and notes. Kept on your own phone and PC. Free, with no account.">
+<meta property="og:url" content="https://nuvori.santoshkanumuri.com/">
+<meta property="og:image" content="https://nuvori.santoshkanumuri.com/assets/og-image.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Nuvori: private things shouldn&#39;t be all over the place.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Nuvori, a free password manager for Android and Windows">
+<meta name="twitter:description" content="One locked place for your passwords, PINs, sign-in codes, cards and notes. Kept on your own phone and PC. Free, with no account.">
+<meta name="twitter:image" content="https://nuvori.santoshkanumuri.com/assets/og-image.jpg">
+<link rel="icon" href="favicon.ico" sizes="48x48">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/logo-192.png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="manifest" href="site.webmanifest">
+<link rel="preload" href="assets/fonts/gabarito.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/atkinson-hyperlegible-next.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="site.css?v=20261224">
+<script>
+document.documentElement.classList.add("js");
+try { var t = localStorage.getItem("nuvori.site.theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {}
+setTimeout(function () { var h = document.documentElement; if (!h.classList.contains("js-ready")) h.classList.remove("js"); }, 4000);
+</script>
+<script type="application/ld+json">
+{
+ "@context": "https://schema.org",
+ "@graph": [
   {
-    "@context": "https://schema.org",
-    "@graph": [
-      {
-        "@type": "WebSite",
-        "@id": "https://nuvori.santoshkanumuri.com/#website",
-        "url": "https://nuvori.santoshkanumuri.com/",
-        "name": "Nuvori",
-        "description": "A free, private password manager for Windows and Android, with a browser extension for browsers built on Chromium or Firefox.",
-        "inLanguage": "en",
-        "publisher": { "@id": "https://nuvori.santoshkanumuri.com/#organization" }
-      },
-      {
-        "@type": "Organization",
-        "@id": "https://nuvori.santoshkanumuri.com/#organization",
-        "name": "Nuvori",
-        "url": "https://nuvori.santoshkanumuri.com/",
-        "logo": { "@type": "ImageObject", "url": "https://nuvori.santoshkanumuri.com/assets/logo-512.png", "width": 512, "height": 512 },
-        "founder": { "@type": "Person", "name": "Santosh Kanumuri" },
-        "sameAs": [
-          "https://github.com/santoshkanumuri/vault_apk_windows",
-          "https://github.com/santoshkanumuri/vault_apk"
-        ]
-      },
-      {
-        "@type": "SoftwareApplication",
-        "@id": "https://nuvori.santoshkanumuri.com/#windows",
-        "name": "Nuvori for Windows",
-        "description": "A password manager for Windows that keeps passwords, cards, authenticator codes, passkeys and notes in an encrypted vault on the PC. Windows Hello unlock, a passkey provider for Windows 11, and encrypted sync with Nuvori for Android over Wi-Fi or your own Google Drive. No Nuvori account.",
-        "applicationCategory": "SecurityApplication",
-        "operatingSystem": "Windows 10 version 2004 or later (64-bit)",
-        "url": "https://nuvori.santoshkanumuri.com/",
-        "installUrl": "https://apps.microsoft.com/detail/9MWN4TC0RWQK",
-        "screenshot": "https://nuvori.santoshkanumuri.com/assets/desktop-home.webp",
-        "image": "https://nuvori.santoshkanumuri.com/assets/logo-512.png",
-        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
-        "author": { "@type": "Person", "name": "Santosh Kanumuri" },
-        "publisher": { "@id": "https://nuvori.santoshkanumuri.com/#organization" }
-      },
-      {
-        "@type": "SoftwareApplication",
-        "@id": "https://nuvori.santoshkanumuri.com/#extension",
-        "name": "Nuvori Password Fill",
-        "description": "The Nuvori browser extension. It fills logins, cards, addresses and authenticator codes from Nuvori for Windows on HTTPS pages, in Zen, Helium, Comet, Arc, Brave, Vivaldi, Opera, Firefox, Chrome, Edge and other browsers built on Chromium or Firefox. It has no vault of its own and never receives the master password.",
-        "applicationCategory": "BrowserApplication",
-        "operatingSystem": "Windows",
-        "softwareRequirements": "Nuvori for Windows on the same PC, and a browser built on Chromium 127 or newer, or on Firefox 140 or newer",
-        "url": "https://nuvori.santoshkanumuri.com/browsers/",
-        "installUrl": [
-          "https://chromewebstore.google.com/detail/lpohaakdindhljdhpofnfmggbfllgdil",
-          "https://addons.mozilla.org/en-US/firefox/addon/nuvori-password-fill/"
-        ],
-        "screenshot": "https://nuvori.santoshkanumuri.com/assets/extension-fill.webp",
-        "image": "https://nuvori.santoshkanumuri.com/assets/logo-512.png",
-        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
-        "author": { "@type": "Person", "name": "Santosh Kanumuri" },
-        "publisher": { "@id": "https://nuvori.santoshkanumuri.com/#organization" }
-      },
-      {
-        "@type": "MobileApplication",
-        "@id": "https://nuvori.santoshkanumuri.com/#android",
-        "name": "Nuvori for Android",
-        "description": "A password manager for Android phones and tablets, with a Wear OS companion for authenticator codes in closed testing. Nuvori is an Android autofill service and, on Android 14 or newer, a passkey provider. Encrypted sync with Nuvori for Windows over Wi-Fi or your own Google Drive. No Nuvori account.",
-        "applicationCategory": "SecurityApplication",
-        "operatingSystem": "Android 10 or later",
-        "url": "https://nuvori.santoshkanumuri.com/android/",
-        "installUrl": "https://play.google.com/store/apps/details?id=com.application.private_vault",
-        "screenshot": "https://nuvori.santoshkanumuri.com/assets/phone-home.webp",
-        "image": "https://nuvori.santoshkanumuri.com/assets/logo-512.png",
-        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
-        "author": { "@type": "Person", "name": "Santosh Kanumuri" },
-        "publisher": { "@id": "https://nuvori.santoshkanumuri.com/#organization" }
-      }
-    ]
+   "@type": "WebSite",
+   "@id": "https://nuvori.santoshkanumuri.com/#website",
+   "url": "https://nuvori.santoshkanumuri.com/",
+   "name": "Nuvori",
+   "description": "A free password manager for Android and Windows that also keeps PINs, sign-in codes, cards and locked notes.",
+   "inLanguage": "en",
+   "publisher": {
+    "@id": "https://nuvori.santoshkanumuri.com/#organization"
+   }
+  },
+  {
+   "@type": "Organization",
+   "@id": "https://nuvori.santoshkanumuri.com/#organization",
+   "name": "Nuvori",
+   "url": "https://nuvori.santoshkanumuri.com/",
+   "logo": {
+    "@type": "ImageObject",
+    "url": "https://nuvori.santoshkanumuri.com/assets/logo-512.png",
+    "width": 512,
+    "height": 512
+   },
+   "founder": {
+    "@type": "Person",
+    "name": "Santosh Kanumuri"
+   },
+   "sameAs": [
+    "https://github.com/santoshkanumuri/vault_apk_windows",
+    "https://github.com/santoshkanumuri/vault_apk"
+   ]
+  },
+  {
+   "@type": "SoftwareApplication",
+   "@id": "https://nuvori.santoshkanumuri.com/#windows",
+   "name": "Nuvori for Windows",
+   "description": "Keeps passwords, sign-in codes, cards, PINs, passkeys, security answers and locked notes in an encrypted vault on the PC. Syncs with Nuvori for Android over Wi-Fi or your own Google Drive. No Nuvori account.",
+   "applicationCategory": "SecurityApplication",
+   "operatingSystem": "Windows 10 version 2004 or later (64-bit)",
+   "url": "https://nuvori.santoshkanumuri.com/",
+   "installUrl": "https://apps.microsoft.com/detail/9MWN4TC0RWQK",
+   "image": "https://nuvori.santoshkanumuri.com/assets/logo-512.png",
+   "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "USD"
+   },
+   "author": {
+    "@type": "Person",
+    "name": "Santosh Kanumuri"
+   },
+   "publisher": {
+    "@id": "https://nuvori.santoshkanumuri.com/#organization"
+   }
+  },
+  {
+   "@type": "SoftwareApplication",
+   "@id": "https://nuvori.santoshkanumuri.com/#extension",
+   "name": "Nuvori Password Fill",
+   "description": "The Nuvori browser extension. Fills logins, cards, addresses and sign-in codes from Nuvori for Windows on HTTPS pages. It has no vault of its own and never receives the master password.",
+   "applicationCategory": "BrowserApplication",
+   "operatingSystem": "Windows",
+   "url": "https://nuvori.santoshkanumuri.com/browsers/",
+   "installUrl": [
+    "https://chromewebstore.google.com/detail/lpohaakdindhljdhpofnfmggbfllgdil",
+    "https://addons.mozilla.org/en-US/firefox/addon/nuvori-password-fill/"
+   ],
+   "image": "https://nuvori.santoshkanumuri.com/assets/logo-512.png",
+   "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "USD"
+   },
+   "author": {
+    "@type": "Person",
+    "name": "Santosh Kanumuri"
+   },
+   "publisher": {
+    "@id": "https://nuvori.santoshkanumuri.com/#organization"
+   },
+   "softwareRequirements": "Nuvori for Windows on the same PC, and a browser built on Chromium 127 or newer, or on Firefox 140 or newer"
+  },
+  {
+   "@type": "MobileApplication",
+   "@id": "https://nuvori.santoshkanumuri.com/#android",
+   "name": "Nuvori for Android",
+   "description": "Keeps passwords, sign-in codes, cards, PINs, passkeys, security answers and locked notes in an encrypted vault on the phone. Fills in apps and browsers. Syncs with Nuvori for Windows over Wi-Fi or your own Google Drive. No Nuvori account.",
+   "applicationCategory": "SecurityApplication",
+   "operatingSystem": "Android 10 or later",
+   "url": "https://nuvori.santoshkanumuri.com/android/",
+   "installUrl": "https://play.google.com/store/apps/details?id=com.application.private_vault",
+   "image": "https://nuvori.santoshkanumuri.com/assets/logo-512.png",
+   "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "USD"
+   },
+   "author": {
+    "@type": "Person",
+    "name": "Santosh Kanumuri"
+   },
+   "publisher": {
+    "@id": "https://nuvori.santoshkanumuri.com/#organization"
+   }
   }
-  </script>
-  <script>
-    /* Apply the saved theme before the first paint, so the page never flashes. */
-    document.documentElement.classList.add("js");
-    try { var t = localStorage.getItem("nuvori.site.theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {}
-  </script>
+ ]
+}
+</script>
 </head>
 <body>
-  <a class="skip" href="#main">Skip to content</a>
-  <header class="top">
-    <div class="wrap top__inner">
-      <a class="brand" href="./" aria-current="page"><img src="assets/logo-96.webp" alt="" width="30" height="30">Nuvori</a>
-      <nav class="top__nav" aria-label="Site">
-        <a href="features/">Features</a>
-        <a href="browsers/">Browsers</a>
-        <a href="import-passwords/">Import</a>
-        <a href="android/">Android</a>
-        <a href="faq/">FAQ</a>
-      </nav>
-      <button class="theme" id="theme" type="button" aria-label="Use dark theme"><svg class="i i--sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2m-7.07-17.07 1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg><svg class="i i--moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></button>
-      <a class="btn btn--sm" href="#download">Get Nuvori</a>
-    </div>
-  </header>
+<a class="skip" href="#main">Skip to content</a>
+<header class="head head-mint"><div class="wrap head-in">
+  <a class="brand" href="./" aria-current="page"><img src="assets/logo-96.webp" alt="" width="32" height="32">Nuvori</a>
+  <nav class="nav" aria-label="Site"><a href="features/">Features</a><a href="how-it-works/">How it works</a><a href="faq/">FAQ</a></nav>
+  <button class="theme" type="button" data-theme-toggle aria-label="Use dark theme"><svg class="i i--sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2m-7.070-17.070 1.410 1.410m11.320 11.320 1.410 1.410M2 12h2m16 0h2M6.340 17.660l-1.410 1.410M19.070 4.930l-1.410 1.410"/></svg><svg class="i i--moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></button>
+  <a class="btn btn-small" href="get/">Get Nuvori</a>
+  <details class="menu" data-menu><summary>Menu</summary><nav class="menu-panel" aria-label="Site menu"><a href="features/">Features</a><a href="how-it-works/">How it works</a><a href="faq/">FAQ</a><button class="theme" type="button" data-theme-toggle aria-label="Use dark theme"><svg class="i i--sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2m-7.070-17.070 1.410 1.410m11.320 11.320 1.410 1.410M2 12h2m16 0h2M6.340 17.660l-1.410 1.410M19.070 4.930l-1.410 1.410"/></svg><svg class="i i--moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg><span>Light or dark</span></button></nav></details>
+</div></header>
+<main id="main">
+<section class="hero"><div class="wrap"><div class="hero-words"><h1>Private things shouldn&rsquo;t be all over the place.</h1>
+<p class="lead">Nuvori is a free password manager that also keeps your PINs, 6-digit sign-in codes, cards and notes. For Android and Windows, with no account.</p>
+<p class="actions"><a class="btn btn-big" href="#get">Get Nuvori</a><a class="btn btn-line btn-big" href="features/">See features</a></p></div><div class="scene" data-scene>
+  <div class="scene-stage" role="img" aria-label="Six scraps of paper lie around a phone: a bank login on an envelope, a photo of a card, a sign-in code on a receipt, a PIN on a sticky note, a security answer on a notepad page and a private letter. They become six tidy rows in Nuvori.">
+    <span class="spot spot-1"><svg class="scrap" viewBox="0 0 320 208" aria-hidden="true"><path d="M6 32H314V202H6ZM6 32L148 106Q160 112 172 106L314 32M6 202L134 98M314 202L186 98" fill="none" stroke="var(--spot)" stroke-width="2.5" stroke-linejoin="round"/></svg></span><span class="spot spot-6"><svg class="scrap" viewBox="0 0 250 190" aria-hidden="true"><path d="M5 6H245V184H5ZM125 6V184M5 95H245" fill="none" stroke="var(--spot)" stroke-width="2.5" stroke-linejoin="round"/></svg></span><span class="spot spot-5"><svg class="scrap" viewBox="0 0 250 216" aria-hidden="true"><path d="M5 11H245V210H5ZM37 11V210" fill="var(--mint)" stroke="var(--spot)" stroke-width="2.5" stroke-linejoin="round"/></svg></span><span class="spot spot-2"><svg class="scrap" viewBox="0 0 210 246" aria-hidden="true"><path d="M4 6H204V240H4ZM17 20H191V190H17Z" fill="var(--mint)" stroke="var(--spot)" stroke-width="2.5" stroke-linejoin="round"/></svg></span><span class="spot spot-3"><svg class="scrap" viewBox="0 0 150 300" aria-hidden="true"><path d="M5.0,10.0L9.9,4.0L14.9,10.0L19.8,4.0L24.7,10.0L29.6,4.0L34.6,10.0L39.5,4.0L44.4,10.0L49.4,4.0L54.3,10.0L59.2,4.0L64.1,10.0L69.1,4.0L74.0,10.0L78.9,4.0L83.9,10.0L88.8,4.0L93.7,10.0L98.6,4.0L103.6,10.0L108.5,4.0L113.4,10.0L118.4,4.0L123.3,10.0L128.2,4.0L133.1,10.0L138.1,4.0L143.0,10.0V290L143.0,290.0L138.1,297.0L133.1,290.0L128.2,297.0L123.3,290.0L118.4,297.0L113.4,290.0L108.5,297.0L103.6,290.0L98.6,297.0L93.7,290.0L88.8,297.0L83.9,290.0L78.9,297.0L74.0,290.0L69.1,297.0L64.1,290.0L59.2,297.0L54.3,290.0L49.4,297.0L44.4,290.0L39.5,297.0L34.6,290.0L29.6,297.0L24.7,290.0L19.8,297.0L14.9,290.0L9.9,297.0L5.0,290.0Z" fill="var(--mint)" stroke="var(--spot)" stroke-width="2.5" stroke-linejoin="round"/></svg></span><span class="spot spot-4"><svg class="scrap" viewBox="0 0 200 204" aria-hidden="true"><path d="M6 6H194V156Q190 176 160 196H6ZM194 156Q176 158 163 152Q168 176 160 196" fill="var(--mint)" stroke="var(--spot)" stroke-width="2.5" stroke-linejoin="round"/></svg></span>
+    <div class="scene-table"><div class="app app-dark phone"><div class="phone-screen"><div class="bar"><span class="bar-title"><b>Your vault</b><small>6 items</small></span><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="16" r="1"/><rect x="3" y="10" width="18" height="12" rx="2"/><path d="M7 10V7a5 5 0 0 1 10 0v3"/></svg></div><div class="phone-body rows bright"><div class="slot wait-1"><div class="row row-fill k-pass"><span class="row-ic"><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg></span><span class="row-txt"><b>Harbour Bank</b><small>maya.r</small></span><span class="row-end"><span class="dots"><i></i><i></i><i></i><i></i><i></i></span></span></div></div><div class="slot wait-2"><div class="row row-fill k-card"><span class="row-ic"><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg></span><span class="row-txt"><b>Everyday card</b><small>Ending 4242</small></span><span class="row-end"><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg></span></div></div><div class="slot wait-3"><div class="row row-fill k-code"><span class="row-ic"><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6v6h4"/><circle cx="12" cy="12" r="10"/></svg></span><span class="row-txt"><b>Northwind</b><small>Sign-in code</small></span><span class="row-end"><span class="num">482 913</span></span></div></div><div class="slot wait-4"><div class="row row-fill k-code"><span class="row-ic"><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="10" rx="2"/><path d="M7.5 12h.01M12 12h.01M16.5 12h.01"/></svg></span><span class="row-txt"><b>Card PIN</b><small>Everyday card</small></span><span class="row-end"><span class="dots"><i></i><i></i><i></i><i></i></span></span></div></div><div class="slot wait-5"><div class="row row-fill k-ans"><span class="row-ic"><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg></span><span class="row-txt"><b>First school?</b><small>Security answer</small></span><span class="row-end"><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/></svg></span></div></div><div class="slot wait-6"><div class="row row-fill k-note"><span class="row-ic"><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg></span><span class="row-txt"><b>Letter to Sam</b><small>Locked note</small></span><span class="row-end"><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="16" r="1"/><rect x="3" y="10" width="18" height="12" rx="2"/><path d="M7 10V7a5 5 0 0 1 10 0v3"/></svg></span></div></div></div><div class="tabs"><span class="is-on"><i><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></i><small>Home</small></span><span><i><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg></i><small>Cards</small></span><span><i><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg></i><small>Passwords</small></span><span><i><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6v6h4"/><circle cx="12" cy="12" r="10"/></svg></i><small>Codes</small></span><span><i><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg></i><small>More</small></span></div></div></div></div>
+    <span class="bit bit-1 wait-1"><svg class="scrap scrap-envelope" viewBox="0 0 320 208" aria-hidden="true" focusable="false"><polygon points="12,37 320,37 320,208 12,208" fill="var(--p-shade)"/><polygon points="6,34 6.0,18.1 15.8,19.3 29.0,16.9 43.7,23.0 59.6,21.9 68.0,20.3 81.3,17.6 92.8,17.9 112.0,22.4 123.9,22.2 132.0,18.6 148.1,21.7 162.7,22.7 169.7,20.8 187.0,20.0 196.0,19.8 208.2,23.1 227.0,20.3 235.5,22.9 250.4,22.8 265.3,20.1 274.8,20.7 287.8,17.6 299.7,22.3 314.0,16.7 314,34" fill="var(--p-env-3)"/><path d="M12 30l6 -14M21 30l6 -14M30 30l6 -14M39 30l6 -14M48 30l6 -14M57 30l6 -14M66 30l6 -14M75 30l6 -14M84 30l6 -14M93 30l6 -14M102 30l6 -14M111 30l6 -14M120 30l6 -14M129 30l6 -14M138 30l6 -14M147 30l6 -14M156 30l6 -14M165 30l6 -14M174 30l6 -14M183 30l6 -14M192 30l6 -14M201 30l6 -14M210 30l6 -14M219 30l6 -14M228 30l6 -14M237 30l6 -14M246 30l6 -14M255 30l6 -14M264 30l6 -14M273 30l6 -14M282 30l6 -14M291 30l6 -14M300 30l6 -14" stroke="var(--p-env)" stroke-width="1.6" fill="none"/><path d="M6 32H314V202H6Z" fill="var(--p-env)"/><path d="M6 202L134 98M314 202L186 98" stroke="var(--p-env-3)" stroke-width="1.6" fill="none"/><path d="M6 32H314L172 106Q160 112 148 106Z" fill="var(--p-env-2)"/><path d="M6 32L148 106Q160 112 172 106L314 32" stroke="var(--p-env-3)" stroke-width="1.8" fill="none"/><g transform="rotate(-3 160 150)"><text x="28" y="103" font-family="Gochi Hand, Segoe Print, Comic Sans MS, cursive" font-size="25" fill="var(--pen-blue)">wifi bluekettle77</text><path d="M175 98L207 93M177 91L207 99" fill="none" stroke="var(--pen-blue)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><text x="216" y="103" font-family="Gochi Hand, Segoe Print, Comic Sans MS, cursive" font-size="27" fill="var(--pen-blue)">78</text><text x="28" y="141" font-family="Gochi Hand, Segoe Print, Comic Sans MS, cursive" font-size="28.8" fill="var(--pen-blue)">Harbour Bank: maya.r</text><text x="28" y="175" font-family="Gochi Hand, Segoe Print, Comic Sans MS, cursive" font-size="24.9" fill="var(--pen-blue)">(usual one, but with a 2)</text></g></svg></span><span class="bit bit-5 wait-5"><svg class="scrap scrap-pad" viewBox="0 0 250 216" aria-hidden="true" focusable="false"><path d="M11 18H250V216H11Z" fill="var(--p-shade)"/><polygon points="5.0,10.6 14.2,14.4 22.6,11.1 32.1,8.5 40.6,12.0 51.0,7.8 57.3,7.7 68.9,12.5 73.7,14.9 87.5,12.2 94.5,8.3 100.2,11.2 109.3,8.5 119.2,7.2 129.3,10.5 140.2,11.2 148.0,11.0 157.0,10.7 163.8,15.0 176.5,13.7 183.9,9.5 190.2,9.3 198.3,13.1 208.9,13.8 217.7,14.7 229.1,7.0 234.6,14.3 245.0,10.8 245,210 5,210" fill="var(--p-pad)"/><path d="M5 48H245M5 74H245M5 100H245M5 126H245M5 152H245M5 178H245M5 204H245" stroke="var(--p-pad-2)" stroke-width="1.4" fill="none"/><path d="M37 12V210M41 12V210" stroke="#d9776a" stroke-width="1.3" fill="none"/><path d="M5 178L38 210H5Z" fill="var(--p-pad-2)"/><text x="52" y="46" font-family="Gochi Hand, Segoe Print, Comic Sans MS, cursive" font-size="27" fill="var(--pen-blue)">First school?</text><text x="52" y="75" font-family="Gochi Hand, Segoe Print, Comic Sans MS, cursive" font-size="25.6" fill="var(--pen-blue)">Hill Road Primary</text><text x="52" y="124" font-family="Gochi Hand, Segoe Print, Comic Sans MS, cursive" font-size="27" fill="var(--pen-blue)">First pet?</text><text x="52" y="153" font-family="Gochi Hand, Segoe Print, Comic Sans MS, cursive" font-size="32" fill="var(--pen-blue)">Biscuit</text><text x="143" y="153" font-family="Gochi Hand, Segoe Print, Comic Sans MS, cursive" font-size="21.6" fill="var(--pen-blue)">(capital B!)</text><path d="M54 160Q90 155 128 159" fill="none" stroke="var(--pen-blue)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="bit bit-3 wait-3"><svg class="scrap scrap-receipt" viewBox="0 0 150 300" aria-hidden="true" focusable="false"><polygon points="11,14 150,14 150,300 11,300" fill="var(--p-shade)"/><polygon points="5.0,10.0 9.9,4.0 14.9,10.0 19.8,4.0 24.7,10.0 29.6,4.0 34.6,10.0 39.5,4.0 44.4,10.0 49.4,4.0 54.3,10.0 59.2,4.0 64.1,10.0 69.1,4.0 74.0,10.0 78.9,4.0 83.9,10.0 88.8,4.0 93.7,10.0 98.6,4.0 103.6,10.0 108.5,4.0 113.4,10.0 118.4,4.0 123.3,10.0 128.2,4.0 133.1,10.0 138.1,4.0 143.0,10.0 143.0,290.0 138.1,297.0 133.1,290.0 128.2,297.0 123.3,290.0 118.4,297.0 113.4,290.0 108.5,297.0 103.6,290.0 98.6,297.0 93.7,290.0 88.8,297.0 83.9,290.0 78.9,297.0 74.0,290.0 69.1,297.0 64.1,290.0 59.2,297.0 54.3,290.0 49.4,297.0 44.4,290.0 39.5,297.0 34.6,290.0 29.6,297.0 24.7,290.0 19.8,297.0 14.9,290.0 9.9,297.0 5.0,290.0" fill="var(--p-white)"/><text x="74" y="36" font-family="Atkinson Hyperlegible Mono, monospace" fill="#5a6a60" font-size="11" font-weight="700" text-anchor="middle">Mill Street Stores</text><text x="16" y="60" font-family="Atkinson Hyperlegible Mono, monospace" fill="#5a6a60" font-size="10" font-weight="400">Tape</text><text x="132" y="60" font-family="Atkinson Hyperlegible Mono, monospace" fill="#5a6a60" font-size="10" font-weight="400" text-anchor="end">2.40</text><text x="16" y="76" font-family="Atkinson Hyperlegible Mono, monospace" fill="#5a6a60" font-size="10" font-weight="400">Batteries</text><text x="132" y="76" font-family="Atkinson Hyperlegible Mono, monospace" fill="#5a6a60" font-size="10" font-weight="400" text-anchor="end">4.10</text><text x="16" y="92" font-family="Atkinson Hyperlegible Mono, monospace" fill="#5a6a60" font-size="10" font-weight="400">Birthday crd</text><text x="132" y="92" font-family="Atkinson Hyperlegible Mono, monospace" fill="#5a6a60" font-size="10" font-weight="400" text-anchor="end">1.95</text><path d="M16 102H132" stroke="#5a6a60" stroke-width="1.2" stroke-dasharray="4 3" fill="none"/><text x="16" y="119" font-family="Atkinson Hyperlegible Mono, monospace" fill="#5a6a60" font-size="10" font-weight="700">Total</text><text x="132" y="119" font-family="Atkinson Hyperlegible Mono, monospace" fill="#5a6a60" font-size="10" font-weight="700" text-anchor="end">8.45</text><path d="M22 172Q70 164 130 169" fill="none" stroke="#9fe6d8" stroke-width="27" stroke-linecap="round" stroke-linejoin="round"/><text x="18" y="181" font-family="Gochi Hand, Segoe Print, Comic Sans MS, cursive" font-size="35.3" fill="var(--pen)">482 913</text><text x="18" y="214" font-family="Gochi Hand, Segoe Print, Comic Sans MS, cursive" font-size="19.4" fill="var(--pen)">code from the</text><text x="18" y="235" font-family="Gochi Hand, Segoe Print, Comic Sans MS, cursive" font-size="20" fill="var(--pen)">other app</text><text x="18" y="268" font-family="Gochi Hand, Segoe Print, Comic Sans MS, cursive" font-size="22" fill="var(--pen)">quick!!</text><path d="M18 275Q44 270 72 274" fill="none" stroke="var(--pen)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span class="bit bit-2 wait-2"><svg class="scrap scrap-photo" viewBox="0 0 210 246" aria-hidden="true" focusable="false"><path d="M11 13H210V246H11Z" fill="var(--p-shade)"/><path d="M4 6H204V240H4Z" fill="var(--p-white)"/><path d="M17 20H191V190H17Z" fill="#23463a"/><path d="M17 62H191M17 118H191M17 164H191" stroke="#2f5a4b" stroke-width="2.5"/><g transform="rotate(-9 104 104)"><rect x="33" y="58" width="146" height="92" rx="8" fill="#0f261d" fill-opacity=".45"/><rect x="29" y="53" width="146" height="92" rx="8" fill="#54bf5a"/><path d="M29 104Q90 70 175 96V137Q175 145 167 145H37Q29 145 29 137Z" fill="#41ab48"/><text x="41" y="74" font-family="Gabarito, sans-serif" font-weight="700" font-size="14" fill="#0a2416">Harbour Bank</text><rect x="41" y="84" width="22" height="17" rx="3" fill="#f2d680"/><path d="M41 92.5H63M52 84V101" stroke="#a9852c" stroke-width="1.2"/><text x="41" y="123" font-family="Atkinson Hyperlegible Mono, monospace" font-weight="700" font-size="14.5" fill="#0a2416">•••• •••• 4242</text><text x="41" y="138" font-family="Atkinson Hyperlegible Mono, monospace" font-size="9" fill="#0a2416">MAYA RIVERA</text></g><path d="M17 190V160Q26 142 42 143Q58 145 58 158Q57 174 44 190Z" fill="#9c6a48"/><path d="M34 146Q46 142 54 151Q55 159 47 161Q36 160 34 146Z" fill="#d9b096"/><text x="26" y="224" font-family="Gochi Hand, Segoe Print, Comic Sans MS, cursive" font-size="29" fill="var(--pen)">new card!!</text><g transform="translate(70 -5) rotate(-3)"><polygon points="0.0,0.0 -3.0,2.3 0.0,4.6 -3.0,6.9 0.0,9.2 -3.0,11.5 0.0,13.8 -3.0,16.1 0.0,18.4 -3.0,20.7 0.0,23.0 66.0,23.0 69.0,20.7 66.0,18.4 69.0,16.1 66.0,13.8 69.0,11.5 66.0,9.2 69.0,6.9 66.0,4.6 69.0,2.3 66.0,0.0" fill="var(--p-tape)"/><path d="M0 7.4H66M0 16.1H66" stroke="#b9a85c" stroke-opacity=".28" stroke-width="1" fill="none"/></g></svg></span><span class="bit bit-6 wait-6"><svg class="scrap scrap-letter" viewBox="0 0 250 190" aria-hidden="true" focusable="false"><path d="M11 13H250V190H11Z" fill="var(--p-shade)"/><path d="M5 6H125V95H5ZM125 95H245V184H125Z" fill="var(--p-letter)"/><path d="M125 6H245V95H125ZM5 95H125V184H5Z" fill="var(--p-letter-2)"/><path d="M125 6V184M5 95H245" stroke="#a48fd6" stroke-opacity=".55" stroke-width="1.2" fill="none"/><text x="22" y="46" font-family="Gochi Hand, Segoe Print, Comic Sans MS, cursive" font-size="31" fill="var(--pen-violet)">Sam,</text><text x="22" y="82" font-family="Gochi Hand, Segoe Print, Comic Sans MS, cursive" font-size="21.5" fill="var(--pen-violet)">if you ever need it, the</text><text x="22" y="113" font-family="Gochi Hand, Segoe Print, Comic Sans MS, cursive" font-size="22.3" fill="var(--pen-violet)">spare key is under the</text><text x="22" y="144" font-family="Gochi Hand, Segoe Print, Comic Sans MS, cursive" font-size="23.5" fill="var(--pen-violet)">blue flowerpot.</text><text x="192" y="168" font-family="Gochi Hand, Segoe Print, Comic Sans MS, cursive" font-size="31" fill="var(--pen-violet)">M.</text></svg></span><span class="bit bit-4 wait-4"><svg class="scrap scrap-sticky" viewBox="0 0 200 204" aria-hidden="true" focusable="false"><path d="M11 13H200V160Q194 184 160 204H11Z" fill="var(--p-shade)"/><path d="M6 6H194V156Q190 176 160 196H6Z" fill="var(--p-sticky)"/><path d="M6 6H194V32H6Z" fill="var(--p-sticky-2)"/><path d="M194 156Q176 158 163 152Q168 176 160 196Q190 176 194 156Z" fill="var(--p-sticky-3)"/><text x="26" y="78" font-family="Gochi Hand, Segoe Print, Comic Sans MS, cursive" font-size="39.8" fill="var(--pen)">card PIN</text><text x="26" y="146" font-family="Gochi Hand, Segoe Print, Comic Sans MS, cursive" font-size="68.3" fill="var(--pen)">7204</text><path d="M26 160Q80 153 142 158M34 170Q84 163 130 168" fill="none" stroke="var(--pen)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+  </div>
+  <p class="scene-btn needs-js"><button class="btn btn-line btn-small" type="button" data-scene-toggle data-tidy="Tidy up" data-mess="Make a mess">Make a mess</button></p>
+</div></div></section>
 
-  <main id="main">
-    <section class="hero wrap" aria-labelledby="h-hero">
-      <h1 id="h-hero">Switch browsers, not passwords.</h1>
-      <div class="hero__body">
-        <div>
-          <p class="hero__lead">Nuvori keeps your passwords, cards, codes and passkeys in an encrypted vault on your own PC and phone, not inside a browser. Add the free extension to whichever browser you try next, and the same logins fill there.</p>
-          <div class="hero__cta">
-            <a class="btn btn--lg" href="#download">Get Nuvori</a>
-            <p class="hero__fine">Free. No account. Windows and Android.</p>
-          </div>
-        </div>
+<section class="field" id="mess"><div class="wrap"><h2>The PIN, the password, the answer you forgot.</h2><ul class="mess"><li class="k-code"><span>The PIN is in a note called <span class="hand">not a PIN</span></span></li><li class="k-card"><span>The card is in your vacation photos.</span></li><li class="k-pass"><span>The Wi-Fi is on an envelope.</span></li><li class="k-code"><span>The codes are in another app.</span></li><li class="k-ans"><span>First pet? Was it Biscuit or biscuit?</span></li></ul></div></section>
 
-        <fieldset class="picker" data-picker>
-          <legend>Which browser do you use on your PC?</legend>
-          <ul class="roster">
-            <li><input type="radio" name="browser" id="b-zen" value="zen" data-engine="firefox" checked><label for="b-zen">Zen</label></li>
-            <li><input type="radio" name="browser" id="b-helium" value="helium" data-engine="chromium"><label for="b-helium">Helium</label></li>
-            <li><input type="radio" name="browser" id="b-comet" value="comet" data-engine="chromium"><label for="b-comet">Comet</label></li>
-            <li><input type="radio" name="browser" id="b-arc" value="arc" data-engine="chromium"><label for="b-arc">Arc</label></li>
-            <li><input type="radio" name="browser" id="b-brave" value="brave" data-engine="chromium"><label for="b-brave">Brave</label></li>
-            <li><input type="radio" name="browser" id="b-vivaldi" value="vivaldi" data-engine="chromium"><label for="b-vivaldi">Vivaldi</label></li>
-            <li><input type="radio" name="browser" id="b-firefox" value="firefox" data-engine="firefox"><label for="b-firefox">Firefox</label></li>
-            <li><input type="radio" name="browser" id="b-chrome" value="chrome" data-engine="chromium"><label for="b-chrome">Chrome</label></li>
-            <li><input type="radio" name="browser" id="b-edge" value="edge" data-engine="chromium"><label for="b-edge">Edge</label></li>
-            <li><input type="radio" name="browser" id="b-opera" value="opera" data-engine="chromium"><label for="b-opera">Opera</label></li>
-            <li><input type="radio" name="browser" id="b-librewolf" value="librewolf" data-engine="firefox"><label for="b-librewolf">LibreWolf</label></li>
-            <li><input type="radio" name="browser" id="b-floorp" value="floorp" data-engine="firefox"><label for="b-floorp">Floorp</label></li>
-            <li><input type="radio" name="browser" id="b-waterfox" value="waterfox" data-engine="firefox"><label for="b-waterfox">Waterfox</label></li>
-            <li><input type="radio" name="browser" id="b-thorium" value="thorium" data-engine="chromium"><label for="b-thorium">Thorium</label></li>
-            <li><input type="radio" name="browser" id="b-chromium" value="chromium" data-engine="chromium"><label for="b-chromium">Chromium</label></li>
-            <li><input type="radio" name="browser" id="b-mullvad" value="mullvad" data-engine="firefox"><label for="b-mullvad">Mullvad Browser</label></li>
-            <li><input type="radio" name="browser" id="b-tor" value="tor" data-engine="firefox"><label for="b-tor">Tor Browser</label></li>
-            <li class="roster__aside"><input type="radio" name="browser" id="b-safari" value="safari" data-engine="safari"><label for="b-safari">Safari</label></li>
-            <li class="roster__aside"><input type="radio" name="browser" id="b-other" value="other" data-engine="other"><label for="b-other">Another browser</label></li>
-          </ul>
+<section class="field field-deep" id="yours"><span class="old-id" id="how"></span><div class="wrap"><div class="split split-top turn-words"><h2>It&rsquo;s yours, so it comes with you.</h2><div class="stack"><p class="lead">Your things live on your own phone and PC. One master password opens them. New Android phone? Connect it to the old one, and it gets a copy of everything. Old phone gone? Your PC or a backup can bring it all back, if you set one up.</p><p class="lead">No account, and no Nuvori server.</p></div></div><div class="move" data-move>
+  <div class="move-stage" role="img" aria-label="Six rows move from an old phone with a cracked screen to a new phone. The PC beside them keeps the same six rows.">
+    <div class="move-old"><div class="app app-dark phone phone-old"><span class="phone-speaker"></span><span class="phone-home"></span><div class="phone-screen"><div class="phone-body"><div class="bar"><span class="bar-title"><b>Your vault</b></span></div><div class="rows bright"><div class="row row-fill k-pass"><span class="row-ic"><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg></span><span class="row-txt"><b>Harbour Bank</b></span><span class="row-end"></span></div><div class="row row-fill k-card"><span class="row-ic"><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg></span><span class="row-txt"><b>Everyday card</b></span><span class="row-end"></span></div><div class="row row-fill k-code"><span class="row-ic"><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6v6h4"/><circle cx="12" cy="12" r="10"/></svg></span><span class="row-txt"><b>Northwind</b></span><span class="row-end"></span></div><div class="row row-fill k-code"><span class="row-ic"><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="10" rx="2"/><path d="M7.5 12h.01M12 12h.01M16.5 12h.01"/></svg></span><span class="row-txt"><b>Card PIN</b></span><span class="row-end"></span></div><div class="row row-fill k-ans"><span class="row-ic"><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg></span><span class="row-txt"><b>First school?</b></span><span class="row-end"></span></div><div class="row row-fill k-note"><span class="row-ic"><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg></span><span class="row-txt"><b>Letter to Sam</b></span><span class="row-end"></span></div></div></div><svg class="phone-crack" viewBox="0 0 100 110" aria-hidden="true"><path d="M100 30L74 38L52 30M74 38L66 62L40 74M66 62L82 82L78 108M74 38L80 14L70 0M82 82L100 88M52 30L36 8" fill="none" stroke="currentColor" stroke-opacity=".75" stroke-width="1.6" stroke-linejoin="round"/></svg></div></div><p class="move-name"><span>Old phone</span></p></div>
+    <div class="move-new"><div class="app app-dark phone"><div class="phone-screen"><div class="bar"><span class="bar-title"><b>Your vault</b></span><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="16" r="1"/><rect x="3" y="10" width="18" height="12" rx="2"/><path d="M7 10V7a5 5 0 0 1 10 0v3"/></svg></div><div class="phone-body rows"><div class="slot" style="height:6.2em"></div><div class="slot" style="height:6.2em"></div><div class="slot" style="height:6.2em"></div><div class="slot" style="height:6.2em"></div><div class="slot" style="height:6.2em"></div><div class="slot" style="height:6.2em"></div></div><div class="tabs"><span class="is-on"><i><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></i><small>Home</small></span><span><i><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg></i><small>Cards</small></span><span><i><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg></i><small>Passwords</small></span><span><i><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6v6h4"/><circle cx="12" cy="12" r="10"/></svg></i><small>Codes</small></span><span><i><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg></i><small>More</small></span></div></div></div><p class="move-name"><span>New phone</span></p></div>
+    <div class="fly app app-dark"><div class="rows bright"><div class="row row-fill k-pass wait-1"><span class="row-ic"><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg></span><span class="row-txt"><b>Harbour Bank</b></span><span class="row-end"></span></div><div class="row row-fill k-card wait-2"><span class="row-ic"><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg></span><span class="row-txt"><b>Everyday card</b></span><span class="row-end"></span></div><div class="row row-fill k-code wait-3"><span class="row-ic"><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6v6h4"/><circle cx="12" cy="12" r="10"/></svg></span><span class="row-txt"><b>Northwind</b></span><span class="row-end"></span></div><div class="row row-fill k-code wait-4"><span class="row-ic"><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="10" rx="2"/><path d="M7.5 12h.01M12 12h.01M16.5 12h.01"/></svg></span><span class="row-txt"><b>Card PIN</b></span><span class="row-end"></span></div><div class="row row-fill k-ans wait-5"><span class="row-ic"><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg></span><span class="row-txt"><b>First school?</b></span><span class="row-end"></span></div><div class="row row-fill k-note wait-6"><span class="row-ic"><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg></span><span class="row-txt"><b>Letter to Sam</b></span><span class="row-end"></span></div></div></div>
+    <div class="move-pc"><div class="app win"><div class="win-top"><b>Nuvori</b><svg class="win-ctl" viewBox="0 0 135 34" aria-hidden="true"><path d="M18 17h10M62.500 12.500h9v9h-9zM107 12l10 10M117 12l-10 10" fill="none" stroke="currentColor" stroke-width="1.2"/></svg></div><div class="win-in"><div class="side"><div class="side-brand"><img src="assets/logo-96.webp" alt="" width="30" height="30"><span><b>Nuvori</b><small>Yours, by design</small></span></div><span class="side-item is-on"><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span>Home</span></span><span class="side-item"><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg><span>Cards</span></span><span class="side-item"><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg><span>Passwords</span></span><span class="side-item"><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6v6h4"/><circle cx="12" cy="12" r="10"/></svg><span>Codes</span></span><span class="side-item"><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="10" rx="2"/><path d="M7.5 12h.01M12 12h.01M16.5 12h.01"/></svg><span>PINs</span></span><span class="side-item"><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg><span>Notes</span></span><span class="side-item"><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg><span>Questions</span></span><span class="side-item"><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></svg><span>Autofill</span></span></div><div class="win-main"><div class="win-bar"><b>Your vault</b><span class="win-search"><span>Search</span></span></div><div class="rows bright"><div class="row row-fill k-pass"><span class="row-ic"><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg></span><span class="row-txt"><b>Harbour Bank</b><small>maya.r</small></span><span class="row-end"><span class="dots"><i></i><i></i><i></i><i></i><i></i></span></span></div><div class="row row-fill k-card"><span class="row-ic"><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg></span><span class="row-txt"><b>Everyday card</b><small>Ending 4242</small></span><span class="row-end"><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg></span></div><div class="row row-fill k-code"><span class="row-ic"><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6v6h4"/><circle cx="12" cy="12" r="10"/></svg></span><span class="row-txt"><b>Northwind</b><small>Sign-in code</small></span><span class="row-end"><span class="num">482 913</span></span></div><div class="row row-fill k-code"><span class="row-ic"><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="10" rx="2"/><path d="M7.5 12h.01M12 12h.01M16.5 12h.01"/></svg></span><span class="row-txt"><b>Card PIN</b><small>Everyday card</small></span><span class="row-end"><span class="dots"><i></i><i></i><i></i><i></i></span></span></div><div class="row row-fill k-ans"><span class="row-ic"><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg></span><span class="row-txt"><b>First school?</b><small>Security answer</small></span><span class="row-end"><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/></svg></span></div><div class="row row-fill k-note"><span class="row-ic"><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg></span><span class="row-txt"><b>Letter to Sam</b><small>Locked note</small></span><span class="row-end"><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="16" r="1"/><rect x="3" y="10" width="18" height="12" rx="2"/><path d="M7 10V7a5 5 0 0 1 10 0v3"/></svg></span></div></div></div></div></div><p class="move-name"><span>Your PC</span></p></div>
+  </div>
+  <p class="scene-btn needs-js"><button class="btn" type="button" data-move-toggle data-go="Move to a new phone" data-back="Start again">Start again</button></p>
+</div></div></section>
 
-          <div class="answer" data-for="firefox" aria-live="polite">
-            <p class="answer__title"><span data-name>This browser</span> is built on Firefox.</p>
-            <ol>
-              <li>Install Nuvori for Windows and unlock your vault.</li>
-              <li>Add Nuvori Password Fill from Firefox Add-ons.</li>
-              <li>Nuvori finds the browser and connects it. Restart <span data-name>the browser</span> once.</li>
-            </ol>
-            <p class="answer__note">Logins and codes show in the list under the field. Cards and addresses fill from the Nuvori button in the toolbar.</p>
-            <p class="answer__need">Needs version 140 or newer, and Nuvori for Windows on the same PC.</p>
-            <div class="answer__actions">
-              <a class="btn" href="https://addons.mozilla.org/en-US/firefox/addon/nuvori-password-fill/" target="_blank" rel="noopener">Open Firefox Add-ons</a>
-              <a href="browsers/">Setup for each browser</a>
-            </div>
-          </div>
+<section class="field" id="day"><span class="old-id" id="apps"></span><div class="wrap"><h2>A normal Tuesday</h2>
+<div class="split day-pc"><div><h3>On the PC</h3><p>Pick your login. The 6-digit code is one more click. On your phone, it fills in apps too.</p></div><div class="demo" data-demo><div role="img" aria-label="A sign-in page in a browser. Nuvori shows two saved logins under the email field." data-state data-next="Pick the first one"><div class="app web"><div class="web-tabs"><span class="web-tab"><span>Northwind Mail</span></span></div><div class="web-url"><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg><p><span>mail.northwind.example</span></p><svg class="web-ext" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg></div><div class="web-page"><b>Sign in to Northwind Mail</b><p class="web-label"><span>Email</span></p><div class="web-input is-on"><span>&nbsp;</span></div><p class="web-label"><span>Password</span></p><div class="web-input"><span>&nbsp;</span></div><p style="margin-top:2em"><span class="app-btn" style="background:#3b4a8c;color:#fff">Sign in</span></p><div class="ext"><div class="ext-head"><svg class="ext-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg><b>Nuvori</b><small>mail.northwind.example</small></div><div class="row k-pass is-on"><span class="tile"><b>N</b></span><span class="row-txt"><b>Northwind Mail</b><small>maya@northwind.example</small></span><svg class="mark" viewBox="0 0 24 24" aria-hidden="true" stroke="none" color="currentColor"><path fill="currentColor" d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"/></svg></div><div class="row k-pass"><span class="tile"><b>N</b></span><span class="row-txt"><b>Northwind Mail (work)</b><small>maya.r@northwind.example</small></span></div><div class="ext-foot"><span>Don&rsquo;t suggest on this site</span></div></div></div></div></div><div role="img" aria-label="The email and password are filled in. The site’s own Sign in button waits for you." data-state data-next="Now fill in the code" hidden><div class="app web"><div class="web-tabs"><span class="web-tab"><span>Northwind Mail</span></span></div><div class="web-url"><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg><p><span>mail.northwind.example</span></p><svg class="web-ext" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg></div><div class="web-page"><b>Sign in to Northwind Mail</b><p class="web-label"><span>Email</span></p><div class="web-input is-on"><span>maya@northwind.example&nbsp;</span></div><p class="web-label"><span>Password</span></p><div class="web-input"><span>••••••••••••••&nbsp;</span></div><p style="margin-top:2em"><span class="app-btn" style="background:#3b4a8c;color:#fff">Sign in</span></p></div></div></div><div role="img" aria-label="The next page asks for a 6-digit code, and it is filled in too." data-state data-next="Start again" hidden><div class="app web"><div class="web-tabs"><span class="web-tab"><span>Northwind Mail</span></span></div><div class="web-url"><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg><p><span>mail.northwind.example</span></p><svg class="web-ext" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg></div><div class="web-page"><b>One more step</b><p style="margin-top:1em"><span style="font-size:1.4em">Enter the 6-digit code</span></p><div class="web-input is-on" style="margin-top:1.6em"><span class="num" style="font-size:1.25em;letter-spacing:.12em">482 913</span></div><p style="margin-top:2em"><span class="app-btn" style="background:#3b4a8c;color:#fff">Continue</span></p></div></div></div>
+<p class="demo-btn needs-js"><button class="btn btn-line btn-small" type="button" data-demo-next>Pick the first one</button></p></div></div>
+<div class="day-two"><div class="day-pin"><h3>At the ATM</h3><p>Tap your PIN, then use your fingerprint. It shows for 15 seconds.</p><div class="pin-moment" data-turn-root data-turn-hide="15"><div class="app pin-card"><p class="pin-name"><b>Everyday card</b><small>Card PIN, ending 4242</small></p><div class="turn"><div class="pin pin-big"><div class="pin-keys"><span class="key key-dot"></span><span class="key key-dot"></span><span class="key key-dot"></span><span class="key key-dot"></span></div></div><div class="turn-back"><div class="pin pin-big"><div class="pin-keys"><span class="key"><span class="num">7</span></span><span class="key"><span class="num">2</span></span><span class="key"><span class="num">0</span></span><span class="key"><span class="num">4</span></span></div></div></div></div></div><p class="actions"><button class="btn btn-line btn-small needs-js" type="button" data-turn data-on="Hide the PIN">Show the PIN</button><span class="fine" data-turn-left></span></p></div></div>
+<div class="day-bank"><h3>On hold with the bank</h3><p>They ask for your first pet. You have the exact answer you gave.</p><div class="bank-moment" role="img" aria-label="A notebook scrap says Biscuit with a capital B. On top of it, Nuvori shows the question First pet and the answer Biscuit, ready to copy."><svg class="scrap scrap-pad" viewBox="0 0 250 216" aria-hidden="true" focusable="false"><path d="M11 18H250V216H11Z" fill="var(--p-shade)"/><polygon points="5.0,10.6 14.2,14.4 22.6,11.1 32.1,8.5 40.6,12.0 51.0,7.8 57.3,7.7 68.9,12.5 73.7,14.9 87.5,12.2 94.5,8.3 100.2,11.2 109.3,8.5 119.2,7.2 129.3,10.5 140.2,11.2 148.0,11.0 157.0,10.7 163.8,15.0 176.5,13.7 183.9,9.5 190.2,9.3 198.3,13.1 208.9,13.8 217.7,14.7 229.1,7.0 234.6,14.3 245.0,10.8 245,210 5,210" fill="var(--p-pad)"/><path d="M5 48H245M5 74H245M5 100H245M5 126H245M5 152H245M5 178H245M5 204H245" stroke="var(--p-pad-2)" stroke-width="1.4" fill="none"/><path d="M37 12V210M41 12V210" stroke="#d9776a" stroke-width="1.3" fill="none"/><path d="M5 178L38 210H5Z" fill="var(--p-pad-2)"/><text x="52" y="46" font-family="Gochi Hand, Segoe Print, Comic Sans MS, cursive" font-size="27" fill="var(--pen-blue)">First school?</text><text x="52" y="75" font-family="Gochi Hand, Segoe Print, Comic Sans MS, cursive" font-size="25.6" fill="var(--pen-blue)">Hill Road Primary</text><text x="52" y="124" font-family="Gochi Hand, Segoe Print, Comic Sans MS, cursive" font-size="27" fill="var(--pen-blue)">First pet?</text><text x="52" y="153" font-family="Gochi Hand, Segoe Print, Comic Sans MS, cursive" font-size="32" fill="var(--pen-blue)">Biscuit</text><text x="143" y="153" font-family="Gochi Hand, Segoe Print, Comic Sans MS, cursive" font-size="21.6" fill="var(--pen-blue)">(capital B!)</text><path d="M54 160Q90 155 128 159" fill="none" stroke="var(--pen-blue)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><div class="app"><div class="answer k-ans"><small>First pet?</small><b>Biscuit</b><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg></div></div></div></div></div>
+</div></section>
 
-          <div class="answer" data-for="chromium" aria-live="polite">
-            <p class="answer__title"><span data-name>This browser</span> is built on Chromium.</p>
-            <ol>
-              <li>Install Nuvori for Windows and unlock your vault.</li>
-              <li>Add Nuvori Password Fill from the Chrome Web Store.</li>
-              <li>Nuvori finds the browser and connects it. Restart <span data-name>the browser</span> once.</li>
-            </ol>
-            <p class="answer__note" data-note></p>
-            <p class="answer__need">Needs version 127 or newer, and Nuvori for Windows on the same PC.</p>
-            <div class="answer__actions">
-              <a class="btn" href="https://chromewebstore.google.com/detail/lpohaakdindhljdhpofnfmggbfllgdil" target="_blank" rel="noopener">Open the Chrome Web Store</a>
-              <a href="browsers/">Setup for each browser</a>
-            </div>
-          </div>
+<section class="field field-tint" id="why"><div class="wrap"><div class="paper letter-sheet"><h2>Why I built this</h2>
+<p>I wanted one place for my passwords and notes, with a lock, so nothing private gets out. And I wanted to keep it when I change phones.</p>
+<p>One app locked my notes, but it tied me to one brand of phone. Another had no lock. Another wanted money to keep sign-in codes next to passwords. So I made my own app.</p>
+<p>I use passwords on all my devices, so I made a Windows app too. It couldn&rsquo;t fill in passwords in a browser, so I made an extension. When I find something missing, I add it.</p>
+<p class="sign">Santosh</p></div></div></section>
 
-          <div class="answer" data-for="other" aria-live="polite">
-            <p class="answer__title">Built on Chromium or Firefox? It can still work.</p>
-            <ol>
-              <li>Add Nuvori Password Fill from the matching store.</li>
-              <li>In Nuvori for Windows, open <strong>Settings &gt; Browser extension</strong>.</li>
-              <li>Next to the browser, choose <strong>Built on: Chromium</strong> or <strong>Built on: Firefox</strong>, and turn on its switch.</li>
-              <li>Restart the browser.</li>
-            </ol>
-            <p class="answer__need">This works for most browsers built on Chromium or Firefox. A browser that reads its own, different connection key can't be connected this way.</p>
-            <div class="answer__actions">
-              <a href="browsers/#other-browsers">A browser that isn't on the list</a>
-            </div>
-          </div>
+<section class="field" id="trust"><span class="old-id" id="limits"></span><span class="old-id" id="questions"></span><div class="wrap"><div class="split"><div><h2>Before you trust it</h2>
+<ul class="list limits"><li>I&rsquo;m one developer, using AI coding tools.</li><li>No security firm has checked it.</li><li>There&rsquo;s no iPhone, Mac or Linux app.</li><li>I can&rsquo;t reset a forgotten master password. Make a Recovery Kit, a key on paper, before you need it.</li></ul>
+<p class="lead">So don&rsquo;t move everything yet. Start with a library card, and keep the real one too. If something goes wrong, it&rsquo;s only a library card.</p>
+<p>Add more when you feel ready. If you leave, you can save logins and codes to a file. Notes, cards, PINs and security answers you copy by hand. Photos and passkeys (sign-ins without a password) can&rsquo;t be taken out.</p>
+<p class="actions"><a class="btn" href="how-it-works/#check">Check it yourself</a><a class="btn btn-line" href="faq/">Read the FAQ</a></p></div><div class="library-moment"><div role="img" aria-label="A paper library card, and the same card in Nuvori on a phone, with its barcode filling the screen."><svg class="scrap scrap-library" viewBox="0 0 290 184" aria-hidden="true" focusable="false"><path d="M13 14H290V184H13Z" fill="var(--p-shade)"/><path fill-rule="evenodd" d="M6 7H283V177H6ZM258 30a9 9 0 1 0 -.01 0Z" fill="var(--p-white)"/><path fill-rule="evenodd" d="M6 7H283V44H6ZM258 34a9 9 0 1 0 -.01 0Z" fill="#1f6b3a"/><path fill="var(--p-white)" fill-rule="evenodd" d=""/><text x="22" y="33" font-family="Gabarito, sans-serif" font-weight="700" font-size="21" fill="#ffffff">Riverside Library</text><text x="24" y="80" font-family="Gochi Hand, Segoe Print, Comic Sans MS, cursive" font-size="31" fill="var(--pen)">Maya Rivera</text><path d="M22 87H180" stroke="#8b988e" stroke-width="1.2"/><path d="M22.00 99h3.68v44h-3.68zM27.52 99h1.84v44h-1.84zM33.05 99h5.52v44h-5.52zM42.26 99h5.52v44h-5.52zM51.47 99h3.68v44h-3.68zM58.83 99h1.84v44h-1.84zM62.51 99h3.68v44h-3.68zM68.04 99h7.37v44h-7.37zM77.25 99h3.68v44h-3.68zM82.77 99h3.68v44h-3.68zM90.14 99h3.68v44h-3.68zM95.66 99h3.68v44h-3.68zM103.03 99h5.52v44h-5.52zM110.40 99h5.52v44h-5.52zM117.76 99h3.68v44h-3.68zM123.29 99h5.52v44h-5.52zM130.65 99h5.52v44h-5.52zM138.02 99h3.68v44h-3.68zM143.54 99h3.68v44h-3.68zM149.07 99h5.52v44h-5.52zM158.28 99h1.84v44h-1.84zM163.80 99h3.68v44h-3.68zM169.33 99h5.52v44h-5.52zM176.69 99h1.84v44h-1.84zM184.06 99h3.68v44h-3.68zM193.27 99h5.52v44h-5.52zM200.63 99h1.84v44h-1.84zM204.32 99h3.68v44h-3.68z" fill="#0a2416"/><text x="22" y="163" font-family="Atkinson Hyperlegible Mono, monospace" font-weight="600" font-size="15" fill="#0a2416">2990 0148 4821</text></svg><div class="app app-dark phone"><div class="phone-screen"><div class="counter"><b>Riverside Library</b><small>Show at the counter</small><svg viewBox="0 0 232 100" preserveAspectRatio="none" aria-hidden="true"><path d="M10.00 0h4.20v100h-4.20zM16.30 0h2.10v100h-2.10zM22.59 0h6.30v100h-6.30zM33.09 0h6.30v100h-6.30zM43.58 0h4.20v100h-4.20zM51.98 0h2.10v100h-2.10zM56.18 0h4.20v100h-4.20zM62.48 0h8.40v100h-8.40zM72.97 0h4.20v100h-4.20zM79.27 0h4.20v100h-4.20zM87.66 0h4.20v100h-4.20zM93.96 0h4.20v100h-4.20zM102.36 0h6.30v100h-6.30zM110.75 0h6.30v100h-6.30zM119.15 0h4.20v100h-4.20zM125.45 0h6.30v100h-6.30zM133.84 0h6.30v100h-6.30zM142.24 0h4.20v100h-4.20zM148.53 0h4.20v100h-4.20zM154.83 0h6.30v100h-6.30zM165.33 0h2.10v100h-2.10zM171.62 0h4.20v100h-4.20zM177.92 0h6.30v100h-6.30zM186.32 0h2.10v100h-2.10zM194.71 0h4.20v100h-4.20zM205.21 0h6.30v100h-6.30zM213.60 0h2.10v100h-2.10zM217.80 0h4.20v100h-4.20z" fill="#0a2416" shape-rendering="crispEdges"/></svg><p><span class="num">2990 0148 4821</span></p></div></div></div></div></div></div></div></section>
 
-          <div class="answer" data-for="safari" aria-live="polite">
-            <p class="answer__title">Nuvori doesn't work in Safari.</p>
-            <p class="answer__note">There is no Nuvori for Mac, iPhone or iPad. On a Windows PC, any browser built on Chromium or Firefox works.</p>
-          </div>
-        </fieldset>
-      </div>
-    </section>
+<section class="field field-mint" id="get"><div class="wrap"><div class="split keys-row"><div><h2>&ldquo;Where did I put that?&rdquo; should only be about your keys.</h2><p class="lead">Get Nuvori. It&rsquo;s free.</p></div><svg class="house-keys" viewBox="0 0 320 280" aria-hidden="true"><path d="" fill="none"/><g transform="translate(6 7)"><g transform="translate(112 124) rotate(72)"><path fill-rule="evenodd" d="M0 -34a34 34 0 1 0 .01 0ZM-14 -19a11 11 0 1 1 -.01 0Z" fill="var(--p-shade)"/><path d="M26 -14H122L138 0L122 14H110L103 6L95 14L87 6L79 14H26Z" fill="var(--p-shade)"/></g><g transform="translate(150 92) rotate(24)"><path fill-rule="evenodd" d="M0 -34a34 34 0 1 0 .01 0ZM-14 -19a11 11 0 1 1 -.01 0Z" fill="var(--p-shade)"/><path d="M26 -14H122L138 0L122 14H110L103 6L95 14L87 6L79 14H26Z" fill="var(--p-shade)"/></g><g transform="translate(104 62)"><path fill-rule="evenodd" d="M0 -46a46 46 0 1 0 .01 0ZM0 -36a36 36 0 1 1 -.01 0Z" fill="var(--p-shade)"/></g></g><g transform="translate(112 124) rotate(72)"><path fill-rule="evenodd" d="M0 -34a34 34 0 1 0 .01 0ZM-14 -19a11 11 0 1 1 -.01 0Z" fill="#cdd6d0"/><path d="M26 -14H122L138 0L122 14H110L103 6L95 14L87 6L79 14H26Z" fill="#cdd6d0"/><path d="M34 -4H112" stroke="#8f9c94" stroke-width="3.5" stroke-linecap="round" fill="none"/></g><g transform="translate(150 92) rotate(24)"><path fill-rule="evenodd" d="M0 -34a34 34 0 1 0 .01 0ZM-14 -19a11 11 0 1 1 -.01 0Z" fill="#d9ab34"/><path d="M26 -14H122L138 0L122 14H110L103 6L95 14L87 6L79 14H26Z" fill="#d9ab34"/><path d="M34 -4H112" stroke="#a87f1a" stroke-width="3.5" stroke-linecap="round" fill="none"/></g><g transform="translate(104 62)"><path fill-rule="evenodd" d="M0 -46a46 46 0 1 0 .01 0ZM0 -36a36 36 0 1 1 -.01 0Z" fill="#76857c"/></g></svg></div><span id="download"></span><ul class="get" data-get>
+  <li class="get-row" data-for="android"><div><h3>Nuvori for Android</h3><p class="get-need">Any phone or tablet with Android 10 or newer.</p><p class="actions"><a class="btn" href="https://play.google.com/store/apps/details?id=com.application.private_vault">Open Google Play</a><button class="btn-text needs-js" type="button" data-copy="https://play.google.com/store/apps/details?id=com.application.private_vault">Copy link</button></p></div><figure class="qr-slip"><img src="assets/qr-google-play.svg" width="240" height="240" alt="QR code that opens Nuvori on Google Play" loading="lazy" decoding="async"><figcaption>Google Play</figcaption></figure></li>
+  <li class="get-row" data-for="windows"><div><h3>Nuvori for Windows</h3><p class="get-need">Windows 10 or 11, 64-bit.</p><p class="actions"><a class="btn" href="https://apps.microsoft.com/detail/9MWN4TC0RWQK">Open the Microsoft Store</a><button class="btn-text needs-js" type="button" data-copy="https://apps.microsoft.com/detail/9MWN4TC0RWQK">Copy link</button></p></div><figure class="qr-slip"><img src="assets/qr-microsoft-store.svg" width="240" height="240" alt="QR code that opens Nuvori in the Microsoft Store" loading="lazy" decoding="async"><figcaption>Microsoft Store</figcaption></figure></li>
+  <li class="get-row"><div><h3>Nuvori in your browser</h3><p class="get-need">The extension fills in your logins on websites. It needs Nuvori for Windows on the same PC.</p>
+    <p class="actions"><a class="btn" href="https://chromewebstore.google.com/detail/lpohaakdindhljdhpofnfmggbfllgdil">Chrome, Edge, Brave and others</a><button class="btn-text needs-js" type="button" data-copy="https://chromewebstore.google.com/detail/lpohaakdindhljdhpofnfmggbfllgdil">Copy link</button></p><p class="actions"><a class="btn" href="https://addons.mozilla.org/en-US/firefox/addon/nuvori-password-fill/">Firefox, Zen and others</a><button class="btn-text needs-js" type="button" data-copy="https://addons.mozilla.org/en-US/firefox/addon/nuvori-password-fill/">Copy link</button></p></div><div class="qr-pair"><figure class="qr-slip"><img src="assets/qr-chrome-web-store.svg" width="240" height="240" alt="QR code that opens the extension in the Chrome Web Store" loading="lazy" decoding="async"><figcaption>Chrome Web Store</figcaption></figure><figure class="qr-slip"><img src="assets/qr-firefox-add-ons.svg" width="240" height="240" alt="QR code that opens the extension on Firefox Add-ons" loading="lazy" decoding="async"><figcaption>Firefox Add-ons</figcaption></figure></div></li>
+</ul>
+<p class="fine watch-line" id="join-testing">A watch app for your sign-in codes is in testing. <a href="get/#watch">Ask to join the test</a>.</p></div></section>
+</main>
+<footer class="foot"><div class="wrap foot-in">
+  <div><a class="brand" href="./"><img src="assets/logo-96.webp" alt="" width="44" height="44">Nuvori</a><p class="foot-say">Yours, by design.</p></div>
+  <nav class="foot-nav" aria-label="Footer"><div><p class="foot-title">Nuvori</p><ul><li><a href="features/">Features</a></li><li><a href="how-it-works/">How it works</a></li><li><a href="get/">Get Nuvori</a></li></ul></div><div><p class="foot-title">Help</p><ul><li><a href="faq/">FAQ</a></li><li><a href="import-passwords/">Bring your passwords</a></li><li><a href="browsers/">Set up your browser</a></li><li><a href="android/">Set up your phone</a></li></ul></div><div><p class="foot-title">The small print</p><ul><li><a href="privacy/">Privacy</a></li><li><a href="terms/">Terms</a></li><li><a href="https://github.com/santoshkanumuri/vault_apk">The code</a></li></ul></div></nav>
+  <p class="foot-fine">© <span data-year>2026</span> Nuvori. Store and browser names belong to their owners.</p>
+</div></footer>
+<script src="site.js?v=20261224" defer></script>
 
-    <section class="band" id="how" aria-labelledby="h-how">
-      <div class="wrap">
-        <header class="band__head">
-          <h2 id="h-how">Your vault lives in Nuvori, not in a browser</h2>
-          <p class="band__lead">The extension has no vault of its own. It asks Nuvori for Windows for the one login you pick, and your master password never reaches the browser. So a new browser needs only the extension.</p>
-        </header>
-
-        <figure class="map" aria-label="Where your vault lives">
-          <div class="map__pc">
-            <p class="map__place">Your PC</p>
-            <div class="map__vault"><strong>Nuvori for Windows</strong><span>Your vault, encrypted with your master password</span></div>
-            <ul class="map__browsers" aria-label="Browsers with the extension">
-              <li>Zen</li><li>Helium</li><li>Edge</li><li class="map__more">any other</li>
-            </ul>
-            <p class="map__note">The extension in each browser asks for one login at a time.</p>
-          </div>
-          <div class="map__link">
-            <p>Changes travel over <b class="nowrap">your Wi-Fi</b>, or through <b>your own Google Drive</b> when you're apart. Encrypted and signed.</p>
-          </div>
-          <div class="map__phone">
-            <p class="map__place">Your phone</p>
-            <div class="map__vault"><strong>Nuvori for Android</strong><span>A full copy of the same vault</span></div>
-            <p class="map__note">Fills in apps and browsers through Android autofill. A Wear OS app that shows your codes on a watch is in testing.</p>
-          </div>
-          <p class="map__none"><strong>Nuvori server</strong>There isn't one. You don't create an account, and the developer never receives your vault.</p>
-        </figure>
-
-        <ul class="facts">
-          <li><h3>Encrypted on each device</h3><p>The vault opens with your master password, or with Windows Hello or your fingerprint once you turn them on.</p></li>
-          <li><h3>Sync is optional</h3><p>Up to 6 phones or tablets and 2 Windows PCs share one vault. If two devices change the same item, Nuvori keeps both versions and asks you to choose.</p></li>
-          <li><h3>Google Drive sees only encrypted files</h3><p>Nuvori uses its own hidden app folder in your Drive, and can't see your other files.</p></li>
-          <li><h3>No ads, no analytics</h3><p>The apps and the extension send no usage data, crash reports or advertising IDs.</p></li>
-        </ul>
-      </div>
-    </section>
-
-    <section class="band" id="apps" aria-labelledby="h-apps">
-      <div class="wrap">
-        <header class="band__head">
-          <h2 id="h-apps">The same vault on your PC, in the browser and on your phone</h2>
-          <p class="band__lead">Each device keeps its own full copy of the vault and works offline. Change an item on one, and the others catch up the next time they connect. Every screenshot here uses sample data.</p>
-        </header>
-
-        <div class="shots">
-          <figure class="shot shot--pc">
-            <img class="only-light" src="assets/desktop-home-light.webp" width="1600" height="900" loading="lazy" decoding="async" alt="Nuvori for Windows, Home: quick access to logins and cards, categories, and two authenticator codes.">
-            <img class="only-dark" src="assets/desktop-home.webp" width="1600" height="900" loading="lazy" decoding="async" alt="Nuvori for Windows, Home, in dark mode: quick access to logins and cards, categories, and two authenticator codes.">
-            <figcaption><strong>Nuvori for Windows.</strong> Press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Space</kbd> in any app to search your vault.</figcaption>
-          </figure>
-          <figure class="shot shot--ext">
-            <img class="only-light" src="assets/extension-popup-light.webp" width="720" height="1004" loading="lazy" decoding="async" alt="The Nuvori Password Fill popup on mail.northwind.example: connected and unlocked, two saved logins with Fill buttons, and one authenticator code.">
-            <img class="only-dark" src="assets/extension-popup-dark.webp" width="720" height="1004" loading="lazy" decoding="async" alt="The Nuvori Password Fill popup in dark mode on mail.northwind.example: two saved logins with Fill buttons, and one authenticator code.">
-            <figcaption><strong>Nuvori Password Fill</strong> on mail.northwind.example: the logins and the code saved for this site.</figcaption>
-          </figure>
-        </div>
-
-        <div class="apps">
-          <section aria-labelledby="h-app-win">
-            <h3 id="h-app-win">Nuvori for Windows</h3>
-            <p class="apps__need">Windows 10 (version 2004) or newer, 64-bit.</p>
-            <ul>
-              <li>Holds the vault for every browser on the PC.</li>
-              <li>Unlocks with Windows Hello, once you turn it on.</li>
-              <li>Searches your vault from any app with <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Space</kbd>.</li>
-              <li>Offers your passkeys in the Windows 11 passkey prompt (Microsoft Store version).</li>
-              <li>Imports password exports from browsers and other password managers, and KeePass or KeePassXC databases. <a href="import-passwords/">How to import</a></li>
-            </ul>
-          </section>
-          <section aria-labelledby="h-app-ext">
-            <h3 id="h-app-ext">Nuvori Password Fill</h3>
-            <p class="apps__need">The browser extension. Chromium 127 or Firefox 140 and newer, on Windows.</p>
-            <ul>
-              <li>Fills logins, cards, addresses and codes on HTTPS pages.</li>
-              <li>Offers a login only on the exact site you saved it for.</li>
-              <li>Offers to save a new login after you sign in.</li>
-              <li>Can turn off the browser's own &ldquo;Save password?&rdquo; prompt.</li>
-              <li>Never receives your master password or your vault.</li>
-            </ul>
-          </section>
-          <section aria-labelledby="h-app-android">
-            <h3 id="h-app-android">Nuvori for Android and Wear OS</h3>
-            <p class="apps__need">Android 10 or newer. The watch app needs Wear OS 3 or newer and is still in closed testing.</p>
-            <ul>
-              <li>Fills in apps, and on websites in 13 verified browsers, as Android's autofill service.</li>
-              <li>Saves and uses passkeys on Android 14 or newer.</li>
-              <li>The <strong>Quick copy</strong> tile in Quick Settings copies a password, code or card detail.</li>
-              <li>Imports password exports from browsers and other password managers. <a href="import-passwords/">How to import</a></li>
-              <li>Shows your codes on a Wear OS watch, offline after setup, with the watch app that's still in testing.</li>
-            </ul>
-            <figure class="shot shot--phones">
-              <img src="assets/phone-home.webp" width="540" height="960" loading="lazy" decoding="async" alt="Nuvori for Android, Home: counts of cards, passwords, questions and notes, favorites, and recently opened items.">
-              <img src="assets/phone-codes.webp" width="540" height="960" loading="lazy" decoding="async" alt="Nuvori for Android: three authenticator codes, each with its account and the seconds until the next code.">
-              <figcaption><strong>Nuvori for Android.</strong> Home and authenticator codes.</figcaption>
-            </figure>
-          </section>
-        </div>
-      </div>
-    </section>
-
-    <section class="band" id="limits" aria-labelledby="h-limits">
-      <div class="wrap">
-        <header class="band__head">
-          <h2 id="h-limits">What Nuvori doesn't do</h2>
-          <p class="band__lead">Read this before you move your passwords.</p>
-        </header>
-        <ul class="limits">
-          <li><strong>No Mac, iPhone, iPad or Linux</strong><span>And no Safari. The extension works only on Windows, next to Nuvori for Windows.</span></li>
-          <li><strong>No master password recovery</strong><span>Nobody can look up a forgotten master password, including the developer. While your fingerprint, face or Windows Hello still unlocks Nuvori, you can set a new one. Otherwise it can't be recovered. Keep a copy somewhere safe, for example on paper at home. <a href="faq/#forgot-master-password">I forgot my master password. What can I do?</a></span></li>
-          <li><strong>No independent audit yet</strong><span>Nuvori has not had an independent security audit, and one developer builds it with AI coding tools. <a href="faq/#why-trust-nuvori">Why trust a new password manager?</a></span></li>
-          <li><strong>No filling on plain HTTP</strong><span>The extension fills only on HTTPS pages.</span></li>
-          <li><strong>No passkeys in the extension</strong><span>On Windows 11, the Microsoft Store version offers your passkeys in the Windows passkey prompt instead.</span></li>
-          <li><strong>No public watch app yet</strong><span>The Wear OS app is in closed testing on Google Play, and only testers can install it. The Windows and Android apps and the browser extension are available in their stores.</span></li>
-        </ul>
-      </div>
-    </section>
-
-    <section class="band" id="download" aria-labelledby="h-download">
-      <div class="wrap">
-        <header class="band__head">
-          <h2 id="h-download">Get Nuvori</h2>
-          <p class="band__lead">Free, with no ads, no in-app purchases and no subscription. Start with Nuvori for Windows, add the extension to each browser you use, and pair your phone when you're ready.</p>
-        </header>
-        <ul class="get">
-          <li class="get__row">
-            <div><h3>Nuvori for Windows</h3><p class="get__need">Windows 10 (version 2004) or newer, 64-bit.</p></div>
-            <p class="get__status get__status--ok">Available in the Microsoft Store</p>
-            <div class="get__actions">
-              <a class="btn" href="https://apps.microsoft.com/detail/9MWN4TC0RWQK" target="_blank" rel="noopener">Open the Microsoft Store</a>
-              <button class="get__link no-js-hide" type="button" data-copy="https://apps.microsoft.com/detail/9MWN4TC0RWQK">Copy link</button>
-              <details class="qr"><summary>QR code</summary><img src="assets/qr-microsoft-store.svg" width="240" height="240" loading="lazy" decoding="async" alt="QR code for the Nuvori listing in the Microsoft Store"></details>
-            </div>
-          </li>
-          <li class="get__row">
-            <div><h3>Nuvori Password Fill</h3><p class="get__need">The browser extension, for browsers built on Chromium or Firefox. Needs Nuvori for Windows on the same PC. In Edge, allow extensions from other stores first.</p></div>
-            <div class="get__statuses"><p class="get__status get__status--ok">Available in the Chrome Web Store</p><p class="get__status get__status--ok">Available on Firefox Add-ons</p></div>
-            <div class="get__actions">
-              <a class="btn" href="https://chromewebstore.google.com/detail/lpohaakdindhljdhpofnfmggbfllgdil" target="_blank" rel="noopener">Open the Chrome Web Store</a>
-              <a class="btn btn--quiet" href="https://addons.mozilla.org/en-US/firefox/addon/nuvori-password-fill/" target="_blank" rel="noopener">Open Firefox Add-ons</a>
-              <button class="get__link no-js-hide" type="button" data-copy="https://chromewebstore.google.com/detail/lpohaakdindhljdhpofnfmggbfllgdil">Copy link</button>
-              <details class="qr"><summary>QR codes</summary><img src="assets/qr-chrome-web-store.svg" width="240" height="240" loading="lazy" decoding="async" alt="QR code for Nuvori Password Fill in the Chrome Web Store"><p>Chrome Web Store</p><img src="assets/qr-firefox-add-ons.svg" width="240" height="240" loading="lazy" decoding="async" alt="QR code for Nuvori Password Fill on Firefox Add-ons"><p>Firefox Add-ons</p></details>
-            </div>
-          </li>
-          <li class="get__row">
-            <div><h3>Nuvori for Android</h3><p class="get__need">Android 10 or newer.</p></div>
-            <p class="get__status get__status--ok">Available on Google Play</p>
-            <div class="get__actions">
-              <a class="btn" href="https://play.google.com/store/apps/details?id=com.application.private_vault" target="_blank" rel="noopener">Open Google Play</a>
-              <button class="get__link no-js-hide" type="button" data-copy="https://play.google.com/store/apps/details?id=com.application.private_vault">Copy link</button>
-              <details class="qr"><summary>QR code</summary><img src="assets/qr-google-play.svg" width="240" height="240" loading="lazy" decoding="async" alt="QR code for the Nuvori listing on Google Play"></details>
-            </div>
-          </li>
-          <li class="get__row">
-            <div><h3>Nuvori for Wear OS</h3><p class="get__need">Wear OS 3 or newer, with the phone app. Testers install it on the watch from the same Google Play listing.</p></div>
-            <p class="get__status">Closed testing on Google Play</p>
-            <div class="get__actions">
-              <a class="btn btn--quiet" id="join-testing" href="https://docs.google.com/forms/d/e/1FAIpQLSeRYpiuXKW2HwlzFx-wK_J8wFL1630JriA-IfdmaA2KCeuSaw/viewform" target="_blank" rel="noopener">Join watch testing</a>
-            </div>
-          </li>
-        </ul>
-        <p class="get__tester">Only the watch app is still in closed testing. To try it, fill in the short form with your Gmail address and choose <strong>Watch</strong>, and you'll be added as a tester.</p>
-      </div>
-    </section>
-
-    <section class="band" id="questions" aria-labelledby="h-questions">
-      <div class="wrap questions">
-        <header class="band__head">
-          <h2 id="h-questions">Common questions</h2>
-        </header>
-        <details class="qa">
-          <summary><span class="qa__q">Is Nuvori free?</span><span class="faq__plus" aria-hidden="true"></span></summary>
-          <div class="faq__body"><p>Yes. The Windows, Android and Wear OS apps and the browser extension are all free. There are no ads, no in-app purchases and no subscription. Optional Google Drive sync uses storage in your own Google account.</p></div>
-        </details>
-        <details class="qa">
-          <summary><span class="qa__q">Do I need to create an account?</span><span class="faq__plus" aria-hidden="true"></span></summary>
-          <div class="faq__body"><p>No. You create a vault with a master password on your device. There is no sign-up and no Nuvori account, because there is no Nuvori server.</p></div>
-        </details>
-        <details class="qa">
-          <summary><span class="qa__q">I'm switching browsers. What happens to my passwords?</span><span class="faq__plus" aria-hidden="true"></span></summary>
-          <div class="faq__body"><p>Nothing. They stay in Nuvori for Windows, not in the browser. Add Nuvori Password Fill to the new browser. Nuvori connects it, and the same logins, cards, addresses and codes fill there. <a href="faq/#switching-browsers">More about switching</a></p></div>
-        </details>
-        <details class="qa">
-          <summary><span class="qa__q">Can I bring my passwords from another app?</span><span class="faq__plus" aria-hidden="true"></span></summary>
-          <div class="faq__body"><p>Yes. Nuvori for Windows and Nuvori for Android both import CSV exports from Chrome, Brave, Edge, Firefox, Safari, 1Password, LastPass, Dashlane and Bitwarden, and Bitwarden JSON exports. 2FA codes and folders come along, and so do the cards in a Bitwarden JSON export. Nuvori for Windows also imports KeePass databases. Delete the export file after the import. <a href="import-passwords/">Step by step</a></p></div>
-        </details>
-        <details class="qa">
-          <summary><span class="qa__q">How many devices can share one vault?</span><span class="faq__plus" aria-hidden="true"></span></summary>
-          <div class="faq__body"><p>Up to six phones or tablets and two Windows PCs. A watch connects through your phone.</p></div>
-        </details>
-        <p class="questions__more"><a href="faq/">All questions and answers</a></p>
-      </div>
-    </section>
-  </main>
-
-  <footer class="foot">
-    <div class="wrap foot__inner">
-      <div class="foot__brand">
-        <a class="brand" href="./"><img src="assets/logo-96.webp" alt="" width="30" height="30" loading="lazy" decoding="async">Nuvori</a>
-        <p>Yours, by design.</p>
-      </div>
-      <nav class="foot__nav" aria-label="Footer">
-        <div>
-          <p class="foot__head">Guides</p>
-          <ul>
-            <li><a href="features/">Features</a></li>
-            <li><a href="browsers/">Browsers</a></li>
-            <li><a href="import-passwords/">Import passwords</a></li>
-            <li><a href="android/">Android</a></li>
-          </ul>
-        </div>
-        <div>
-          <p class="foot__head">Help</p>
-          <ul>
-            <li><a href="faq/">FAQ</a></li>
-            <li><a href="https://github.com/santoshkanumuri/vault_apk_windows/issues" target="_blank" rel="noopener">Report an issue</a></li>
-            <li><a href="https://docs.google.com/forms/d/e/1FAIpQLSeRYpiuXKW2HwlzFx-wK_J8wFL1630JriA-IfdmaA2KCeuSaw/viewform" target="_blank" rel="noopener">Join watch testing</a></li>
-          </ul>
-        </div>
-        <div>
-          <p class="foot__head">Nuvori</p>
-          <ul>
-            <li><a href="#download">Download</a></li>
-            <li><a href="privacy/">Privacy policy</a></li>
-            <li><a href="terms/">Terms of service</a></li>
-            <li><a href="https://github.com/santoshkanumuri/vault_apk_windows">Windows app on GitHub</a></li>
-            <li><a href="https://github.com/santoshkanumuri/vault_apk">Android app on GitHub</a></li>
-          </ul>
-        </div>
-      </nav>
-      <p class="foot__fine">© <span data-year>2026</span> Nuvori. Microsoft Store, Google Play, Wear OS and the browser names on this site are trademarks of their owners.</p>
-    </div>
-  </footer>
-
-  <div class="snack" id="snack" role="status" aria-live="polite"></div>
-  <script src="site.js?v=20261123" defer></script>
 </body>
 </html>

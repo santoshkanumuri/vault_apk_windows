@@ -1,577 +1,475 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Features, screen by screen · Nuvori</title>
-  <meta name="description" content="Try Nuvori for Android, Wear OS, Windows and the browser extension on sample data: setup, everyday use, sync, and what each screen means.">
-  <link rel="canonical" href="https://nuvori.santoshkanumuri.com/features/">
-  <meta name="theme-color" content="#101b15" media="(prefers-color-scheme: dark)">
-  <meta name="theme-color" content="#f3f5f1" media="(prefers-color-scheme: light)">
-  <meta property="og:type" content="article">
-  <meta property="og:site_name" content="Nuvori">
-  <meta property="og:locale" content="en_US">
-  <meta property="og:title" content="Nuvori features, screen by screen">
-  <meta property="og:description" content="Press through Nuvori&#x27;s screens with sample data, from setup and everyday use to keeping your devices in sync.">
-  <meta property="og:url" content="https://nuvori.santoshkanumuri.com/features/">
-  <meta property="og:image" content="https://nuvori.santoshkanumuri.com/assets/og-image.jpg">
-  <meta property="og:image:width" content="1200">
-  <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="The Nuvori padlock logo and the words: Nuvori, your offline password vault for Windows.">
-  <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Nuvori features, screen by screen">
-  <meta name="twitter:description" content="Press through Nuvori&#x27;s screens with sample data, from setup and everyday use to keeping your devices in sync.">
-  <meta name="twitter:image" content="https://nuvori.santoshkanumuri.com/assets/og-image.jpg">
-  <meta name="twitter:image:alt" content="The Nuvori padlock logo and the words: Nuvori, your offline password vault for Windows.">
-  <link rel="icon" href="../favicon.ico" sizes="48x48">
-  <link rel="icon" type="image/png" sizes="32x32" href="../assets/favicon-32.png">
-  <link rel="icon" type="image/png" sizes="48x48" href="../assets/favicon-48.png">
-  <link rel="icon" type="image/png" sizes="192x192" href="../assets/logo-192.png">
-  <link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
-  <link rel="manifest" href="../site.webmanifest">
-  <link rel="preload" href="../assets/fonts/atkinson-hyperlegible-next.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="../site.css?v=20261203">
-  <link rel="stylesheet" href="mock.css?v=20261203">
-  <link rel="stylesheet" href="tabs.css?v=20261216">
-  <script>
-    document.documentElement.classList.add("js");
-    try { var t = localStorage.getItem("nuvori.site.theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {}
-  </script>
-  <script type="application/ld+json">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nuvori features, easiest first</title>
+<meta name="description" content="What Nuvori does on your phone, on your PC and in your browser, easiest things first. Each feature says what it does and how to use it.">
+<link rel="canonical" href="https://nuvori.santoshkanumuri.com/features/">
+<meta name="theme-color" content="#0f2e1c" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#bdf4bc" media="(prefers-color-scheme: light)">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Nuvori">
+<meta property="og:locale" content="en_US">
+<meta property="og:title" content="Nuvori features, easiest first">
+<meta property="og:description" content="What Nuvori does on your phone, on your PC and in your browser, easiest things first. Each feature says what it does and how to use it.">
+<meta property="og:url" content="https://nuvori.santoshkanumuri.com/features/">
+<meta property="og:image" content="https://nuvori.santoshkanumuri.com/assets/og-image.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Nuvori: private things shouldn&#39;t be all over the place.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Nuvori features, easiest first">
+<meta name="twitter:description" content="What Nuvori does on your phone, on your PC and in your browser, easiest things first. Each feature says what it does and how to use it.">
+<meta name="twitter:image" content="https://nuvori.santoshkanumuri.com/assets/og-image.jpg">
+<link rel="icon" href="../favicon.ico" sizes="48x48">
+<link rel="icon" type="image/png" sizes="32x32" href="../assets/favicon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="../assets/logo-192.png">
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+<link rel="manifest" href="../site.webmanifest">
+<link rel="preload" href="../assets/fonts/gabarito.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="../assets/fonts/atkinson-hyperlegible-next.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../site.css?v=20261224">
+<script>
+document.documentElement.classList.add("js");
+try { var t = localStorage.getItem("nuvori.site.theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch (e) {}
+setTimeout(function () { var h = document.documentElement; if (!h.classList.contains("js-ready")) h.classList.remove("js"); }, 4000);
+</script>
+<script type="application/ld+json">
 {
  "@context": "https://schema.org",
- "@graph": [
+ "@type": "BreadcrumbList",
+ "itemListElement": [
   {
-   "@type": "WebPage",
-   "@id": "https://nuvori.santoshkanumuri.com/features/#webpage",
-   "url": "https://nuvori.santoshkanumuri.com/features/",
-   "name": "Features, screen by screen · Nuvori",
-   "description": "Try Nuvori for Android, Wear OS, Windows and the browser extension on sample data: setup, everyday use, sync, and what each screen means.",
-   "inLanguage": "en",
-   "isPartOf": {
-    "@id": "https://nuvori.santoshkanumuri.com/#website"
-   },
-   "breadcrumb": {
-    "@id": "https://nuvori.santoshkanumuri.com/features/#breadcrumb"
-   },
-   "about": [
-    {
-     "@id": "https://nuvori.santoshkanumuri.com/#windows"
-    },
-    {
-     "@id": "https://nuvori.santoshkanumuri.com/#extension"
-    },
-    {
-     "@id": "https://nuvori.santoshkanumuri.com/#android"
-    }
-   ]
+   "@type": "ListItem",
+   "position": 1,
+   "name": "Home",
+   "item": "https://nuvori.santoshkanumuri.com/"
   },
   {
-   "@type": "BreadcrumbList",
-   "@id": "https://nuvori.santoshkanumuri.com/features/#breadcrumb",
-   "itemListElement": [
-    {
-     "@type": "ListItem",
-     "position": 1,
-     "name": "Nuvori",
-     "item": "https://nuvori.santoshkanumuri.com/"
-    },
-    {
-     "@type": "ListItem",
-     "position": 2,
-     "name": "Features",
-     "item": "https://nuvori.santoshkanumuri.com/features/"
-    }
-   ]
+   "@type": "ListItem",
+   "position": 2,
+   "name": "Features",
+   "item": "https://nuvori.santoshkanumuri.com/features/"
   }
  ]
 }
-  </script>
+</script>
 </head>
 <body>
-  <a class="skip" href="#main">Skip to content</a>
-  <header class="top">
-    <div class="wrap top__inner">
-      <a class="brand" href="../"><img src="../assets/logo-96.webp" alt="" width="30" height="30">Nuvori</a>
-      <nav class="top__nav" aria-label="Site">
-        <a href="../features/" aria-current="page">Features</a>
-        <a href="../browsers/">Browsers</a>
-        <a href="../import-passwords/">Import</a>
-        <a href="../android/">Android</a>
-        <a href="../faq/">FAQ</a>
-      </nav>
-      <button class="theme" id="theme" type="button" aria-label="Use dark theme"><svg class="i i--sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2m-7.07-17.07 1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg><svg class="i i--moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></button>
-      <a class="btn btn--sm" href="../#download">Get Nuvori</a>
-    </div>
-  </header>
+<a class="skip" href="#main">Skip to content</a>
+<header class="head head-mint"><div class="wrap head-in">
+  <a class="brand" href="../"><img src="../assets/logo-96.webp" alt="" width="32" height="32">Nuvori</a>
+  <nav class="nav" aria-label="Site"><a href="../features/" aria-current="page">Features</a><a href="../how-it-works/">How it works</a><a href="../faq/">FAQ</a></nav>
+  <button class="theme" type="button" data-theme-toggle aria-label="Use dark theme"><svg class="i i--sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2m-7.070-17.070 1.410 1.410m11.320 11.320 1.410 1.410M2 12h2m16 0h2M6.340 17.660l-1.410 1.410M19.070 4.930l-1.410 1.410"/></svg><svg class="i i--moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></button>
+  <a class="btn btn-small" href="../get/">Get Nuvori</a>
+  <details class="menu" data-menu><summary>Menu</summary><nav class="menu-panel" aria-label="Site menu"><a href="../features/" aria-current="page">Features</a><a href="../how-it-works/">How it works</a><a href="../faq/">FAQ</a><button class="theme" type="button" data-theme-toggle aria-label="Use dark theme"><svg class="i i--sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2m-7.070-17.070 1.410 1.410m11.320 11.320 1.410 1.410M2 12h2m16 0h2M6.340 17.660l-1.410 1.410M19.070 4.930l-1.410 1.410"/></svg><svg class="i i--moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg><span>Light or dark</span></button></nav></details>
+</div></header>
+<main id="main">
+<section class="ft-top"><span class="old-id" id="pages"></span><span class="old-id" id="about"></span><span class="old-id" id="same-login" data-moved="#sync"></span><div class="wrap"><h1>Easy things first</h1><p class="lead">What Nuvori does, from your first day to the extras.</p></div></section>
+<nav class="ft-layers" aria-label="On this page"><ol><li><a class="ft-layer ft-d1" href="#start"><span class="wrap"><b>Start</b><small>Set up, and bring your old passwords</small></span></a></li><li><a class="ft-layer ft-d2" href="#save"><span class="wrap"><b>Save</b><small>Passwords, notes, photos, your details</small></span></a></li><li><a class="ft-layer ft-d3" href="#sign-in"><span class="wrap"><b>Sign in</b><small>Apps, websites and checkouts</small></span></a></li><li><a class="ft-layer ft-d4" href="#codes"><span class="wrap"><b>Codes</b><small>6-digit sign-in codes, even with no signal</small></span></a></li><li><a class="ft-layer ft-d5" href="#cards-pins-answers"><span class="wrap"><b>Cards, PINs and answers</b><small>And your library card</small></span></a></li><li><p class="wrap">That&rsquo;s enough for most people. Just set up a way back in too.</p></li><li><a class="ft-layer ft-d6" href="#find"><span class="wrap"><b>Find</b><small>Search, groups and shortcuts</small></span></a></li><li><a class="ft-layer ft-d7" href="#private"><span class="wrap"><b>Keep it private</b><small>Locks, weak passwords, deleted things</small></span></a></li><li><a class="ft-layer ft-d8" href="#devices"><span class="wrap"><b>All your devices</b><small>Syncing, backups and lost phones</small></span></a></li><li><p class="wrap">Then the <a href="#small-things">small things that help</a>.</p></li></ol></nav>
 
-  <main id="main">
-    <div class="fp">
-      <header class="fp-head">
-        <ol class="crumbs" aria-label="Breadcrumb">
-          <li><a href="../">Nuvori</a></li>
-          <li aria-current="page">Features</li>
-        </ol>
-        <h1>How Nuvori works, screen by screen</h1>
-        <p class="fp-lead">These pages walk through Nuvori for Android and Wear OS, Nuvori for Windows and the Nuvori Password Fill extension, from the first setup to everyday use and keeping your devices in step. Every screen on them is an example you can press, with sample data, and each part is explained beside it.</p>
-      </header>
-      <nav class="fp-nav" aria-label="Features">
-        <div class="fp-nav__row">
-          <span class="fp-nav__label" id="fp-nav-apps-label">App</span>
-          <ul class="fp-bar fp-nav__apps" aria-labelledby="fp-nav-apps-label">
-            <li><a href="./" aria-current="page">Overview</a></li>
-            <li><a href="android/">Android</a></li>
-            <li><a href="windows/">Windows</a></li>
-            <li><a href="extension/">Browser extension</a></li>
-            <li><a href="setup-and-sync/">Setup and sync</a></li>
-            <li><a href="recovery-kit/">Recovery Kit</a></li>
-          </ul>
-        </div>
-      </nav>
+<section class="ft-group" id="start" aria-labelledby="start-h">
+<div class="ft-band ft-d1"><div class="wrap"><h2 id="start-h">Start in a few minutes</h2><p class="lead">Choose one master password, then add one thing.</p></div></div>
+<div class="ft-body"><div class="wrap">
+<div class="ft-two"><div class="ft-list">
+<article class="ft" id="make-a-vault">
+  <h3>No account needed</h3>
+  <p>No sign-up, no email, no payment.</p>
+  <div class="ft-foot"><ul class="ft-where" aria-label="Works on"><li>Phone</li><li>PC</li></ul>
+  <details class="ft-how"><summary>How to use it</summary><div class="ft-how-in"><ol><li>Open Nuvori and choose <strong>New vault</strong>. On a PC, choose <strong>I&rsquo;m new to Nuvori</strong>.</li><li>Choose a master password of 12 characters or more.</li><li>Add your first item.</li></ol><p>Needs Android 10 or newer. On a PC, it needs 64-bit Windows 10 (version 2004) or newer.</p><p>Nobody can reset a forgotten master password. So set up <a href="#ways-back-in">a way back in</a> early.</p></div></details></div>
+</article>
+<article class="ft" id="quick-unlock">
+  <h3>Open it with your fingerprint</h3>
+  <p>Or your face, if Android trusts your phone&rsquo;s face unlock. On a PC, use Windows Hello: your Windows PIN, fingerprint or face.</p>
+  <div class="ft-foot"><ul class="ft-where" aria-label="Works on"><li>Phone</li><li>PC</li></ul>
+  <details class="ft-how"><summary>How to use it</summary><div class="ft-how-in"><ol><li>Open <strong>Settings &gt; Lock & unlock</strong>.</li><li>Turn on fingerprint or face unlock, or Windows Hello.</li></ol><p>Nuvori still asks for the master password once a day, and after your phone restarts. You can change once a day to once a week.</p><p>With Windows Hello on, anyone who knows your Windows PIN can open Nuvori on that PC.</p></div></details></div>
+</article>
+<article class="ft" id="bring-passwords">
+  <h3>Bring your old passwords</h3>
+  <p>From your browser, or your old password manager.</p>
+  <div class="ft-foot"><ul class="ft-where" aria-label="Works on"><li>Phone</li><li>PC</li></ul>
+  <details class="ft-how"><summary>How to use it</summary><div class="ft-how-in"><ol><li>Export a file from your browser or old manager.</li><li>In Nuvori, open <strong>Settings &gt; Import</strong>.</li><li>Look over <strong>New</strong>, <strong>Already saved</strong> and <strong>Changed passwords</strong>, then import.</li><li>Delete the exported file. Anyone can read it.</li></ol><p>Codes, cards, folders and favorites come along if the file has them. Separate notes and passkeys don&rsquo;t.</p><p>More help: <a href="../import-passwords/">bring your passwords</a>.</p></div></details></div>
+</article>
+<article class="ft" id="bring-codes">
+  <h3>Bring your 6-digit sign-in codes</h3>
+  <p>Move the whole list at once.</p>
+  <div class="ft-foot"><ul class="ft-where" aria-label="Works on"><li>Phone</li><li>PC</li></ul>
+  <details class="ft-how"><summary>How to use it</summary><div class="ft-how-in"><ol><li>In Google Authenticator, choose <strong>Transfer accounts</strong>, then <strong>Export accounts</strong>.</li><li>In Nuvori, choose <strong>Scan or import &gt; Import authenticator codes</strong>. On a PC, look in <strong>Settings &gt; Import</strong>.</li><li>Check the list, then import.</li></ol><p>A OneAuth file or a text file of setup links works too. Steam codes don&rsquo;t.</p></div></details></div>
+</article>
+</div>
+<div class="ft-stage"><div class="app phone ft-tall" role="img" aria-label="Nuvori on a phone. A card called Finish setting up says 2 of 4 done. Two steps are ticked. Use passkeys and Add the Quick copy tile are left."><div class="phone-screen"><div class="bar"><span class="bar-title"><b>Good evening</b><small>15 items in your vault</small></span><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="16" r="1"/><rect x="3" y="10" width="18" height="12" rx="2"/><path d="M7 10V7a5 5 0 0 1 10 0v3"/></svg></div><div class="phone-body"><div class="ft-cardbox"><p><b>Finish setting up</b></p><p class="ft-quiet" style="margin-bottom:.8em"><span>2 of 4 done</span></p><div class="ft-line"><svg class="ft-ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span class="row-txt"><b>Fill passwords in apps</b><small>Done</small></span></div><div class="ft-line"><svg class="ft-ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span class="row-txt"><b>Unlock with fingerprint or face</b><small>Done</small></span></div><div class="ft-line"><span class="ft-gap"></span><span class="row-txt"><b>Use passkeys</b><small>Not set up yet</small></span><span class="app-btn">Turn on</span></div><div class="ft-line"><span class="ft-gap"></span><span class="row-txt"><b>Add the Quick copy tile</b><small>Not set up yet</small></span><span class="app-btn">Add tile</span></div></div><p class="app-h"><b>Your vault</b></p><div class="rows"><div class="row row-fill k-pass"><span class="row-ic"><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg></span><span class="row-txt"><b>Passwords</b></span><span class="row-end"><span class="num">12</span></span></div></div></div><div class="tabs"><span class="is-on"><i><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></i><small>Home</small></span><span><i><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg></i><small>Cards</small></span><span><i><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg></i><small>Passwords</small></span><span><i><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6v6h4"/><circle cx="12" cy="12" r="10"/></svg></i><small>Codes</small></span><span><i><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg></i><small>More</small></span></div></div></div><p class="ft-cap" id="finish-setup">The Home page shows what&rsquo;s left to set up.</p></div></div>
+</div></div>
+</section>
 
-      <section class="fp-section" id="same-login" aria-labelledby="h-same-login">
-        <h2 id="h-same-login">One login on your phone, your PC and in your browser</h2>
-        <p class="fp-section__lead">Each device you pair keeps a full copy of your vault, so a login you save on one shows up on the others. Here is the same sample login, Northwind Mail, in each app. Pick a device, then open the login, show or copy the password, or fill it on the sample sign-in page.</p>
-        <div class="fp-demo fp-demo--wide">
-          <div class="fp-demo__mock fp-switcher fp-hub-demo">
-            <fieldset class="fp-switch">
-              <legend>Show the login on</legend>
-              <div class="fp-switch__opts">
-                <input type="radio" name="hub-device" id="hub-phone" checked><label for="hub-phone">Phone</label>
-                <input type="radio" name="hub-device" id="hub-pc"><label for="hub-pc">PC</label>
-                <input type="radio" name="hub-device" id="hub-browser"><label for="hub-browser">Browser</label>
-              </div>
-            </fieldset>
-            <div class="fp-switch__panels">
-              <div>
-    <figure class="mk" data-mk aria-label="Interactive example of Nuvori for Android, not the real app">
-      <div class="mk-phone">
-        <div class="mk-app mk-android">
-          <div class="mk-statusbar" aria-hidden="true"><span>10:24</span><span class="mk-statusbar__icons"><span class="mi mi-signal" aria-hidden="true"></span><span class="mi mi-wifi" aria-hidden="true"></span><span class="mi mi-battery" aria-hidden="true"></span></span></div>
-          <div class="mk-viewport">
-          <div class="mk-screen" data-screen="hp-list">
-            <div class="mk-appbar"><h4 class="mk-appbar__title">Passwords</h4></div>
-            <div class="mk-body">
-              <label class="mk-search"><span class="mi mi-search" aria-hidden="true"></span><span class="mk-vh">Search passwords</span><input type="search" placeholder="Search passwords" autocomplete="off" data-search></label>
-              <p class="mk-muted mk-small">3 passwords</p>
-              <ul class="mk-list">
-              <li data-item="Northwind Mail ada.park@northwind.example mail.northwind.example">
-                <button class="mk-row" type="button" data-go="hp-nw">
-                  <span class="mk-avatar mk-tint-0" aria-hidden="true">N</span>
-                  <span class="mk-row__text"><span class="mk-row__title">Northwind Mail <span class="mi mi-star-fill mk-fav" role="img" aria-label="Favorite"></span></span><span class="mk-row__sub">ada.park@northwind.example · mail.northwind.example</span></span>
-                </button>
-              </li>
-              <li data-item="Lakeside Library ada.park library.lakeside.example">
-                <button class="mk-row" type="button" data-go="hp-ll">
-                  <span class="mk-avatar mk-tint-5" aria-hidden="true">L</span>
-                  <span class="mk-row__text"><span class="mk-row__title">Lakeside Library</span><span class="mk-row__sub">ada.park · library.lakeside.example</span></span>
-                </button>
-              </li>
-              <li data-item="Juniper Cloud ada.park@northwind.example juniper.example">
-                <button class="mk-row" type="button" data-go="hp-jc">
-                  <span class="mk-avatar mk-tint-0" aria-hidden="true">J</span>
-                  <span class="mk-row__text"><span class="mk-row__title">Juniper Cloud</span><span class="mk-row__sub">ada.park@northwind.example · juniper.example</span></span>
-                </button>
-              </li>
-              </ul>
-              <div class="mk-empty" data-none hidden>
-                <strong>No matching passwords</strong>
-                <p>Try a different name or keyword.</p>
-              </div>
-            </div>
-          </div>
-          <div class="mk-screen" data-screen="hp-nw" hidden>
-            <div class="mk-appbar mk-appbar--back">
-              <button class="mk-iconbtn" type="button" data-back="hp-list" aria-label="Back"><span class="mi mi-back" aria-hidden="true"></span></button>
-              <span class="mk-avatar mk-tint-0" aria-hidden="true">N</span>
-              <div class="mk-appbar__text"><h4 class="mk-appbar__title">Northwind Mail</h4><span class="mk-appbar__sub">Password · mail.northwind.example</span></div>
-              <button class="mk-iconbtn is-on" type="button" data-toggle aria-label="Remove from favorites" data-label-on="Remove from favorites" data-label-off="Add to favorites" data-icon-on="star-fill" data-icon-off="star"><span class="mi mi-star-fill" aria-hidden="true"></span></button>
-            </div>
-            <div class="mk-body">
-              <h5 class="mk-section-title">Login</h5>
-                <div class="mk-field"><div class="mk-field__text"><span class="mk-field__label">Username</span><span class="mk-field__value">ada.park@northwind.example</span></div><button class="mk-iconbtn" type="button" data-copy aria-label="Copy username"><span class="mi mi-copy" aria-hidden="true"></span></button></div>
-                <div class="mk-field"><div class="mk-field__text"><span class="mk-field__label">Website</span><span class="mk-field__value">https://mail.northwind.example</span></div><button class="mk-iconbtn" type="button" data-copy aria-label="Copy website"><span class="mi mi-copy" aria-hidden="true"></span></button></div>
-              <h5 class="mk-section-title">Security</h5>
-                <div class="mk-field"><div class="mk-field__text"><span class="mk-field__label">Password</span><span class="mk-field__value mk-secret" data-secret="Lantern-Orbit-Maple-42">••••••••</span></div><button class="mk-iconbtn" type="button" data-reveal aria-label="Reveal password" data-label-on="Hide password" data-icon-on="eye-off"><span class="mi mi-eye" aria-hidden="true"></span></button><button class="mk-iconbtn" type="button" data-copy aria-label="Copy password"><span class="mi mi-copy" aria-hidden="true"></span></button></div>
-              <h5 class="mk-section-title">Linked code</h5>
-              <div class="mk-code" data-totp="GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ">
-                <span class="mk-avatar mk-tint-0" aria-hidden="true">N</span>
-                <div class="mk-code__text">
-                  <span class="mk-code__title">Northwind Mail <span class="mi mi-star-fill mk-fav" role="img" aria-label="Favorite"></span></span>
-                  <span class="mk-code__account">ada.park@northwind.example</span>
-                  <span class="mk-code__value"><span data-code-value data-secret="287 082">••• •••</span></span>
-                </div>
-                <div class="mk-code__side">
-                  <span class="mk-ring">17</span>
-                  <span class="mk-code__actions">
-                    <button class="mk-btn mk-btn--text mk-btn--sm" type="button" data-reveal data-label-on="Hide">Show</button>
-                    <button class="mk-iconbtn" type="button" data-copy-code data-copy-toast="Authenticator code copied" aria-label="Copy authenticator code"><span class="mi mi-copy" aria-hidden="true"></span></button>
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
-          <div class="mk-screen" data-screen="hp-ll" hidden>
-            <div class="mk-appbar mk-appbar--back">
-              <button class="mk-iconbtn" type="button" data-back="hp-list" aria-label="Back"><span class="mi mi-back" aria-hidden="true"></span></button>
-              <span class="mk-avatar mk-tint-5" aria-hidden="true">L</span>
-              <div class="mk-appbar__text"><h4 class="mk-appbar__title">Lakeside Library</h4><span class="mk-appbar__sub">Password · library.lakeside.example</span></div>
-              <button class="mk-iconbtn" type="button" data-toggle aria-label="Add to favorites" data-label-on="Remove from favorites" data-label-off="Add to favorites" data-icon-on="star-fill" data-icon-off="star"><span class="mi mi-star" aria-hidden="true"></span></button>
-            </div>
-            <div class="mk-body">
-              <h5 class="mk-section-title">Login</h5>
-                <div class="mk-field"><div class="mk-field__text"><span class="mk-field__label">Username</span><span class="mk-field__value">ada.park</span></div><button class="mk-iconbtn" type="button" data-copy aria-label="Copy username"><span class="mi mi-copy" aria-hidden="true"></span></button></div>
-                <div class="mk-field"><div class="mk-field__text"><span class="mk-field__label">Website</span><span class="mk-field__value">https://library.lakeside.example</span></div><button class="mk-iconbtn" type="button" data-copy aria-label="Copy website"><span class="mi mi-copy" aria-hidden="true"></span></button></div>
-              <h5 class="mk-section-title">Security</h5>
-                <div class="mk-field"><div class="mk-field__text"><span class="mk-field__label">Password</span><span class="mk-field__value mk-secret" data-secret="Quiet-Shelf-Rain-17">••••••••</span></div><button class="mk-iconbtn" type="button" data-reveal aria-label="Reveal password" data-label-on="Hide password" data-icon-on="eye-off"><span class="mi mi-eye" aria-hidden="true"></span></button><button class="mk-iconbtn" type="button" data-copy aria-label="Copy password"><span class="mi mi-copy" aria-hidden="true"></span></button></div>
-            </div>
-          </div>
-          <div class="mk-screen" data-screen="hp-jc" hidden>
-            <div class="mk-appbar mk-appbar--back">
-              <button class="mk-iconbtn" type="button" data-back="hp-list" aria-label="Back"><span class="mi mi-back" aria-hidden="true"></span></button>
-              <span class="mk-avatar mk-tint-0" aria-hidden="true">J</span>
-              <div class="mk-appbar__text"><h4 class="mk-appbar__title">Juniper Cloud</h4><span class="mk-appbar__sub">Password · juniper.example</span></div>
-              <button class="mk-iconbtn" type="button" data-toggle aria-label="Add to favorites" data-label-on="Remove from favorites" data-label-off="Add to favorites" data-icon-on="star-fill" data-icon-off="star"><span class="mi mi-star" aria-hidden="true"></span></button>
-            </div>
-            <div class="mk-body">
-              <h5 class="mk-section-title">Login</h5>
-                <div class="mk-field"><div class="mk-field__text"><span class="mk-field__label">Username</span><span class="mk-field__value">ada.park@northwind.example</span></div><button class="mk-iconbtn" type="button" data-copy aria-label="Copy username"><span class="mi mi-copy" aria-hidden="true"></span></button></div>
-                <div class="mk-field"><div class="mk-field__text"><span class="mk-field__label">Website</span><span class="mk-field__value">https://juniper.example</span></div><button class="mk-iconbtn" type="button" data-copy aria-label="Copy website"><span class="mi mi-copy" aria-hidden="true"></span></button></div>
-              <h5 class="mk-section-title">Security</h5>
-                <div class="mk-field"><div class="mk-field__text"><span class="mk-field__label">Password</span><span class="mk-field__value mk-secret" data-secret="Copper-Fern-Dune-08">••••••••</span></div><button class="mk-iconbtn" type="button" data-reveal aria-label="Reveal password" data-label-on="Hide password" data-icon-on="eye-off"><span class="mi mi-eye" aria-hidden="true"></span></button><button class="mk-iconbtn" type="button" data-copy aria-label="Copy password"><span class="mi mi-copy" aria-hidden="true"></span></button></div>
-            </div>
-          </div>
-          </div>
-          <div class="mk-bottomnav" aria-hidden="true"><span class="mk-navitem"><span class="mk-navitem__icon"><span class="mi mi-home" aria-hidden="true"></span></span><span class="mk-navitem__label">Home</span></span><span class="mk-navitem"><span class="mk-navitem__icon"><span class="mi mi-card" aria-hidden="true"></span></span><span class="mk-navitem__label">Cards</span></span><span class="mk-navitem" aria-current="page"><span class="mk-navitem__icon"><span class="mi mi-key" aria-hidden="true"></span></span><span class="mk-navitem__label">Passwords</span></span><span class="mk-navitem"><span class="mk-navitem__icon"><span class="mi mi-codes" aria-hidden="true"></span></span><span class="mk-navitem__label">Codes</span></span><span class="mk-navitem"><span class="mk-navitem__icon"><span class="mi mi-more" aria-hidden="true"></span></span><span class="mk-navitem__label">More</span></span></div>
-          <div class="mk-gesture" aria-hidden="true"></div>
-        </div>
-      </div>
-      <figcaption class="mk-cap"><span>Nuvori for Android, with sample data.</span><button class="mk-reset" type="button" data-reset><span class="mi mi-start-over mi--sm" aria-hidden="true"></span>Start over</button></figcaption>
-    </figure>
-              </div>
-              <div>
-    <figure class="mk" data-mk aria-label="Interactive example of Nuvori for Windows, not the real app">
-      <div class="mk-window">
-        <div class="mk-window__frame mk-app mk-win">
-          <div class="mk-titlebar" aria-hidden="true"><img src="../assets/logo-96.webp" alt="" width="16" height="16"><span class="mk-titlebar__name">Nuvori</span><span class="mk-titlebar__controls"><span><span class="mi mi-minus" aria-hidden="true"></span></span><span><span class="mi mi-square" aria-hidden="true"></span></span><span><span class="mi mi-close" aria-hidden="true"></span></span></span></div>
-          <div class="mk-win__shell">
-            <div class="mk-side" aria-hidden="true">
-              <div class="mk-side__brand"><span class="mk-brandmark"><span class="mi mi-shield" aria-hidden="true"></span></span><span><strong>Nuvori</strong><small>Yours, by design</small></span></div>
-              <div class="mk-side__items"><span class="mk-side__item" data-bottom><span class="mi mi-home" aria-hidden="true"></span><span class="mk-side__label">Home</span></span><span class="mk-side__item" data-bottom><span class="mi mi-card" aria-hidden="true"></span><span class="mk-side__label">Cards</span></span><span class="mk-side__item" data-bottom aria-current="page"><span class="mi mi-key" aria-hidden="true"></span><span class="mk-side__label">Passwords</span></span><span class="mk-side__item"><span class="mi mi-log-in" aria-hidden="true"></span><span class="mk-side__label">Sign-ins</span></span><span class="mk-side__item" data-bottom><span class="mi mi-codes" aria-hidden="true"></span><span class="mk-side__label">Codes</span></span><span class="mk-side__item"><span class="mi mi-note" aria-hidden="true"></span><span class="mk-side__label">Notes</span></span><span class="mk-side__item"><span class="mi mi-question" aria-hidden="true"></span><span class="mk-side__label">Questions</span></span><span class="mk-side__item"><span class="mi mi-user" aria-hidden="true"></span><span class="mk-side__label">Autofill</span></span><span class="mk-side__divider"></span><span class="mk-side__item"><span class="mi mi-devices" aria-hidden="true"></span><span class="mk-side__label">Devices & sync</span></span><span class="mk-side__item"><span class="mi mi-activity" aria-hidden="true"></span><span class="mk-side__label">Activity</span></span><span class="mk-side__item"><span class="mi mi-trash" aria-hidden="true"></span><span class="mk-side__label">Recently deleted</span></span><span class="mk-side__item"><span class="mi mi-settings" aria-hidden="true"></span><span class="mk-side__label">Settings</span></span><span class="mk-side__item mk-side__more"><span class="mi mi-more" aria-hidden="true"></span><span class="mk-side__label">More</span></span></div>
-            </div>
-            <div class="mk-viewport mk-win__main">
-            <div class="mk-screen" data-screen="hw-list">
-              <div class="mk-topbar"><h4 class="mk-topbar__title">Passwords</h4><span class="mk-searchbtn mk-topbar__wide" aria-hidden="true"><span class="mi mi-search" aria-hidden="true"></span>Search <span class="mk-kbd">Ctrl</span><span class="mk-kbd">K</span></span></div>
-              <div class="mk-body">
-                <label class="mk-search"><span class="mi mi-search mi--sm" aria-hidden="true"></span><span class="mk-vh">Filter passwords</span><input type="search" placeholder="Filter passwords" autocomplete="off" data-search></label>
-                <ul class="mk-list">
-                <li data-item="Northwind Mail ada.park@northwind.example mail.northwind.example">
-                  <button class="mk-row" type="button" data-go="hw-nw">
-                    <span class="mk-avatar mk-tint-0" aria-hidden="true">N</span>
-                    <span class="mk-row__text"><span class="mk-row__title">Northwind Mail <span class="mi mi-star-fill mk-fav" role="img" aria-label="Favorite"></span></span><span class="mk-row__sub">ada.park@northwind.example</span></span>
-                    <span class="mi mi-chevron-right mk-row__chevron" aria-hidden="true"></span>
-                  </button>
-                </li>
-                <li data-item="Lakeside Library ada.park library.lakeside.example">
-                  <button class="mk-row" type="button" data-go="hw-ll">
-                    <span class="mk-avatar mk-tint-5" aria-hidden="true">L</span>
-                    <span class="mk-row__text"><span class="mk-row__title">Lakeside Library</span><span class="mk-row__sub">ada.park</span></span>
-                    <span class="mi mi-chevron-right mk-row__chevron" aria-hidden="true"></span>
-                  </button>
-                </li>
-                <li data-item="Juniper Cloud ada.park@northwind.example juniper.example">
-                  <button class="mk-row" type="button" data-go="hw-jc">
-                    <span class="mk-avatar mk-tint-0" aria-hidden="true">J</span>
-                    <span class="mk-row__text"><span class="mk-row__title">Juniper Cloud</span><span class="mk-row__sub">ada.park@northwind.example</span></span>
-                    <span class="mi mi-chevron-right mk-row__chevron" aria-hidden="true"></span>
-                  </button>
-                </li>
-                </ul>
-                <div class="mk-empty" data-none hidden>
-                  <strong>No matching passwords</strong>
-                  <p>Try a different name or keyword.</p>
-                </div>
-              </div>
-            </div>
-            <div class="mk-screen" data-screen="hw-nw" hidden>
-              <div class="mk-topbar"><button class="mk-iconbtn" type="button" data-back="hw-list" aria-label="Back"><span class="mi mi-back" aria-hidden="true"></span></button><span class="mk-topbar__title">Passwords</span><span class="mk-searchbtn mk-topbar__wide" aria-hidden="true"><span class="mi mi-search" aria-hidden="true"></span>Search <span class="mk-kbd">Ctrl</span><span class="mk-kbd">K</span></span></div>
-              <div class="mk-body">
-                <div class="mk-hero">
-                  <span class="mk-avatar mk-tint-0 mk-avatar--lg" aria-hidden="true">N</span>
-                  <div class="mk-hero__text"><h4>Northwind Mail</h4><p>Password · mail.northwind.example</p></div>
-                  <button class="mk-iconbtn is-on" type="button" data-toggle aria-pressed="true" aria-label="Remove from favorites" data-label-on="Remove from favorites" data-label-off="Add to favorites" data-icon-on="star-fill" data-icon-off="star"><span class="mi mi-star-fill" aria-hidden="true"></span></button>
-                </div>
-                <div class="mk-list">
-                  <div class="mk-field"><div class="mk-field__text"><span class="mk-field__label">Username</span><span class="mk-field__value">ada.park@northwind.example</span></div><button class="mk-iconbtn" type="button" data-copy aria-label="Copy username"><span class="mi mi-copy" aria-hidden="true"></span></button></div>
-                  <div class="mk-field"><div class="mk-field__text"><span class="mk-field__label">Password</span><span class="mk-field__value mk-secret" data-secret="Lantern-Orbit-Maple-42">••••••••••</span></div><button class="mk-iconbtn" type="button" data-reveal aria-pressed="false" aria-label="Show password" data-label-on="Hide password" data-icon-on="eye-off"><span class="mi mi-eye" aria-hidden="true"></span></button><button class="mk-iconbtn" type="button" data-copy aria-label="Copy password"><span class="mi mi-copy" aria-hidden="true"></span></button></div>
-                  <div class="mk-field"><div class="mk-field__text"><span class="mk-field__label">Website</span><span class="mk-field__value">https://mail.northwind.example</span></div><button class="mk-iconbtn" type="button" data-copy aria-label="Copy website"><span class="mi mi-copy" aria-hidden="true"></span></button></div>
-                  <div class="mk-field" data-totp="GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ">
-                    <div class="mk-field__text"><span class="mk-field__label">Linked code · Northwind Mail · ada.park@northwind.example</span><span class="mk-code__value" data-code-value>287 082</span><span class="mk-code__next" data-code-next="Next {code}"></span></div>
-                    <span class="mk-ring">17</span>
-                    <button class="mk-iconbtn" type="button" data-copy-code aria-label="Copy code"><span class="mi mi-copy" aria-hidden="true"></span></button>
-                  </div>
-                </div>
-              </div>
-            </div>
-            <div class="mk-screen" data-screen="hw-ll" hidden>
-              <div class="mk-topbar"><button class="mk-iconbtn" type="button" data-back="hw-list" aria-label="Back"><span class="mi mi-back" aria-hidden="true"></span></button><span class="mk-topbar__title">Passwords</span><span class="mk-searchbtn mk-topbar__wide" aria-hidden="true"><span class="mi mi-search" aria-hidden="true"></span>Search <span class="mk-kbd">Ctrl</span><span class="mk-kbd">K</span></span></div>
-              <div class="mk-body">
-                <div class="mk-hero">
-                  <span class="mk-avatar mk-tint-5 mk-avatar--lg" aria-hidden="true">L</span>
-                  <div class="mk-hero__text"><h4>Lakeside Library</h4><p>Password · library.lakeside.example</p></div>
-                  <button class="mk-iconbtn" type="button" data-toggle aria-pressed="false" aria-label="Add to favorites" data-label-on="Remove from favorites" data-label-off="Add to favorites" data-icon-on="star-fill" data-icon-off="star"><span class="mi mi-star" aria-hidden="true"></span></button>
-                </div>
-                <div class="mk-list">
-                  <div class="mk-field"><div class="mk-field__text"><span class="mk-field__label">Username</span><span class="mk-field__value">ada.park</span></div><button class="mk-iconbtn" type="button" data-copy aria-label="Copy username"><span class="mi mi-copy" aria-hidden="true"></span></button></div>
-                  <div class="mk-field"><div class="mk-field__text"><span class="mk-field__label">Password</span><span class="mk-field__value mk-secret" data-secret="Quiet-Shelf-Rain-17">••••••••••</span></div><button class="mk-iconbtn" type="button" data-reveal aria-pressed="false" aria-label="Show password" data-label-on="Hide password" data-icon-on="eye-off"><span class="mi mi-eye" aria-hidden="true"></span></button><button class="mk-iconbtn" type="button" data-copy aria-label="Copy password"><span class="mi mi-copy" aria-hidden="true"></span></button></div>
-                  <div class="mk-field"><div class="mk-field__text"><span class="mk-field__label">Website</span><span class="mk-field__value">https://library.lakeside.example</span></div><button class="mk-iconbtn" type="button" data-copy aria-label="Copy website"><span class="mi mi-copy" aria-hidden="true"></span></button></div>
-                </div>
-              </div>
-            </div>
-            <div class="mk-screen" data-screen="hw-jc" hidden>
-              <div class="mk-topbar"><button class="mk-iconbtn" type="button" data-back="hw-list" aria-label="Back"><span class="mi mi-back" aria-hidden="true"></span></button><span class="mk-topbar__title">Passwords</span><span class="mk-searchbtn mk-topbar__wide" aria-hidden="true"><span class="mi mi-search" aria-hidden="true"></span>Search <span class="mk-kbd">Ctrl</span><span class="mk-kbd">K</span></span></div>
-              <div class="mk-body">
-                <div class="mk-hero">
-                  <span class="mk-avatar mk-tint-0 mk-avatar--lg" aria-hidden="true">J</span>
-                  <div class="mk-hero__text"><h4>Juniper Cloud</h4><p>Password · juniper.example</p></div>
-                  <button class="mk-iconbtn" type="button" data-toggle aria-pressed="false" aria-label="Add to favorites" data-label-on="Remove from favorites" data-label-off="Add to favorites" data-icon-on="star-fill" data-icon-off="star"><span class="mi mi-star" aria-hidden="true"></span></button>
-                </div>
-                <div class="mk-list">
-                  <div class="mk-field"><div class="mk-field__text"><span class="mk-field__label">Username</span><span class="mk-field__value">ada.park@northwind.example</span></div><button class="mk-iconbtn" type="button" data-copy aria-label="Copy username"><span class="mi mi-copy" aria-hidden="true"></span></button></div>
-                  <div class="mk-field"><div class="mk-field__text"><span class="mk-field__label">Password</span><span class="mk-field__value mk-secret" data-secret="Copper-Fern-Dune-08">••••••••••</span></div><button class="mk-iconbtn" type="button" data-reveal aria-pressed="false" aria-label="Show password" data-label-on="Hide password" data-icon-on="eye-off"><span class="mi mi-eye" aria-hidden="true"></span></button><button class="mk-iconbtn" type="button" data-copy aria-label="Copy password"><span class="mi mi-copy" aria-hidden="true"></span></button></div>
-                  <div class="mk-field"><div class="mk-field__text"><span class="mk-field__label">Website</span><span class="mk-field__value">https://juniper.example</span></div><button class="mk-iconbtn" type="button" data-copy aria-label="Copy website"><span class="mi mi-copy" aria-hidden="true"></span></button></div>
-                </div>
-              </div>
-            </div>
-            </div>
-          </div>
-        </div>
-      </div>
-      <figcaption class="mk-cap"><span>Nuvori for Windows, with sample data.</span><button class="mk-reset" type="button" data-reset><span class="mi mi-start-over mi--sm" aria-hidden="true"></span>Start over</button></figcaption>
-    </figure>
-              </div>
-              <div>
-    <figure class="mk" data-mk data-state="suggest=true; ptheme=system" aria-label="Interactive example of Nuvori Password Fill in a browser, not the real extension">
-      <div class="mk-browser">
-        <div class="mk-browser__frame mk-app">
-          <div class="mk-browser__tabs" aria-hidden="true"><span class="mk-browser__tab"><span class="mk-browser__favicon"></span>Sign in · Northwind Mail</span></div>
-          <div class="mk-browser__bar">
-            <span class="mk-browser__navs" aria-hidden="true"><span class="mi mi-back" aria-hidden="true"></span><span class="mi mi-forward" aria-hidden="true"></span><span class="mi mi-reload" aria-hidden="true"></span></span>
-            <span class="mk-browser__url"><span class="mi mi-lock" aria-hidden="true"></span><span><span class="mk-vh">Address: </span>mail.northwind.example</span></span>
-            <button class="mk-browser__ext" type="button" data-open="hb-popup" aria-label="Nuvori: 1 saved login for this site"><img src="../assets/logo-96.webp" alt="" width="20" height="20"><span class="mk-badge" aria-hidden="true">1</span></button>
-          </div>
-          <div class="mk-browser__page">
-            <div class="mk-viewport">
-              <div class="mk-screen mk-site" data-screen="hb-signin">
-                <p class="mk-site__brand">Northwind Mail</p>
-                <form class="mk-site__card" novalidate>
-                  <h4>Sign in</h4>
-                  <div class="mk-site__field">
-                    <label for="hb-user">Email</label>
-                    <input class="mk-site__input" id="hb-user" type="email" autocomplete="off" data-field="hb-user" data-open="hb-drop-user" data-open-when="suggest">
-                    <div class="mk-drop mk-ext" data-overlay="hb-drop-user" data-theme-from="ptheme" role="group" aria-label="Nuvori saved logins" hidden>
-                      <div class="mk-drop__head"><span class="mk-mark"><span class="mi mi-ext-key" aria-hidden="true"></span></span><strong>Nuvori</strong><span class="mk-drop__host">mail.northwind.example</span></div>
-                      <div class="mk-drop__list">
-                        <button class="mk-drop__option" type="button" data-fill="hb-user=ada.park@northwind.example; hb-pass=Lantern-Orbit-Maple-42" data-close>
-                          <span class="mk-avatar"><span class="mi mi-ext-key mi--sm" aria-hidden="true"></span></span>
-                          <span class="mk-row__text"><span class="mk-row__title">Northwind Mail</span><span class="mk-row__sub">ada.park@northwind.example</span></span>
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                  <div class="mk-site__field">
-                    <label for="hb-pass">Password</label>
-                    <input class="mk-site__input" id="hb-pass" type="password" autocomplete="off" data-field="hb-pass" data-open="hb-drop-pass" data-open-when="suggest">
-                    <div class="mk-drop mk-ext" data-overlay="hb-drop-pass" data-theme-from="ptheme" role="group" aria-label="Nuvori saved logins" hidden>
-                      <div class="mk-drop__head"><span class="mk-mark"><span class="mi mi-ext-key" aria-hidden="true"></span></span><strong>Nuvori</strong><span class="mk-drop__host">mail.northwind.example</span></div>
-                      <div class="mk-drop__list">
-                        <button class="mk-drop__option" type="button" data-fill="hb-user=ada.park@northwind.example; hb-pass=Lantern-Orbit-Maple-42" data-close>
-                          <span class="mk-avatar"><span class="mi mi-ext-key mi--sm" aria-hidden="true"></span></span>
-                          <span class="mk-row__text"><span class="mk-row__title">Northwind Mail</span><span class="mk-row__sub">ada.park@northwind.example</span></span>
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                  <button class="mk-site__btn" type="submit" data-go="hb-inbox">Sign in</button>
-                  <p class="mk-site__fine">A sample site for this example.</p>
-                </form>
-              </div>
-              <div class="mk-screen mk-site" data-screen="hb-inbox" hidden>
-                <p class="mk-site__brand">Northwind Mail</p>
-                <div class="mk-site__card">
-                  <h4>Inbox</h4>
-                  <p class="mk-site__fine">You're signed in to the sample site. Nothing was sent anywhere.</p>
-                  <button class="mk-site__btn" type="button" data-back="hb-signin">Sign out</button>
-                </div>
-              </div>
-            </div>
-          </div>
-          <div class="mk-popup mk-ext" data-overlay="hb-popup" data-theme-from="ptheme" role="group" aria-label="Nuvori Password Fill" hidden>
-            <div class="mk-ext-head">
-              <span class="mk-mark mk-mark--lg"><span class="mi mi-ext-key" aria-hidden="true"></span></span>
-              <div class="mk-ext-head__text"><h4>Nuvori</h4><p>mail.northwind.example</p></div>
-            </div>
-            <div class="mk-ext-status"><span class="mk-tag mk-tone-ok"><span class="mi mi-success" aria-hidden="true"></span>Connected · Unlocked</span></div>
-            <div class="mk-tabs" role="tablist" aria-label="Nuvori views">
-              <button class="mk-tab" type="button" role="tab" aria-selected="true" data-tab="hb-site">This site</button>
-              <button class="mk-tab" type="button" role="tab" aria-selected="false" data-tab="hb-pending">Pending</button>
-              <button class="mk-tab" type="button" role="tab" aria-selected="false" data-tab="hb-settings">Settings</button>
-            </div>
-            <p class="mk-ext-msg" role="status" data-text="pmsg"></p>
-            <div data-panel="hb-site" role="tabpanel" aria-label="This site">
-              <div class="mk-section-head"><h5>Saved logins</h5></div>
-              <ul class="mk-list" aria-label="Saved logins for this site">
-                <li class="mk-row">
-                  <span class="mk-avatar"><span class="mi mi-ext-key mi--sm" aria-hidden="true"></span></span>
-                  <span class="mk-row__text"><span class="mk-row__title">Northwind Mail</span><span class="mk-row__sub">ada.park@northwind.example</span></span>
-                  <span class="mk-row__end">
-                    <button class="mk-iconbtn" type="button" data-copy="ada.park@northwind.example" data-copy-toast="" data-set="pmsg=Username copied." aria-label="Copy username"><span class="mi mi-user" aria-hidden="true"></span></button>
-                    <button class="mk-iconbtn" type="button" data-copy="Lantern-Orbit-Maple-42" data-copy-toast="" data-set="pmsg=Password copied." aria-label="Copy password"><span class="mi mi-copy" aria-hidden="true"></span></button>
-                    <button class="mk-btn mk-btn--primary mk-btn--sm" type="button" data-fill="hb-user=ada.park@northwind.example; hb-pass=Lantern-Orbit-Maple-42" data-set="pmsg=Filled the selected account. Review the form and submit it yourself.">Fill</button>
-                  </span>
-                </li>
-              </ul>
-            </div>
-            <div data-panel="hb-pending" role="tabpanel" aria-label="Pending" hidden>
-              <div class="mk-section-head"><h5>Waiting to save</h5></div>
-              <div class="mk-list mk-empty"><strong>Nothing waiting</strong><p>Captured logins stay encrypted here until you choose Save or Update.</p></div>
-            </div>
-            <div data-panel="hb-settings" role="tabpanel" aria-label="Settings" hidden>
-              <div class="mk-group">
-                <h5>Appearance</h5>
-                <div class="mk-segmented" role="radiogroup" aria-label="Theme">
-                  <button type="button" role="radio" aria-checked="true" data-set="ptheme=system">System</button>
-                  <button type="button" role="radio" aria-checked="false" data-set="ptheme=light">Light</button>
-                  <button type="button" role="radio" aria-checked="false" data-set="ptheme=dark">Dark</button>
-                </div>
-              </div>
-              <div class="mk-group">
-                <div class="mk-switch-row">
-                  <span id="hb-suggest-label"><span class="mk-switch-row__title">Suggest logins in pages</span><span class="mk-switch-row__sub">Show saved logins under sign-in fields.</span></span>
-                  <button class="mk-switch" type="button" role="switch" aria-checked="true" aria-labelledby="hb-suggest-label" data-toggle="suggest"></button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-      <figcaption class="mk-cap"><span>Nuvori Password Fill on a sample site.</span><button class="mk-reset" type="button" data-reset><span class="mi mi-start-over mi--sm" aria-hidden="true"></span>Start over</button></figcaption>
-    </figure>
-              </div>
-            </div>
-          </div>
-          <div class="fp-demo__parts">
-            <dl class="fp-parts">
-              <div><dt>Phone</dt><dd>Search the list, open a login, and tap the eye to show its password. <strong>Linked code</strong> is the two-step code saved with this login: <strong>Show</strong> reveals it, and the ring counts down the seconds until the next one. <a href="android/">More on Android</a></dd></div>
-              <div><dt>PC</dt><dd>The same login in Nuvori for Windows. The eye shows the password, the copy buttons copy a field, and the linked code shows the next code in its last five seconds. <a href="windows/">More on Windows</a></dd></div>
-              <div><dt>Browser</dt><dd>Click into the email field: Nuvori Password Fill lists the login saved for this exact site, and choosing it fills the form. The toolbar button's badge counts the logins for the site, and the button opens the popup. <a href="extension/">More on the extension</a></dd></div>
-            </dl>
-            <p class="fp-note">Copy buttons here copy the sample text to your clipboard, never anything real. The codes are real two-step codes made from a published test key, so they change every 30 seconds.</p>
-          </div>
-        </div>
-      </section>
+<section class="ft-group" id="save" aria-labelledby="save-h">
+<div class="ft-band ft-d2"><div class="wrap"><h2 id="save-h">Save it once</h2><p class="lead">Then it&rsquo;s there when you need it.</p></div></div>
+<div class="ft-body"><div class="wrap">
+<div class="ft-two ft-wide-right"><div class="ft-list">
+<article class="ft" id="passwords">
+  <h3>Passwords</h3>
+  <p>Website, username, password and code, in one place.</p>
+  <div class="ft-foot"><ul class="ft-where" aria-label="Works on"><li>Phone</li><li>PC</li></ul>
+  <details class="ft-how"><summary>How to use it</summary><div class="ft-how-in"><ol><li>Tap <strong>Add</strong>, then <strong>Password</strong>.</li><li>Fill in <strong>Website</strong>, <strong>Username or email</strong> and <strong>Password</strong>.</li><li>Save.</li></ol><p><strong>More details</strong> holds notes, tags, a folder and other websites for the same login.</p></div></details></div>
+</article>
+<article class="ft" id="strong-passwords">
+  <h3>Strong passwords, made for you</h3>
+  <p>A different one for every site. You don&rsquo;t have to remember them.</p>
+  <div class="ft-foot"><ul class="ft-where" aria-label="Works on"><li>Phone</li><li>PC</li><li>Browser</li></ul>
+  <details class="ft-how"><summary>How to use it</summary><div class="ft-how-in"><ol><li>In a login, tap <strong>Generate a password</strong>. On a PC, it&rsquo;s <strong>Generate</strong>.</li><li>Pick <strong>Password</strong> or <strong>Passphrase</strong>, and a length.</li><li>Save it.</li></ol><p>On a sign-up page in your browser, choose <strong>Use a strong password</strong>.</p><p>If a site refuses it, choose <strong>Safe for most sites</strong>.</p></div></details></div>
+</article>
+<article class="ft" id="your-details">
+  <h3>Your name and address</h3>
+  <p>Fill in a long form in one step.</p>
+  <div class="ft-foot"><ul class="ft-where" aria-label="Works on"><li>Phone</li><li>PC</li><li>Browser</li></ul>
+  <details class="ft-how"><summary>How to use it</summary><div class="ft-how-in"><ol><li>Choose <strong>Add &gt; Autofill details</strong>.</li><li>Enter your name, email, phone and address.</li><li>Pick it when a form asks.</li></ol><p>In Firefox and browsers like it, use the Nuvori button in the toolbar.</p></div></details></div>
+</article>
+</div>
+<div class="ft-stage k-pass"><div class="app ft-gen" data-gen><b>Generate a password</b>
+<p class="ft-out" role="status"><span class="num" data-gen-out>Rk7-vMnt4!qDzeX2_hUp</span></p>
+<div class="ft-seg"><button type="button" class="ft-seg-b ft-tap" aria-pressed="true" data-gen-kind="Rk7-vMnt4!qDzeX2_hUp|w9T!bLc3-GyKs6mAf_Qe|Hd4_zPx8uJ-rNw!5tVaC" data-gen-size="20 characters"><span>Password</span></button><button type="button" class="ft-seg-b ft-tap" aria-pressed="false" data-gen-kind="Kettle-Orbit-Maple-Sunday-7|Pepper-Window-Canoe-Violet-3|Lantern-Biscuit-Harbor-Mild-9" data-gen-size="4 words"><span>Passphrase</span></button></div>
+<p class="ft-opt"><span>Length</span><b data-gen-length>20 characters</b></p><p class="ft-opt"><span>Symbols to use</span><b>Safe for most sites</b></p>
+<button type="button" class="ft-act ft-tap needs-js" data-gen-next><span>Make another</span></button></div></div></div>
+<div class="ft-two ft-wide-left ft-swap"><div class="ft-list">
+<article class="ft" id="notes">
+  <h3>Notes</h3>
+  <p>Lists, tables and private thoughts, locked like your passwords.</p>
+  <div class="ft-foot"><ul class="ft-where" aria-label="Works on"><li>Phone</li><li>PC</li></ul>
+  <details class="ft-how"><summary>How to use it</summary><div class="ft-how-in"><ol><li>Choose <strong>Add &gt; Note</strong>.</li><li>Write. You can add checkboxes, headings, tables and colors.</li><li>Pin the ones you use often.</li></ol><p>Nuvori can&rsquo;t import notes from another app. You copy them by hand.</p></div></details></div>
+</article>
+<article class="ft" id="note-templates">
+  <h3>Pages to start from</h3>
+  <p>A trip, a passport, the home Wi-Fi. Fill in the blanks.</p>
+  <div class="ft-foot"><ul class="ft-where" aria-label="Works on"><li>Phone</li><li>PC</li></ul>
+  <details class="ft-how"><summary>How to use it</summary><div class="ft-how-in"><ol><li>In a new note, choose <strong>Start from a template</strong>.</li><li>Pick one and fill it in.</li><li>For the next trip, choose <strong>Untick all</strong> and use it again.</li></ol><p>A note can show when a document expires. It doesn&rsquo;t send a reminder.</p></div></details></div>
+</article>
+<article class="ft" id="photos">
+  <h3>Photos</h3>
+  <p>Keep a photo with a card, a note or a login.</p>
+  <div class="ft-foot"><ul class="ft-where" aria-label="Works on"><li>Phone</li><li>PC</li></ul>
+  <details class="ft-how"><summary>How to use it</summary><div class="ft-how-in"><ol><li>Open an item and choose <strong>Add photo</strong>.</li><li>Crop or rotate it.</li><li>Choose <strong>Show</strong> to see it full screen, at full brightness.</li></ol><p>On a PC, an item takes up to 20 photos of 10 MB each.</p><p>You can&rsquo;t restore a deleted photo or take photos out of Nuvori. Keep the originals.</p></div></details></div>
+</article>
+</div>
+<div class="ft-stage k-note"><div class="app phone"><div class="phone-screen"><div class="bar"><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg><span class="bar-title"><b>Trip</b></span><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></svg></div><div class="phone-body" data-ticks><p class="ft-note-h"><span class="chip" role="status" data-ticks-count>3 of 6</span><b>Packing</b></p><button type="button" class="ft-tick ft-tap" aria-pressed="true" data-tick><i aria-hidden="true"></i><span>Passport</span></button><button type="button" class="ft-tick ft-tap" aria-pressed="true" data-tick><i aria-hidden="true"></i><span>Travel insurance</span></button><button type="button" class="ft-tick ft-tap" aria-pressed="false" data-tick><i aria-hidden="true"></i><span>Driving licence</span></button><button type="button" class="ft-tick ft-tap" aria-pressed="true" data-tick><i aria-hidden="true"></i><span>Chargers and adapter</span></button><button type="button" class="ft-tick ft-tap" aria-pressed="false" data-tick><i aria-hidden="true"></i><span>Medicines</span></button><button type="button" class="ft-tick ft-tap" aria-pressed="false" data-tick><i aria-hidden="true"></i><span>Headphones</span></button><button type="button" class="ft-plain ft-tap needs-js" data-ticks-clear><span>Untick all</span></button><p class="ft-quiet" style="margin:.7em 0 .5em"><span>Pay with</span></p><div class="row row-fill k-card"><span class="row-ic"><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg></span><span class="row-txt"><b>Travel card</b><small>Ending 1111</small></span><span class="row-end"><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></span></div></div></div></div></div></div>
+</div></div>
+</section>
 
-      <section class="fp-section" id="pages" aria-labelledby="h-pages">
-        <h2 id="h-pages">Pick an app</h2>
-        <p class="fp-section__lead">Each page goes screen by screen. Start with Setup and sync if you're new to Nuvori.</p>
-        <ul class="fp-apps">
-        <li class="fp-app">
-          <div>
-            <h3><a href="android/">Nuvori for Android and Wear OS</a></h3>
-            <p class="fp-app__need">Android 10 or newer. Wear OS 3 or newer for the watch app, which is in testing.</p>
-          </div>
-          <div class="fp-app__body">
-            <p>Your vault on your phone: Home, passwords, cards, codes and notes, filling in apps and browsers, passkeys, the settings, and your codes on a Wear OS watch.</p>
-            <ul class="fp-app__topics" aria-label="Covers"><li>Home and search</li><li>Passwords</li><li>Cards</li><li>Codes</li><li>Notes</li><li>Autofill</li><li>Passkeys</li><li>Settings</li><li>Wear OS</li></ul>
-          </div>
-        </li>
-        <li class="fp-app">
-          <div>
-            <h3><a href="windows/">Nuvori for Windows</a></h3>
-            <p class="fp-app__need">Windows 10 (version 2004) or newer, 64-bit.</p>
-          </div>
-          <div class="fp-app__body">
-            <p>The vault on your PC, with every page of the app: Home, the lists and their details, the card wallet, codes, notes, Activity and Settings.</p>
-            <ul class="fp-app__topics" aria-label="Covers"><li>Unlock</li><li>Home and search</li><li>Passwords</li><li>Cards</li><li>Codes</li><li>Notes</li><li>Activity</li><li>Settings</li></ul>
-          </div>
-        </li>
-        <li class="fp-app">
-          <div>
-            <h3><a href="extension/">Nuvori Password Fill</a></h3>
-            <p class="fp-app__need">The browser extension. Chromium 127 or Firefox 140 and newer, on Windows.</p>
-          </div>
-          <div class="fp-app__body">
-            <p>Filling and saving logins on websites, cards, addresses and codes in forms, the toolbar button and its popup, and how it asks Nuvori for Windows for one login at a time.</p>
-            <ul class="fp-app__topics" aria-label="Covers"><li>Setup</li><li>Fill a login</li><li>Save and update</li><li>Cards and addresses</li><li>Codes</li><li>The popup</li><li>Settings</li></ul>
-          </div>
-        </li>
-        <li class="fp-app">
-          <div>
-            <h3><a href="setup-and-sync/">Setup and sync</a></h3>
-            <p class="fp-app__need">For the phone and the PC together.</p>
-          </div>
-          <div class="fp-app__body">
-            <p>Starting on a new phone or PC, pairing your devices, keeping them in step over Wi-Fi or your own Google Drive, backups and restoring, and what to do when a device is lost or replaced.</p>
-            <ul class="fp-app__topics" aria-label="Covers"><li>First run</li><li>Master password</li><li>Pairing</li><li>Devices &amp; sync</li><li>Google Drive</li><li>Backups</li><li>Lost devices</li></ul>
-          </div>
-        </li>
-        </ul>
-      </section>
+<section class="ft-group" id="sign-in" aria-labelledby="sign-in-h">
+<div class="ft-band ft-d3"><div class="wrap"><h2 id="sign-in-h">Sign in without typing</h2><p class="lead">Nuvori finds the right login. You pick it.</p></div></div>
+<div class="ft-body"><div class="wrap">
+<div class="ft-stage k-pass"><div class="ft-pick" data-choices><div class="choices-bar needs-js" data-choices-bar aria-label="Where are you signing in?"><button class="choice" type="button" data-choice="web">In a browser on my PC</button><button class="choice" type="button" data-choice="app">In an app on my phone</button></div>
+<div data-panel="web"><h3 class="ft-panel-name">In a browser on my PC</h3><div class="ft-pick" data-fill>
+<div class="app web ft-web"><div class="web-tabs"><span class="web-tab"><span>Northwind Mail</span></span></div><div class="web-url"><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg><p><span>mail.northwind.example</span></p><svg class="web-ext" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg></div>
+<div class="web-page"><div class="ft-site"><b>Sign in</b><p class="web-label"><span>Email</span></p><div class="ft-field"><div class="web-input is-on"><span data-fill-name>&nbsp;</span></div><div class="ext" data-fill-list><div class="ext-head"><svg class="ext-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg><b>Nuvori</b><small>mail.northwind.example</small></div><button type="button" class="row k-pass ft-tap" data-fill-pick="maya@northwind.example" aria-label="Fill Northwind Mail, maya@northwind.example"><span class="tile"><b>N</b></span><span class="row-txt"><b>Northwind Mail</b><small>maya@northwind.example</small></span><svg class="mark" viewBox="0 0 24 24" aria-hidden="true" stroke="none" color="currentColor"><path fill="currentColor" d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"/></svg></button><button type="button" class="row k-pass ft-tap" data-fill-pick="maya.r@northwind.example" aria-label="Fill Northwind Mail (work), maya.r@northwind.example"><span class="tile"><b>N</b></span><span class="row-txt"><b>Northwind Mail (work)</b><small>maya.r@northwind.example</small></span></button><div class="ext-foot"><span>Don&rsquo;t suggest on this site</span></div></div></div><p class="web-label"><span>Password</span></p><div class="ft-field"><div class="web-input"><span data-fill-pass>&nbsp;</span></div></div><p class="ft-go"><span class="app-btn">Sign in</span></p></div><div class="ft-side" aria-hidden="true"><b>Northwind Mail</b><svg viewBox="0 0 170 124" aria-hidden="true"><path d="M6 20H164V118H6Z" fill="#5a6bb8"/><path d="M6 20L85 74L164 20" fill="none" stroke="#3b4a8c" stroke-width="7"/><path d="M118 6H164V52H118Z" fill="#ffd36b"/><path d="M129 22H153M129 34H146" stroke="#3b4a8c" stroke-width="5"/></svg></div></div></div>
+<p class="ft-after needs-js" style="margin-top:1.25rem"><span role="status" data-fill-say data-done="Filled. You press Sign in yourself.">Press a login to fill the page.</span><button class="btn-text needs-js" type="button" data-fill-again hidden>Start again</button></p></div></div>
+<div data-panel="app"><h3 class="ft-panel-name">In an app on my phone</h3><div class="ft-pair"><figure><div class="app phone" role="img" aria-label="The Parcels app asks for an email and a password. Nuvori opens from below with two saved accounts, each with a Fill button."><div class="phone-screen"><div class="ft-app"><b>Parcels</b><p class="web-label"><span>Email</span></p><div class="web-input is-on"><span>&nbsp;</span></div><p class="web-label"><span>Password</span></p><div class="web-input"><span>&nbsp;</span></div></div><div class="ft-sheet"><p><b>Nuvori passwords</b></p><p class="ft-quiet"><span>For Parcels</span></p><div class="row k-pass"><span class="tile"><b>P</b></span><span class="row-txt"><b>maya</b><small>Parcels</small></span><span class="app-btn">Fill</span></div><div class="row k-note"><span class="tile"><b>P</b></span><span class="row-txt"><b>sam</b><small>Parcels, shared</small></span><span class="app-btn">Fill</span></div><p class="ft-quiet" style="margin-top:1.4em"><span>Search saved logins</span></p></div></div></div><figcaption>Pick the account</figcaption></figure><figure><div class="app phone" role="img" aria-label="The next page of the Parcels app asks for a 6-digit code. Nuvori has filled it in with Fill code."><div class="phone-screen"><div class="ft-app"><b>Parcels</b><p style="margin-top:1.6em"><span style="font-size:1.5em">Enter the 6-digit code</span></p><p class="ft-otp"><i><span class="num">6</span></i><i><span class="num">6</span></i><i><span class="num">4</span></i><i><span class="num">2</span></i><i><span class="num">0</span></i><i><span class="num">8</span></i></p></div><div class="ft-sheet"><p><b>Just signed in</b></p><div class="row k-code"><span class="tile"><b>P</b></span><span class="row-txt"><b>maya</b><small>Code linked</small></span><span class="app-btn">Fill code</span></div></div></div></div><figcaption>The code is ready too</figcaption></figure></div></div></div></div>
+<div class="ft-list ft-cols ft-cols-3">
+<article class="ft" id="fill-in-browser">
+  <h3>In your PC&rsquo;s browser</h3>
+  <p>Your login shows under the field. One click fills it.</p>
+  <div class="ft-foot"><ul class="ft-where" aria-label="Works on"><li>Browser</li></ul>
+  <details class="ft-how"><summary>How to use it</summary><div class="ft-how-in"><ol><li>Add <strong>Nuvori Password Fill</strong> to your browser. <a href="../get/">Get it here</a>.</li><li>Keep Nuvori for Windows open and unlocked.</li><li>Click a sign-in field and pick your login.</li><li>Press the site&rsquo;s own sign-in button.</li></ol><p>Works in Chrome, Edge, Brave, Firefox and browsers like them. Not Safari. <a href="../browsers/">Set up your browser</a>.</p></div></details></div>
+</article>
+<article class="ft" id="fill-on-phone">
+  <h3>On your phone</h3>
+  <p>Tap a sign-in field, unlock, and pick your login.</p>
+  <div class="ft-foot"><ul class="ft-where" aria-label="Works on"><li>Phone</li></ul>
+  <details class="ft-how"><summary>How to use it</summary><div class="ft-how-in"><ol><li>Open <strong>Settings &gt; Autofill</strong> and choose Nuvori.</li><li>Tap a sign-in field and unlock.</li><li>Tap the account.</li></ol><p>Works in apps and in browsers. Chrome, Brave and Edge need one setting first. Nuvori shows a <strong>Turn on</strong> button for it.</p><p>Some apps block filling. Use <a href="#quick-copy">Quick copy</a> there.</p></div></details></div>
+</article>
+<article class="ft" id="save-as-you-go">
+  <h3>It offers to save</h3>
+  <p>Sign in once, and Nuvori asks if it should save the login.</p>
+  <div class="ft-foot"><ul class="ft-where" aria-label="Works on"><li>Phone</li><li>Browser</li></ul>
+  <details class="ft-how"><summary>How to use it</summary><div class="ft-how-in"><ol><li>Sign in as usual.</li><li>Choose <strong>Save</strong> when Nuvori asks.</li><li>When a password changes, choose <strong>Update</strong>.</li></ol><p>It never picks up a card&rsquo;s security code this way.</p></div></details></div>
+</article>
+<article class="ft" id="checkout">
+  <h3>At the checkout</h3>
+  <p>Card number, name and expiry date in one step.</p>
+  <div class="ft-foot"><ul class="ft-where" aria-label="Works on"><li>Phone</li><li>Browser</li></ul>
+  <details class="ft-how"><summary>How to use it</summary><div class="ft-how-in"><ol><li>Tap or click the card field.</li><li>Pick a card.</li><li>Say yes to the security code, if the store asks for it.</li></ol><p>In Firefox and browsers like it, use the Nuvori button in the toolbar.</p></div></details></div>
+</article>
+<article class="ft" id="which-button">
+  <h3>Was it Google or Apple?</h3>
+  <p>Nuvori remembers which button you used on each site.</p>
+  <div class="ft-foot"><ul class="ft-where" aria-label="Works on"><li>Phone</li><li>PC</li><li>Browser</li></ul>
+  <details class="ft-how"><summary>How to use it</summary><div class="ft-how-in"><ol><li>On your PC, sign in with a &ldquo;Continue with&rdquo; button.</li><li>When Nuvori asks to remember it, say yes.</li><li>Next time, the reminder is in the list.</li></ol><p>Your phone shows it too, once it has synced. This doesn&rsquo;t work in private windows.</p></div></details></div>
+</article>
+<article class="ft" id="passkeys">
+  <h3>Passkeys</h3>
+  <p>Sign in with your fingerprint, not a password, on sites that allow it.</p>
+  <div class="ft-foot"><ul class="ft-where" aria-label="Works on"><li>Phone</li><li>PC</li></ul>
+  <details class="ft-how"><summary>How to use it</summary><div class="ft-how-in"><ol><li>In your phone&rsquo;s settings, or in Windows settings, choose Nuvori for passkeys.</li><li>On a site, choose to create a passkey.</li><li>Next time, just confirm it&rsquo;s you.</li></ol><p>Needs Android 14, or an up-to-date Windows 11 with Nuvori from the Microsoft Store.</p></div></details></div>
+</article>
+</div>
+</div></div>
+</section>
 
-      <section class="fp-section" id="about" aria-labelledby="h-about">
-        <h2 id="h-about">About these examples</h2>
-        <ul>
-          <li>They are drawn in HTML and CSS from the apps' own colors, sizes and labels, so they look and read like the apps. They are not the apps: nothing you type leaves this page, and nothing is saved.</li>
-          <li>All the people, sites and cards are made up. The card numbers are published test numbers.</li>
-          <li>The text uses this website's typeface. The apps use your system's.</li>
-          <li>Light and dark follow this website's theme.</li>
-          <li>Without JavaScript, each example shows its first screen.</li>
-        </ul>
-      </section>
-    </div>
-  </main>
+<section class="ft-group" id="codes" aria-labelledby="codes-h">
+<div class="ft-band ft-d4"><div class="wrap"><h2 id="codes-h">Codes without a signal</h2><p class="lead">Your 6-digit sign-in codes, made on your own device.</p></div></div>
+<div class="ft-body"><div class="wrap">
+<div class="ft-two"><div class="ft-stage k-code"><div data-says><div class="app phone"><div class="phone-screen"><div class="bar"><span class="bar-title"><b>Codes</b></span><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></div><div class="phone-body rows"><button type="button" class="code ft-tap" data-say="Code copied" aria-label="Copy the Northwind Mail code"><span class="code-head"><span class="tile k-pass"><b>N</b></span><span class="row-txt"><b>Northwind Mail</b><small>maya@northwind.example</small></span></span><span class="code-num">482 913</span><svg class="ring" viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="14" fill="none" stroke="currentColor" stroke-opacity=".22" stroke-width="3"/><circle cx="17" cy="17" r="14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-dasharray="68.6 88" transform="rotate(-90 17 17)"/><text x="17" y="21" text-anchor="middle" font-family="Atkinson Hyperlegible Next, sans-serif" font-size="11" font-weight="700" fill="currentColor">23</text></svg></button><button type="button" class="code is-last ft-tap" data-say="Next code copied. The current one was about to expire." aria-label="Copy the Harbour Bank code, which is about to change"><span class="code-head"><span class="tile k-card"><b>H</b></span><span class="row-txt"><b>Harbour Bank</b><small>maya.r</small></span></span><span class="code-num">035 771</span><span class="code-next">Next 207 556</span><svg class="ring" viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="14" fill="none" stroke="currentColor" stroke-opacity=".22" stroke-width="3"/><circle cx="17" cy="17" r="14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-dasharray="22.0 88" transform="rotate(-90 17 17)"/><text x="17" y="21" text-anchor="middle" font-family="Atkinson Hyperlegible Next, sans-serif" font-size="11" font-weight="700" fill="currentColor">8</text></svg></button><button type="button" class="code ft-tap" data-say="Code copied" aria-label="Copy the Studio Drive code"><span class="code-head"><span class="tile k-note"><b>S</b></span><span class="row-txt"><b>Studio Drive</b><small>maya@northwind.example</small></span></span><span class="code-num">664 208</span><svg class="ring" viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="14" fill="none" stroke="currentColor" stroke-opacity=".22" stroke-width="3"/><circle cx="17" cy="17" r="14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-dasharray="68.6 88" transform="rotate(-90 17 17)"/><text x="17" y="21" text-anchor="middle" font-family="Atkinson Hyperlegible Next, sans-serif" font-size="11" font-weight="700" fill="currentColor">23</text></svg></button></div><p class="ft-snack" data-says-box role="status"><span></span></p><div class="tabs"><span><i><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></i><small>Home</small></span><span><i><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg></i><small>Cards</small></span><span><i><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg></i><small>Passwords</small></span><span class="is-on"><i><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6v6h4"/><circle cx="12" cy="12" r="10"/></svg></i><small>Codes</small></span><span><i><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg></i><small>More</small></span></div></div></div></div><p class="ft-cap needs-js">Press the middle one. It&rsquo;s about to change.</p></div>
+<div class="ft-list">
+<article class="ft" id="sign-in-codes">
+  <h3>All your codes in one list</h3>
+  <p>No waiting for a text message. No second app.</p>
+  <div class="ft-foot"><ul class="ft-where" aria-label="Works on"><li>Phone</li><li>PC</li><li>Browser</li></ul>
+  <details class="ft-how"><summary>How to use it</summary><div class="ft-how-in"><ol><li>On the site, choose to use an authenticator app.</li><li>In Nuvori, choose <strong>Add &gt; Code</strong>, then <strong>Scan QR code</strong>.</li><li>Tap a code to copy it.</li></ol><p>If a site only sends codes by text, they still come by text. Steam codes don&rsquo;t work.</p></div></details></div>
+</article>
+<article class="ft" id="next-code">
+  <h3>The next code, early</h3>
+  <p>If a code is about to run out, you get the next one.</p>
+  <div class="ft-foot"><ul class="ft-where" aria-label="Works on"><li>Phone</li><li>PC</li><li>Browser</li></ul>
+  <details class="ft-how"><summary>How to use it</summary><div class="ft-how-in"><ol><li>Look for <strong>Next</strong> under a code that&rsquo;s running out.</li><li>Copy as usual. You get the one that will work.</li></ol></div></details></div>
+</article>
+<article class="ft" id="code-with-login">
+  <h3>The code, right after the password</h3>
+  <p>Link a code to its login, and it&rsquo;s ready on the next page.</p>
+  <div class="ft-foot"><ul class="ft-where" aria-label="Works on"><li>Phone</li><li>PC</li><li>Browser</li></ul>
+  <details class="ft-how"><summary>How to use it</summary><div class="ft-how-in"><ol><li>Open the login and add a <strong>Linked code</strong>.</li><li>Sign in as usual.</li><li>On the next page, pick the code.</li></ol></div></details></div>
+</article>
+<article class="ft" id="code-without-camera">
+  <h3>No camera needed</h3>
+  <p>On a PC, Nuvori reads the QR code from your screen.</p>
+  <div class="ft-foot"><ul class="ft-where" aria-label="Works on"><li>Phone</li><li>PC</li></ul>
+  <details class="ft-how"><summary>How to use it</summary><div class="ft-how-in"><ol><li>On a PC, choose <strong>Read QR on screen</strong> or <strong>Paste QR or link</strong>.</li><li>On a phone, choose <strong>Use a QR image</strong>.</li><li>Type the new code on the site to finish.</li></ol></div></details></div>
+</article>
+<article class="ft" id="watch">
+  <h3>On your watch</h3>
+  <p>See your codes on your wrist.</p>
+  <div class="ft-foot"><ul class="ft-where" aria-label="Works on"><li>Watch</li><li>In testing</li></ul>
+  <details class="ft-how"><summary>How to use it</summary><div class="ft-how-in"><ol><li>On the phone, open <strong>Settings &gt; Watch &gt; Connect watch and sync codes</strong>.</li><li>Open Nuvori on the watch.</li><li>Tap a name to see its code.</li></ol><p>It needs an invite and a Wear OS 3 watch with a screen lock. <a href="../get/#join-testing">Ask to join the test</a>.</p></div></details></div>
+</article>
+</div></div>
+</div></div>
+</section>
 
-  <footer class="foot">
-    <div class="wrap foot__inner">
-      <div class="foot__brand">
-        <a class="brand" href="../"><img src="../assets/logo-96.webp" alt="" width="30" height="30" loading="lazy" decoding="async">Nuvori</a>
-        <p>Yours, by design.</p>
-      </div>
-      <nav class="foot__nav" aria-label="Footer">
-        <div>
-          <p class="foot__head">Guides</p>
-          <ul>
-            <li><a href="../features/" aria-current="page">Features</a></li>
-            <li><a href="../browsers/">Browsers</a></li>
-            <li><a href="../import-passwords/">Import passwords</a></li>
-            <li><a href="../android/">Android</a></li>
-          </ul>
-        </div>
-        <div>
-          <p class="foot__head">Help</p>
-          <ul>
-            <li><a href="../faq/">FAQ</a></li>
-            <li><a href="https://github.com/santoshkanumuri/vault_apk_windows/issues" target="_blank" rel="noopener">Report an issue</a></li>
-            <li><a href="https://docs.google.com/forms/d/e/1FAIpQLSeRYpiuXKW2HwlzFx-wK_J8wFL1630JriA-IfdmaA2KCeuSaw/viewform" target="_blank" rel="noopener">Join watch testing</a></li>
-          </ul>
-        </div>
-        <div>
-          <p class="foot__head">Nuvori</p>
-          <ul>
-            <li><a href="../#download">Download</a></li>
-            <li><a href="../privacy/">Privacy policy</a></li>
-            <li><a href="../terms/">Terms of service</a></li>
-            <li><a href="https://github.com/santoshkanumuri/vault_apk_windows">Windows app on GitHub</a></li>
-            <li><a href="https://github.com/santoshkanumuri/vault_apk">Android app on GitHub</a></li>
-          </ul>
-        </div>
-      </nav>
-      <p class="foot__fine">© <span data-year>2026</span> Nuvori. Microsoft Store, Google Play, Wear OS and the browser names on this site are trademarks of their owners.</p>
-    </div>
-  </footer>
+<section class="ft-group" id="cards-pins-answers" aria-labelledby="cards-pins-answers-h">
+<div class="ft-band ft-d5"><div class="wrap"><h2 id="cards-pins-answers-h">Cards, PINs and answers</h2><p class="lead">The things you keep in a photo, on a sticky note, or nowhere.</p></div></div>
+<div class="ft-body"><div class="wrap">
+<div class="ft-stage k-card"><div class="ft-turns"><div data-turn-root data-turn-hide="15"><div class="app" role="img" aria-label="A debit card ending 4242. Its back shows the security code 318."><div class="pay turn"><div class="pay-face"><svg viewBox="0 0 246 155" preserveAspectRatio="none" aria-hidden="true"><path d="M-90 155C-50 100 -20 60 60 0M-76 155C-36 100 -6 60 74 0M-62 155C-22 100 8 60 88 0M-48 155C-8 100 22 60 102 0M-34 155C6 100 36 60 116 0M-20 155C20 100 50 60 130 0M-6 155C34 100 64 60 144 0M8 155C48 100 78 60 158 0M22 155C62 100 92 60 172 0M36 155C76 100 106 60 186 0M50 155C90 100 120 60 200 0M64 155C104 100 134 60 214 0M78 155C118 100 148 60 228 0M92 155C132 100 162 60 242 0M106 155C146 100 176 60 256 0M120 155C160 100 190 60 270 0M134 155C174 100 204 60 284 0M148 155C188 100 218 60 298 0M162 155C202 100 232 60 312 0M176 155C216 100 246 60 326 0M190 155C230 100 260 60 340 0M204 155C244 100 274 60 354 0M218 155C258 100 288 60 368 0M232 155C272 100 302 60 382 0" fill="none" stroke="currentColor" stroke-opacity=".1" stroke-width="1"/><rect x="18" y="48" width="30" height="23" rx="4" fill="#f2d680"/><path d="M18 59.500H48M33 48V71" stroke="#a9852c" stroke-width="1.300"/><path d="M56 53q5 6.500 0 13M61 50q7.500 9.500 0 19M66 47q10 12.500 0 25" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round"/></svg><span class="pay-name">Everyday card</span><span class="pay-type">Debit</span><span class="pay-num">•••• •••• •••• 4242</span><span class="pay-who">Maya Rivera</span><span class="pay-exp">08/29</span></div><div class="pay-face"><svg viewBox="0 0 246 155" preserveAspectRatio="none" aria-hidden="true"><path d="M0 14H246V42H0Z" fill="#07130c"/><path d="M16 62H232V90H16Z" fill="#e9eeea"/><path d="M22 70H176M22 76H176M22 82H176" stroke="#b9c3b6" stroke-width="1.500"/></svg><span class="pay-code">318</span><span class="pay-small">Everyday card, ending 4242</span></div></div></div><button class="btn btn-line btn-small needs-js" type="button" data-turn data-on="Hide the security code">Show the security code</button><p class="ft-hides" data-turn-left aria-hidden="true"></p></div><div data-turn-root data-turn-hide="15"><div class="app" role="img" aria-label="Four white keys with dots. Turned over they read 7 2 0 4."><div class="turn ft-plate"><div class="pin pin-big"><div class="pin-keys"><span class="key key-dot"></span><span class="key key-dot"></span><span class="key key-dot"></span><span class="key key-dot"></span></div></div><div><div class="pin pin-big"><div class="pin-keys"><span class="key"><span class="num">7</span></span><span class="key"><span class="num">2</span></span><span class="key"><span class="num">0</span></span><span class="key"><span class="num">4</span></span></div></div></div></div></div><button class="btn btn-line btn-small needs-js" type="button" data-turn data-on="Hide the PIN">Show the PIN</button><p class="ft-hides" data-turn-left aria-hidden="true"></p></div></div></div>
+<div class="ft-list ft-cols ft-cols-3">
+<article class="ft" id="cards">
+  <h3>Cards</h3>
+  <p>They look like your real cards, with the number hidden.</p>
+  <div class="ft-foot"><ul class="ft-where" aria-label="Works on"><li>Phone</li><li>PC</li></ul>
+  <details class="ft-how"><summary>How to use it</summary><div class="ft-how-in"><ol><li>Open <strong>Cards</strong> and tap a card.</li><li>Copy a detail, or turn the card over.</li><li><strong>Stack</strong> shows them like a wallet. <strong>Spread</strong> shows each in full.</li></ol><p>On phones with NFC, <strong>Tap card to fill</strong> reads a card you hold to the phone. You can&rsquo;t pay with Nuvori.</p></div></details></div>
+</article>
+<article class="ft" id="security-code">
+  <h3>The code on the back</h3>
+  <p>Hidden until you confirm it&rsquo;s you.</p>
+  <div class="ft-foot"><ul class="ft-where" aria-label="Works on"><li>Phone</li><li>PC</li></ul>
+  <details class="ft-how"><summary>How to use it</summary><div class="ft-how-in"><ol><li>Tap the hidden code on the back of the card.</li><li>Confirm with your fingerprint, your face or Windows Hello.</li></ol><p>It hides after 15 seconds on the phone and 30 on the PC.</p></div></details></div>
+</article>
+<article class="ft" id="pins">
+  <h3>PINs</h3>
+  <p>For cards, doors and alarms.</p>
+  <div class="ft-foot"><ul class="ft-where" aria-label="Works on"><li>Phone</li><li>PC</li></ul>
+  <details class="ft-how"><summary>How to use it</summary><div class="ft-how-in"><ol><li>Open <strong>PINs</strong> and choose <strong>Add PIN</strong>. On the phone, it&rsquo;s under <strong>More</strong>.</li><li>Type 3 to 16 digits or letters.</li><li>Tap the tile and confirm it&rsquo;s you. It hides after 15 seconds.</li></ol><p>Nuvori never fills in a PIN for you. Older versions can&rsquo;t show PINs, so update Nuvori on all your devices first.</p></div></details></div>
+</article>
+</div>
+<div class="ft-two ft-wide-left"><div class="ft-stage k-card"><div class="ft-desk" role="img" aria-label="A library card, and a phone that shows the same barcode large on a bright white screen."><svg class="scrap scrap-library" viewBox="0 0 290 184" aria-hidden="true" focusable="false"><path d="M13 14H290V184H13Z" fill="var(--p-shade)"/><path fill-rule="evenodd" d="M6 7H283V177H6ZM258 30a9 9 0 1 0 -.01 0Z" fill="var(--p-white)"/><path fill-rule="evenodd" d="M6 7H283V44H6ZM258 34a9 9 0 1 0 -.01 0Z" fill="#1f6b3a"/><path fill="var(--p-white)" fill-rule="evenodd" d=""/><text x="22" y="33" font-family="Gabarito, sans-serif" font-weight="700" font-size="21" fill="#ffffff">Riverside Library</text><text x="24" y="80" font-family="Gochi Hand, Segoe Print, Comic Sans MS, cursive" font-size="31" fill="var(--pen)">Maya Rivera</text><path d="M22 87H180" stroke="#8b988e" stroke-width="1.2"/><path d="M22.00 99h3.68v44h-3.68zM27.52 99h1.84v44h-1.84zM33.05 99h5.52v44h-5.52zM42.26 99h5.52v44h-5.52zM51.47 99h3.68v44h-3.68zM58.83 99h1.84v44h-1.84zM62.51 99h3.68v44h-3.68zM68.04 99h7.37v44h-7.37zM77.25 99h3.68v44h-3.68zM82.77 99h3.68v44h-3.68zM90.14 99h3.68v44h-3.68zM95.66 99h3.68v44h-3.68zM103.03 99h5.52v44h-5.52zM110.40 99h5.52v44h-5.52zM117.76 99h3.68v44h-3.68zM123.29 99h5.52v44h-5.52zM130.65 99h5.52v44h-5.52zM138.02 99h3.68v44h-3.68zM143.54 99h3.68v44h-3.68zM149.07 99h5.52v44h-5.52zM158.28 99h1.84v44h-1.84zM163.80 99h3.68v44h-3.68zM169.33 99h5.52v44h-5.52zM176.69 99h1.84v44h-1.84zM184.06 99h3.68v44h-3.68zM193.27 99h5.52v44h-5.52zM200.63 99h1.84v44h-1.84zM204.32 99h3.68v44h-3.68z" fill="#0a2416"/><text x="22" y="163" font-family="Atkinson Hyperlegible Mono, monospace" font-weight="600" font-size="15" fill="#0a2416">2990 0148 4821</text></svg><div class="app phone"><div class="phone-screen"><div class="counter"><b>Riverside Library</b><small>Show at the counter</small><svg viewBox="0 0 232 100" preserveAspectRatio="none" aria-hidden="true"><path d="M10.00 0h4.20v100h-4.20zM16.30 0h2.10v100h-2.10zM22.59 0h6.30v100h-6.30zM33.09 0h6.30v100h-6.30zM43.58 0h4.20v100h-4.20zM51.98 0h2.10v100h-2.10zM56.18 0h4.20v100h-4.20zM62.48 0h8.40v100h-8.40zM72.97 0h4.20v100h-4.20zM79.27 0h4.20v100h-4.20zM87.66 0h4.20v100h-4.20zM93.96 0h4.20v100h-4.20zM102.36 0h6.30v100h-6.30zM110.75 0h6.30v100h-6.30zM119.15 0h4.20v100h-4.20zM125.45 0h6.30v100h-6.30zM133.84 0h6.30v100h-6.30zM142.24 0h4.20v100h-4.20zM148.53 0h4.20v100h-4.20zM154.83 0h6.30v100h-6.30zM165.33 0h2.10v100h-2.10zM171.62 0h4.20v100h-4.20zM177.92 0h6.30v100h-6.30zM186.32 0h2.10v100h-2.10zM194.71 0h4.20v100h-4.20zM205.21 0h6.30v100h-6.30zM213.60 0h2.10v100h-2.10zM217.80 0h4.20v100h-4.20z" fill="#0a2416" shape-rendering="crispEdges"/></svg><p><span class="num">2990 0148 4821</span></p><p style="margin-top:4em"><span style="font-size:1.3em">Shown at full brightness. Press Back to close.</span></p></div></div></div></div></div>
+<div class="ft-list">
+<article class="ft" id="expiring-cards">
+  <h3>Cards about to expire</h3>
+  <p>They move to <strong>Expiring soon</strong> 90 days before.</p>
+  <div class="ft-foot"><ul class="ft-where" aria-label="Works on"><li>Phone</li><li>PC</li></ul>
+  <details class="ft-how"><summary>How to use it</summary><div class="ft-how-in"><ol><li>When the new card comes, open the old one.</li><li>Choose <strong>Got the new card?</strong></li><li>Enter the new expiry and code, then <strong>Update card</strong>.</li></ol><p>You see this inside Nuvori. It doesn&rsquo;t send a notification.</p></div></details></div>
+</article>
+<article class="ft" id="library-gym-loyalty">
+  <h3>Library, gym and loyalty cards</h3>
+  <p>Leave the card at home. Show its barcode on your phone.</p>
+  <div class="ft-foot"><ul class="ft-where" aria-label="Works on"><li>Phone</li><li>PC</li></ul>
+  <details class="ft-how"><summary>How to use it</summary><div class="ft-how-in"><ol><li>Choose <strong>Add &gt; Other card</strong>, then <strong>Scan its barcode</strong>.</li><li>At the counter, open the card.</li><li>Tap <strong>Show at the counter</strong>.</li></ol><p>On a PC you type the number. Some store scanners can&rsquo;t read a screen.</p></div></details></div>
+</article>
+<article class="ft" id="security-answers">
+  <h3>Answers to security questions</h3>
+  <p>First school, first pet, exactly as you typed it.</p>
+  <div class="ft-foot"><ul class="ft-where" aria-label="Works on"><li>Phone</li><li>PC</li></ul>
+  <details class="ft-how"><summary>How to use it</summary><div class="ft-how-in"><ol><li>Choose <strong>Add &gt; Security question</strong>.</li><li>Enter the question and your answer.</li><li>Copy it when the bank asks.</li></ol><p>Nuvori never fills these in for you. You copy them.</p></div></details></div>
+</article>
+</div></div>
+</div></div>
+</section>
 
-  <div class="snack" id="snack" role="status" aria-live="polite"></div>
-  <script src="../site.js?v=20261123" defer></script>
-  <script src="mock.js?v=20261203" defer></script>
+<section class="ft-half"><div class="wrap ft-half-in"><div><h2>That&rsquo;s enough for most people.</h2><p class="lead">Just set up <a href="#ways-back-in">a way back in</a> too. Then keep going if you&rsquo;re curious.</p></div><p><a class="btn btn-big" href="../get/">Get Nuvori</a></p></div></section>
+
+<section class="ft-group" id="find" aria-labelledby="find-h">
+<div class="ft-band ft-d6"><div class="wrap"><h2 id="find-h">Find it, copy it</h2><p class="lead">For long lists, and for apps Nuvori can&rsquo;t fill.</p></div></div>
+<div class="ft-body"><div class="wrap">
+<div class="ft-two ft-wide-left"><div class="ft-stage"><div class="ft-pick" data-find><div class="app ft-find"><div class="ft-find-top"><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg><input type="text" placeholder="Search everything" aria-label="Search this sample vault" autocomplete="off" autocapitalize="off" spellcheck="false" data-find-box></div><ul data-find-list><li data-words="harbour bank password for maya.r login bank"><div class="row k-pass"><span class="row-ic"><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg></span><span class="row-txt"><b>Harbour Bank</b><small>Password for maya.r</small></span><span class="row-end"><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg></span></div></li><li data-words="everyday card harbour bank, ending 4242 debit pay"><div class="row k-card"><span class="row-ic"><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg></span><span class="row-txt"><b>Everyday card</b><small>Harbour Bank, ending 4242</small></span><span class="row-end"><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg></span></div></li><li data-words="harbour bank sign-in code code"><div class="row k-code"><span class="row-ic"><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6v6h4"/><circle cx="12" cy="12" r="10"/></svg></span><span class="row-txt"><b>Harbour Bank</b><small>Sign-in code</small></span><span class="row-end"><span class="num">035 771</span></span></div></li><li data-words="front door pin home house alarm code"><div class="row k-code"><span class="row-ic"><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="10" rx="2"/><path d="M7.5 12h.01M12 12h.01M16.5 12h.01"/></svg></span><span class="row-txt"><b>Front door</b><small>PIN</small></span><span class="row-end"><span class="dots"><i></i><i></i><i></i><i></i></span></span></div></li><li data-words="home wi-fi note wifi internet password network"><div class="row k-note"><span class="row-ic"><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg></span><span class="row-txt"><b>Home Wi-Fi</b><small>Note</small></span><span class="row-end"><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></span></div></li><li data-words="auto-lock settings setting time lock screen"><div class="row k-you"><span class="row-ic"><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/></svg></span><span class="row-txt"><b>Auto-lock</b><small>Settings</small></span><span class="row-end"><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></span></div></li></ul></div>
+<p class="ft-tries needs-js" style="margin-top:1.25rem"><span class="ft-tries-say" data-find-say role="status">Type, or try one:</span><button class="btn-text needs-js" type="button" data-find-try="harbour">harbour</button><button class="btn-text needs-js" type="button" data-find-try="4242">4242</button><button class="btn-text needs-js" type="button" data-find-try="wifi">wifi</button></p></div></div>
+<div class="ft-list">
+<article class="ft" id="search">
+  <h3>One search for everything</h3>
+  <p>Logins, cards, codes, PINs, notes, even settings.</p>
+  <div class="ft-foot"><ul class="ft-where" aria-label="Works on"><li>Phone</li><li>PC</li><li>Browser</li></ul>
+  <details class="ft-how"><summary>How to use it</summary><div class="ft-how-in"><ol><li>Tap the round search button. On a PC, press <span class="ft-key"><kbd>Ctrl</kbd> <kbd>K</kbd></span>.</li><li>Type a name, a website, or a card&rsquo;s last 4 digits.</li><li>Copy straight from the result.</li></ol><p>In your browser, press the Nuvori button and choose <strong>Search all logins</strong>.</p></div></details></div>
+</article>
+<article class="ft" id="quick-search">
+  <h3>Quick search</h3>
+  <p>Search Nuvori from any program on your PC.</p>
+  <div class="ft-foot"><ul class="ft-where" aria-label="Works on"><li>PC</li></ul>
+  <details class="ft-how"><summary>How to use it</summary><div class="ft-how-in"><ol><li>Press <span class="ft-key"><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>Space</kbd></span>.</li><li>Type a few letters.</li><li>Press <span class="ft-key"><kbd>Ctrl</kbd> <kbd>C</kbd></span> for the username, or <span class="ft-key"><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>C</kbd></span> for the password. <span class="ft-key"><kbd>Ctrl</kbd> <kbd>T</kbd></span> copies the code.</li></ol></div></details></div>
+</article>
+<article class="ft" id="auto-type">
+  <h3>Programs on your PC</h3>
+  <p>Nuvori types your login into a game or a work program.</p>
+  <div class="ft-foot"><ul class="ft-where" aria-label="Works on"><li>PC</li></ul>
+  <details class="ft-how"><summary>How to use it</summary><div class="ft-how-in"><ol><li>In <strong>Settings &gt; Autofill & browser</strong>, turn on <strong>Fill logins in desktop apps</strong>.</li><li>Click the username field in the program.</li><li>Press <span class="ft-key"><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>U</kbd></span> and pick the login.</li></ol></div></details></div>
+</article>
+</div></div>
+<div class="ft-two"><div class="ft-stage k-pass"><div class="app phone ft-tall" role="img" aria-label="A group called Harbour Bank. One page holds its card, password, sign-in code, security question and a note."><div class="phone-screen"><div class="ft-tight"><div class="bar"><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg><span class="tile k-pass"><b>H</b></span><span class="bar-title"><b>Harbour Bank</b><small>5 items</small></span></div><div class="phone-body"><p class="app-h"><b>Cards</b><small>1</small></p><div class="rows"><div class="row row-fill k-card"><span class="row-ic"><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg></span><span class="row-txt"><b>Everyday card</b><small>Ending 4242</small></span><span class="row-end"><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg></span></div></div><p class="app-h"><b>Passwords</b><small>1</small></p><div class="row row-fill k-pass"><span class="row-ic"><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg></span><span class="row-txt"><b>Harbour Bank</b><small>maya.r</small></span><span class="row-end"><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg></span></div><p class="app-h"><b>Codes</b><small>1</small></p><div class="row row-fill k-code"><span class="row-ic"><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6v6h4"/><circle cx="12" cy="12" r="10"/></svg></span><span class="row-txt"><b>Sign-in</b><small>maya.r</small></span><span class="row-end"><span class="num">035 771</span></span></div><p class="app-h"><b>Security questions</b><small>1</small></p><div class="row row-fill k-ans"><span class="row-ic"><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg></span><span class="row-txt"><b>First school?</b><small>Answer hidden</small></span><span class="row-end"><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/></svg></span></div><p class="app-h"><b>Notes</b><small>1</small></p><div class="row row-fill k-note"><span class="row-ic"><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg></span><span class="row-txt"><b>Branch notes</b><small>Mill Street</small></span><span class="row-end"><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></span></div></div></div></div></div></div>
+<div class="ft-list">
+<article class="ft" id="groups">
+  <h3>One bank, one page</h3>
+  <p>Its card, password, code and security answer together.</p>
+  <div class="ft-foot"><ul class="ft-where" aria-label="Works on"><li>Phone</li><li>PC</li></ul>
+  <details class="ft-how"><summary>How to use it</summary><div class="ft-how-in"><ol><li>Open <strong>Groups</strong> and choose <strong>New group</strong>.</li><li>Name it, then <strong>Add items</strong>.</li><li>Open it and copy what you need.</li></ol><p>Deleting a group never deletes what&rsquo;s in it. PINs can&rsquo;t go in a group.</p></div></details></div>
+</article>
+<article class="ft" id="mentions">
+  <h3>Link a card in a note</h3>
+  <p>Write &ldquo;pay with&rdquo;, then add the card itself.</p>
+  <div class="ft-foot"><ul class="ft-where" aria-label="Works on"><li>Phone</li><li>PC</li></ul>
+  <details class="ft-how"><summary>How to use it</summary><div class="ft-how-in"><ol><li>In a note, choose <strong>Mention an item</strong>.</li><li>Pick a login, a card or something else.</li><li>Tap it later to open it.</li></ol></div></details></div>
+</article>
+<article class="ft" id="quick-copy">
+  <h3>Quick copy</h3>
+  <p>Copy a password or code from any screen.</p>
+  <div class="ft-foot"><ul class="ft-where" aria-label="Works on"><li>Phone</li></ul>
+  <details class="ft-how"><summary>How to use it</summary><div class="ft-how-in"><ol><li>Add the <strong>Quick copy</strong> tile to Quick Settings, once.</li><li>Pull down from the top of the screen, tap the tile and unlock.</li><li>Tap what you need.</li></ol><p>The other details stay in your notifications for 2 minutes. PINs aren&rsquo;t included.</p></div></details></div>
+</article>
+</div></div>
+</div></div>
+</section>
+
+<section class="ft-group" id="private" aria-labelledby="private-h">
+<div class="ft-band ft-d7"><div class="wrap"><h2 id="private-h">Keep it private</h2><p class="lead">For when you lend your phone, reuse a password or delete by mistake.</p></div></div>
+<div class="ft-body"><div class="wrap">
+<div class="ft-two ft-wide-right"><div class="ft-stage k-note"><div data-lock data-code="1234"><div class="app phone"><div class="phone-screen"><div class="phone-body ft-lock" data-lock-shut><span class="row-ic k-note"><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg></span><h4>Letter to Sam</h4><p class="ft-say" role="status"><span data-lock-say>Enter your lock code</span></p><div class="slots" aria-hidden="true" data-lock-slots><i></i><i></i><i></i><i></i></div><div class="pad ft-pad" style="margin-top:2.8em"><button type="button" class="ft-pad-b ft-tap" data-key="1"><b>1</b></button><button type="button" class="ft-pad-b ft-tap" data-key="2"><b>2</b></button><button type="button" class="ft-pad-b ft-tap" data-key="3"><b>3</b></button><button type="button" class="ft-pad-b ft-tap" data-key="4"><b>4</b></button><button type="button" class="ft-pad-b ft-tap" data-key="5"><b>5</b></button><button type="button" class="ft-pad-b ft-tap" data-key="6"><b>6</b></button><button type="button" class="ft-pad-b ft-tap" data-key="7"><b>7</b></button><button type="button" class="ft-pad-b ft-tap" data-key="8"><b>8</b></button><button type="button" class="ft-pad-b ft-tap" data-key="9"><b>9</b></button><button type="button" class="ft-pad-b ft-tap" data-key="master"><small>Master<br>password</small></button><button type="button" class="ft-pad-b ft-tap" data-key="0"><b>0</b></button><button type="button" class="ft-pad-b ft-tap" data-key="back" aria-label="Delete last digit"><b aria-hidden="true">&#9003;</b></button></div></div><div data-lock-open hidden><div class="bar"><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg><span class="bar-title"><b>Letter to Sam</b></span><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></svg></div><div class="phone-body"><p style="margin:1em 0 1.6em"><span class="chip">Locks again when you leave</span></p><p><span style="font-size:1.7em;line-height:1.55">Sam, if you ever need it, the spare key is under the blue flowerpot.</span></p></div><div class="phone-body" style="margin-top:3em"><button type="button" class="ft-act ft-tap" data-lock-again><span>Lock it again</span></button></div></div></div></div></div><p class="ft-cap needs-js">Try it. The code is <b>1234</b>.</p></div>
+<div class="ft-list ft-cols">
+<article class="ft" id="lock-code">
+  <h3>A lock code</h3>
+  <p>Hand someone your open phone. The notes, answers and PINs you chose stay locked.</p>
+  <div class="ft-foot"><ul class="ft-where" aria-label="Works on"><li>Phone</li><li>PC</li></ul>
+  <details class="ft-how"><summary>How to use it</summary><div class="ft-how-in"><ol><li>In <strong>Settings &gt; Lock code</strong>, turn on <strong>Lock chosen items</strong>.</li><li>Pick a code of 4 or 6 digits.</li><li>Press and hold an item, then choose <strong>Lock</strong>.</li></ol><p>The item&rsquo;s name still shows. After five wrong tries, only the master password opens it.</p><p>Not for passwords, cards or sign-in codes, because filling needs them.</p></div></details></div>
+</article>
+<article class="ft" id="locks-itself">
+  <h3>It locks itself</h3>
+  <p>Walk away, and Nuvori locks.</p>
+  <div class="ft-foot"><ul class="ft-where" aria-label="Works on"><li>Phone</li><li>PC</li></ul>
+  <details class="ft-how"><summary>How to use it</summary><div class="ft-how-in"><ol><li>Open <strong>Settings &gt; Lock & unlock</strong>.</li><li>Choose how long Nuvori waits.</li></ol><p>The phone locks 10 seconds after you leave the app. The PC locks after 15 minutes without use.</p><p>A copied password is cleared after 30 seconds. Screenshots of Nuvori are blocked unless you allow them.</p></div></details></div>
+</article>
+<article class="ft" id="password-health">
+  <h3>Weak and reused passwords</h3>
+  <p>See which ones to change first.</p>
+  <div class="ft-foot"><ul class="ft-where" aria-label="Works on"><li>Phone</li><li>PC</li></ul>
+  <details class="ft-how"><summary>How to use it</summary><div class="ft-how-in"><ol><li>Open <strong>Settings &gt; Password tools &gt; Check password health</strong>.</li><li><strong>Change password</strong> opens the site.</li><li>Or choose <strong>Ignore</strong>.</li></ol><p>The check happens on your device. It can&rsquo;t tell you if a password has leaked.</p></div></details></div>
+</article>
+<article class="ft" id="previous-passwords">
+  <h3>The password you had before</h3>
+  <p>Nuvori keeps the last 10, in case a site didn&rsquo;t take the new one.</p>
+  <div class="ft-foot"><ul class="ft-where" aria-label="Works on"><li>Phone</li><li>PC</li></ul>
+  <details class="ft-how"><summary>How to use it</summary><div class="ft-how-in"><ol><li>Open the login.</li><li>Open <strong>Previous passwords</strong>.</li><li>Show or copy one.</li></ol></div></details></div>
+</article>
+<article class="ft" id="duplicates">
+  <h3>Saved it twice?</h3>
+  <p>Nuvori finds logins that match exactly.</p>
+  <div class="ft-foot"><ul class="ft-where" aria-label="Works on"><li>Phone</li><li>PC</li></ul>
+  <details class="ft-how"><summary>How to use it</summary><div class="ft-how-in"><ol><li>Open <strong>Settings &gt; Password tools</strong>.</li><li>Choose <strong>Find exact duplicates</strong>. On a PC, it&rsquo;s <strong>Find duplicate logins</strong>.</li><li>Delete the extra copies.</li></ol><p>A copy you delete waits in <strong>Recently deleted</strong> for 30 days.</p></div></details></div>
+</article>
+<article class="ft" id="recently-deleted">
+  <h3>Deleted by mistake?</h3>
+  <p>You have 30 days to change your mind.</p>
+  <div class="ft-foot"><ul class="ft-where" aria-label="Works on"><li>Phone</li><li>PC</li></ul>
+  <details class="ft-how"><summary>How to use it</summary><div class="ft-how-in"><ol><li>Open <strong>Settings &gt; Recently deleted</strong>.</li><li>Choose <strong>Restore</strong>.</li></ol><p>Photos can&rsquo;t be restored.</p></div></details></div>
+</article>
+</div></div>
+</div></div>
+</section>
+
+<section class="ft-group" id="devices" aria-labelledby="devices-h">
+<div class="ft-band ft-d8"><div class="wrap"><h2 id="devices-h">All your devices</h2><p class="lead">They sync with each other. There&rsquo;s no Nuvori server in between.</p></div></div>
+<div class="ft-body field field-deep"><div class="wrap">
+<div class="ft-room"><div class="app win" role="img" aria-label="Nuvori on a PC lists three devices: Study PC, Maya&rsquo;s phone and Kitchen tablet. All are in sync."><div class="win-top"><b>Nuvori</b><svg class="win-ctl" viewBox="0 0 135 34" aria-hidden="true"><path d="M18 17h10M62.500 12.500h9v9h-9zM107 12l10 10M117 12l-10 10" fill="none" stroke="currentColor" stroke-width="1.2"/></svg></div><div class="win-in"><div class="side"><div class="side-brand"><img src="../assets/logo-96.webp" alt="" width="30" height="30"><span><b>Nuvori</b><small>Yours, by design</small></span></div><span class="side-item"><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span>Home</span></span><span class="side-item"><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg><span>Cards</span></span><span class="side-item"><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg><span>Passwords</span></span><span class="side-item"><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6v6h4"/><circle cx="12" cy="12" r="10"/></svg><span>Codes</span></span><span class="side-item"><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="7" width="18" height="10" rx="2"/><path d="M7.5 12h.01M12 12h.01M16.5 12h.01"/></svg><span>PINs</span></span><span class="side-item"><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg><span>Notes</span></span><span class="side-item"><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg><span>Questions</span></span><span class="side-item"><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></svg><span>Autofill</span></span><span class="side-item is-on"><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h8"/><path d="M10 19v-3.96 3.15"/><path d="M7 19h5"/><rect width="6" height="10" x="16" y="12" rx="2"/></svg><span>Devices &amp; sync</span></span></div><div class="win-main"><div class="win-bar"><b>Devices &amp; sync</b><span class="win-search"><span>Search</span></span></div><p class="app-h" style="margin-top:0"><b>Everything&rsquo;s in sync</b></p><div class="rows"><div class="row"><span class="row-ic"><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/></svg></span><span class="row-txt"><b>Study PC</b><small>This PC</small></span><svg class="ft-ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></div><div class="row"><span class="row-ic"><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/></svg></span><span class="row-txt"><b>Maya&rsquo;s phone</b><small>Manages the group. Synced 2 min ago</small></span><svg class="ft-ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></div><div class="row"><span class="row-ic"><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/></svg></span><span class="row-txt"><b>Kitchen tablet</b><small>Synced 9 min ago</small></span><svg class="ft-ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></div></div></div></div></div><div class="app phone" role="img" aria-label="The same login on a phone. Its last line says: changed on Study PC 2 minutes ago, on all your devices."><div class="phone-screen"><div class="bar"><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg><span class="tile k-pass"><b>H</b></span><span class="bar-title"><b>Harbour Bank</b></span></div><div class="phone-body"><div class="ft-det"><small>Username</small><b>maya.r</b></div><div class="ft-det"><small>Password</small><b><span class="dots"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></b></div><div class="ft-det"><small>Website</small><b>harbourbank.example</b></div><div class="ft-det"><small>Linked code</small><b><span class="num">035 771</span></b></div><div class="ft-last"><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Changed on Study PC 2 min ago<br>On all your devices</span></div></div><div class="tabs"><span><i><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></i><small>Home</small></span><span><i><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg></i><small>Cards</small></span><span class="is-on"><i><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg></i><small>Passwords</small></span><span><i><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6v6h4"/><circle cx="12" cy="12" r="10"/></svg></i><small>Codes</small></span><span><i><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg></i><small>More</small></span></div></div></div></div>
+<div class="ft-list ft-cols">
+<article class="ft" id="sync">
+  <h3>The same on phone and PC</h3>
+  <p>Save it on one, find it on the other.</p>
+  <div class="ft-foot"><ul class="ft-where" aria-label="Works on"><li>Phone</li><li>PC</li></ul>
+  <details class="ft-how"><summary>How to use it</summary><div class="ft-how-in"><ol><li>On the phone, open <strong>Settings &gt; Devices & sync</strong> and tap <strong>Create QR</strong>.</li><li>Scan it with the other device. On a PC, choose <strong>Scan phone&rsquo;s QR</strong>.</li><li>Check that both show the same code.</li></ol><p>They sync over your own Wi-Fi. Up to 6 phones or tablets, and 2 PCs.</p><p>All of them use the same master password.</p><p>The phone checks about every 15 minutes. The PC syncs while Nuvori is unlocked.</p></div></details></div>
+</article>
+<article class="ft" id="google-drive">
+  <h3>When you&rsquo;re away from home</h3>
+  <p>Your devices can sync through your own Google Drive instead.</p>
+  <div class="ft-foot"><ul class="ft-where" aria-label="Works on"><li>Phone</li><li>PC</li></ul>
+  <details class="ft-how"><summary>How to use it</summary><div class="ft-how-in"><ol><li>In <strong>Settings &gt; Devices & sync</strong>, connect Google Drive.</li><li>Do the same on your other devices, with the same Google account.</li></ol><p>It&rsquo;s off until you turn it on. Everything is locked before it leaves your device, so Google can&rsquo;t read it.</p></div></details></div>
+</article>
+<article class="ft" id="did-it-arrive">
+  <h3>Did it arrive?</h3>
+  <p>Every item says which of your devices have it.</p>
+  <div class="ft-foot"><ul class="ft-where" aria-label="Works on"><li>Phone</li><li>PC</li></ul>
+  <details class="ft-how"><summary>How to use it</summary><div class="ft-how-in"><ol><li>Open an item.</li><li>Read its last line.</li></ol></div></details></div>
+</article>
+<article class="ft" id="changed-in-two-places">
+  <h3>Changed in two places?</h3>
+  <p>Nuvori keeps both changes. If they clash, you choose.</p>
+  <div class="ft-foot"><ul class="ft-where" aria-label="Works on"><li>Phone</li><li>PC</li></ul>
+  <details class="ft-how"><summary>How to use it</summary><div class="ft-how-in"><ol><li>Open <strong>Devices & sync</strong> and look for <strong>Conflicts to review</strong>.</li><li>Pick the version to keep. For a note, your phone also offers <strong>Keep both edits</strong>.</li></ol></div></details></div>
+</article>
+</div>
+<div class="ft-two ft-wide-left"><div class="ft-back"><div class="app phone" role="img" aria-label="The Ways back in page. Three ways are ticked: a paired PC, a Google Drive backup and the fingerprint. A backup file and a Recovery Kit are missing, each with a button."><div class="phone-screen"><div class="bar"><svg class="a-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg><span class="bar-title"><b>Ways back in</b></span></div><div class="phone-body"><div class="ft-cardbox"><p style="margin-bottom:.8em"><b>If you lose this phone</b></p><div class="ft-line"><svg class="ft-ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span class="row-txt"><b>On Study PC</b><small>Synced 5 min ago</small></span></div><div class="ft-line"><svg class="ft-ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span class="row-txt"><b>Google Drive backup</b><small>Last backup 2 h ago</small></span></div><div class="ft-line"><span class="ft-gap"></span><span class="row-txt"><b>No backup file</b><small></small></span><span class="app-btn">Export</span></div></div><div class="ft-cardbox" style="margin-top:1.2em"><p style="margin-bottom:.8em"><b>If you forget your master password</b></p><div class="ft-line"><svg class="ft-ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span class="row-txt"><b>Fingerprint or face</b><small>Can set a new one</small></span></div><div class="ft-line"><span class="ft-gap"></span><span class="row-txt"><b>No Recovery Kit</b><small></small></span><span class="app-btn">Make one</span></div></div><p class="ft-quiet" style="margin-top:1.2em"><span>Checked on this phone. Nothing is sent.</span></p></div></div></div><div class="paper ft-kit" role="img" aria-label="A Recovery Kit on paper: seven groups of four characters. This one is only a sample."><h4>Recovery Kit</h4><p>Keep it somewhere safe.</p><ol><li>XXXX</li><li>XXXX</li><li>XXXX</li><li>XXXX</li><li>XXXX</li><li>XXXX</li><li>XXXX</li><li><em>Sample</em></li></ol><p>Opens this phone&rsquo;s vault if you forget the master password.</p></div></div>
+<div class="ft-list">
+<article class="ft" id="ways-back-in">
+  <h3>Ways back in</h3>
+  <p>What gets you back in if something goes wrong, and what&rsquo;s missing.</p>
+  <div class="ft-foot"><ul class="ft-where" aria-label="Works on"><li>Phone</li><li>PC</li></ul>
+  <details class="ft-how"><summary>How to use it</summary><div class="ft-how-in"><ol><li>Open <strong>Settings &gt; Ways back in</strong>.</li><li>Press the button next to anything that&rsquo;s missing.</li></ol></div></details></div>
+</article>
+<article class="ft" id="backups">
+  <h3>Backups</h3>
+  <p>A copy, in case everything else is gone.</p>
+  <div class="ft-foot"><ul class="ft-where" aria-label="Works on"><li>Phone</li><li>PC</li></ul>
+  <details class="ft-how"><summary>How to use it</summary><div class="ft-how-in"><ol><li>In <strong>Settings &gt; Backup & restore</strong>, turn on Google Drive backup.</li><li>Choose every hour, day, week or month.</li><li>Or save a backup file yourself.</li><li><strong>Check a backup</strong> tells you if it opens.</li></ol><p>A backup opens with the master password you had that day. A Recovery Kit you already had works too.</p><p>For now, a Drive backup restores only on a phone. A file restores on both.</p></div></details></div>
+</article>
+<article class="ft" id="recovery-kit">
+  <h3>Recovery Kit</h3>
+  <p>A key on paper. It opens Nuvori if you forget the master password.</p>
+  <div class="ft-foot"><ul class="ft-where" aria-label="Works on"><li>Phone</li><li>PC</li></ul>
+  <details class="ft-how"><summary>How to use it</summary><div class="ft-how-in"><ol><li>In <strong>Settings &gt; Recovery Kit</strong>, make one.</li><li>Write down or print the 28 characters.</li><li>Type them in again, then choose <strong>Save kit</strong>.</li><li>To use it, choose <strong>Use your Recovery Kit</strong> on the lock screen, under <strong>Forgot it?</strong></li></ol><p>Make it before you need it, one for each device.</p><p>Anyone with the paper and your device or a backup can get in.</p></div></details></div>
+</article>
+<article class="ft" id="forgot-master-password">
+  <h3>Forgot the master password?</h3>
+  <p>Your fingerprint, face or Recovery Kit may still open Nuvori. Without them, nobody can.</p>
+  <div class="ft-foot"><ul class="ft-where" aria-label="Works on"><li>Phone</li><li>PC</li></ul>
+  <details class="ft-how"><summary>How to use it</summary><div class="ft-how-in"><ol><li>On the lock screen, tap <strong>Forgot it?</strong> On a PC, choose <strong>Forgot the password or starting over?</strong></li><li>Follow the choice that fits.</li></ol><p>Don&rsquo;t restart your phone. After a restart, only the master password or your Recovery Kit opens it.</p><p>Your fingerprint or face works for one day after you last typed the password. You can change that.</p><p>If your devices are connected, set the new password on the phone that manages them.</p></div></details></div>
+</article>
+<article class="ft" id="lost-or-new-phone">
+  <h3>Lost phone, new phone</h3>
+  <p>Get your things back from another device or a backup.</p>
+  <div class="ft-foot"><ul class="ft-where" aria-label="Works on"><li>Phone</li><li>PC</li></ul>
+  <details class="ft-how"><summary>How to use it</summary><div class="ft-how-in"><ol><li>On a new phone, choose <strong>My old phone is gone</strong>.</li><li>On a device you keep, remove the lost one in <strong>Devices & sync</strong>.</li><li>Did the lost one manage the others? Choose <strong>Mark as lost</strong>, then <strong>Make this the managing device</strong>.</li><li>If it used Google Drive, remove Nuvori&rsquo;s access in your Google account.</li></ol><p>The lost phone gets nothing new. But you can&rsquo;t erase the locked copy on it.</p><p>Just changing phones? <strong>Replace this phone</strong> takes you through it.</p></div></details></div>
+</article>
+<article class="ft" id="take-it-out">
+  <h3>Take your things out</h3>
+  <p>Logins and codes save to a file that other apps can read.</p>
+  <div class="ft-foot"><ul class="ft-where" aria-label="Works on"><li>Phone</li><li>PC</li></ul>
+  <details class="ft-how"><summary>How to use it</summary><div class="ft-how-in"><ol><li>Open <strong>Settings &gt; Export</strong>.</li><li>Choose logins or codes.</li><li>Enter your master password.</li></ol><p>You copy notes, cards, PINs and security answers by hand. Photos and passkeys can&rsquo;t be taken out.</p><p>Anyone can read the file, so delete it after use.</p></div></details></div>
+</article>
+</div></div>
+</div></div>
+</section>
+
+<section class="field" id="small-things" aria-labelledby="small-things-h"><div class="wrap stack-big"><h2 id="small-things-h">Small things that help</h2>
+<div class="ft-two ft-wide-left"><dl class="ft-small"><div id="keyboard-suggestions"><dt>Logins above the keyboard</dt><dd>On the phone, in <strong>Settings &gt; Autofill</strong>, choose <strong>Keyboard suggestions</strong>.</dd></div><div id="most-used"><dt>Favorites, folders and tags</dt><dd>Star what you use most. Folders and tags are under <strong>More details</strong>.</dd></div><div id="colors"><dt>Colors</dt><dd>Light or dark, with 16 accent colors and 9 backgrounds.</dd></div><div id="website-icons"><dt>Website icons</dt><dd>Some are built in. Others come from the sites you use. Turn them off in <strong>Appearance</strong>.</dd></div><div id="new-browser"><dt>A new browser</dt><dd>Install one, and Nuvori offers to set itself up there.</dd></div><div id="start-with-windows"><dt>Start with Windows</dt><dd>Turn it on in <strong>Settings &gt; General</strong>. Nuvori then starts locked, next to the clock.</dd></div><div id="activity-log"><dt>Activity on your PC</dt><dd>A list of unlocks and fills, never passwords. <strong>Clear</strong> empties it.</dd></div><div id="passkey-list"><dt>Your saved passkeys</dt><dd>Find the list in <strong>Settings &gt; Passkeys</strong>. On the phone, you also see their history.</dd></div><div id="second-phone"><dt>A second phone or tablet</dt><dd>Choose <strong>Join an existing vault</strong>, then scan the first one&rsquo;s QR code.</dd></div><div id="managing-device"><dt>The managing device</dt><dd>One phone adds and removes the others. Change which one under <strong>Managing role</strong>.</dd></div><div id="leave-the-group"><dt>Stop syncing one device</dt><dd>Choose <strong>Leave the group</strong>. That device can keep its copy.</dd></div><div id="stays-on-one-device"><dt>What doesn&rsquo;t sync</dt><dd>Most settings, your Recovery Kit and the activity lists.</dd></div><div id="drive-space"><dt>Space in Google Drive</dt><dd>Nuvori keeps two backups for each device, and clears out old changes.</dd></div><div id="updates"><dt>Updates</dt><dd>Nuvori tells you when there&rsquo;s one. You pick <strong>Update</strong>, <strong>Not now</strong> or <strong>Skip this version</strong>.</dd></div></dl>
+<div id="keyboard-shortcuts" class="ft"><h3>Keyboard shortcuts on your PC</h3><table class="ft-keys"><tbody><tr><th scope="row">Search everything</th><td><span class="ft-key"><kbd>Ctrl</kbd> <kbd>K</kbd></span></td></tr><tr><th scope="row">Lock Nuvori</th><td><span class="ft-key"><kbd>Ctrl</kbd> <kbd>L</kbd></span></td></tr><tr><th scope="row">Copy the username</th><td><span class="ft-key"><kbd>Ctrl</kbd> <kbd>C</kbd></span></td></tr><tr><th scope="row">Copy the password</th><td><span class="ft-key"><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>C</kbd></span></td></tr><tr><th scope="row">Copy the code</th><td><span class="ft-key"><kbd>Ctrl</kbd> <kbd>T</kbd></span></td></tr><tr><th scope="row">Quick search from anywhere</th><td><span class="ft-key"><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>Space</kbd></span></td></tr><tr><th scope="row">Type a login into a program</th><td><span class="ft-key"><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>U</kbd></span></td></tr></tbody></table>
+<p class="ft-end"><a class="btn" href="../get/">Get Nuvori</a><a href="../faq/">Still have a question?</a></p></div></div></div></section>
+</main>
+<footer class="foot"><div class="wrap foot-in">
+  <div><a class="brand" href="../"><img src="../assets/logo-96.webp" alt="" width="44" height="44">Nuvori</a><p class="foot-say">Yours, by design.</p></div>
+  <nav class="foot-nav" aria-label="Footer"><div><p class="foot-title">Nuvori</p><ul><li><a href="../features/">Features</a></li><li><a href="../how-it-works/">How it works</a></li><li><a href="../get/">Get Nuvori</a></li></ul></div><div><p class="foot-title">Help</p><ul><li><a href="../faq/">FAQ</a></li><li><a href="../import-passwords/">Bring your passwords</a></li><li><a href="../browsers/">Set up your browser</a></li><li><a href="../android/">Set up your phone</a></li></ul></div><div><p class="foot-title">The small print</p><ul><li><a href="../privacy/">Privacy</a></li><li><a href="../terms/">Terms</a></li><li><a href="https://github.com/santoshkanumuri/vault_apk">The code</a></li></ul></div></nav>
+  <p class="foot-fine">© <span data-year>2026</span> Nuvori. Store and browser names belong to their owners.</p>
+</div></footer>
+<script src="../site.js?v=20261224" defer></script>
+
 </body>
 </html>
