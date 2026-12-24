@@ -60,7 +60,7 @@
     <article class="legal">
       <header class="legal__head">
         <h1>Privacy policy</h1>
-        <p class="legal__meta">Effective December 24, 2026.<br>It applies to Nuvori for Android, Nuvori for Wear OS, Nuvori for Windows, the Nuvori Password Fill browser extension, and this website.</p>
+        <p class="legal__meta">Effective December 25, 2026.<br>It applies to Nuvori for Android, Nuvori for Wear OS, Nuvori for Windows, the Nuvori Password Fill browser extension, and this website.</p>
       </header>
 
       <div class="legal__summary">
@@ -107,11 +107,11 @@
 
       <section id="vault">
         <h2>2. What Nuvori keeps on your devices</h2>
-        <p>Nuvori stores what you choose to save: logins and passwords, payment cards, authenticator setup keys, passkeys, contact details for Autofill (name, email, phone and address), security questions, notes, folders, links to apps, and photos.</p>
+        <p>Nuvori stores what you choose to save: logins and passwords, payment cards, authenticator setup keys, passkeys, contact details for Autofill (name, email, phone, address and birth date), security questions, PINs, library and other cards, notes, folders, groups, links to apps, photos, and the sign-in buttons you asked it to remember (see <a href="#extension">section 9</a>). It also keeps up to 10 earlier passwords of each login, and counts how often you use an item, to show the ones you use most first. If you sync, your devices share those too, encrypted.</p>
         <ul>
           <li><strong>Encrypted.</strong> Vault records and photos are encrypted in the app's private storage on Android and in your Windows user profile on Windows.</li>
-          <li><strong>Your master password unlocks it.</strong> The master password protects the vault key. Nuvori never stores your master password, and nobody can look it up or reset it for you, including the developer. While fingerprint, face or Windows Hello unlock still works, you can use it to set a new master password. If your devices sync, only the managing phone can do this. Otherwise, if you forget it, the vault cannot be opened.</li>
-          <li><strong>Settings stay local.</strong> Appearance, Autofill choices and other settings are stored on the device.</li>
+          <li><strong>Your master password unlocks it.</strong> The master password protects the vault key. Nuvori never stores your master password, and nobody can look it up or reset it for you, including the developer. While fingerprint, face or Windows Hello unlock still works, you can use it to set a new master password. If your devices sync, only the managing phone can do this. A Recovery Kit that you made before also opens the device it was made on. Without any of these, a vault whose master password you forgot cannot be opened.</li>
+          <li><strong>Most settings stay local.</strong> They are stored on the device. If you sync, your accent and background colors, and how often phones check for changes, are shared with your devices, encrypted.</li>
         </ul>
       </section>
 
@@ -134,7 +134,7 @@
           <li><strong>Pairing.</strong> Devices pair on the same Wi-Fi network. You confirm a matching code on both devices before the vault is copied.</li>
           <li><strong>Changes.</strong> Paired devices send each other encrypted and signed changes straight over your local network. No server is in between.</li>
           <li><strong>Finding each other.</strong> Devices announce a random service name on the local network. It does not contain your name or your device's name.</li>
-          <li><strong>When it runs.</strong> Automatic sync and "Sync when Nuvori opens" check your paired devices on the same Wi-Fi. You can turn both off.</li>
+          <li><strong>When it runs.</strong> Nuvori checks your paired devices when you open it, when you save a change and when you tap <strong>Sync now</strong>. Phones also check in the background, about every 15 minutes unless you choose a longer time, on Wi-Fi your devices have used before, and through Google Drive if you connected it. You can turn off the checks on opening and the Wi-Fi checks in the background. An Android copy that wasn't installed from Google Play can also stay in sync all the time (Auto sync), and Android shows a notification while it does. A PC syncs while Nuvori is unlocked, or also while it is locked if you turn that on.</li>
         </ul>
       </section>
 
@@ -145,15 +145,15 @@
         <p>When you connect a Google account, Nuvori asks Google for access to a hidden app folder that belongs to Nuvori in that account's Drive (the <code>drive.appdata</code> scope). Nuvori cannot see, open or change your other Google Drive files. Requests go straight from your device to Google.</p>
         <h3>What Google can and cannot see</h3>
         <ul>
-          <li>Your device encrypts every change, photo and backup before it uploads it. Sync files use a key that only your paired devices have. Backups use a key that opens only with your master password. Google and the developer cannot read your vault.</li>
+          <li>Your device encrypts every change, photo and backup before it uploads it. Sync files use a key that only your paired devices have. Backups open only with your master password, or with your Recovery Kit if you had one when the backup was made. Google and the developer cannot read your vault.</li>
           <li>Google can see how many Nuvori files there are, their sizes, their times and their names. The names contain random codes, counters and times, not item names, device names or account names.</li>
           <li>Google handles your Google account and these files under <a href="https://policies.google.com/privacy" rel="noopener" target="_blank">Google's privacy policy</a>.</li>
         </ul>
         <h3>Your Google account details</h3>
         <p>Nuvori reads your Google account's email address and the account ID that Google Drive reports. It uses them to show which account is connected and to check that your paired devices use the same account. It stores them on your device and sends them, end-to-end encrypted with your sync keys, to your other paired devices, which show the address too. Google and the developer can't read that copy. On Android, Google Play services keeps the sign-in. On Windows, the sign-in token is stored inside the encrypted vault.</p>
         <p>Nuvori does not use Google user data for advertising, does not sell it, and does not transfer it to anyone, including the developer. The only copies that leave your device go, encrypted, to your own paired devices. Nuvori's use and transfer of information received from Google APIs adheres to the <a href="https://developers.google.com/terms/api-services-user-data-policy" rel="noopener" target="_blank">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
-        <h3>Backup on Android</h3>
-        <p>Google Drive backup keeps an encrypted copy of your vault so you can restore it on a new phone. Each phone keeps its two newest backups and deletes older ones.</p>
+        <h3>Backup</h3>
+        <p>Google Drive backup keeps an encrypted copy of your vault. Phones and PCs can both make one, and you restore it on an Android phone. Each device keeps its two newest backups and deletes older ones.</p>
         <h3>Stopping and deleting</h3>
         <ul>
           <li>Choose <strong>Disconnect</strong> in Nuvori to stop Drive sync on a device, or turn backup off to stop new backups.</li>
@@ -166,7 +166,7 @@
         <h2>6. Your Wear OS watch</h2>
         <p>The watch app shows your authenticator codes. It is optional and starts only when you choose <strong>Connect watch and sync codes</strong> on the phone.</p>
         <ul>
-          <li>The phone sends the watch an encrypted copy of your authenticator accounts (names and setup keys) through the Wear OS Data Layer. When Bluetooth is not available, the Data Layer may use Google's encrypted relay.</li>
+          <li>The phone sends the watch an encrypted copy of your authenticator accounts (names and setup keys) through the Wear OS Data Layer. When Bluetooth is not available, the Data Layer may use Google's encrypted relay. When you connect the watch, the phone also sends it the key to that copy, once, over the same link.</li>
           <li>The watch keeps the codes encrypted with a key in its Android Keystore and makes codes offline.</li>
           <li>The phone also sends the accent color you picked, so the watch matches. This is not secret.</li>
           <li><strong>Remove codes from watch</strong> erases them the next time the watch connects. Anyone who can unlock your watch can read the codes it holds, so keep a screen lock on it.</li>
@@ -179,7 +179,7 @@
         <p>Autofill works only after you choose Nuvori as your Autofill service in Android Settings.</p>
         <ul>
           <li>Nuvori looks at the structure of the form on screen (which fields are usernames, passwords, codes, cards or addresses). It does not record what you type elsewhere.</li>
-          <li>It fills a login, card, code or address only after you unlock Nuvori and pick one. Android passes the value to the app or website, which can then read it, as with any typed value. Nothing goes through the clipboard.</li>
+          <li>It fills a login, card, code or address only after you unlock Nuvori and pick one. If only one saved login fits, it fills as soon as you unlock; you can turn that off. Android passes the value to the app or website, which can then read it, as with any typed value. Nothing goes through the clipboard, unless you turn on <strong>Copy linked code after filling</strong>.</li>
           <li>Nuvori saves app package names, app signing identities and website addresses with your logins, in the encrypted vault, to offer the right login next time.</li>
           <li>Where Nuvori cannot confirm the website (a browser it does not recognize, a page that is not HTTPS, or a page inside another app), it can still fill. It warns you first, fills once after you confirm, and never links or saves a login for that page.</li>
           <li>A card's security code fills only while you have that option turned on. If Nuvori was unlocked more than a minute earlier, it asks for your fingerprint or face first.</li>
@@ -187,15 +187,16 @@
           <li>For new-account and password-change forms, Nuvori can make a strong password on your phone. It saves it in the vault before filling, so it is never lost.</li>
         </ul>
         <h3>Contact details without unlocking (optional)</h3>
-        <p>If you turn this option on, Nuvori keeps a copy of your Autofill details entries (name, email, phone and address) on the phone, encrypted with a key in Android Keystore and excluded from backups. Your keyboard's suggestion bar and the Autofill menu can then show these values, such as your email address, before you unlock. The copy never holds passwords, cards, codes or passkeys. Turn the option off to delete it.</p>
+        <p>If you turn this option on, Nuvori keeps a copy of your Autofill details entries (name, email, phone, address and birth date) on the phone, encrypted with a key in Android Keystore and excluded from backups. Your keyboard's suggestion bar and the Autofill menu can then show these values, such as your email address, before you unlock. The copy never holds passwords, cards, codes or passkeys. Turn the option off to delete it.</p>
         <h3>Suggestions for the app you just used (optional)</h3>
         <p>This is off by default. When it is on, the Vault codes picker suggests accounts linked to the app that last asked Nuvori to fill. Nuvori keeps only that app's package name, in memory, for up to five minutes. If you grant Usage access in Android Settings, the picker can also check up to five minutes of recent app activity. No app-usage history is stored or sent anywhere.</p>
         <h3>Passkeys</h3>
         <ul>
           <li>On Android 14 or newer, you can choose Nuvori as a passkey provider. Your vault must be unlocked to create or use a passkey, and you see the app or website first.</li>
           <li>Passkey private keys stay in the encrypted vault. The app or website receives only a public key or a signature, never the private key.</li>
-          <li><strong>Recent passkey requests</strong> in Settings lists the last apps and websites that asked Nuvori for a passkey (app name, website and whether Nuvori was offered), to help when an app doesn't show Nuvori. It is kept in memory only and is gone when Nuvori closes.</li>
-          <li id="app-websites"><strong>App website checks.</strong> Two features ask a website for its public list of Android apps, the file at <code>https://&lt;website&gt;/.well-known/assetlinks.json</code> that websites publish for Android. When an app asks for a passkey, Nuvori asks the passkey's website whether that app may use it. When you open a login saved for an Android app (a website such as <code>android://…@com.hulu.plus</code>, as Google Password Manager saves it), Nuvori asks the website the app's name points to (for <code>com.hulu.plus</code>, hulu.com and then www.hulu.com) whether the app is its own, and if it is, offers <strong>Also use on</strong> that website. The request carries no cookies and nothing from your vault; the website sees your IP address and that its file was asked for. Nothing is linked until you tap <strong>Link</strong>. Nuvori for Windows makes the same app login check.</li>
+          <li>To show Nuvori only where it has a passkey, the phone keeps a list of coded site fingerprints outside the vault. It holds no site names, accounts or keys. You can turn this off in Settings, which deletes the list.</li>
+          <li><strong>Recent passkey requests</strong> in Settings lists the last apps and websites that asked Nuvori for a passkey (app name, website and whether Nuvori was offered), to help when an app doesn't show Nuvori. Nuvori keeps the last 100, encrypted, on this phone only. They are never synced or backed up. <strong>Clear history</strong> deletes them.</li>
+          <li id="app-websites"><strong>App website checks.</strong> Two features ask a website for its public list of Android apps, the file at <code>https://&lt;website&gt;/.well-known/assetlinks.json</code> that websites publish for Android. When an app asks for a passkey, Nuvori asks the passkey's website whether that app may use it. When you open a login saved for an Android app (a website such as <code>android://…@com.hulu.plus</code>, as Google Password Manager saves it), Nuvori asks the website the app's name points to (for <code>com.hulu.plus</code>, hulu.com and then www.hulu.com) whether the app is its own, and if it is, offers <strong>Also use on</strong> that website. The request carries no cookies and nothing from your vault; the website sees your IP address and that its file was asked for. Nothing is linked until you tap <strong>Link</strong>. When a website asks for a passkey that belongs to another address, Nuvori asks that address in the same way for its public list of related websites, the file at https://&lt;website&gt;/.well-known/webauthn. Nuvori for Windows makes the same app login check.</li>
           <li>Passkey import uses Android's Credential Transfer. The other password manager hands the selected passkeys straight to Nuvori; no plain file is made. Nuvori keeps the passkey itself. It does not keep extra data some providers include, such as a PRF secret.</li>
         </ul>
       </section>
@@ -219,7 +220,7 @@
         <h3>What it reads</h3>
         <ul>
           <li>It runs on HTTPS pages, including frames inside them, to find sign-in, card, address and authenticator-code fields.</li>
-          <li>It looks at form fields and their labels to know what each field is. It does not collect or send page content, your browsing history or what you type. The one exception is a form you submit: it keeps those details, encrypted, only to offer to save them.</li>
+          <li>It looks at form fields and their labels to know what each field is. It does not collect or send page content, your browsing history or what you type. There are two exceptions. When you submit a form, it keeps those details, encrypted, only to offer to save them. When you sign in with a button such as "Continue with Google", it notices which button you used, and may read the account name shown or typed on that company's page. It asks before it remembers a new one. If you choose <strong>Save</strong>, Nuvori for Windows keeps the site, the button, the account and when you used them in your vault, and shares them with your devices if you sync. It never keeps a password, code or access token from this. It does nothing in private windows, and you can turn it off in Nuvori for Windows.</li>
         </ul>
         <h3>What it exchanges with Nuvori for Windows</h3>
         <p>The extension talks to Nuvori for Windows through the browser's native messaging, which stays on your PC. It sends the website's address (and the address of a frame with a sign-in form) and your fill or save requests. Nuvori for Windows answers with:</p>
@@ -227,6 +228,7 @@
           <li>the account names saved for that website;</li>
           <li>when you choose <strong>Search all logins</strong>, the names, usernames and websites of all your logins, so you can pick one;</li>
           <li>for cards, each card's name, network, last four digits and color; for addresses, the saved address details, so each suggestion can show what it fills;</li>
+          <li>on its welcome page, the names, web addresses and logos of up to eight sites you use most, so you can sign back in;</li>
           <li>after you pick one, that one login, card, address or code. A card's security code needs your approval in Nuvori first.</li>
         </ul>
         <p>The extension never receives your master password, your vault key or your vault.</p>
@@ -234,6 +236,8 @@
         <ul>
           <li>Details you submitted and have not yet saved or dismissed, encrypted by Nuvori for Windows, in the browser's session storage.</li>
           <li>Logins you approved while Nuvori was locked, encrypted, for at most 7 days until Nuvori saves them.</li>
+          <li>Passwords that Nuvori made for you on a page and that you have not saved yet, encrypted, for at most 7 days.</li>
+          <li>The account name you typed on the first page of a sign-in with several pages, in session storage, for up to 10 minutes.</li>
           <li>Its settings, your "Never save" and "Don't suggest" site lists, and its last 20 diagnostic events (action, result, website host and time; never usernames or passwords).</li>
         </ul>
         <h3>Other details</h3>
@@ -250,12 +254,13 @@
         <table class="legal__table">
           <thead><tr><th>Permission</th><th>Why Nuvori uses it</th></tr></thead>
           <tbody>
-            <tr><td>Internet and network state</td><td>Sync over your Wi-Fi and Google Drive, only when you turn them on.</td></tr>
+            <tr><td>Internet and network state</td><td>Sync and backup, only when you turn them on, and the app website checks in section 7.</td></tr>
             <tr><td>Wi-Fi multicast</td><td>Find your paired devices on the local network.</td></tr>
             <tr><td>Camera</td><td>Scan authenticator and pairing QR codes, and take photos you choose to save. Camera frames are not saved.</td></tr>
             <tr><td>NFC (off by default)</td><td>Read a payment card's number and expiry when you tap it, for you to review. It never makes payments and cannot read the printed security code.</td></tr>
             <tr><td>Biometrics</td><td>Unlock with your fingerprint or face. Android handles them; Nuvori never receives biometric data.</td></tr>
-            <tr><td>Notifications and foreground service</td><td>Show sync progress while your devices exchange changes.</td></tr>
+            <tr><td>Notifications</td><td>Quick copy, and telling you when sync or backup needs you. A copy that wasn't installed from Google Play also shows one while Auto sync is on.</td></tr>
+            <tr><td>Alarms, start after a restart, and staying awake for a moment</td><td>Check your devices in the background on time.</td></tr>
             <tr><td>Usage access (optional)</td><td>Suggest codes for the app you just used. See section 7.</td></tr>
           </tbody>
         </table>
@@ -266,7 +271,7 @@
         <ul>
           <li><strong>Filling.</strong> The app or website you fill receives what you fill, under its own privacy policy.</li>
           <li><strong>Copying.</strong> A copied value goes to the clipboard. Nuvori marks secrets as sensitive and tries to clear them after 30 seconds, but your keyboard and other apps may see the clipboard.</li>
-          <li><strong>Exports.</strong> A manual export is an encrypted file. If you save it to a cloud service, that service stores it under its own terms.</li>
+          <li><strong>Exports.</strong> A backup file (.pvault) is encrypted. An export of logins or codes for other apps is not: anyone who opens it can read it, so delete it after use. If you save either to a cloud service, that service stores it under its own terms.</li>
           <li><strong>Imports.</strong> A CSV or Bitwarden export you import contains readable passwords. Nuvori does not keep a copy of the file, but the original stays where it was until you delete it.</li>
         </ul>
       </section>
@@ -278,9 +283,9 @@
           <li><strong>Your light or dark theme choice</strong> is saved in your browser's local storage, on your device only.</li>
           <li><strong>Hosting.</strong> The site is hosted on GitHub Pages. GitHub may log your IP address and browser details to run and protect the service; see <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" rel="noopener" target="_blank">GitHub's privacy statement</a>.</li>
           <li><strong>Fonts.</strong> The site serves its own font files, so no font service receives your IP address or browser details.</li>
-          <li><strong>Tester sign-up form.</strong> The "Join watch testing" form is a Google Form. It asks for your Gmail address and the platforms you want to test, so the developer can add that address to the Google Play test of the Wear OS app. The answers are stored in the developer's Google account, used only to invite you and contact you about the test, and deleted when you ask or when testing ends.</li>
+          <li><strong>Tester sign-up form.</strong> The sign-up form for the watch test is a Google Form. It asks for your Gmail address and the platforms you want to test, so the developer can add that address to the Google Play test of the Wear OS app. The answers are stored in the developer's Google account, used only to invite you and contact you about the test, and deleted when you ask or when testing ends.</li>
           <li><strong>Store links</strong> open Google Play, the Microsoft Store, the Chrome Web Store and Firefox Add-ons, which have their own privacy policies.</li>
-          <li><strong>Report an issue</strong> opens GitHub Issues. Issues are public and covered by GitHub's privacy statement, so never include passwords, codes, card numbers or vault files.</li>
+          <li><strong>Issues on GitHub.</strong> If you report a problem in GitHub Issues, remember that issues are public and covered by GitHub's privacy statement, so never include passwords, codes, card numbers or vault files.</li>
         </ul>
       </section>
 
@@ -302,7 +307,7 @@
       <section id="retention">
         <h2>14. How long data is kept</h2>
         <ul>
-          <li>Your vault stays until you delete items, reset or replace the vault, clear the app's storage, or uninstall the app. Deleting an item also deletes its photos.</li>
+          <li>Your vault stays until you delete items, reset or replace the vault, clear the app's storage, or uninstall the app. A deleted item stays in Recently deleted on that device for 30 days, encrypted, unless you empty it sooner. Its photos are deleted right away.</li>
           <li>Google Drive files stay until you delete Nuvori's hidden app data, as described in section 5.</li>
           <li>Exports, imported files and pasted copies are outside the vault. Delete them yourself.</li>
           <li>Deleting data does not guarantee forensic erasure from flash storage.</li>
