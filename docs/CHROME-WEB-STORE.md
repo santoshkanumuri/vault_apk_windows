@@ -8,7 +8,7 @@ This guide publishes **Nuvori Password Fill** (`extension/`). Chrome and Brave i
 | --- | --- |
 | Chrome Web Store developer account (one-time USD 5 fee) | [Developer Dashboard](https://chrome.google.com/webstore/devconsole) |
 | Store package | `artifacts/Nuvori_extension_<version>_chrome_web_store.zip`. Make it with `scripts\package-extension.ps1 -Store`. |
-| Privacy policy link | The public link of `card_app/docs/privacy-policy.html`. It covers the extension in "Nuvori for Windows and the browser extension". Push it first. |
+| Privacy policy link | The public link of `card_app/docs/privacy-policy.html`. It covers the extension in section 9, "The browser extension", and says the same as [nuvori.santoshkanumuri.com/privacy/](https://nuvori.santoshkanumuri.com/privacy/). Push it first. |
 | At least 1 screenshot, 1280 x 800 or 640 x 400 | See [Screenshots](#screenshots). |
 | A public download of Nuvori for Windows | The extension does nothing without it. Reviewers and users need a link. |
 
@@ -54,7 +54,7 @@ What it does
 
 Private by design
 - Your vault stays in Nuvori for Windows. The extension never receives your master password, your vault key or your vault.
-- It talks only to Nuvori for Windows on your PC, through the browser's native messaging. Its only network request fetches the icon of a site you have a login for, without cookies, when Website icons is on.
+- It talks only to Nuvori for Windows on your PC, through the browser's native messaging. Its only network request fetches the icon of a site you have a login or passkey for, without cookies, when Website icons is on.
 - It fills only the exact HTTPS website that a login is saved for.
 - Logins waiting to be saved are encrypted by Nuvori for Windows before the extension keeps them.
 - No account, no ads, no analytics.
@@ -88,12 +88,13 @@ Fill and save the user's logins, cards, addresses and authenticator codes on HTT
 | Permission | Justification to paste |
 | --- | --- |
 | `nativeMessaging` | Talks to Nuvori for Windows on the same PC, which holds the user's encrypted vault. All account lists, fills and saves go through this local connection. |
-| `storage` | Stores the extension's settings, the user's "Never save" and "Don't suggest" site lists, the last 20 diagnostic events without secrets, and logins waiting to be saved, encrypted by Nuvori for Windows. |
+| `storage` | Stores the extension's settings, the user's lists of sites where Nuvori should not save, suggest or remember a sign-in, the last 20 diagnostic events without usernames or passwords, and, for up to 10 minutes, the account name of a sign-in under way. Details waiting to be saved, and passwords Nuvori made that are not saved yet, are stored encrypted by Nuvori for Windows. |
+| `webRequest` | Notices which sign-in provider the user chose on a site, such as "Continue with Google", so Nuvori can remind them next time. It uses page addresses only to recognize a provider's sign-in page and the return to the site. It never blocks or changes a request, and it ignores private windows. It asks before it remembers a new choice, and sends the choice only to Nuvori for Windows on the same PC. The user can turn this off in Nuvori for Windows. |
 | `scripting` | When the user selects an account in the toolbar popup, fills it into the current HTTPS page, and reads the page's form to offer a manual save. |
 | `alarms` | Retries logins waiting to be saved once a minute while Nuvori for Windows is locked, and starts clearing a copied password after about 30 seconds. |
 | `clipboardWrite` | Copies a username, password or authenticator code when the user selects Copy in the popup. |
 | `offscreen` | Opens a hidden offscreen document to clear a copied password from the clipboard after about 30 seconds. A service worker cannot write to the clipboard. |
-| Host permission `https://*/*` | Finds sign-in, card, address and code fields on the HTTPS sites the user visits, and shows Nuvori's account list there. A password manager must work on any site. HTTP pages are excluded. |
+| Host permission `https://*/*` | Finds sign-in, card, address and code fields on the HTTPS sites the user visits, and shows Nuvori's account list there. A password manager must work on any site. When Website icons is on, it also fetches the icon of a site that has a saved login or passkey, without cookies. HTTP pages are excluded. |
 | `privacy` (optional) | Asked for only when the user turns on "Use Nuvori instead of the browser's password manager". It turns off the browser's own password saving and autofill. |
 
 **Remote code**: No, I am not using remote code.
@@ -119,7 +120,7 @@ This extension works only with the desktop app Nuvori for Windows, which holds t
 2. Open Nuvori and create a vault with any master password. On the Home page, select Add, choose a login, and save one for an HTTPS sign-in page you can open.
 3. Install the extension and restart the browser. Nuvori connects it automatically. Settings > Browser extension then shows a "Last contact" time.
 4. Open a sign-in page on an HTTPS site. Select the username field and choose the account from the Nuvori list.
-No account or sign-in is needed. The extension's only network request fetches the icon of a site that has a saved login, without cookies.
+No account or sign-in is needed. The extension's only network request fetches the icon of a site that has a saved login or passkey, without cookies.
 ```
 
 ## Distribution tab

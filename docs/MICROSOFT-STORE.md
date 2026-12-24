@@ -9,7 +9,7 @@ This guide publishes **Nuvori for Windows** as an MSIX package. The Store signs 
 | Partner Center developer account | [storedeveloper.microsoft.com](https://storedeveloper.microsoft.com). Free for individuals. |
 | Reserved app name **Nuvori** | Partner Center > Apps and games > Nuvori |
 | Store package | `artifacts\msix\Nuvori_<version>.0_x64_store.msix`. Make it with the command in [Build the package](#build-the-package). |
-| Privacy policy link | [santoshkanumuri.github.io/vault_apk/privacy-policy.html](https://santoshkanumuri.github.io/vault_apk/privacy-policy.html). Push `card_app/docs/privacy-policy.html` first, because the live page does not yet have the section "Nuvori for Windows and the browser extension". |
+| Privacy policy link | [santoshkanumuri.github.io/vault_apk/privacy-policy.html](https://santoshkanumuri.github.io/vault_apk/privacy-policy.html). It covers Nuvori for Windows in section 8 and the extension in section 9, and says the same as [nuvori.santoshkanumuri.com/privacy/](https://nuvori.santoshkanumuri.com/privacy/). When the policy changes, push `card_app/docs/privacy-policy.html` first. |
 | Screenshots and logos | `store-assets/microsoft-store/`. See [Images](#images). |
 
 ## Package identity
@@ -110,7 +110,7 @@ Everything in one place
 
 Fill in your browser
 - The free Nuvori Password Fill extension for Chrome, Edge and Brave fills logins, cards, addresses and codes from Nuvori.
-- The extension talks only to Nuvori on your PC. It never receives your master password or your vault.
+- The extension gets your logins only from Nuvori on your PC. It never receives your master password or your vault.
 
 Private by design
 - No ads, no analytics, no tracking.

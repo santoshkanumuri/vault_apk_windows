@@ -89,7 +89,7 @@ What it does
 
 Private by design
 - Your vault stays in Nuvori for Windows. The add-on never receives your master password, your vault key or your vault.
-- It talks only to Nuvori for Windows on your PC, through Firefox's native messaging. Its only network request fetches the icon of a site you have a login for, without cookies, when Website icons is on.
+- It talks only to Nuvori for Windows on your PC, through Firefox's native messaging. Its only network request fetches the icon of a site you have a login or passkey for, without cookies, when Website icons is on.
 - It fills only the exact HTTPS website that a login is saved for.
 - No account, no ads, no analytics.
 
@@ -116,7 +116,7 @@ Mozilla counts data "handled outside the add-on or the local browser" as transmi
 ## Notes to reviewer
 
 ```text
-This add-on works only with the desktop app Nuvori for Windows, which holds the user's vault. It talks to that app through native messaging (host "com.nuvori.desktop"). Its only network request fetches the icon of a website that has a saved login (no cookies, no referrer, at most once every 6 hours per site, never in a private window), and only while Website icons is on in Nuvori for Windows.
+This add-on works only with the desktop app Nuvori for Windows, which holds the user's vault. It talks to that app through native messaging (host "com.nuvori.desktop"). Its only network request fetches the icon of a website that has a saved login or passkey (no cookies, no referrer, at most once every 6 hours per site, never in a private window), and only while Website icons is on in Nuvori for Windows.
 
 To test:
 1. Install Nuvori for Windows from https://github.com/santoshkanumuri/vault_apk_windows/releases/latest.
@@ -131,7 +131,8 @@ Permissions:
 - nativeMessaging: the only connection to the user's vault (Nuvori for Windows on the same PC).
 - https://*/*: a password manager must find sign-in fields on any HTTPS site. HTTP pages are excluded.
 - scripting: fills the account chosen in the toolbar popup into the current page.
-- storage, alarms: settings, and logins waiting to be saved (encrypted by Nuvori for Windows) while the vault is locked.
+- storage, alarms: settings and site lists, the last 20 diagnostic events without usernames or passwords, the account name of a sign-in under way (up to 10 minutes), and details waiting to be saved and generated passwords not saved yet (both encrypted by Nuvori for Windows).
+- webRequest (non-blocking): notices which sign-in provider the user chose on a site, such as "Continue with Google", so Nuvori can remind them next time. It uses page addresses only to recognize a provider's sign-in page and the return to the site, never blocks or changes a request, and ignores private windows. It asks before it remembers a new choice, and sends the choice only to Nuvori for Windows.
 - clipboardWrite: Copy username, password or code in the popup. The clipboard is cleared about 30 seconds later.
 - privacy (optional): asked for only when the user turns on "Use Nuvori instead of the browser's password manager".
 
