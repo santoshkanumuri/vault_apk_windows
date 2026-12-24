@@ -8,7 +8,7 @@ To share an installer, use `Nuvori_<version>_x64-setup.exe` from that page with 
 
 The MSI `Nuvori_<version>_x64_en-US.msi` on the same Releases page is an alternative for managed installation. Choose one package. These are x64 Windows packages. Android phones need the phone APK, and other platforms need separate builds.
 
-Setup includes the pairing helper and browser Native Messaging host. Install the browser extension **Nuvori Password Fill** from the Chrome Web Store (see [Chrome Web Store](CHROME-WEB-STORE.md)) or Firefox Add-ons (see [Firefox Add-ons](FIREFOX-ADD-ONS.md)). For development, `Nuvori_extension_<version>.zip` can also be extracted to a folder that stays in place and loaded with **Load unpacked**. Nuvori connects the extension to Chrome, Edge, Brave, Firefox and other browsers it detects by itself when it starts; **Settings > Browser extension > Connect** does it again on demand. Restart the browser afterward. Nuvori trusts the store extension ID and the fixed unpacked ID, so a new folder or a later update needs no new registration.
+Setup includes the pairing helper and browser Native Messaging host. Install the browser extension **Nuvori Password Fill** from the Chrome Web Store (see [Chrome Web Store](CHROME-WEB-STORE.md)) or Firefox Add-ons (see [Firefox Add-ons](FIREFOX-ADD-ONS.md)). For development, `Nuvori_extension_<version>.zip` can also be extracted to a folder that stays in place and loaded with **Load unpacked**. Nuvori connects the extension to Chrome, Edge, Brave, Firefox and other browsers it detects by itself when it starts; **Settings > Autofill & browser > Connect** does it again on demand. Restart the browser afterward. Nuvori trusts the store extension ID and the fixed unpacked ID, so a new folder or a later update needs no new registration.
 
 The installer checks for Microsoft WebView2 and downloads it if missing. That first installation needs internet access when WebView2 is absent. Once dependencies are present, the vault and local sync do not require a cloud account. See [Tauri's Windows installer documentation](https://v2.tauri.app/distribute/windows-installer/).
 
@@ -118,7 +118,7 @@ powershell -ExecutionPolicy Bypass -File scripts\install-test-msix.ps1
 
 1. `package-msix.ps1` builds the app and writes `artifacts\msix\Nuvori_<version>_x64.msix`, signed with a local test certificate (`CN=Nuvori Test`) in your user certificate store.
 2. Quit Nuvori from the tray first. `install-test-msix.ps1` copies `%APPDATA%\com.nuvori.desktop` to a dated backup, then installs. With Developer Mode on (Settings > System > For developers) it needs no administrator rights; otherwise run it from an administrator PowerShell, which trusts the test certificate on this PC.
-3. Open Nuvori from the Start menu and unlock it. In Nuvori, open **Settings > Security > Passkeys in Windows** and choose **Turn on**. Windows Settings opens at Accounts > Passkeys > Advanced options; turn Nuvori on under passkey managers. The row in Nuvori then shows **On**.
+3. Open Nuvori from the Start menu and unlock it. In Nuvori, open **Settings > Passkeys > Passkeys in Windows** and choose **Turn on**. Windows Settings opens at Accounts > Passkeys > Advanced options; turn Nuvori on under passkey managers. The row in Nuvori then shows **On**.
 4. Remove it with `install-test-msix.ps1 -Uninstall`. The vault and the installer build stay.
 
 ### Store build and installer build on one PC

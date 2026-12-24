@@ -53,8 +53,8 @@ try {
         # and match_origin_as_fallback (128).
         # Mozilla counts data "handled outside the add-on or the local browser" as transmitted, and
         # Nuvori for Windows is outside the browser: declare what reaches it (the same types as the
-        # Chrome Web Store disclosure). browsingActivity: the address of the HTTPS site in the
-        # active tab (to look up its logins), and the sites of remembered sign-ins. Nothing goes to the developer or any server.
+        # Chrome Web Store disclosure). browsingActivity: the address of each HTTPS site the
+        # user opens (to look up its logins), and the sites of remembered sign-ins. Nothing goes to the developer or any server.
         $manifest | Add-Member -NotePropertyName browser_specific_settings -NotePropertyValue ([ordered]@{
             gecko = [ordered]@{
                 id = $FirefoxId

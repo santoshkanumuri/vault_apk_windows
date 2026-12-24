@@ -117,13 +117,13 @@ Private by design
 - The clipboard clears after you copy a password, code or card number.
 - The vault locks after a period of inactivity that you choose.
 
-Nobody can look up or reset a forgotten master password, the developer included. Make a Recovery Kit and keep a backup.
+Nobody can look up a forgotten master password or reset it for you, the developer included. Make a Recovery Kit and keep a backup.
 ```
 
 **What's new in this version**: write it for each version. The first release used this text:
 
 ```text
-First release in the Microsoft Store. The Store version also works as a passkey manager in Windows: turn it on in Settings > Security > Passkeys in Windows.
+First release in the Microsoft Store. The Store version also works as a passkey manager in Windows: turn it on in Settings > Passkeys > Passkeys in Windows.
 ```
 
 **Product features** (one per line):
@@ -197,7 +197,7 @@ On Windows 11, Flexible Virtualization excludes only 7 paths. 5 HKCU keys: Softw
 ```text
 No account or sign-in is needed. On first start, create a vault with any master password (at least 12 characters). Add passwords, cards and codes from the Add button.
 
-Passkeys in Windows (Windows 11 with the latest updates): open Settings > Security > Passkeys in Windows in Nuvori and select Turn on. Windows Settings opens at Accounts > Passkeys > Advanced options; turn Nuvori on.
+Passkeys in Windows (Windows 11 with the latest updates): open Settings > Passkeys > Passkeys in Windows in Nuvori and select Turn on. Windows Settings opens at Accounts > Passkeys > Advanced options; turn Nuvori on.
 
 Device sync needs the Nuvori Android app on the same Wi-Fi network, and Google Drive sync needs a Google account. Both are optional; the app works fully without them.
 

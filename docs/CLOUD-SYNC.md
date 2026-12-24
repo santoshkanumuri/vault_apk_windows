@@ -159,7 +159,7 @@ Nuvori asks Google for one permission: `https://www.googleapis.com/auth/drive.ap
 | The change numbers of each device. For example, `000000000001.000000000256` shows changes 1 to 256 of one device | Change file names |
 | The number of membership events, and the first 16 hex characters of the membership head hash | Membership file names |
 | The SHA-256 hash of each encrypted photo, and the photo size (the photo plus 28 bytes) | Photo file names and sizes |
-| When a device last reported its progress | The progress file is the only file that Nuvori overwrites |
+| When a device last reported its progress | Nuvori overwrites the progress file |
 
 ### What Google can do
 
@@ -179,7 +179,7 @@ Read these limits before you depend on Google Drive sync:
 - **Leaving works through Google Drive too (from 2.2.3).** A device that leaves seals its signed leave request with the group's cloud key and uploads it as an `l.` file, while it still has the keys. The managing phone checks it the same way as a Wi-Fi leave request: the device's own signature, an accepted key epoch, a request at most 30 days old, and a request made during the device's current membership. Then it signs the removal, and the new history reaches every device through Google Drive. Only the managing phone answers these files. Windows sends them but never answers them.
 - **One Google account.** Every device must use the same Google account. Each account has its own hidden app folder.
 - **A removed device can still read old files.** Suppose you remove a device from the sync group. If that device still has the Google sign-in and the old keys, it can still download and open the files made before the removal. The devices you keep switch to new keys, so it cannot read later changes, when all of them run a version that supports new keys (see [KEY-ROTATION.md](KEY-ROTATION.md)). The other devices refuse its new changes. To stop it reading old files, also remove that device's access in your Google account. This can end the sign-in on your other devices too. Then use **Sign in again** on each device you keep.
-- **The files use storage in your Google account.** Once every device has applied a change file and it is no longer needed, a device deletes it from the folder, at most 64 files a day (`compaction.rs`, Android `DriveCompaction.kt`). A device that has not synced for a long time holds this back.
+- **The files use storage in your Google account.** Once every device has applied a change file and it is no longer needed, each device deletes such files from the folder, at most 64 a day per device, once all your devices run a version that supports this (`compaction.rs`, Android `DriveCompaction.kt`). Photos stay. A device that has not synced for a long time holds this back.
 - **To delete everything**, see [Delete everything from Google Drive](#delete-everything-from-google-drive).
 
 ## Format `nv1` reference
@@ -215,6 +215,8 @@ All files are in the Google Drive `appDataFolder`. Every name starts with `nv1.<
 | Progress | `nv1.<group>.p.<device>` | One file per device. |
 | Photo blob | `nv1.<group>.b.<sha256>` | `<sha256>`: 64 lowercase hex characters, the hash of the encrypted blob. |
 | Leave request | `nv1.<group>.l.<device>` | `<device>`: the tag of the device that leaves. One file per device. |
+| Floor marker | `nv1.<group>.c.<device>` | `<device>`: the tag of the author. Says up to which change that author's files were cleaned up. |
+| Key package and key statement | `nv1.<group>.e.<epoch>.<device>`, `nv1.<group>.k.<device>` | See [KEY-ROTATION.md](KEY-ROTATION.md). |
 
 - Numbers are zero padded. Hex is lowercase.
 - `<device>` in a change file is the tag of the author, not of the device that uploaded it.
@@ -255,7 +257,7 @@ Contents after the envelope is opened:
 | Photo blob | The blob as stored on the device: nonce (12 bytes) and ciphertext with tag. No envelope. The blob is already encrypted under a key derived from the content key, and its name is its hash. |
 | Leave request | `{"request": {vaultId, deviceId, membershipHead, keyEpoch, createdAt}, "signature": "<base64url>"}`: the same signed request as the Wi-Fi `leave1` frame. The keys of `request` are in this order. The shared value `leaveBody` in the test fixture is one exact example. |
 
-Change, membership and photo files are written once and never changed; change files that no device needs anymore are deleted (see `compaction.rs`). The progress file is overwritten. Any device may upload any author's changes that Google Drive lacks. So a device that never connects to Google Drive still reaches it through one that does. Two devices that upload the same range make a harmless duplicate.
+Change, membership and photo files are written once and never changed; change files that no device needs anymore are deleted (see `compaction.rs`), and Android also deletes old membership files, except the newest two. The progress file and the floor marker are overwritten. Any device may upload any author's changes that Google Drive lacks. So a device that never connects to Google Drive still reaches it through one that does. Two devices that upload the same range make a harmless duplicate.
 
 ### Limits
 
@@ -337,7 +339,7 @@ Google Drive calls:
 | Download | `GET drive/v3/files/<id>?alt=media`, stopped when it is larger than the limit |
 | Upload, up to 4 MiB | `POST upload/drive/v3/files?uploadType=multipart`, parent `appDataFolder` |
 | Upload, larger | `POST upload/drive/v3/files?uploadType=resumable`, then one `PUT` to the upload address |
-| Replace (progress file only) | `PATCH upload/drive/v3/files/<id>?uploadType=media` |
+| Replace (progress file and floor marker) | `PATCH upload/drive/v3/files/<id>?uploadType=media` |
 | Account | `GET drive/v3/about?fields=user(emailAddress)` |
 | Disconnect | `POST oauth2.googleapis.com/revoke` (best effort) |
 

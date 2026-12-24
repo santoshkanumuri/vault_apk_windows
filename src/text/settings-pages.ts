@@ -92,7 +92,7 @@ export const settingsPagesText = {
 
   // Backup & restore
   exportBackupRow: "Encrypted .pvault file",
-  exportBackupInfo: "The file opens with your master password at the time, on this PC or in Nuvori for Android.",
+  exportBackupInfo: "The file opens with your master password at the time, or with your Recovery Kit if this PC had one then, on this PC or in Nuvori for Android.",
   restoreRow: "Replace this vault from a .pvault file",
 
   // Import
