@@ -45,6 +45,26 @@ export async function totpAt(entry: TotpEntry, nowMillis = Date.now(), stepOffse
   }
 }
 
+/** With less than this left, a copied code would expire before it is pasted, so the next one is copied. */
+export const COPY_NEXT_UNDER_MS = 1500;
+
+/** True when less than `COPY_NEXT_UNDER_MS` is left of the code at `nowMillis`. */
+export function copiesNextCode(period: number, nowMillis: number): boolean {
+  const periodMillis = Math.max(1, period || 30) * 1000;
+  return periodMillis - (nowMillis % periodMillis) < COPY_NEXT_UNDER_MS;
+}
+
+/**
+ * The code to put on the clipboard at `nowMillis`: the current one, or the next one just before the current
+ * one expires (`next`). One reading of the clock picks and makes the code, so it can't change in between.
+ * Android and the browser's copies follow the same rule (watchcommon `CodeToCopy`, src-tauri/src/totp.rs).
+ */
+export async function codeToCopy(entry: TotpEntry, nowMillis = Date.now()): Promise<{ value: string; next: boolean } | null> {
+  const next = copiesNextCode(entry.totpPeriod, nowMillis);
+  const code = await totpAt(entry, nowMillis, next ? 1 : 0);
+  return code && { value: code.value, next };
+}
+
 export async function currentTotp(entry: TotpEntry, nowMillis = Date.now()) {
   return totpAt(entry, nowMillis, 0);
 }

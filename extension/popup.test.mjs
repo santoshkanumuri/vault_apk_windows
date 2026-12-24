@@ -610,6 +610,7 @@ test("an app without copy_secret: a second copy or fill of the same row asks for
 test("codes: a code Nuvori copied never reaches the popup; an older app's copy carries the history note", async () => {
   for (const [reply, clipboard, text, clears] of [
     [{ status: "copied", secondsLeft: 12 }, [], "Code copied. It changes in 12 s.", false],
+    [{ status: "copied", secondsLeft: 31, next: true }, [], "Next code copied. The current one was about to expire.", false],
     [{ status: "ok", value: "287082", secondsLeft: 12 }, ["287082"], "Code copied. It changes in 12 s. It may appear in Windows clipboard history.", true],
     [{ status: "copy_failed", message: "The clipboard is busy. Try again." }, [], "The clipboard is busy. Try again.", false],
   ]) {

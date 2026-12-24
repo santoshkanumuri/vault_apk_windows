@@ -702,6 +702,9 @@ test("codes: with copy_secret the popup's code is copied by Nuvori and only its 
   const copy = state.requests.find((request) => request.action === "copy_secret");
   assert.deepEqual([copy.kind, copy.credentialId, copy.selectionToken, copy.origin], ["code", "k1", "t1", "https://example.com"]);
   assert.equal(state.requests.some((request) => request.action === "fill_item"), false, "the code is never released to the extension");
+  // The current code was about to expire: Nuvori copied the next one and says so.
+  const late = await worker(codeCopyHost({ copy: () => ({ status: "ok", item: { id: "k1", kind: "code", code: { value: "", secondsLeft: 31, next: true } } }) }));
+  assert.deepEqual(plain(await late.send({ action: "popup_copy_code", origin: "https://example.com", id: "k1" })), { status: "copied", secondsLeft: 31, next: true });
   // Pages can't ask for it.
   assert.equal((await state.send({ action: "popup_copy_code", origin: "https://example.com", id: "k1" }, page())).status, "rejected");
 });

@@ -379,6 +379,11 @@ pub trait BrowserCredentialProvider: Send + Sync + 'static {
     fn load_item(&self, _kind: ItemKind, _id: &str, _origin: &str) -> Result<Option<FilledItem>, BrowserIpcError> {
         Ok(None)
     }
+    /// "copy_secret": one code to put on the clipboard. The next one, and marked so, when the current one is about
+    /// to expire; a fill keeps the current code (`load_item`).
+    fn load_code_to_copy(&self, id: &str, origin: &str) -> Result<Option<FilledItem>, BrowserIpcError> {
+        self.load_item(ItemKind::Code, id, origin)
+    }
     /// "save_details": true when a captured card or address is not saved yet.
     fn review_details(&self, _pending: &PendingDetails) -> Result<bool, BrowserIpcError> {
         Err(BrowserIpcError::SaveFailed)
@@ -1903,7 +1908,7 @@ fn handle_request_with(
     }
 }
 
-/// "copy_secret": releases one login's password or one code's current value, as a fill would, but
+/// "copy_secret": releases one login's password or one code (`load_code_to_copy`), as a fill would, but
 /// hands it to the copy handler instead of the extension. The token is checked and used the same way.
 fn copy_secret(
     request: BrowserRequest,
@@ -1934,11 +1939,11 @@ fn copy_secret(
         response
     };
     let code = request.kind == Some(ItemKind::Code);
-    let (secret, seconds_left) = if code {
+    let (secret, copied_code) = if code {
         if !grants.lock().expect("browser grant lock poisoned").consume_item(&token, &record_id, origin, ItemKind::Code) {
             return Ok(answer("selection_expired", "Choose the item again; this selection expired."));
         }
-        let loaded = match provider.load_item(ItemKind::Code, &record_id, origin) {
+        let loaded = match provider.load_code_to_copy(&record_id, origin) {
             Ok(loaded) => loaded,
             Err(BrowserIpcError::VaultLocked) => return Ok(locked_response(request_id.clone())),
             Err(error) => return Err(error),
@@ -1946,12 +1951,12 @@ fn copy_secret(
         let released = loaded
             .filter(|item| item.id == record_id && item.kind == ItemKind::Code)
             .and_then(|mut item| item.code.take())
-            .map(|mut code| (std::mem::take(&mut code.value), code.seconds_left))
+            .map(|mut code| (std::mem::take(&mut code.value), (code.seconds_left, code.next)))
             .filter(|(value, _)| !value.is_empty());
-        let Some((value, seconds_left)) = released else {
+        let Some((value, timing)) = released else {
             return Ok(answer("credential_unavailable", "This item is no longer available."));
         };
-        (value, Some(seconds_left))
+        (value, Some(timing))
     } else {
         let Some(granted) = grants.lock().expect("browser grant lock poisoned").consume(&token, &record_id, origin) else {
             return Ok(answer("selection_expired", "Choose the account again; this selection expired."));
@@ -1983,11 +1988,11 @@ fn copy_secret(
         provider.record_login_use(&record_id);
     }
     let mut response = answer("ok", "");
-    // A code's time left, so the extension can say when it changes. Never the code itself.
-    if let Some(seconds_left) = seconds_left {
+    // A code's time left and whether it is the next one, so the extension can say so. Never the code itself.
+    if let Some((seconds_left, next)) = copied_code {
         response.item = Some(FilledItem {
             id: record_id, kind: ItemKind::Code, card: None, profile: None,
-            code: Some(CodeValue { value: String::new(), seconds_left }), cvv_token: None,
+            code: Some(CodeValue { value: String::new(), seconds_left, next }), cvv_token: None,
         });
     }
     Ok(response)
@@ -3241,7 +3246,15 @@ mod tests {
         }
         fn load_item(&self, kind: ItemKind, id: &str, _: &str) -> Result<Option<FilledItem>, BrowserIpcError> {
             Ok((kind == ItemKind::Code && id == "code-1").then(|| FilledItem { id: id.into(), kind, card: None, profile: None,
-                code: Some(CodeValue { value: "731942".into(), seconds_left: 17 }), cvv_token: None }))
+                code: Some(CodeValue { value: "731942".into(), seconds_left: 17, next: false }), cvv_token: None }))
+        }
+        /// On late.example the current code is about to expire, so a copy takes the next one.
+        fn load_code_to_copy(&self, id: &str, origin: &str) -> Result<Option<FilledItem>, BrowserIpcError> {
+            let mut item = self.load_item(ItemKind::Code, id, origin)?;
+            if origin == "https://late.example" && let Some(code) = item.as_mut().and_then(|item| item.code.as_mut()) {
+                *code = CodeValue { value: "864209".into(), seconds_left: 31, next: true };
+            }
+            Ok(item)
         }
     }
 
@@ -3345,7 +3358,8 @@ mod tests {
         let copied = handle_request(copy_request("https://copy.example", "code-1", &token, Some(ItemKind::Code)), &provider, &grants).unwrap();
         assert_eq!(copied.status, "ok");
         let code = copied.item.as_ref().unwrap().code.as_ref().unwrap();
-        assert_eq!((code.value.as_str(), code.seconds_left), ("", 17));
+        assert_eq!((code.value.as_str(), code.seconds_left, code.next), ("", 17, false));
+        assert!(!serde_json::to_string(&copied).unwrap().contains("next"), "an ordinary copy answers as before");
         assert!(!serde_json::to_string(&copied).unwrap().contains("731942"), "the code stays in the app");
         assert!(clipboard.lock().unwrap().iter().any(|text| text == "731942"));
         let replay = handle_request(copy_request("https://copy.example", "code-1", &token, Some(ItemKind::Code)), &provider, &grants).unwrap();
@@ -3354,6 +3368,28 @@ mod tests {
         let token = code_token();
         let as_login = handle_request(copy_request("https://copy.example", "code-1", &token, None), &provider, &grants).unwrap();
         assert_eq!(as_login.status, "selection_expired");
+    }
+
+    #[test]
+    fn a_code_about_to_expire_copies_the_next_one_and_a_fill_keeps_the_current_one() {
+        let clipboard = test_clipboard();
+        let provider: RwLock<Option<Arc<dyn BrowserCredentialProvider>>> = RwLock::new(Some(Arc::new(CopyProvider)));
+        let grants = Mutex::new(SelectionGrants::default());
+        let code_token = || {
+            let mut query = request(BrowserAction::QueryItems, None, None);
+            query.origin = "https://late.example".into();
+            query.kind = Some(ItemKind::Code);
+            handle_request(query, &provider, &grants).unwrap().credentials.unwrap().remove(0).selection_token
+        };
+        let copied = handle_request(copy_request("https://late.example", "code-1", &code_token(), Some(ItemKind::Code)), &provider, &grants).unwrap();
+        let answer = serde_json::to_value(&copied).unwrap();
+        assert_eq!(answer["item"]["code"], serde_json::json!({"value": "", "secondsLeft": 31, "next": true}));
+        assert!(clipboard.lock().unwrap().iter().any(|text| text == "864209"));
+        let mut fill = request(BrowserAction::FillItem, Some("code-1"), Some(&code_token()));
+        fill.origin = "https://late.example".into();
+        fill.kind = Some(ItemKind::Code);
+        let filled = serde_json::to_value(handle_request(fill, &provider, &grants).unwrap()).unwrap();
+        assert_eq!(filled["item"]["code"], serde_json::json!({"value": "731942", "secondsLeft": 17}));
     }
 
     #[test]

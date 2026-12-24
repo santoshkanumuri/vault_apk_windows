@@ -372,7 +372,7 @@ async function run(command: string, args: Record<string, unknown>): Promise<unkn
     case "auto_type_login": mockAutoTypeTarget = null; log("success", "items", "Auto-typed a login into GitHubDesktop.exe"); return null;
     case "get_appearance": return { ...state.appearance };
     case "set_appearance": return setAppearance(args.accent, args.surface);
-    case "hide_main_window": case "show_main_window": case "close_unlock_prompt": case "approve_card_code": case "decline_card_code": return null;
+    case "hide_main_window": case "show_main_window": case "notify_next_code_copied": case "close_unlock_prompt": case "approve_card_code": case "decline_card_code": return null;
     case "pending_card_code": return { id: "preview", title: "Travel card", card: "Visa · •••• 1111 · 12/29", site: "shop.example", helloAvailable: false };
     case "list_entries": requireUnlocked(); return state.entries.map(withoutCardCode);
     case "save_entry": {

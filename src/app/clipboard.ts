@@ -37,6 +37,9 @@ export function clearClipboardNow() {
   void writeClipboard("").catch(() => undefined);
 }
 
+/** What a copy puts on the clipboard. With `message`, the toast for this very value (a code's next one, app/copyCode.ts). */
+export type CopyValue = string | { text: string; message: string } | null;
+
 export type CopyOptions = { label: string; secret?: boolean; message?: string };
 
 /**
@@ -47,9 +50,10 @@ export type CopyOptions = { label: string; secret?: boolean; message?: string };
 export function useCopy() {
   const toast = useToast();
   const { clipboardSeconds } = usePreferences();
-  return useCallback(async (value: string | (() => Promise<string | null> | string | null), options: CopyOptions) => {
+  return useCallback(async (value: string | (() => Promise<CopyValue> | CopyValue), options: CopyOptions) => {
     try {
-      const text = typeof value === "function" ? await value() : value;
+      const found = typeof value === "function" ? await value() : value;
+      const { text, message } = typeof found === "object" && found ? found : { text: found, message: options.message };
       if (!text) { toast.warning(codeText.nothingToCopyFor(options.label.toLowerCase())); return false; }
       // Secrets go through the backend: kept out of clipboard history (Win+V) and cloud clipboard,
       // and cleared by the backend even with no window open. An older backend, or the browser
@@ -66,7 +70,7 @@ export function useCopy() {
         }, clipboardSeconds * 1000);
       }
       // Clearing is best effort (only while Nuvori is running), so the toast does not promise it.
-      toast.success(options.message ?? codeText.copied(options.label));
+      toast.success(message ?? codeText.copied(options.label));
       return true;
     } catch (error) {
       toast.error(error, codeText.couldnTCopy(options.label.toLowerCase()));

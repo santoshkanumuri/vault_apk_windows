@@ -403,6 +403,14 @@ impl BrowserCredentialProvider for VaultBrowserProvider {
         loaded.map_err(|_| BrowserIpcError::InvalidRequest)
     }
 
+    fn load_code_to_copy(&self, id: &str, _origin: &str) -> Result<Option<FilledItem>, BrowserIpcError> {
+        let app = self.state.lock().map_err(|_| BrowserIpcError::InvalidRequest)?;
+        let vault = app.unlocked.as_ref().ok_or(BrowserIpcError::VaultLocked)?;
+        let now = (time::OffsetDateTime::now_utc().unix_timestamp_nanos().max(0) / 1_000_000) as u64;
+        let code = vault.browser_code_to_copy(id, now).map_err(|_| BrowserIpcError::InvalidRequest)?;
+        Ok(code.map(|code| FilledItem { id: id.to_owned(), kind: ItemKind::Code, card: None, profile: None, code: Some(code), cvv_token: None }))
+    }
+
     fn review_details(&self, pending: &PendingDetails) -> Result<bool, BrowserIpcError> {
         let app = self.state.lock().map_err(|_| BrowserIpcError::SaveFailed)?;
         let vault = app.unlocked.as_ref().ok_or(BrowserIpcError::VaultLocked)?;
@@ -2833,6 +2841,12 @@ async fn copy_secret(text: String, clear_after_seconds: u32) -> Result<(), Strin
         .map_err(|_| "The clipboard could not be set".to_owned())?
 }
 
+/// Quick search copied a code and hid the window, toast included: a Windows notification says it was the next one.
+#[tauri::command]
+async fn notify_next_code_copied() {
+    let _ = tauri::async_runtime::spawn_blocking(desktop::show_next_code_copied).await;
+}
+
 #[tauri::command]
 async fn clear_secret_clipboard() {
     let _ = tauri::async_runtime::spawn_blocking(clipboard::clear_secret_now).await;
@@ -4819,6 +4833,7 @@ pub fn run() {
             set_auto_lock,
             note_user_activity,
             copy_secret,
+            notify_next_code_copied,
             clear_secret_clipboard,
             clipboard::set_browser_clipboard_seconds,
             take_quick_search_request,

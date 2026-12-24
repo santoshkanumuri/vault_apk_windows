@@ -518,6 +518,8 @@ export const api = {
   noteUserActivity: () => call<void>("note_user_activity"),
   /** A secret on the clipboard without history or cloud sync; the backend clears it (clipboard.rs). */
   copySecret: (text: string, clearAfterSeconds: number) => call<void>("copy_secret", { text, clearAfterSeconds }),
+  /** A Windows notification that the next one-time code was copied, for a copy whose window hides. Fixed text (desktop.rs). */
+  notifyNextCodeCopied: () => call<void>("notify_next_code_copied"),
   clearSecretClipboard: () => call<void>("clear_secret_clipboard"),
   quickSearchStatus: () => call<QuickSearchStatus>("quick_search_status"),
   setQuickSearch: (enabled: boolean, preset?: string) => call<QuickSearchStatus>("set_quick_search", { enabled, preset: preset ?? null }),
