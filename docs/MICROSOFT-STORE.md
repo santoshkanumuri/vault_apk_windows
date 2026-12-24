@@ -65,7 +65,7 @@ Open Apps and games > Nuvori > Start your submission. Fill in each section.
 
 - **Category**: Security. (Productivity is the alternative.)
 - **Privacy policy URL**: the link in [What you need](#what-you-need).
-- **Website**: `https://github.com/santoshkanumuri/vault_apk_windows`. Certification opens this link and fails the submission (policy 10.1.2.7) if it does not load. The 2.2.3 submission failed with `https://santoshkanumuri.qzz.io`, which did not resolve in DNS. Open the link in a private window before each submission. Do not use `https://santoshkanumuri.github.io/vault_apk/`: only its `privacy-policy.html` exists, and the folder itself returns 404.
+- **Website**: `https://nuvori.santoshkanumuri.com/`. Certification opens this link and fails the submission (policy 10.1.2.7) if it does not load. The 2.2.3 submission failed with `https://santoshkanumuri.qzz.io`, which did not resolve in DNS. Open the link in a private window before each submission. Do not use `https://santoshkanumuri.github.io/vault_apk/`: only its `privacy-policy.html` exists, and the folder itself returns 404.
 - **Support contact info**: the contact email in the privacy policy.
 - **Product declarations**: select "This app depends on non-Microsoft drivers or NT services" **no**. Select "This product accesses, collects, or transmits personal information" **yes**. The vault holds personal data, and sync sends encrypted data to the user's own devices and Google Drive.
 - **System requirements**: Windows 10 version 2004 (build 19041) or newer, x64. Note under additional requirements: "Passkeys in Windows needs a recent Windows 11 update."
@@ -96,7 +96,7 @@ An offline password vault for Windows. Keep passwords, cards, authenticator code
 Nuvori keeps your passwords, cards, authenticator codes, passkeys, notes and security questions in one encrypted vault on your PC. There is no Nuvori account and no Nuvori server.
 
 Your vault, on your devices
-- The vault is encrypted on your PC and opens only with your master password or Windows Hello.
+- The vault is encrypted on your PC. It opens with your master password, with Windows Hello if you turn it on, or with a Recovery Kit if you made one.
 - Pair Nuvori with the Nuvori Android app. Your devices send each other encrypted, signed changes directly over your local network.
 - Optional Google Drive sync works when your devices are apart. Every change is encrypted before upload, and Nuvori uses only a hidden app folder in your Drive.
 
@@ -109,7 +109,7 @@ Everything in one place
 - Photos of cards and receipts, stored in the vault.
 
 Fill in your browser
-- The free Nuvori Password Fill extension for Chrome, Edge and Brave fills logins, cards, addresses and codes from Nuvori.
+- The free Nuvori Password Fill extension for Chrome, Edge, Brave and Firefox fills logins, cards, addresses and codes from Nuvori.
 - The extension gets your logins only from Nuvori on your PC. It never receives your master password or your vault.
 
 Private by design
@@ -117,10 +117,10 @@ Private by design
 - The clipboard clears after you copy a password, code or card number.
 - The vault locks after a period of inactivity that you choose.
 
-Nuvori cannot recover a forgotten master password. Keep it safe.
+Nobody can look up or reset a forgotten master password, the developer included. Make a Recovery Kit and keep a backup.
 ```
 
-**What's new in this version**:
+**What's new in this version**: write it for each version. The first release used this text:
 
 ```text
 First release in the Microsoft Store. The Store version also works as a passkey manager in Windows: turn it on in Settings > Security > Passkeys in Windows.
@@ -135,7 +135,7 @@ Passwords, cards, authenticator codes, notes and security questions
 Passkey manager in Windows for browsers and apps
 Sync with the Nuvori Android app over your own Wi-Fi
 Optional encrypted sync through your own Google Drive
-Browser filling in Chrome, Edge and Brave with the Nuvori extension
+Browser filling in Chrome, Edge, Brave and Firefox with the Nuvori extension
 Light and dark themes
 ```
 

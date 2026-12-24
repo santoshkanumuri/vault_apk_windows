@@ -62,7 +62,7 @@ It replaces `scripts/landing/seo.py` in the Android repository, which expects th
 - **A download.** A product's store link, its `data-copy` and its QR code must match, on both `/` and `/get/`. If a store address changes, make `assets/qr-*.svg` again and scan it before you publish. `src/lib/extensionStores.test.mjs` checks that the extension's addresses match the app's.
 - **The watch app leaves testing.** Search this folder for "testing" (the pages and `llms.txt`), make the watch a normal product row on `/` and `/get/`, and update the test sections of the terms and the privacy policy with new effective dates. The sign-up form is linked from `/get/#watch`; the home page points there (`#join-testing`).
 - **Interest in an iPhone app.** The FAQ answer is `#iphone-app`. To let people say they want it, link a form there and add a line to section 12 of the privacy policy.
-- **Privacy policy or terms.** Change the effective date, and update the Android app's own copy (`app/src/main/assets/privacy-policy.txt`) in the same release.
+- **Privacy policy or terms.** Change the effective date, and in the Android repository both copies: `docs/privacy-policy.html`, the address the stores link to, and `app/src/main/assets/privacy-policy.txt`, the one inside the app. Firefox Add-ons keeps its own text, in `docs/FIREFOX-ADD-ONS.md`.
 - **`site.css` or `site.js`.** Change their `?v=` in every page, so returning visitors get the new file.
 - **A new page** needs a title of at most 65 characters, a description of 60 to 165, a canonical address, the `og:` tags, and a link from the footer. Copy the `<head>` of a page at the same depth.
 - **`llms.txt`** is a plain summary for AI search. Update its facts and its status line when they change.
@@ -108,8 +108,8 @@ These need your accounts. Do them once, after the deploy.
 
 1. **Google Search Console.** Add the domain property `santoshkanumuri.com` (DNS TXT record), or a URL-prefix property for `https://nuvori.santoshkanumuri.com/` (HTML tag or file). Submit `https://nuvori.santoshkanumuri.com/sitemap.xml`. Use **URL inspection > Request indexing** for `/`, `/browsers/`, `/android/` and `/import-passwords/`. Check **Enhancements** for structured-data errors after a few days.
 2. **Bing Webmaster Tools.** Import the site from Search Console (one click) or verify it the same way. Submit the sitemap. Bing also feeds DuckDuckGo, Yahoo, Ecosia and Copilot answers. Turn on IndexNow if you want faster updates.
-3. **Store listings.** Use the same words as the site:
-   - Microsoft Store: the description still names only "Chrome, Edge and Brave" for the extension. Add "Zen, Helium, Arc, Comet, Vivaldi, Firefox and other browsers built on Chromium or Firefox". Search terms: keep "password manager", "passkeys", "authenticator"; consider "browser switching" or "offline password manager". Set the **Website** to `https://nuvori.santoshkanumuri.com/` once it loads reliably.
+3. **Store listings.** The texts to paste are in `docs/MICROSOFT-STORE.md`, `docs/CHROME-WEB-STORE.md` and `docs/FIREFOX-ADD-ONS.md`, and in `docs/GOOGLE-PLAY.md` of the Android repository. Change them there first. Ideas for search words:
+   - Microsoft Store: the description still names only "Chrome, Edge and Brave" for the extension. Add "Zen, Helium, Arc, Comet, Vivaldi, Firefox and other browsers built on Chromium or Firefox". Search terms: keep "password manager", "passkeys", "authenticator"; consider "browser switching" or "offline password manager". Set the **Website** to `https://nuvori.santoshkanumuri.com/`.
    - Chrome Web Store and Firefox Add-ons: title "Nuvori Password Fill"; put "Works in Zen, Helium, Arc, Comet, Brave, Vivaldi and more" in the first line of the description, and set the homepage URL to the site.
    - Google Play: put "password manager", "autofill" and "passkeys" in the short description, and the site as the website.
 4. **Links you can ethically earn.** Never buy links or post fake reviews.

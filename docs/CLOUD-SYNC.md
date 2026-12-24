@@ -19,26 +19,26 @@ This document has five parts:
 
 ### Before you start
 
-- Pair this PC with your phone on the same Wi-Fi first. The Google Drive card shows on the Sync page only after pairing.
-- Unlock the vault. Google Drive sync runs only while the vault is unlocked.
+- Pair this PC with your phone on the same Wi-Fi first. Google Drive carries changes only between paired devices.
+- Unlock the vault. On a PC, Google Drive sync runs only while the vault is unlocked. A phone also checks Google Drive while Nuvori is closed or locked.
 - Use one Google account for all your devices. Each device must sign in to the same account.
 
-If the card says "Google Drive sync is not set up in this build of Nuvori", this copy of Nuvori has no Google sign-in. Wi-Fi sync works as usual.
+If **Devices & sync** says "Google Drive sync is not set up in this build of Nuvori", this copy of Nuvori has no Google sign-in. Wi-Fi sync works as usual.
 
 ### Turn it on in Windows
 
-1. Open the **Sync** page in Nuvori.
-2. Find the card **Sync when your devices are apart**.
+1. Open **Devices & sync** in Nuvori.
+2. Find **Google Drive sync**.
 3. Select **Connect Google Drive**. Your browser opens Google's sign-in page.
 4. Choose your Google account.
 5. Allow Nuvori to use its own app folder. This is the only permission Nuvori asks for.
 6. Wait for the browser page **Google Drive is connected**. Close that tab.
-7. Go back to Nuvori. The card now shows your Google account.
+7. Go back to Nuvori. **Google Drive sync** now shows your Google account.
 
 Notes:
 
 - You have 5 minutes to finish the sign-in in the browser. After that, Nuvori stops waiting.
-- To stop the sign-in, select **Cancel** on the card. Nothing changes.
+- To stop the sign-in, select **Cancel** there. Nothing changes.
 - When you cancel in the browser, the page says **Sign-in was canceled**. Nothing is connected.
 - After a good sign-in, Nuvori starts a sync pass right away. This uploads this PC's changes for your other devices.
 
@@ -48,28 +48,28 @@ You need Nuvori 2.2.0 or newer on the phone.
 
 1. Unlock Nuvori on the phone.
 2. Open **Settings > Devices & sync**.
-3. Find the card **Sync when your devices are apart**. It shows only after the phone is paired.
+3. Find Google Drive.
 4. Tap **Connect Google Drive**. Android shows Google's account screen.
 5. Choose the same Google account that you use on this PC, and allow access.
-6. The card now shows **Google Drive** and your account.
+6. The page now shows your Google account.
 
-The phone checks Google Drive when you unlock it, at the interval you choose on its Google Drive card while Nuvori is open, and on **Sync now**. It uploads its own changes right after each change. It does not check while Nuvori is closed.
+The phone checks Google Drive when you unlock it, at the interval you choose while Nuvori is open, and on **Sync now**. It uploads its own changes right after each change. While Nuvori is closed, Android runs a check about every 15 minutes, unless you chose **Sync now only** (`CloudSyncJob.kt`). A check while the vault is locked keeps the encrypted changes until the next unlock.
 
 ### When devices sync
 
-Google Drive does not tell a device about new files. Each device checks Google Drive by itself while its vault is unlocked:
+Google Drive does not tell a device about new files. A PC checks Google Drive by itself while its vault is unlocked:
 
 - about 2 seconds after a change on this PC,
-- at the interval you choose under **Check Google Drive every** on the Google Drive card: 15 s (default), 1 min, 5 min, or **Sync now only**,
+- at the interval you choose under **Check Google Drive every** in **Devices & sync**: 15 s (default), 1 min, 5 min, or **Sync now only**,
 - when you select **Sync now**.
 
-The Google Drive checks have their own timer (`src-tauri/src/lib.rs`, `WayClock`). They run whenever Google Drive is connected, also when **Sync automatically** (Wi-Fi) is off. Wi-Fi checks use **Check devices every** on the Sync page. After a failure, each way waits longer between tries by itself (15 seconds, up to 5 minutes). With **Sync now only**, Windows checks Google Drive when it unlocks, after its own changes, and on **Sync now**.
+The Google Drive checks have their own timer (`src-tauri/src/lib.rs`, `WayClock`). They run whenever Google Drive is connected, also when **Sync automatically** (Wi-Fi) is off. Wi-Fi checks use **Check devices every**. With **Keep syncing while Nuvori is locked** on (off by default), Wi-Fi sync also runs while the PC's vault is locked; Google Drive sync does not. After a failure, each way waits longer between tries by itself (15 seconds, up to 5 minutes). With **Sync now only**, Windows checks Google Drive when it unlocks, after its own changes, and on **Sync now**.
 
-On the phone, the same choice is on the Google Drive card under **Settings > Devices & sync**. The phone checks while Nuvori is open and unlocked, and uploads its own changes right after each change.
+On the phone, the same choice is under **Settings > Devices & sync**. It sets how often the phone checks while Nuvori is open. The check while Nuvori is closed runs about every 15 minutes, when Android allows it.
 
-### What the card shows
+### What Google Drive sync shows
 
-The chip in the corner of the card shows the state (`src/pages/sync/Cloud.tsx`, `cloudIndicator`):
+The chip on the first row shows the state (`src/pages/sync/Cloud.tsx`, `cloudIndicator`):
 
 | Chip | Meaning |
 | --- | --- |
@@ -77,20 +77,20 @@ The chip in the corner of the card shows the state (`src/pages/sync/Cloud.tsx`, 
 | **Waiting for sign-in** | The browser sign-in is open. Finish it or select **Cancel**. |
 | **Starting** | Google Drive is connected. No sync pass through Google Drive has finished yet. |
 | **On** | Google Drive is connected, and the last sync pass through Google Drive finished. |
-| **Needs attention** | The last sync pass through Google Drive failed. The card shows the reason. |
+| **Needs attention** | The last sync pass through Google Drive failed. A yellow banner shows the reason. |
 | **Sign in again** | Google does not accept the saved sign-in. See [Sign in again](#sign-in-again). |
 
-When Google Drive is connected, the card also shows:
+When Google Drive is connected, it also shows:
 
 - the Google account,
 - **Last Drive sync**: the time of the last finished sync pass through Google Drive, or "Not yet",
-- **Stored in your Drive**: "Encrypted changes only".
+- **Check Google Drive every**: the interval.
 
 A sync pass that stops at a work limit (see [Limits](#limits)) does not update **Last Drive sync**. The next pass continues.
 
 ### Messages
 
-When a sync pass through Google Drive fails, the card shows one of these fixed sentences (`src-tauri/src/cloud_sync.rs`, `CloudError::message`). They never contain file names or account data.
+When a sync pass through Google Drive fails, the banner shows one of these fixed sentences (`src-tauri/src/cloud_sync.rs`, `CloudError::message`). They never contain file names or account data.
 
 | Message | Cause | What to do |
 | --- | --- | --- |
@@ -103,20 +103,20 @@ When a sync pass through Google Drive fails, the card shows one of these fixed s
 
 ### Sign in again
 
-The card shows **Google needs you to sign in again** when Google refuses the saved sign-in. Google does this when:
+A yellow banner shows **Google needs you to sign in again** when Google refuses the saved sign-in. Google does this when:
 
 - you removed Nuvori's access in your Google account, or
 - the sign-in expired.
 
 Nothing is lost. Wi-Fi sync keeps working. To fix it:
 
-1. Select **Sign in** in the yellow banner on the card.
+1. Select **Sign in** in the banner.
 2. Finish the sign-in in the browser, as in [Turn it on in Windows](#turn-it-on-in-windows).
 3. Choose the same Google account as before. Another account has a different app folder, so your other devices do not see its files.
 
 ### Disconnect
 
-1. Select **Disconnect** on the card.
+1. Select **Disconnect** under **Google Drive sync**.
 2. Read the message and select **Disconnect** again.
 
 Disconnect does these things:
@@ -128,7 +128,7 @@ Disconnect does these things:
 
 ### Delete everything from Google Drive
 
-Nuvori does not delete its files from Google Drive. To delete them all:
+Disconnecting leaves the files in Google Drive. Nuvori deletes old change files that every device has applied (see [Limits](#limits)), but it never empties the folder. To delete everything:
 
 1. Open Google Drive in a web browser.
 2. Open the Drive settings, then the page that manages apps.
@@ -136,7 +136,7 @@ Nuvori does not delete its files from Google Drive. To delete them all:
 
 Do this only when no device uses Google Drive sync anymore. Otherwise the next sync pass uploads the files again. The exact Google menu names can change. Follow the Google Drive settings as they are today.
 
-This also deletes the Android app's Google Drive backups (files named `nvbak1.<backup ID>.<time>`), which are in the same hidden folder. Windows sync ignores those files: their names do not start with `nv1.<group>.`.
+This also deletes the Google Drive backups that Nuvori made on Android and Windows (files named `nvbak1.<backup ID>.<time>`), which are in the same hidden folder. Windows sync ignores those files: their names do not start with `nv1.<group>.`.
 
 ## What Google can and cannot see
 
@@ -178,8 +178,8 @@ Read these limits before you depend on Google Drive sync:
 - **First pairing needs the same Wi-Fi.** Google Drive carries changes only between devices that are already in the sync group.
 - **Leaving works through Google Drive too (from 2.2.3).** A device that leaves seals its signed leave request with the group's cloud key and uploads it as an `l.` file, while it still has the keys. The managing phone checks it the same way as a Wi-Fi leave request: the device's own signature, an accepted key epoch, a request at most 30 days old, and a request made during the device's current membership. Then it signs the removal, and the new history reaches every device through Google Drive. Only the managing phone answers these files. Windows sends them but never answers them.
 - **One Google account.** Every device must use the same Google account. Each account has its own hidden app folder.
-- **A removed device can still read old files.** Suppose you remove a device from the sync group. If that device still has the Google sign-in and the old keys, it can still download and open the files. The other devices refuse its new changes. To stop it reading, also remove that device's access in your Google account. This can end the sign-in on your other devices too. Then use **Sign in again** on each device you keep.
-- **The folder grows slowly.** Nuvori does not clean up old files yet. Every change file and photo stays. The files use storage in your Google account.
+- **A removed device can still read old files.** Suppose you remove a device from the sync group. If that device still has the Google sign-in and the old keys, it can still download and open the files made before the removal. The devices you keep switch to new keys, so it cannot read later changes, when all of them run a version that supports new keys (see [KEY-ROTATION.md](KEY-ROTATION.md)). The other devices refuse its new changes. To stop it reading old files, also remove that device's access in your Google account. This can end the sign-in on your other devices too. Then use **Sign in again** on each device you keep.
+- **The files use storage in your Google account.** Once every device has applied a change file and it is no longer needed, a device deletes it from the folder, at most 64 files a day (`compaction.rs`, Android `DriveCompaction.kt`). A device that has not synced for a long time holds this back.
 - **To delete everything**, see [Delete everything from Google Drive](#delete-everything-from-google-drive).
 
 ## Format `nv1` reference
@@ -255,7 +255,7 @@ Contents after the envelope is opened:
 | Photo blob | The blob as stored on the device: nonce (12 bytes) and ciphertext with tag. No envelope. The blob is already encrypted under a key derived from the content key, and its name is its hash. |
 | Leave request | `{"request": {vaultId, deviceId, membershipHead, keyEpoch, createdAt}, "signature": "<base64url>"}`: the same signed request as the Wi-Fi `leave1` frame. The keys of `request` are in this order. The shared value `leaveBody` in the test fixture is one exact example. |
 
-Every file is written once and never changed. The only exception is the progress file. Any device may upload any author's changes that Google Drive lacks. So a device that never connects to Google Drive still reaches it through one that does. Two devices that upload the same range make a harmless duplicate.
+Change, membership and photo files are written once and never changed; change files that no device needs anymore are deleted (see `compaction.rs`). The progress file is overwritten. Any device may upload any author's changes that Google Drive lacks. So a device that never connects to Google Drive still reaches it through one that does. Two devices that upload the same range make a harmless duplicate.
 
 ### Limits
 
@@ -314,7 +314,7 @@ When a pass stops at a work limit, it saves its place, and the next pass continu
    - Read the progress files of the other active members from this pass's listing. The `deviceId` inside must match the device tag. The progress goes through the same check as over Wi-Fi, and Nuvori records when that device was last seen.
 7. **Save.** Save the file list and the listing position. When the pass is complete, save the time as **Last Drive sync**.
 
-After a pass, the sync message on the Sync page is one of these (`lib.rs`, `sync_summary`):
+After a pass, the sync message on Devices & sync is one of these (`lib.rs`, `sync_summary`):
 
 - "Synced through Google Drive. Sent N changes and received M." when no device answered on Wi-Fi.
 - "Sent N changes and received M, over Wi-Fi (K devices) and Google Drive." when both worked.
@@ -392,7 +392,7 @@ The scope class and the 7-day limit below come from Google's documentation. I co
 ```
 
 4. Build Nuvori as usual (`npm run tauri dev` or `npm run package:windows`).
-5. Open the Sync page on a paired PC. The card must show **Connect Google Drive**, not "not set up in this build".
+5. Open Devices & sync on a paired PC. It must show **Connect Google Drive**, not "not set up in this build".
 
 Notes (`src-tauri/build.rs`):
 
