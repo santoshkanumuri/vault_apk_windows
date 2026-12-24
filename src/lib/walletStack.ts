@@ -1,11 +1,11 @@
 /**
- * The stacked wallet on the Cards screen (pages/cards): where each card of a stack sits, how far the
- * cards behind narrow, and when each card starts to move as a stack spreads out or gathers back.
- * Pure, so the tests run it in Node.
+ * The stacked wallet on the Cards screen (pages/cards): where each card of a stack sits and when
+ * each card starts to move as a stack spreads out or gathers back. Pure, so the tests run it in Node.
  *
  * Stacked, each group of two or more cards is one column of faces. A card behind another shows only
  * its band (the top slice of its face: title, star and last four); the front card, the group's last,
- * shows whole with its caption. Spread, the cards are the calm gallery's grid.
+ * shows whole with its caption. Every card is as wide as the front one. Spread, the cards are the calm
+ * gallery's grid.
  */
 
 /** A card's width over its height (ISO/IEC 7810 ID-1), as `.wf-body` draws it. */
@@ -16,11 +16,8 @@ export const STACK_MAX_WIDTH = 400;
 export const BAND_MIN = 56;
 /** A band is at least this share of the card's height. */
 export const BAND_SHARE = 0.25;
-/** Room kept under the title line, so a lifted or scaled band never cuts the title. */
+/** Room kept under the title line, so a lifted band never cuts the title. */
 export const BAND_TITLE_ROOM = 8;
-/** Each card behind narrows by this much per card in front of it, down to DEPTH_MIN. */
-export const DEPTH_STEP = 0.012;
-export const DEPTH_MIN = 0.95;
 /** Card i starts STAGGER_STEP ms after card i - 1, the whole deal taking STAGGER_MAX ms at most. */
 export const STAGGER_STEP = 24;
 export const STAGGER_MAX = 160;
@@ -72,18 +69,9 @@ export function stackHeight(count: number, band: number, frontCell: number): num
   return count > 0 ? (count - 1) * band + frontCell : 0;
 }
 
-/**
- * Cards behind narrow very slightly (scaled from their top centre), so the stack reads as cards seen
- * from a little above. The front card is whole.
- */
-export function depthScale(index: number, count: number): number {
-  const behind = Math.max(0, count - 1 - index);
-  return Math.max(DEPTH_MIN, Number((1 - DEPTH_STEP * behind).toFixed(4)));
-}
-
-/** Where every card of a stack sits: its top, its scale and its place in the drawing order. */
-export function stackLayout(count: number, band: number): Array<{ top: number; scale: number; z: number }> {
-  return Array.from({ length: Math.max(0, count) }, (_, index) => ({ top: stackTop(index, band), scale: depthScale(index, count), z: index }));
+/** Where every card of a stack sits: its top and its place in the drawing order. */
+export function stackLayout(count: number, band: number): Array<{ top: number; z: number }> {
+  return Array.from({ length: Math.max(0, count) }, (_, index) => ({ top: stackTop(index, band), z: index }));
 }
 
 /** The gap between two cards' starts: 24 ms, or less so the whole deal takes 160 ms at most. */

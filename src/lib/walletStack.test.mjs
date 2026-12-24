@@ -1,9 +1,10 @@
 // Run with `npm test`. Node strips the TypeScript types of walletStack.ts on load.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import {
-  BAND_MIN, CARD_RATIO, DEPTH_MIN, SPREAD_MS, STACK_MAX_WIDTH, STAGGER_MAX,
-  bandFor, bandHeight, cardHeight, depthScale, flipFrom, isStack, isStill, stackHeight, stackLayout, stackTop, stackWidth, staggerDelay, staggerStep,
+  BAND_MIN, CARD_RATIO, SPREAD_MS, STACK_MAX_WIDTH, STAGGER_MAX,
+  bandFor, bandHeight, cardHeight, flipFrom, isStack, isStill, stackHeight, stackLayout, stackTop, stackWidth, staggerDelay, staggerStep,
 } from "./walletStack.ts";
 
 test("only a group of two or more cards stacks", () => {
@@ -52,20 +53,15 @@ test("each card sits one band below the one behind it; the last card is whole", 
   assert.equal(stackHeight(0, 64, 300), 0);
   assert.equal(stackHeight(1, 64, 300), 300);
   assert.equal(stackHeight(4, 64, 300), 3 * 64 + 300);
-  assert.deepEqual(stackLayout(3, 60), [{ top: 0, scale: 0.976, z: 0 }, { top: 60, scale: 0.988, z: 1 }, { top: 120, scale: 1, z: 2 }]);
+  assert.deepEqual(stackLayout(3, 60), [{ top: 0, z: 0 }, { top: 60, z: 1 }, { top: 120, z: 2 }]);
   assert.deepEqual(stackLayout(0, 60), []);
 });
 
-test("cards behind narrow 1.2% per card in front, never below 95%", () => {
-  assert.equal(depthScale(4, 5), 1);
-  assert.equal(depthScale(3, 5), 0.988);
-  assert.equal(depthScale(0, 5), 0.952);
-  assert.equal(depthScale(0, 6), DEPTH_MIN);
-  assert.equal(depthScale(0, 30), 0.95);
-  assert.equal(depthScale(0, 1), 1);
-  // Later cards are never smaller than earlier ones.
-  const scales = stackLayout(9, 56).map((card) => card.scale);
-  assert.deepEqual([...scales].sort((a, b) => a - b), scales);
+test("every stacked card is as wide as the front one", () => {
+  const css = readFileSync(new URL("../pages/cards/cards.css", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  const stackRules = [...css.matchAll(/([^{}]*\.cw-stack[^{}]*)\{([^{}]*)\}/g)];
+  assert.ok(stackRules.length > 5);
+  for (const [, selector, body] of stackRules) assert.doesNotMatch(body, /scale|--cw-depth/, selector.trim());
 });
 
 test("cards deal out 24 ms apart from the top, and gather back from the front", () => {
@@ -96,8 +92,8 @@ test("a long stack deals faster, so the whole deal stays within 160 ms", () => {
 });
 
 test("FLIP puts a card back where it was drawn, about its top centre", () => {
-  // A card behind in a stack (400 px laid out, scaled 0.976, so drawn 390.4 wide at x 4.8) glides to
-  // the second grid column, 286 px wide at x 306, 320 px further down.
+  // A card caught mid-glide (400 px laid out, drawn 390.4 wide at x 4.8) glides to the second grid
+  // column, 286 px wide at x 306, 320 px further down.
   const first = { left: 4.8, top: 64, width: 390.4 };
   const last = { left: 306, top: 384, width: 286 };
   const from = flipFrom(first, last, 286);

@@ -175,11 +175,10 @@
 /* ---------- Stacked: each group of two or more cards is one column, like a wallet held in the hand ---------- */
 .cw-stack { grid-template-columns: minmax(0, 1fr); gap: 0; max-width: 400px; }
 /* Later cards draw on top (inside the gallery, which isolates them). A card behind another takes only
-   its band (--cw-band, set from the gallery's width); the rest of its face lies under the next card.
-   Cards behind narrow slightly. */
+   its band (--cw-band, set from the gallery's width); the rest of its face lies under the next card,
+   which is just as wide. */
 .cw-stack > li { position: relative; z-index: var(--cw-i, 0); }
 .cw-stack > .is-behind { height: var(--cw-band, 56px); }
-.cw-stack > .is-behind > .cw-cell { transform: scale(var(--cw-depth, 1)); }
 /* The caption under a card behind shows again when spread; screen readers still read it. */
 .cw-stack > .is-behind > .cw-cell > .cw-cap { position: absolute; top: calc(100% + 9px); left: 0; right: 0; opacity: 0; pointer-events: none; }
 /* Each card's top edge casts a soft shadow onto the band behind it: the bands part without lines. */
@@ -192,7 +191,7 @@
 .cw-stack > .is-behind .wf { position: relative; }
 .cw-stack > .is-behind .wf:focus-visible .wf-body, .cw-stack > .is-behind .wf.is-selected .wf-body { outline: none; }
 .cw-stack > .is-behind .wf:focus-visible::after, .cw-stack > .is-behind .wf.is-selected::after {
-  content: ""; position: absolute; left: -6px; right: -6px; top: -6px; bottom: calc(100% - var(--cw-band, 56px) / var(--cw-depth, 1));
+  content: ""; position: absolute; left: -6px; right: -6px; top: -6px; bottom: calc(100% - var(--cw-band, 56px));
   border: 2px solid var(--focus); border-bottom: 0; border-radius: calc(4.4cqw + 6px) calc(4.4cqw + 6px) 0 0; pointer-events: none;
   transition: top 150ms var(--ease); }
 @media (prefers-reduced-motion: no-preference) {
