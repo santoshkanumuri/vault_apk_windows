@@ -3151,6 +3151,12 @@ impl UnlockedVault {
         })
     }
 
+    /// How long to wait before `browser_code` makes a code to fill, so it isn't one about to expire (`totp::millis_before_fill`).
+    pub fn browser_code_wait(&self, id: &str, unix_millis: u64) -> Result<u64, VaultError> {
+        let period = self.entry_of_type(id, "AUTHENTICATOR")?.map_or(0, |entry| entry["totpPeriod"].as_u64().unwrap_or(30));
+        Ok(crate::totp::millis_before_fill(period, unix_millis))
+    }
+
     /// The code to copy for one authenticator item: the next one when the current one is about to expire.
     pub fn browser_code_to_copy(&self, id: &str, unix_millis: u64) -> Result<Option<browser::CodeValue>, VaultError> {
         self.code_value(id, |secret, algorithm, digits, period| {
@@ -5126,6 +5132,10 @@ mod tests {
         let next = vault.browser_code(named["id"].as_str().unwrap(), 60).unwrap().unwrap();
         assert_ne!(next.value, "287082");
         assert_eq!(to_copy(58_501), (next.value.clone(), 32, true));
+        // A fill then waits for that code to start.
+        assert_eq!(vault.browser_code_wait(named["id"].as_str().unwrap(), 58_500).unwrap(), 0);
+        assert_eq!(vault.browser_code_wait(named["id"].as_str().unwrap(), 58_501).unwrap(), 1_519);
+        assert_eq!(vault.browser_code_wait("missing", 58_501).unwrap(), 0);
 
         let pending = |card: Option<browser::CardDetails>, profile: Option<browser::ProfileDetails>| browser::PendingDetails {
             version: 1, origin: "https://shop.example".into(), created_at: 0,

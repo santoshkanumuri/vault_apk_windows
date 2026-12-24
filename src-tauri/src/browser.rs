@@ -408,7 +408,7 @@ impl ProfileDetails {
 pub struct CodeValue {
     pub value: String,
     pub seconds_left: u64,
-    /// True only for a copy that took the next code, because the current one was about to expire.
+    /// True only when the current code was about to expire: a copy took the next one, a fill waited for it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub next: bool,
 }

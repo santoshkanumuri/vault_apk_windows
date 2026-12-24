@@ -403,11 +403,16 @@ impl BrowserCredentialProvider for VaultBrowserProvider {
         loaded.map_err(|_| BrowserIpcError::InvalidRequest)
     }
 
+    fn wait_before_code(&self, id: &str) -> Duration {
+        let Ok(app) = self.state.lock() else { return Duration::ZERO };
+        let wait = app.unlocked.as_ref().and_then(|vault| vault.browser_code_wait(id, activity::now_millis()).ok());
+        Duration::from_millis(wait.unwrap_or(0))
+    }
+
     fn load_code_to_copy(&self, id: &str, _origin: &str) -> Result<Option<FilledItem>, BrowserIpcError> {
         let app = self.state.lock().map_err(|_| BrowserIpcError::InvalidRequest)?;
         let vault = app.unlocked.as_ref().ok_or(BrowserIpcError::VaultLocked)?;
-        let now = (time::OffsetDateTime::now_utc().unix_timestamp_nanos().max(0) / 1_000_000) as u64;
-        let code = vault.browser_code_to_copy(id, now).map_err(|_| BrowserIpcError::InvalidRequest)?;
+        let code = vault.browser_code_to_copy(id, activity::now_millis()).map_err(|_| BrowserIpcError::InvalidRequest)?;
         Ok(code.map(|code| FilledItem { id: id.to_owned(), kind: ItemKind::Code, card: None, profile: None, code: Some(code), cvv_token: None }))
     }
 

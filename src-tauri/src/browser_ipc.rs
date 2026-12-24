@@ -379,8 +379,12 @@ pub trait BrowserCredentialProvider: Send + Sync + 'static {
     fn load_item(&self, _kind: ItemKind, _id: &str, _origin: &str) -> Result<Option<FilledItem>, BrowserIpcError> {
         Ok(None)
     }
+    /// "fill_item": how long to wait before `load_item` makes this code, when the current one is about to expire.
+    fn wait_before_code(&self, _id: &str) -> Duration {
+        Duration::ZERO
+    }
     /// "copy_secret": one code to put on the clipboard. The next one, and marked so, when the current one is about
-    /// to expire; a fill keeps the current code (`load_item`).
+    /// to expire; a fill waits for the next one to start instead (`wait_before_code`).
     fn load_code_to_copy(&self, id: &str, origin: &str) -> Result<Option<FilledItem>, BrowserIpcError> {
         self.load_item(ItemKind::Code, id, origin)
     }
@@ -1695,6 +1699,13 @@ fn handle_request_with(
                     if !grants.lock().expect("browser grant lock poisoned").consume_item(&token, &record_id, &origin, kind) {
                         return Ok(status_response(request.request_id, "selection_expired", expired));
                     }
+                    // Many pages send a code the moment it is filled, so one about to expire gives way to the next,
+                    // and never before its time. At most about 1.5 seconds, with nothing locked and no code made yet:
+                    // a vault that locks meanwhile releases nothing.
+                    let wait = if kind == ItemKind::Code { provider.wait_before_code(&record_id) } else { Duration::ZERO };
+                    if !wait.is_zero() {
+                        thread::sleep(wait);
+                    }
                     let loaded = match provider.load_item(kind, &record_id, &origin) {
                         Ok(loaded) => loaded,
                         Err(BrowserIpcError::VaultLocked) => return Ok(locked_response(request.request_id)),
@@ -1703,6 +1714,9 @@ fn handle_request_with(
                     let Some(mut item) = loaded.filter(|item| item.id == record_id && item.kind == kind) else {
                         return Ok(status_response(request.request_id, "credential_unavailable", "This item is no longer available."));
                     };
+                    if let Some(code) = item.code.as_mut() {
+                        code.next = !wait.is_zero();
+                    }
                     // The security code needs its own approval ("request_cvv" / "fill_cvv").
                     item.cvv_token = None;
                     if let Some(card) = item.card.as_mut() {
@@ -3370,8 +3384,50 @@ mod tests {
         assert_eq!(as_login.status, "selection_expired");
     }
 
+    /// A code that is about to expire, in a vault that can lock while the fill waits for the next one.
+    struct LateCode { started: std::time::Instant, locks: bool }
+
+    impl LateCode {
+        const WAIT: Duration = Duration::from_millis(60);
+    }
+
+    impl BrowserCredentialProvider for LateCode {
+        fn query_credentials(&self, _: &str) -> Result<Vec<LoginCandidate>, BrowserIpcError> { Ok(Vec::new()) }
+        fn load_selected_credential(&self, _: &str, _: &str) -> Result<Option<SelectedCredential>, BrowserIpcError> { Ok(None) }
+        fn save_new_login(&self, _: &str, _: &str, _: &str, _: Option<&str>) -> Result<bool, BrowserIpcError> { Ok(true) }
+        fn update_login(&self, _: &str, _: &str, _: &str, _: &str, _: &[u8; 32]) -> Result<(), BrowserIpcError> { Ok(()) }
+        fn review_login(&self, _: &str, _: &str, _: &str) -> Result<bool, BrowserIpcError> { Ok(true) }
+        fn query_items(&self, kind: ItemKind, origin: &str, all: bool) -> Result<Vec<LoginCandidate>, BrowserIpcError> { CopyProvider.query_items(kind, origin, all) }
+        fn wait_before_code(&self, _: &str) -> Duration { Self::WAIT }
+        fn load_item(&self, kind: ItemKind, id: &str, _: &str) -> Result<Option<FilledItem>, BrowserIpcError> {
+            let waited = self.started.elapsed() >= Self::WAIT;
+            if waited && self.locks { return Err(BrowserIpcError::VaultLocked); }
+            let (value, seconds_left) = if waited { ("864209", 30) } else { ("731942", 1) };
+            Ok(Some(FilledItem { id: id.into(), kind, card: None, profile: None, code: Some(CodeValue { value: value.into(), seconds_left, next: false }), cvv_token: None }))
+        }
+    }
+
     #[test]
-    fn a_code_about_to_expire_copies_the_next_one_and_a_fill_keeps_the_current_one() {
+    fn a_fill_waits_for_the_next_code_and_a_vault_that_locks_meanwhile_releases_nothing() {
+        for locks in [false, true] {
+            let provider: RwLock<Option<Arc<dyn BrowserCredentialProvider>>> = RwLock::new(Some(Arc::new(LateCode { started: std::time::Instant::now(), locks })));
+            let grants = Mutex::new(SelectionGrants::default());
+            let mut query = request(BrowserAction::QueryItems, None, None);
+            query.kind = Some(ItemKind::Code);
+            let token = handle_request(query, &provider, &grants).unwrap().credentials.unwrap().remove(0).selection_token;
+            let mut fill = request(BrowserAction::FillItem, Some("code-1"), Some(&token));
+            fill.kind = Some(ItemKind::Code);
+            let answer = serde_json::to_value(handle_request(fill, &provider, &grants).unwrap()).unwrap();
+            if locks {
+                assert_eq!((answer["status"].as_str(), answer.get("item")), (Some("locked"), None));
+            } else {
+                assert_eq!(answer["item"]["code"], serde_json::json!({"value": "864209", "secondsLeft": 30, "next": true}));
+            }
+        }
+    }
+
+    #[test]
+    fn a_code_about_to_expire_copies_the_next_one_and_an_ordinary_fill_answers_as_before() {
         let clipboard = test_clipboard();
         let provider: RwLock<Option<Arc<dyn BrowserCredentialProvider>>> = RwLock::new(Some(Arc::new(CopyProvider)));
         let grants = Mutex::new(SelectionGrants::default());

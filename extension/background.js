@@ -1046,7 +1046,8 @@ async function handleFillItem(page, message) {
     return { status: "ok", profile };
   }
   if (kind === "code" && item.code && /^\d{6,8}$/.test(item.code.value)) {
-    return { status: "ok", code: { value: item.code.value, secondsLeft: Number(item.code.secondsLeft) || 0 } };
+    // `next`: the last code was about to expire, so Nuvori waited for this one.
+    return { status: "ok", code: { value: item.code.value, secondsLeft: Number(item.code.secondsLeft) || 0, ...(item.code.next === true ? { next: true } : {}) } };
   }
   return { status: "error", message: "Nuvori could not release this item. Try again." };
 }
@@ -1715,7 +1716,7 @@ async function handleFillFrame(page, message) {
   }
   frameFields.delete(page.tabId);
   if (!filled) return { status: "error", message: "Couldn't fill the form in this frame." };
-  return { status: "ok", filled, codeLeft: Boolean(result.card?.hasCode) };
+  return { status: "ok", filled, codeLeft: Boolean(result.card?.hasCode), ...(result.code?.next === true ? { next: true } : {}) };
 }
 
 /** Messages from frames: a focused field, an account name typed on a sign-in step, a submitted login. */

@@ -41,11 +41,28 @@ pub fn code_at(secret: &str, algorithm: &str, digits: u32, period: u64, unix_sec
 /// The window's own copies follow the same rule (src/lib/totp.ts), and so does Android.
 pub const COPY_NEXT_UNDER_MS: u64 = 1_500;
 
+/// True when less than [`COPY_NEXT_UNDER_MS`] is left at `unix_millis` of a `period_millis` code.
+fn about_to_expire(period_millis: u64, unix_millis: u64) -> bool {
+    period_millis - unix_millis % period_millis < COPY_NEXT_UNDER_MS
+}
+
+/// How long a fill at `unix_millis` waits before it makes its code: until the next code starts, when the
+/// current one is about to expire, else 0. Many pages send a code the moment it is filled, and a site that only
+/// takes the current code refuses the next one sent early, so a fill waits for it. A few milliseconds more, so
+/// the clock is past the change. Android fills the same way (watchcommon `CodeToCopy`).
+pub fn millis_before_fill(period: u64, unix_millis: u64) -> u64 {
+    const AFTER_CHANGE_MS: u64 = 20;
+    if !(1..=300).contains(&period) || !about_to_expire(period * 1_000, unix_millis) {
+        return 0;
+    }
+    period * 1_000 - unix_millis % (period * 1_000) + AFTER_CHANGE_MS
+}
+
 /// The code to put on the clipboard at `unix_millis`: the current one, or the next one (`true`) when less
 /// than [`COPY_NEXT_UNDER_MS`] is left. The seconds run until the returned code stops being the current one.
 pub fn code_to_copy(secret: &str, algorithm: &str, digits: u32, period: u64, unix_millis: u64) -> Option<(String, u64, bool)> {
     let period_millis = period.checked_mul(1_000).filter(|millis| *millis > 0)?;
-    let next = period_millis - unix_millis % period_millis < COPY_NEXT_UNDER_MS;
+    let next = about_to_expire(period_millis, unix_millis);
     let now = unix_millis / 1_000;
     let (value, left) = code_at(secret, algorithm, digits, period, if next { now + period } else { now })?;
     Some((value, if next { left + period } else { left }, next))
@@ -121,6 +138,24 @@ mod tests {
         assert!(code_to_copy(SHA1_KEY, "SHA1", 6, 0, 0).is_none());
         assert!(code_to_copy(SHA1_KEY, "SHA1", 6, u64::MAX, 0).is_none());
         assert!(code_to_copy("not base32!", "SHA1", 6, 30, 29_000).is_none());
+    }
+
+    #[test]
+    fn a_fill_waits_for_the_next_code_only_when_a_copy_would_take_it() {
+        for period in [15, 30, 60, 90, 300] {
+            let change = 1_111_111_200_u64.next_multiple_of(period) * 1_000;
+            for left in [period * 1_000, 5_000, 1_501, 1_500] {
+                assert_eq!(millis_before_fill(period, change - left), 0, "{period}: {left} ms left");
+            }
+            for left in [1_499, 700, 1] {
+                let filled_at = change - left + millis_before_fill(period, change - left);
+                assert!((change..change + 100).contains(&filled_at), "{period}: {left} ms left");
+                assert_eq!(millis_before_fill(period, filled_at), 0);
+            }
+        }
+        assert_eq!(millis_before_fill(1, 29_000), 1_020, "a one second code waits once, at most a second");
+        assert_eq!(millis_before_fill(0, 29_000), 0);
+        assert_eq!(millis_before_fill(u64::MAX, 29_000), 0);
     }
 
     #[test]

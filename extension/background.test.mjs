@@ -695,6 +695,16 @@ function codeCopyHost({ features = [...ALL_FEATURES, "copy_secret"], copy }) {
     : request.action === "fill_item" ? { status: "ok", item: { id: "k1", kind: "code", code: { value: "287082", secondsLeft: 9 } } } : { status: "error" };
 }
 
+test("codes: a fill that waited for the next code says so to the page; an ordinary fill answers as before", async () => {
+  for (const next of [true, undefined]) {
+    const state = await worker((request) => request.action === "status" ? { status: "ok", features: ALL_FEATURES }
+      : request.action === "query_items" ? { status: "ok", credentials: [{ id: "k1", title: "Bank", username: "", selectionToken: "t1" }] }
+      : request.action === "fill_item" ? { status: "ok", item: { id: "k1", kind: "code", code: { value: "287082", secondsLeft: 30, ...(next ? { next } : {}) } } } : { status: "error" });
+    assert.deepEqual(plain(await state.send({ action: "inline_fill_item", kind: "code", id: "k1" }, page())),
+      { status: "ok", code: { value: "287082", secondsLeft: 30, ...(next ? { next } : {}) } });
+  }
+});
+
 test("codes: with copy_secret the popup's code is copied by Nuvori and only its time left comes back", async () => {
   const state = await worker(codeCopyHost({ copy: () => ({ status: "ok", item: { id: "k1", kind: "code", code: { value: "", secondsLeft: 9 } } }) }));
   const result = await state.send({ action: "popup_copy_code", origin: "https://example.com", id: "k1" });
@@ -1020,6 +1030,21 @@ test("frames: a focused card field is shown on the top page, and the card goes o
     assert.equal(JSON.stringify(entry.message).includes("v".repeat(64)), false, "no security-code token leaves the worker");
   }
   assert.equal((await state.send({ action: "inline_fill_frame", kind: "card", id: "c1", frameId: 3 }, top)).status, "missing", "one report, one fill");
+});
+
+test("frames: a code that waited for the next one goes only to its frame, and the top page can say so", async () => {
+  const state = await worker((request) => request.action === "status" ? { status: "ok", features: ALL_FEATURES }
+    : request.action === "query_items" ? { status: "ok", credentials: [{ id: "k1", title: "Bank", username: "", selectionToken: "t".repeat(64) }] }
+    : request.action === "fill_item" ? { status: "ok", item: { id: "k1", kind: "code", code: { value: "287082", secondsLeft: 30, next: true } } } : { status: "error" },
+  { tabUrl: "https://bank.example/", frames: [{ frameId: 0, result: "https://bank.example" }, { frameId: 4, result: "https://login.bank.example" }] });
+  const frame = { tab: { id: 1 }, frameId: 4, url: "https://login.bank.example/signin" };
+  const top = { tab: { id: 1 }, frameId: 0, url: "https://bank.example/" };
+  assert.equal((await state.send({ action: "frame_field", detail: "code", rect: { left: 4, top: 8, width: 200, height: 30 }, nonce: "c".repeat(32) }, frame)).status, "ok");
+  state.sent.length = 0;
+  const filled = await state.send({ action: "inline_fill_frame", kind: "code", id: "k1", frameId: 4 }, top);
+  assert.deepEqual([filled.status, filled.next], ["ok", true]);
+  assert.equal(JSON.stringify(filled).includes("287082"), false, "the top page never sees the code");
+  assert.deepEqual(state.sent.map((entry) => entry.options.frameId), [4]);
 });
 
 test("frames: a sign-in frame lists logins for its own site, and the login goes only to that frame", async () => {
