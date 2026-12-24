@@ -9,7 +9,7 @@ This guide publishes **Nuvori for Windows** as an MSIX package. The Store signs 
 | Partner Center developer account | [storedeveloper.microsoft.com](https://storedeveloper.microsoft.com). Free for individuals. |
 | Reserved app name **Nuvori** | Partner Center > Apps and games > Nuvori |
 | Store package | `artifacts\msix\Nuvori_<version>.0_x64_store.msix`. Make it with the command in [Build the package](#build-the-package). |
-| Privacy policy link | [santoshkanumuri.github.io/vault_apk/privacy-policy.html](https://santoshkanumuri.github.io/vault_apk/privacy-policy.html). Push `card_app/docs/privacy-policy.html` first, because the live page does not yet have the section "Nuvori for Windows and the browser extension". |
+| Privacy policy link | [santoshkanumuri.github.io/vault_apk/privacy-policy.html](https://santoshkanumuri.github.io/vault_apk/privacy-policy.html). It covers Nuvori for Windows in section 8 and the extension in section 9, and says the same as [nuvori.santoshkanumuri.com/privacy/](https://nuvori.santoshkanumuri.com/privacy/). When the policy changes, push `card_app/docs/privacy-policy.html` first. |
 | Screenshots and logos | `store-assets/microsoft-store/`. See [Images](#images). |
 
 ## Package identity
@@ -65,7 +65,7 @@ Open Apps and games > Nuvori > Start your submission. Fill in each section.
 
 - **Category**: Security. (Productivity is the alternative.)
 - **Privacy policy URL**: the link in [What you need](#what-you-need).
-- **Website**: `https://github.com/santoshkanumuri/vault_apk_windows`. Certification opens this link and fails the submission (policy 10.1.2.7) if it does not load. The 2.2.3 submission failed with `https://santoshkanumuri.qzz.io`, which did not resolve in DNS. Open the link in a private window before each submission. Do not use `https://santoshkanumuri.github.io/vault_apk/`: only its `privacy-policy.html` exists, and the folder itself returns 404.
+- **Website**: `https://nuvori.santoshkanumuri.com/`. Certification opens this link and fails the submission (policy 10.1.2.7) if it does not load. The 2.2.3 submission failed with `https://santoshkanumuri.qzz.io`, which did not resolve in DNS. Open the link in a private window before each submission. Do not use `https://santoshkanumuri.github.io/vault_apk/`: only its `privacy-policy.html` exists, and the folder itself returns 404.
 - **Support contact info**: the contact email in the privacy policy.
 - **Product declarations**: select "This app depends on non-Microsoft drivers or NT services" **no**. Select "This product accesses, collects, or transmits personal information" **yes**. The vault holds personal data, and sync sends encrypted data to the user's own devices and Google Drive.
 - **System requirements**: Windows 10 version 2004 (build 19041) or newer, x64. Note under additional requirements: "Passkeys in Windows needs a recent Windows 11 update."
@@ -96,7 +96,7 @@ An offline password vault for Windows. Keep passwords, cards, authenticator code
 Nuvori keeps your passwords, cards, authenticator codes, passkeys, notes and security questions in one encrypted vault on your PC. There is no Nuvori account and no Nuvori server.
 
 Your vault, on your devices
-- The vault is encrypted on your PC and opens only with your master password or Windows Hello.
+- The vault is encrypted on your PC. It opens with your master password, with Windows Hello if you turn it on, or with a Recovery Kit if you made one.
 - Pair Nuvori with the Nuvori Android app. Your devices send each other encrypted, signed changes directly over your local network.
 - Optional Google Drive sync works when your devices are apart. Every change is encrypted before upload, and Nuvori uses only a hidden app folder in your Drive.
 
@@ -109,21 +109,21 @@ Everything in one place
 - Photos of cards and receipts, stored in the vault.
 
 Fill in your browser
-- The free Nuvori Password Fill extension for Chrome, Edge and Brave fills logins, cards, addresses and codes from Nuvori.
-- The extension talks only to Nuvori on your PC. It never receives your master password or your vault.
+- The free Nuvori Password Fill extension for Chrome, Edge, Brave and Firefox fills logins, cards, addresses and codes from Nuvori.
+- The extension gets your logins only from Nuvori on your PC. It never receives your master password or your vault.
 
 Private by design
 - No ads, no analytics, no tracking.
 - The clipboard clears after you copy a password, code or card number.
 - The vault locks after a period of inactivity that you choose.
 
-Nuvori cannot recover a forgotten master password. Keep it safe.
+Nobody can look up a forgotten master password or reset it for you, the developer included. Make a Recovery Kit and keep a backup.
 ```
 
-**What's new in this version**:
+**What's new in this version**: write it for each version. The first release used this text:
 
 ```text
-First release in the Microsoft Store. The Store version also works as a passkey manager in Windows: turn it on in Settings > Security > Passkeys in Windows.
+First release in the Microsoft Store. The Store version also works as a passkey manager in Windows: turn it on in Settings > Passkeys > Passkeys in Windows.
 ```
 
 **Product features** (one per line):
@@ -135,7 +135,7 @@ Passwords, cards, authenticator codes, notes and security questions
 Passkey manager in Windows for browsers and apps
 Sync with the Nuvori Android app over your own Wi-Fi
 Optional encrypted sync through your own Google Drive
-Browser filling in Chrome, Edge and Brave with the Nuvori extension
+Browser filling in Chrome, Edge, Brave and Firefox with the Nuvori extension
 Light and dark themes
 ```
 
@@ -197,7 +197,7 @@ On Windows 11, Flexible Virtualization excludes only 7 paths. 5 HKCU keys: Softw
 ```text
 No account or sign-in is needed. On first start, create a vault with any master password (at least 12 characters). Add passwords, cards and codes from the Add button.
 
-Passkeys in Windows (Windows 11 with the latest updates): open Settings > Security > Passkeys in Windows in Nuvori and select Turn on. Windows Settings opens at Accounts > Passkeys > Advanced options; turn Nuvori on.
+Passkeys in Windows (Windows 11 with the latest updates): open Settings > Passkeys > Passkeys in Windows in Nuvori and select Turn on. Windows Settings opens at Accounts > Passkeys > Advanced options; turn Nuvori on.
 
 Device sync needs the Nuvori Android app on the same Wi-Fi network, and Google Drive sync needs a Google account. Both are optional; the app works fully without them.
 

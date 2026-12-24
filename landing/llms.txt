@@ -8,7 +8,7 @@ Key facts:
 - Account: none. There is no Nuvori account and no Nuvori server. The developer receives no vault data.
 - Platforms: Windows 10 (version 2004) or newer, 64-bit; Android 10 or newer; Wear OS 3 or newer (authenticator codes, with the phone app; in closed testing). There is no Nuvori for Mac, iPhone, iPad or Linux, and Safari is not supported.
 - Browser extension: "Nuvori Password Fill", from the Chrome Web Store (browsers built on Chromium 127 or newer) or Firefox Add-ons (browsers built on Firefox 140 or newer). It needs Nuvori for Windows on the same PC, has no vault of its own, and never receives the master password. It fills logins, cards, addresses and codes on HTTPS pages.
-- Browsers recognized by name on Windows: Zen, Helium, Comet, Arc, Brave, Vivaldi, Opera, Thorium, Chromium, Chrome, Edge, Firefox, LibreWolf, Waterfox, Floorp, Mullvad Browser and Tor Browser. Another browser built on Chromium or Firefox can be connected in Settings > Browser extension.
+- Browsers recognized by name on Windows: Zen, Helium, Comet, Arc, Brave, Vivaldi, Opera, Thorium, Chromium, Chrome, Edge, Firefox, LibreWolf, Waterfox, Floorp, Mullvad Browser and Tor Browser. Another browser built on Chromium or Firefox can be connected in Settings > Autofill & browser.
 - Sync (optional): end-to-end encrypted and signed, directly between the user's devices over Wi-Fi, or through a hidden app folder in the user's own Google Drive. Up to 6 phones or tablets and 2 Windows PCs per vault.
 - Android: an autofill service for apps and 13 verified browsers; a passkey provider on Android 14 or newer.
 - Windows: Windows Hello unlock; a passkey provider in Windows 11 (Microsoft Store version).

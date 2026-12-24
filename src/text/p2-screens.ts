@@ -59,7 +59,7 @@ export const p2ScreensText = {
     `When this PC joined your phone's vault, your phone had another version of ${one ? "this item" : "these items"}. Compare, then restore this PC's version as a new item, or delete it. ${one ? "It stays" : "They stay"} here until you choose.`,
 
   // Activity: one line under the list (empty states keep only their title)
-  activityFootnote: "Kept until you close Nuvori. Never includes passwords, usernames or item names.",
+  activityFootnote: "Kept until you quit Nuvori. Never includes passwords, usernames or item names.",
 
   // Sign-in methods
   signInsOffBody: "Saved methods stay until you forget them.",

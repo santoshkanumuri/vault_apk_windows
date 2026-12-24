@@ -26,7 +26,7 @@ var NuvoriConnect = (() => {
 
   const TRY_IT = "Open a site's sign-in page and click the username or password field. Your saved logins for that site show up under it.";
   const PIN_IT = "Can't see Nuvori in the toolbar? Open the browser's Extensions menu (the puzzle piece) and pin Nuvori Password Fill.";
-  const RECONNECT = "Already installed? Open Nuvori and unlock it: it connects your browsers when it starts. If this browser still isn't found, open Settings > Browser extension in Nuvori, turn this browser on under Browsers or choose Reconnect all, then restart the browser.";
+  const RECONNECT = "Already installed? Open Nuvori and unlock it: it connects your browsers when it starts. If this browser still isn't found, open Settings > Autofill & browser in Nuvori, turn this browser on under Browsers or choose Reconnect all browsers, then restart the browser.";
 
   /**
    * What each state shows. `chip` is the popup's chip state (popup.css). `short` is the popup's
@@ -85,9 +85,9 @@ var NuvoriConnect = (() => {
       chip: "offline", chipText: "Not connected",
       title: "Nuvori for Windows isn't answering",
       lead: "This browser found Nuvori's browser connection, but Nuvori for Windows didn't answer.",
-      steps: ["Open Nuvori for Windows and unlock it, then choose Check again.", "Still not connected? In Nuvori, open Settings > Browser extension and choose Reconnect all, then restart the browser.", "If that doesn't help, update Nuvori for Windows, or install it again."],
+      steps: ["Open Nuvori for Windows and unlock it, then choose Check again.", "Still not connected? In Nuvori, open Settings > Autofill & browser and choose Reconnect all browsers, then restart the browser.", "If that doesn't help, update Nuvori for Windows, or install it again."],
       note: "",
-      short: "Nuvori for Windows didn't answer. Open and unlock it, then choose Retry. If that doesn't help, choose Reconnect all in Nuvori's Settings, under Browser extension.",
+      short: "Nuvori for Windows didn't answer. Open and unlock it, then choose Retry. If that doesn't help, choose Reconnect all browsers in Nuvori's Settings, under Autofill & browser.",
       store: true, start: "", recheck: true,
     },
     other_os: {

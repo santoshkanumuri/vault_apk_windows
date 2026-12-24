@@ -50,7 +50,7 @@ export const settingsPagesText = {
   askAgainTitle: "Ask for the master password",
   askAgainInfo: "In between, Windows Hello unlocks the vault, for up to 1 week.",
   changePaired: (phone: string) => `Change it on ${phone}`,
-  changePairedInfo: (phone: string) => `Paired devices keep the same master password, so it changes on ${phone}, under Settings > Security. This PC asks for the new one at the next sync. To give this PC a password of its own, leave the sync group on the Devices & sync page; it keeps every item. Windows Hello can't set a new one on a paired PC either.`,
+  changePairedInfo: (phone: string) => `Paired devices keep the same master password, so it changes on ${phone}, under Settings > Lock & unlock. This PC asks for the new one at the next sync. To give this PC a password of its own, leave the sync group on the Devices & sync page; it keeps every item. Windows Hello can't set a new one on a paired PC either.`,
   keepSyncingWarning: "Anyone signed in to your Windows account could sync as this PC.",
   autoLockNever: "Stays unlocked until you lock or quit Nuvori.",
   autoLockInfo: "Counted from your last mouse or keyboard use. Nuvori also locks whenever Windows locks or the PC sleeps, unless you choose Never.",
@@ -92,7 +92,7 @@ export const settingsPagesText = {
 
   // Backup & restore
   exportBackupRow: "Encrypted .pvault file",
-  exportBackupInfo: "The file opens with your master password at the time, on this PC or in Nuvori for Android.",
+  exportBackupInfo: "The file opens with your master password at the time, or with your Recovery Kit if this PC had one then, on this PC or in Nuvori for Android.",
   restoreRow: "Replace this vault from a .pvault file",
 
   // Import

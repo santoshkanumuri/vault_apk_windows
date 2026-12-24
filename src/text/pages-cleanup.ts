@@ -44,7 +44,7 @@ export const pagesCleanupText = {
   driveEncrypted: "Every change is encrypted on this PC before it is uploaded. Your Drive holds encrypted changes only.",
   driveFolder: "Nuvori can't see or change your other Drive files.",
   driveSameAccount: "Sign in to the same Google account on each device.",
-  drivePhone: "On your phone, open Settings > Devices & sync and connect the same Google account. Changes then sync through Drive whenever a device is unlocked and online.",
+  drivePhone: "On your phone, open Settings > Devices & sync and connect the same Google account. Phones and tablets then sync through Drive when they're online. This PC does while Nuvori is unlocked.",
   groupManaging: "Managing device",
   leaveRow: "Keep this PC's items or start with an empty vault",
 

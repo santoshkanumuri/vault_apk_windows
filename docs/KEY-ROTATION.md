@@ -1,6 +1,6 @@
 # Design: new keys after a device is removed
 
-Status: design, not implemented. Applies to Windows and Android together.
+Status: implemented on Windows and Android (from 2.3.1 and 2.3.4) as the feature `epoch-keys-v1`. The code is `src-tauri/src/epoch_keys.rs`, and `EpochKeys.kt` and `EpochKeyRotation.kt` on Android. This is the design it started from, so "today" below means before that release, and details can differ from the code.
 
 ## The problem
 

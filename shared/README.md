@@ -18,7 +18,5 @@ section included). The page must be a canonical https origin.
 Both apps test against this same file: Windows in `src-tauri/src/login_match.rs`, Android in its
 matcher's unit test. Change the file in both repos together.
 
-Where this differs from Android 2.3.6 (`LoginSecurity.kt`), Android needs to change: the `www.` twin
-is exact (Android: same site), a bare-host website is exact on its own origin (Android: only a
-"Possible match"), an http website is upgraded to https (Android: ignored), and linked websites are
-trimmed and read like the website.
+Android keeps its copy in `app/src/test/resources/autofill-vectors/match-vectors.json`
+(`LoginMatchTest.kt`, `LoginMatchVectorsTest.kt`). The two files are the same.
