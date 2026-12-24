@@ -1,11 +1,11 @@
 import { useState, type ReactNode } from "react";
 import { Check, Copy, Eye, EyeOff } from "lucide-react";
-import { useCopy } from "../app/clipboard";
+import { useCopy, type CopyValue } from "../app/clipboard";
 import { cx } from "../lib/format";
 import { IconButton } from "./Button";
 import { codeText } from "../strings";
 
-export function CopyButton({ value, label, secret, message, size = "md", variant = "ghost", onCopied }: { value: string | (() => Promise<string | null> | string | null); label: string; secret?: boolean; message?: string; size?: "sm" | "md"; variant?: "ghost" | "secondary"; onCopied?: () => void }) {
+export function CopyButton({ value, label, secret, message, size = "md", variant = "ghost", onCopied }: { value: string | (() => Promise<CopyValue> | CopyValue); label: string; secret?: boolean; message?: string; size?: "sm" | "md"; variant?: "ghost" | "secondary"; onCopied?: () => void }) {
   const copy = useCopy();
   const [done, setDone] = useState(false);
   return (

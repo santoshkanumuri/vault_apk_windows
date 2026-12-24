@@ -2570,6 +2570,46 @@ test("a code split over boxes known only by their labels (Digit 1-6) gets one di
   assert.deepEqual(boxes.map((box) => box.value), ["1", "2", "3", "4", "5", "6"]);
 });
 
+test("codes: while Nuvori waits for the next code a notice shows, and it is gone before the code fills", async () => {
+  const [NEXT, PLAIN] = [/Next code filled\. The last one was about to expire\./, /Code filled\. It changes in 30 s\./];
+  for (const [waits, meanwhile, value, message] of [
+    [true, undefined, "864209", NEXT],
+    [false, undefined, "864209", PLAIN],
+    [true, (state, box) => box.remove(), "", /The page changed, so Nuvori didn't fill the code/],
+    [true, (state, box) => { box.computed.display = "none"; box.getClientRects = () => []; box.getBoundingClientRect = () => ({ left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 }); }, "", /Couldn't fill the code/],
+    [true, (state, box) => { box._value = "123"; state.doc.fire("input", { target: box, isTrusted: true }); }, "123", /You typed in the code field/],
+  ]) {
+    let box; let answer;
+    const state = await detailPage((Input) => [box = new Input("text", { autocomplete: "one-time-code" })], { reply: (message) =>
+      message.action === "inline_fill_item" ? new Promise((resolve) => { answer = resolve; }) : itemReply("code", {})(message) });
+    const said = () => state.hosts().flatMap((host) => state.inside(host)).map((node) => node.textContent).join(" ");
+    await pickFirstRow(state, box);
+    assert.equal(box.value, "");
+    const timer = state.timers.findLast((entry) => entry.delay === 400 && !entry.cancelled);
+    assert.ok(timer, "the notice waits a moment");
+    if (waits) { timer.callback(); assert.match(said(), /Getting the code/); }
+    // Choosing again while it waits asks for nothing more.
+    if (!meanwhile) {
+      state.doc.fire("keydown", { key: "ArrowDown", target: box });
+      await settle();
+      state.clock.now += 450;
+      const again = state.hosts().flatMap((host) => state.inside(host)).find((node) => node.attrs?.role === "option");
+      assert.ok(again, "the list opened again");
+      await state.click(again);
+      await settle();
+    }
+    assert.equal(state.requests.filter((request) => request.action === "inline_fill_item").length, 1);
+    state.clock.now += 700;
+    meanwhile?.(state, box);
+    answer({ status: "ok", code: { value: "864209", secondsLeft: 30, ...(waits ? { next: true } : {}) } });
+    await settle();
+    assert.equal(timer.cancelled, true);
+    assert.equal(box.value, value);
+    assert.match(said(), message);
+    assert.doesNotMatch(said(), /864209|Getting the code/);
+  }
+});
+
 test("frames: a sign-in frame whose form posts over http asks for the username only", async () => {
   const inFrame = await page({ before: (dom, { context, form }) => {
     form.attrs.action = "http://example.com/login";

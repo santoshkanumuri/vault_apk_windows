@@ -5,6 +5,7 @@ import { Avatar, CountdownRing } from "../components/Display";
 import { Menu, type MenuItem } from "../components/Menu";
 import { StatusIcon, type StatusKind } from "../components/Status";
 import { useCopy } from "../app/clipboard";
+import { codeCopyValue } from "../app/copyCode";
 import { useBrowserStatus, useCloudStatus, useConflicts, useHelloAvailable, useLastSync, useLock, useMembership, useNow, useSyncStatus } from "../app/hooks";
 import { RemovedNoticeBanner } from "./sync/Membership";
 import { BackupHealthBanner } from "./BackupHealth";
@@ -21,13 +22,13 @@ import { iconHints } from "../lib/siteIcons";
 import { cx, greeting, groupCode, plural, relativeTime } from "../lib/format";
 import { browserIndicator, isSyncing, syncIndicator } from "../lib/syncState";
 import { overviewText, syncFacts, syncNowOutcome, syncOverview, waitingToApplyHere } from "../lib/syncOverview";
-import { totpAt } from "../lib/totp";
 import { useTotpCodes } from "./codes/useTotp";
 import { EntryQuickActions } from "./items/actions";
 import { LockedLine } from "./lock/LockMark";
 import { KeypadIcon } from "./pins/PinParts";
 import { pinsText } from "../text/pins";
 import { codeText, strings, syncStatusText } from "../strings";
+import { copyCodeText } from "../text/copy-code";
 import { cardExpiryKind, cardLastFour } from "../lib/cardExpiry";
 
 /** Items for the Add type picker. Shared with the Home quick actions. */
@@ -221,7 +222,7 @@ function LiveCodes() {
           return (
             <li key={entry.id} className={cx("live-code", urgent && "is-urgent")}>
               <button type="button" className="live-code-main" aria-label={codeText.copyCodeFor(entry.title)}
-                onClick={() => void copy(async () => (await totpAt(entry))?.value ?? null, { label: strings.code, secret: true, message: codeText.codeCopied(entry.title) })}>
+                onClick={() => void copy(codeCopyValue(entry, { message: codeText.codeCopied(entry.title), nextMessage: copyCodeText.nextCopiedFor(entry.title) }), { label: strings.code, secret: true })}>
                 <span className="live-code-text">
                   <span className="live-code-title truncate">{entry.title}</span>
                   <span className="live-code-value">{code?.value ? groupCode(code.value) : "––– –––"}</span>

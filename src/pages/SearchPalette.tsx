@@ -257,9 +257,15 @@ export function SearchPalette({ open, onClose, hideAfterCopy = false, fromWindow
   // buttons' clipboard protections. The backend clears a copied secret without the window, and
   // the window hides only once the copy is done, so the clipboard write still has focus.
   const copyAndClose = (action: QuickAction) => {
-    const copied = action.run();
+    let nextCode = false;
+    const copied = action.run(() => { nextCode = true; });
     onClose();
-    if (hideAfterCopy) void copied.then((done) => { if (done) void api.hideMainWindow().catch(() => {}); });
+    if (hideAfterCopy) void copied.then((done) => {
+      if (!done) return;
+      void api.hideMainWindow().catch(() => {});
+      // The toast hides with the window, so a Windows notification says that the next code was copied.
+      if (nextCode) void api.notifyNextCodeCopied().catch(() => {});
+    });
   };
 
   // Ctrl+F narrows to the page search opened on, Ctrl+K widens to everything, wherever focus is in here.

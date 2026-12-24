@@ -1046,7 +1046,8 @@ async function handleFillItem(page, message) {
     return { status: "ok", profile };
   }
   if (kind === "code" && item.code && /^\d{6,8}$/.test(item.code.value)) {
-    return { status: "ok", code: { value: item.code.value, secondsLeft: Number(item.code.secondsLeft) || 0 } };
+    // `next`: the last code was about to expire, so Nuvori waited for this one.
+    return { status: "ok", code: { value: item.code.value, secondsLeft: Number(item.code.secondsLeft) || 0, ...(item.code.next === true ? { next: true } : {}) } };
   }
   return { status: "error", message: "Nuvori could not release this item. Try again." };
 }
@@ -1715,7 +1716,7 @@ async function handleFillFrame(page, message) {
   }
   frameFields.delete(page.tabId);
   if (!filled) return { status: "error", message: "Couldn't fill the form in this frame." };
-  return { status: "ok", filled, codeLeft: Boolean(result.card?.hasCode) };
+  return { status: "ok", filled, codeLeft: Boolean(result.card?.hasCode), ...(result.code?.next === true ? { next: true } : {}) };
 }
 
 /** Messages from frames: a focused field, an account name typed on a sign-in step, a submitted login. */
@@ -2438,7 +2439,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       let choice = await listed();
       if (!choice) return { status: "missing" };
       // "copy_secret": Nuvori copies the code itself (out of clipboard history) and sends back only
-      // its time left. Only a host too old to read the request makes the browser copy instead.
+      // its time left and whether it is the next code. Only a host too old to read the request makes the browser copy instead.
       if ((await getFeatures()).includes("copy_secret")) {
         const copy = () => native("copy_secret", origin, { kind: "code", credentialId: choice.id, selectionToken: choice.selectionToken });
         let response = await copy();
@@ -2448,7 +2449,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           forgetItems(-1, origin, "code");
         }
         void logEvent("copy_code", response?.status || "empty", page.origin);
-        if (response?.status === "ok") return { status: "copied", secondsLeft: Number(response.item?.code?.secondsLeft) || 0 };
+        if (response?.status === "ok") {
+          const copied = response.item?.code;
+          // `next`: the current code was about to expire, so Nuvori copied the one after it.
+          return { status: "copied", secondsLeft: Number(copied?.secondsLeft) || 0, ...(copied?.next === true ? { next: true } : {}) };
+        }
         if (!hostLacksAction(response)) {
           return { status: response?.status || "error", message: response?.status === "copy_failed" ? clip(response.message, 200) : "" };
         }

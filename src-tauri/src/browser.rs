@@ -195,7 +195,7 @@ pub enum BrowserAction {
     /// most used logins ("Sign back in where you usually do", FILL-1): names, https origins and
     /// logos only, never a username, a password or a selection token. No origin.
     UsualSites,
-    /// "copy_secret": the app puts a login's password (no `kind`) or a code's current value
+    /// "copy_secret": the app puts a login's password (no `kind`) or a code (current, or next when about to expire)
     /// (`kind` "code") on the Windows clipboard itself, kept out of clipboard history and the
     /// cloud clipboard, and clears it later (clipboard.rs). Takes the same one-use selection
     /// token as a fill; the secret never goes back to the extension.
@@ -408,6 +408,9 @@ impl ProfileDetails {
 pub struct CodeValue {
     pub value: String,
     pub seconds_left: u64,
+    /// True only when the current code was about to expire: a copy took the next one, a fill waited for it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub next: bool,
 }
 
 impl Drop for CodeValue {

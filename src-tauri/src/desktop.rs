@@ -207,6 +207,14 @@ pub fn show_sign_in_needed(app: &AppHandle, needed: bool) {
     }
 }
 
+/// Quick search hides its window after a copy, so this says what its toast would: the next one-time code was
+/// copied. No item name and no code.
+pub fn show_next_code_copied() {
+    if let Err(error) = notify("Next code copied", "The current one was about to expire.") {
+        activity::diagnostic(Category::Items, "Could not show the copied code notification", error);
+    }
+}
+
 /// The installer builds' identifier, which their Start menu shortcut carries as its
 /// AppUserModelID. Windows shows a notification only for an app it knows by that ID.
 const NOTIFICATION_APP_ID: &str = "com.nuvori.desktop";

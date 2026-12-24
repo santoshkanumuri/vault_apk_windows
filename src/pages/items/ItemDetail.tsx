@@ -9,6 +9,7 @@ import { CardSecurityCodeField } from "./CardSecurityCode";
 import { Menu, type MenuItem } from "../../components/Menu";
 import { Spinner } from "../../components/Spinner";
 import { useConfirm } from "../../app/confirm";
+import { codeCopyValue } from "../../app/copyCode";
 import { useNow } from "../../app/hooks";
 import { useRouter } from "../../app/router";
 import { useToast } from "../../app/toast";
@@ -21,7 +22,6 @@ import { iconHints } from "../../lib/siteIcons";
 import { coverHint } from "../../lib/covers";
 import { LoginWebsites } from "../../components/LinkedWebsites";
 import { formatDateTime, groupCardNumber, groupCode, hostFromUrl, maskCard, relativeTime } from "../../lib/format";
-import { totpAt } from "../../lib/totp";
 import { useTotpCodes } from "../codes/useTotp";
 import { markUsed } from "../../app/recent";
 import { recordLoginUse, useShowUseCounts, useUseCounts } from "../../app/mostUsed";
@@ -325,7 +325,7 @@ function LiveCodeField({ entry, label, note }: { entry: VaultEntry; label?: stri
       </div>
       <div className="detail-actions">
         {code && <CountdownRing seconds={code.seconds} period={code.period} />}
-        <CopyButton label={strings.code} message={strings.codeCopied} secret value={async () => (await totpAt(entry))?.value ?? null} />
+        <CopyButton label={strings.code} secret value={codeCopyValue(entry)} />
       </div>
     </div>
   );

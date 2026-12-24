@@ -1126,7 +1126,8 @@ async function loadSignIns() {
 }
 
 // ---------------------------------------------------------------------------
-// Authenticator codes for this site: copy the current code. The setup key stays in Nuvori.
+// Authenticator codes for this site: copy the current code, or the next one when Nuvori says the current one
+// was about to expire. The setup key stays in Nuvori.
 
 async function copyCode(code) {
   let result;
@@ -1134,7 +1135,7 @@ async function copyCode(code) {
   const changes = result?.secondsLeft > 0 ? ` It changes in ${result.secondsLeft} s.` : "";
   // "copy_secret": Nuvori copied it; the code never came here.
   if (result?.status === "copied") {
-    showMessage(`Code copied.${changes}`);
+    showMessage(result.next === true ? "Next code copied. The current one was about to expire." : `Code copied.${changes}`);
     return;
   }
   if (result?.status !== "ok" || typeof result.value !== "string") {

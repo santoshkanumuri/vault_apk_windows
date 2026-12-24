@@ -3,9 +3,9 @@ import { ChevronRight, Copy } from "lucide-react";
 import { IconButton } from "../../components/Button";
 import { Avatar, CountdownRing } from "../../components/Display";
 import { useCopy } from "../../app/clipboard";
+import { codeCopyValue } from "../../app/copyCode";
 import type { VaultEntry } from "../../lib/api";
 import { cx, groupCode } from "../../lib/format";
-import { totpAt } from "../../lib/totp";
 import type { LiveCode } from "./useTotp";
 import { codeText, strings } from "../../strings";
 
@@ -15,7 +15,7 @@ import { codeText, strings } from "../../strings";
  */
 export function CodeTile({ entry, hints, code, onOpen, highlighted, action }: { entry: VaultEntry; hints: { site?: string; brand?: string }; code?: LiveCode; onOpen: () => void; highlighted: boolean; action?: ReactNode }) {
   const copy = useCopy();
-  const copyCode = () => void copy(async () => (await totpAt(entry))?.value ?? null, { label: strings.code, secret: true, message: strings.codeCopied });
+  const copyCode = () => void copy(codeCopyValue(entry), { label: strings.code, secret: true });
   const urgent = code ? code.seconds <= 5 : false;
   return (
     <li className={cx("code-tile", highlighted && "is-highlighted", urgent && "is-urgent")} data-row-id={entry.id}>

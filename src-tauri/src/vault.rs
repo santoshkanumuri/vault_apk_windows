@@ -3144,16 +3144,35 @@ impl UnlockedVault {
         Ok(codes.into_iter().map(|(_, id, title, account)| (id, title, account)).collect())
     }
 
-    /// The current code for one authenticator item.
+    /// The current code for one authenticator item, to fill.
     pub fn browser_code(&self, id: &str, unix_seconds: u64) -> Result<Option<browser::CodeValue>, VaultError> {
+        self.code_value(id, |secret, algorithm, digits, period| {
+            crate::totp::code_at(secret, algorithm, digits, period, unix_seconds).map(|(value, left)| (value, left, false))
+        })
+    }
+
+    /// How long to wait before `browser_code` makes a code to fill, so it isn't one about to expire (`totp::millis_before_fill`).
+    pub fn browser_code_wait(&self, id: &str, unix_millis: u64) -> Result<u64, VaultError> {
+        let period = self.entry_of_type(id, "AUTHENTICATOR")?.map_or(0, |entry| entry["totpPeriod"].as_u64().unwrap_or(30));
+        Ok(crate::totp::millis_before_fill(period, unix_millis))
+    }
+
+    /// The code to copy for one authenticator item: the next one when the current one is about to expire.
+    pub fn browser_code_to_copy(&self, id: &str, unix_millis: u64) -> Result<Option<browser::CodeValue>, VaultError> {
+        self.code_value(id, |secret, algorithm, digits, period| {
+            crate::totp::code_to_copy(secret, algorithm, digits, period, unix_millis)
+        })
+    }
+
+    fn code_value(&self, id: &str, make: impl FnOnce(&str, &str, u32, u64) -> Option<(String, u64, bool)>) -> Result<Option<browser::CodeValue>, VaultError> {
         let Some(entry) = self.entry_of_type(id, "AUTHENTICATOR")? else { return Ok(None) };
         let mut secret = Zeroizing::new(entry["secondaryValue"].as_str().unwrap_or("").to_owned());
         let digits = entry["totpDigits"].as_u64().unwrap_or(6) as u32;
         let period = entry["totpPeriod"].as_u64().unwrap_or(30);
         let algorithm = entry["totpAlgorithm"].as_str().unwrap_or("SHA1");
-        let code = crate::totp::code_at(&secret, algorithm, digits, period, unix_seconds);
+        let code = make(&secret, algorithm, digits, period);
         secret.zeroize();
-        Ok(code.map(|(value, seconds_left)| browser::CodeValue { value, seconds_left }))
+        Ok(code.map(|(value, seconds_left, next)| browser::CodeValue { value, seconds_left, next }))
     }
 
     /// "save_details": true when a captured card or address is not in the vault yet. A card
@@ -5104,6 +5123,19 @@ mod tests {
         assert_eq!(vault.browser_codes("https://github.com", true).unwrap().len(), 4);
         let code = vault.browser_code(named["id"].as_str().unwrap(), 59).unwrap().unwrap();
         assert_eq!((code.value.as_str(), code.seconds_left), ("287082", 1));
+        // A copy at 58.5 seconds keeps this code; a moment later it takes the next one, and says so.
+        let to_copy = |millis| {
+            let code = vault.browser_code_to_copy(named["id"].as_str().unwrap(), millis).unwrap().unwrap();
+            (code.value.clone(), code.seconds_left, code.next)
+        };
+        assert_eq!(to_copy(58_500), ("287082".to_owned(), 2, false));
+        let next = vault.browser_code(named["id"].as_str().unwrap(), 60).unwrap().unwrap();
+        assert_ne!(next.value, "287082");
+        assert_eq!(to_copy(58_501), (next.value.clone(), 32, true));
+        // A fill then waits for that code to start.
+        assert_eq!(vault.browser_code_wait(named["id"].as_str().unwrap(), 58_500).unwrap(), 0);
+        assert_eq!(vault.browser_code_wait(named["id"].as_str().unwrap(), 58_501).unwrap(), 1_519);
+        assert_eq!(vault.browser_code_wait("missing", 58_501).unwrap(), 0);
 
         let pending = |card: Option<browser::CardDetails>, profile: Option<browser::ProfileDetails>| browser::PendingDetails {
             version: 1, origin: "https://shop.example".into(), created_at: 0,

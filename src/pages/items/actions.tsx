@@ -2,17 +2,18 @@ import { useCallback } from "react";
 import { Copy, CreditCard, KeyRound, Mail, ShieldQuestion, Timer, UserRound } from "lucide-react";
 import { IconButton } from "../../components/Button";
 import { useCopy } from "../../app/clipboard";
+import { codeCopyValue } from "../../app/copyCode";
 import { useCardSecurityCode } from "./CardSecurityCode";
 import { cardCodeText } from "../../text/card-code";
 import type { VaultEntry } from "../../lib/api";
 import { profileFrom } from "../../lib/entries";
-import { totpAt } from "../../lib/totp";
 import { markUsed } from "../../app/recent";
 import { recordLoginUse } from "../../app/mostUsed";
 import { codeText, strings } from "../../strings";
 import { otherCardsText } from "../../text/other-cards";
 
-export type QuickAction = { key: string; label: string; icon: typeof Copy; run: () => Promise<boolean> };
+/** `run` copies. `onNextCode` is called when a code's copy is the next one, for a window that closes before its toast shows. */
+export type QuickAction = { key: string; label: string; icon: typeof Copy; run: (onNextCode?: () => void) => Promise<boolean> };
 
 /** Copy actions for an entry. Secret values are read from the entry only at the moment of copying. */
 function useListedEntryActions() {
@@ -30,7 +31,7 @@ function useListedEntryActions() {
         ...(entry.fourthValue ? [{ key: "cvv", label: codeText.copySecurityCode, icon: KeyRound, run: () => copy(() => entry.fourthValue, { label: strings.securityCode, secret: true }) }] : [])
       ];
       case "AUTHENTICATOR": return [
-        { key: "code", label: strings.copyCode, icon: Timer, run: () => copy(async () => (await totpAt(entry))?.value ?? null, { label: strings.code, secret: true, message: strings.codeCopied }) }
+        { key: "code", label: strings.copyCode, icon: Timer, run: (onNextCode) => copy(codeCopyValue(entry, { onNext: onNextCode }), { label: strings.code, secret: true }) }
       ];
       case "QUESTION": return [
         { key: "answer", label: codeText.copyAnswer, icon: ShieldQuestion, run: () => copy(() => entry.secondaryValue, { label: strings.answer, secret: true }) }

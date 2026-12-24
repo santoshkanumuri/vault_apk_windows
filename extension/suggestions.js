@@ -84,6 +84,8 @@
   const BLUR_CLOSE_MS = 150;
   const LOADING_DELAY_MS = 250;
   const FEEDBACK_MS = 2500;
+  const NEXT_CODE_FILLED = "Next code filled. The last one was about to expire.";
+  const CODE_WAIT_NOTICE_MS = 400; // An ordinary code arrives sooner, so its fill shows no notice first.
   const SVG_NS = "http://www.w3.org/2000/svg";
   const now = () => performance.now();
   const send = async (message) => {
@@ -1736,6 +1738,26 @@
     showDropdown(field, () => renderResponse(response));
   }
 
+  /**
+   * Sends the request for a code to fill. Nuvori waits up to 1.5 seconds for the next code when the current one is
+   * about to expire, so a notice shows after a moment. On this page it is gone again before the field is checked and
+   * filled. A second choice meanwhile does nothing (codePending).
+   */
+  let codePending = false;
+  async function sendForCode(message) {
+    codePending = true;
+    let shown = null;
+    const timer = setTimeout(() => {
+      shown = notice("progress", "Getting the code. This can take a moment.", undefined, { sticky: true });
+    }, CODE_WAIT_NOTICE_MS);
+    try { return await send(message); }
+    finally {
+      codePending = false;
+      clearTimeout(timer);
+      if (shown && !card.prompt && shown.parentElement === card.body) hideCard(); // Never a newer notice.
+    }
+  }
+
   /** Fill the picked card, address or code. Only visible, hit-testable fields of this form are filled. */
   async function chooseItem(item) {
     const field = dropdown.field;
@@ -1743,15 +1765,26 @@
     if (!field?.isConnected || !item) return;
     const frame = dropdown.frameTarget;
     closeDropdown(); // Remove our UI before checking what is visible on the page.
+    if (kind === "code" && codePending) return;
     if (frame) {
-      const result = await send({ action: "inline_fill_frame", kind, id: item.id, frameId: frame.frameId });
+      const ask = { action: "inline_fill_frame", kind, id: item.id, frameId: frame.frameId };
+      const result = await (kind === "code" ? sendForCode(ask) : send(ask));
       if (result?.status !== "ok") { showDropdown(field, () => renderResponse(result)); return; }
-      notice("success", result.codeLeft ? "Card filled. Enter the security code yourself." : "Filled.");
+      notice("success", result.next === true ? NEXT_CODE_FILLED : result.codeLeft ? "Card filled. Enter the security code yourself." : "Filled.");
       return;
     }
-    const response = await send({ action: "inline_fill_item", kind, id: item.id });
+    const ask = { action: "inline_fill_item", kind, id: item.id };
+    const started = now();
+    const response = await (kind === "code" ? sendForCode(ask) : send(ask));
     if (response?.status !== "ok") {
       showDropdown(field, () => renderResponse(response));
+      return;
+    }
+    // Nuvori may have waited for the next code: the page can have moved on, or the user typed the code meanwhile.
+    const typed = kind === "code" && typedSince(field, started) && !blank(field);
+    if (kind === "code" && (typed || !field.isConnected)) {
+      if (response.code) response.code.value = "";
+      notice("neutral", typed ? "You typed in the code field, so Nuvori left it as it is." : "The page changed, so Nuvori didn't fill the code.");
       return;
     }
     filling = true;
@@ -1992,14 +2025,19 @@
 
   function fillCode(field, code) {
     const boxes = F.codeBoxes(field, controlsFor(field), (control) => usable(control), labelOf).map(codeControl);
+    let filled;
     if (boxes.length && boxes.every(Boolean) && boxes.length === code.value.length) {
-      boxes.forEach((box, index) => setValue(box, code.value[index]));
+      filled = boxes.map((box, index) => put(box, code.value[index])).every(Boolean);
     } else {
       const target = codeControl(field);
-      if (target) setValue(target, code.value);
+      filled = Boolean(target) && put(target, code.value);
+    }
+    if (!filled) {
+      notice("neutral", "Couldn't fill the code. Choose it again, or copy it from Nuvori.");
+      return;
     }
     const left = Number(code.secondsLeft) || 0;
-    notice("success", left > 0 ? `Code filled. It changes in ${left} s.` : "Code filled.");
+    notice("success", code.next === true ? NEXT_CODE_FILLED : left > 0 ? `Code filled. It changes in ${left} s.` : "Code filled.");
   }
 
   /** The security code waits for approval in a Nuvori window (Windows Hello or master password). */
@@ -2541,18 +2579,20 @@
     card.surface?.hide();
   }
 
-  /** A brief card that carries no decision, e.g. "Already saved". `sticky` keeps it until replaced. */
+  /** A brief card that carries no decision, e.g. "Already saved". `sticky` keeps it until replaced. Returns what it shows. */
   function notice(tone, text, nextTheme, { sticky = false } = {}) {
     if (["light", "dark", "system"].includes(nextTheme)) theme = nextTheme;
-    if (card.prompt) return; // Never replace an open save or update prompt.
+    if (card.prompt) return null; // Never replace an open save or update prompt.
     ensureCard();
     card.busy = false;
     card.surface.setTheme(theme);
-    card.body.replaceChildren(stateBox(tone, text));
+    const box = stateBox(tone, text);
+    card.body.replaceChildren(box);
     card.surface.show();
     card.surface.say(`Nuvori: ${text}`);
     clearTimeout(card.hideTimer);
     if (!sticky) card.hideTimer = setTimeout(hideCard, FEEDBACK_MS);
+    return box;
   }
 
   function feedback(tone, text, delay = FEEDBACK_MS) {
