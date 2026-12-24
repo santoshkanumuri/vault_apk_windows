@@ -15,7 +15,7 @@ import { DEFAULT_CARD_COLOR } from "../../lib/cardColors";
 import { attentionCard, cardGroup, expiryState, formatExpiry, replacedBy, renewalMap } from "../../lib/cardRules";
 import { sortItems, type SortMode } from "../../lib/entries";
 import { cx } from "../../lib/format";
-import { FADE_IN_FROM, FADE_OUT_SHARE, SPREAD_EASING, SPREAD_MS, bandFor, depthScale, flipFrom, isStack, isStill, staggerDelay } from "../../lib/walletStack";
+import { FADE_IN_FROM, FADE_OUT_SHARE, SPREAD_EASING, SPREAD_MS, bandFor, flipFrom, isStack, isStill, staggerDelay } from "../../lib/walletStack";
 import { cardsText as text } from "../../text/cards";
 import { useEntryActions } from "../items/actions";
 import { useUnsavedGuard } from "../items/ItemEditor";
@@ -431,7 +431,7 @@ export function CardsPage({ card: openCard }: { card?: string }) {
   };
   /**
    * Where a card sits in its group: in a stack (two or more cards, while stacked) the cards behind
-   * show their band and narrow slightly; `motion` tells the glide when this card moves.
+   * show only their band; `motion` tells the glide when this card moves.
    */
   const placeIn = (list: VaultEntry[], index: number) => {
     const stacked = !spread && isStack(list.length);
@@ -439,7 +439,7 @@ export function CardsPage({ card: openCard }: { card?: string }) {
     return {
       face: isStack(list.length) ? (behind ? "behind" as const : "front" as const) : undefined,
       // Later cards draw on top; the band's height comes from the gallery (--cw-band).
-      item: { className: cx(behind && "is-behind"), style: stacked ? { "--cw-i": index, "--cw-depth": depthScale(index, list.length) } as CSSProperties : undefined },
+      item: { className: cx(behind && "is-behind"), style: stacked ? { "--cw-i": index } as CSSProperties : undefined },
       motion: { "data-order": index, "data-count": list.length },
     };
   };
