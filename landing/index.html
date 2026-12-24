@@ -94,9 +94,9 @@
         "@type": "MobileApplication",
         "@id": "https://nuvori.santoshkanumuri.com/#android",
         "name": "Nuvori for Android",
-        "description": "A password manager for Android phones and tablets, with a Wear OS companion for authenticator codes. Nuvori is an Android autofill service and, on Android 14 or newer, a passkey provider. Encrypted sync with Nuvori for Windows over Wi-Fi or your own Google Drive. No Nuvori account.",
+        "description": "A password manager for Android phones and tablets, with a Wear OS companion for authenticator codes in closed testing. Nuvori is an Android autofill service and, on Android 14 or newer, a passkey provider. Encrypted sync with Nuvori for Windows over Wi-Fi or your own Google Drive. No Nuvori account.",
         "applicationCategory": "SecurityApplication",
-        "operatingSystem": "Android 10 or later; Wear OS 3 or later for the watch app",
+        "operatingSystem": "Android 10 or later",
         "url": "https://nuvori.santoshkanumuri.com/android/",
         "installUrl": "https://play.google.com/store/apps/details?id=com.application.private_vault",
         "screenshot": "https://nuvori.santoshkanumuri.com/assets/phone-home.webp",
@@ -241,7 +241,7 @@
           <div class="map__phone">
             <p class="map__place">Your phone</p>
             <div class="map__vault"><strong>Nuvori for Android</strong><span>A full copy of the same vault</span></div>
-            <p class="map__note">Fills in apps and browsers through Android autofill. A Wear OS watch shows your codes.</p>
+            <p class="map__note">Fills in apps and browsers through Android autofill. A Wear OS app that shows your codes on a watch is in testing.</p>
           </div>
           <p class="map__none"><strong>Nuvori server</strong>There isn't one. You don't create an account, and the developer never receives your vault.</p>
         </figure>
@@ -300,13 +300,13 @@
           </section>
           <section aria-labelledby="h-app-android">
             <h3 id="h-app-android">Nuvori for Android and Wear OS</h3>
-            <p class="apps__need">Android 10 or newer. Wear OS 3 or newer for the watch.</p>
+            <p class="apps__need">Android 10 or newer. The watch app needs Wear OS 3 or newer and is still in closed testing.</p>
             <ul>
               <li>Fills in apps, and on websites in 13 verified browsers, as Android's autofill service.</li>
               <li>Saves and uses passkeys on Android 14 or newer.</li>
               <li>The <strong>Quick copy</strong> tile in Quick Settings copies a password, code or card detail.</li>
               <li>Imports password exports from browsers and other password managers. <a href="import-passwords/">How to import</a></li>
-              <li>Shows your codes on a Wear OS watch, offline after setup.</li>
+              <li>Shows your codes on a Wear OS watch, offline after setup, with the watch app that's still in testing.</li>
             </ul>
             <figure class="shot shot--phones">
               <img src="assets/phone-home.webp" width="540" height="960" loading="lazy" decoding="async" alt="Nuvori for Android, Home: counts of cards, passwords, questions and notes, favorites, and recently opened items.">
@@ -330,7 +330,7 @@
           <li><strong>No independent audit yet</strong><span>Nuvori has not had an independent security audit, and one developer builds it with AI coding tools. <a href="faq/#why-trust-nuvori">Why trust a new password manager?</a></span></li>
           <li><strong>No filling on plain HTTP</strong><span>The extension fills only on HTTPS pages.</span></li>
           <li><strong>No passkeys in the extension</strong><span>On Windows 11, the Microsoft Store version offers your passkeys in the Windows passkey prompt instead.</span></li>
-          <li><strong>Not in every store yet</strong><span>The Android and Wear OS apps are in closed testing on Google Play. The Windows app and the browser extension are available in their stores.</span></li>
+          <li><strong>No public watch app yet</strong><span>The Wear OS app is in closed testing on Google Play, and only testers can install it. The Windows and Android apps and the browser extension are available in their stores.</span></li>
         </ul>
       </div>
     </section>
@@ -362,24 +362,23 @@
             </div>
           </li>
           <li class="get__row">
-            <div><h3>Nuvori for Android</h3><p class="get__need">Android 10 or newer. The Google Play link opens for invited testers.</p></div>
-            <p class="get__status">Closed testing on Google Play</p>
+            <div><h3>Nuvori for Android</h3><p class="get__need">Android 10 or newer.</p></div>
+            <p class="get__status get__status--ok">Available on Google Play</p>
             <div class="get__actions">
-              <a class="btn" id="join-testing" href="https://docs.google.com/forms/d/e/1FAIpQLSeRYpiuXKW2HwlzFx-wK_J8wFL1630JriA-IfdmaA2KCeuSaw/viewform" target="_blank" rel="noopener">Join testing</a>
-              <a class="btn btn--quiet" href="https://play.google.com/store/apps/details?id=com.application.private_vault" target="_blank" rel="noopener">Open Google Play</a>
+              <a class="btn" href="https://play.google.com/store/apps/details?id=com.application.private_vault" target="_blank" rel="noopener">Open Google Play</a>
               <button class="get__link no-js-hide" type="button" data-copy="https://play.google.com/store/apps/details?id=com.application.private_vault">Copy link</button>
               <details class="qr"><summary>QR code</summary><img src="assets/qr-google-play.svg" width="240" height="240" loading="lazy" decoding="async" alt="QR code for the Nuvori listing on Google Play"></details>
             </div>
           </li>
           <li class="get__row">
-            <div><h3>Nuvori for Wear OS</h3><p class="get__need">Wear OS 3 or newer, with the phone app. Install it on your watch from the same Google Play listing.</p></div>
+            <div><h3>Nuvori for Wear OS</h3><p class="get__need">Wear OS 3 or newer, with the phone app. Testers install it on the watch from the same Google Play listing.</p></div>
             <p class="get__status">Closed testing on Google Play</p>
             <div class="get__actions">
-              <a class="btn btn--quiet" href="https://play.google.com/store/apps/details?id=com.application.private_vault" target="_blank" rel="noopener">Open Google Play</a>
+              <a class="btn btn--quiet" id="join-testing" href="https://docs.google.com/forms/d/e/1FAIpQLSeRYpiuXKW2HwlzFx-wK_J8wFL1630JriA-IfdmaA2KCeuSaw/viewform" target="_blank" rel="noopener">Join watch testing</a>
             </div>
           </li>
         </ul>
-        <p class="get__tester">The Android and Wear OS apps are in closed testing. Fill in the short form with your Gmail address, and you'll be added as a tester.</p>
+        <p class="get__tester">Only the watch app is still in closed testing. To try it, fill in the short form with your Gmail address and choose <strong>Watch</strong>, and you'll be added as a tester.</p>
       </div>
     </section>
 
@@ -434,7 +433,7 @@
           <ul>
             <li><a href="faq/">FAQ</a></li>
             <li><a href="https://github.com/santoshkanumuri/vault_apk_windows/issues" target="_blank" rel="noopener">Report an issue</a></li>
-            <li><a href="https://docs.google.com/forms/d/e/1FAIpQLSeRYpiuXKW2HwlzFx-wK_J8wFL1630JriA-IfdmaA2KCeuSaw/viewform" target="_blank" rel="noopener">Join testing</a></li>
+            <li><a href="https://docs.google.com/forms/d/e/1FAIpQLSeRYpiuXKW2HwlzFx-wK_J8wFL1630JriA-IfdmaA2KCeuSaw/viewform" target="_blank" rel="noopener">Join watch testing</a></li>
           </ul>
         </div>
         <div>
