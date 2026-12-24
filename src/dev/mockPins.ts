@@ -13,6 +13,9 @@ type Trash = (item: { itemId: string; title: string; data: Saved }) => void;
 
 const state = { pins: [] as Saved[], wrong: 0, shown: "", next: 1 };
 
+/** For Home's summary, as home_counts.rs. */
+export const mockPinCount = () => state.pins.length;
+
 /** Sample PINs, linked to the sample cards and logins by title. */
 export function seedPins(entries: readonly VaultEntry[]) {
   const link = (type: VaultEntry["type"], title: string) => entries.find((entry) => entry.type === type && entry.title === title)?.id ?? "";

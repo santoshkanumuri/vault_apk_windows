@@ -5,6 +5,7 @@ import type { HelloUnlock } from "./helloWindow";
 import type { BackupReview } from "./backupFile";
 import type { ItemDeviceFacts } from "./itemDevices";
 import type { LockAnswer } from "./lockApi";
+import type { HomeCounts } from "./homeTiles";
 
 export type { SignIn, SignInsState } from "./signIns";
 
@@ -17,7 +18,8 @@ export type AppSnapshot = {
   helloUnlock?: HelloUnlock;
   /** While unlocked: how often the master password is asked for again, in ms (0 is every unlock). */
   masterPasswordIntervalMs?: number | null;
-  counts: Record<"cards" | "logins" | "codes" | "questions" | "autofill" | "notes", number>;
+  /** What Home's tiles show (home_counts.rs). */
+  counts: HomeCounts;
   pairedDevices: number;
   enrolled: boolean;
   pendingChanges: number;

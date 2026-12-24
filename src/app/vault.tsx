@@ -1,10 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api, onVaultChanged, onVaultLockedByTries, type AppSnapshot, type LocalNote, type VaultEntry, type VaultGroup } from "../lib/api";
+import { noItems } from "../lib/homeTiles";
 
 export const fallbackSnapshot: AppSnapshot = {
   vaultState: "notConfigured",
   helloEnabled: false,
-  counts: { cards: 0, logins: 0, codes: 0, questions: 0, autofill: 0, notes: 0 },
+  counts: noItems,
   pairedDevices: 0,
   enrolled: false,
   pendingChanges: 0,
